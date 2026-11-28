@@ -32,8 +32,8 @@ const GITHUB = "View on GitHub";
  * to the landing. Below 800 px the links give way to a Menu disclosure, a <details>, so it opens without JavaScript; it
  * lists the same pages and, under them, the repository, whose pill the bar shows only from 800 px (spec 2026-11-28,
  * landing "a calmer first screen", section 3, which set 721 px before Ask and Proof joined the bar; with them the row
- * needs 772 px): on a phone or a small tablet the bar holds the wordmark and Menu alone, on one row even at 360 px. `askOpen` is the owner's switch, content/ask-open.ts: while it is off, the nav links neither
- * /ask nor /proof. `plate` goes before the first link: /gap-index, which reads no chain, puts its unlit docked plate there.
+ * needs 772 px): on a phone or a small tablet the bar holds the wordmark and Menu alone, on one row even at 360 px.
+ * `askOpen` is the owner's switch, content/ask-open.ts: while it is off, the nav links neither /ask nor /proof. `plate` goes before the first link: /gap-index, which reads no chain, puts its unlit docked plate there.
  */
 export function Nav({ onLanding = true, askOpen = ASK_OPEN, plate }: { onLanding?: boolean; askOpen?: boolean; plate?: ReactNode }) {
   const pages = [...PAGES, ...(askOpen ? ASK_PAGES : []), DOCS];

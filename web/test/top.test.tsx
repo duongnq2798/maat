@@ -111,7 +111,7 @@ describe("nav", () => {
     expect(nav.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     expect(all.map((a) => a.getAttribute("href")).filter((h) => h?.startsWith("#") || h?.startsWith("/#"))).toEqual(["#top"]);
 
-    // A <details>, so it opens without JavaScript; shown up to 720 px, where the links above are hidden.
+    // A <details>, so it opens without JavaScript; shown below 800 px, where the links above are hidden.
     expect(menu.tagName).toBe("DETAILS");
     expect(menu.querySelector("summary")).toHaveTextContent("Menu");
     expect(menu.className.split(" ")).toContain("min-[800px]:hidden");
@@ -136,7 +136,7 @@ describe("nav", () => {
     expect(bar).toEqual([["maat", "#top"], ...pages, ["View on GitHub ↗", SITE.repoUrl]]);
     expect(menu).toEqual(pages);
     expect(foot).toEqual([["View on GitHub ↗", SITE.repoUrl]]);
-    // In the bar they give way to the Menu up to 720 px, as the other pages do.
+    // In the bar they give way to the Menu below 800 px, as the other pages do.
     const navlinks = all.filter((a) => a.classList.contains("navlink") && !a.closest("[data-phone-menu]"));
     expect(navlinks.map((a) => a.textContent)).toEqual(["Now", "Gap Index", "Ledger", "Ask", "Proof", "Docs"]);
     for (const a of navlinks) expect(a.className).toBe("navlink max-[800px]:hidden");

@@ -13,7 +13,8 @@ const BAR = ["Now", "Gap Index", "Ledger", ...ASK, "Docs"];
 const MENU = BAR;
 const PILL = "View on GitHub ↗";
 
-for (const width of [360, 390, 768, 1024, 1440, 1920]) {
+// 799 and 800 hold the Menu's breakpoint: the bar's six links and the pill need 772 px, so 800 is the narrowest bar.
+for (const width of [360, 390, 768, 799, 800, 1024, 1440, 1920]) {
   test(`at ${width} px the nav ${ASK_OPEN ? "links" : "leaves out"} Ask and Proof, fits, tabs in order and passes axe`, async ({ page }) => {
     const errors = collectErrors(page);
     await page.setViewportSize({ width, height: 900 });
@@ -56,8 +57,8 @@ for (const width of [360, 390, 768, 1024, 1440, 1920]) {
     }
     for (const el of order.filter((l) => l !== summary)) expect(await lineCount(el), (await el.textContent()) ?? "").toBe(1);
     // Spec 2026-11-28 section 3: on a phone the bar holds the wordmark and Menu alone, so it is one row even at 360 px
-    // (two rows, 125 px, while the pill was there).
-    if (phone) expect((await page.locator("[data-nav-bar]").boundingBox())!.height).toBeLessThanOrEqual(82);
+    // (two rows, 125 px, while the pill was there). From 800 px the bar's links and the pill keep to that one row too.
+    expect((await page.locator("[data-nav-bar]").boundingBox())!.height).toBeLessThanOrEqual(82);
     // From lg the bar is pinned, and the page pads its scrollport by the bar's height: it stays one row that tall.
     if (width >= 1024) {
       const { bar, padding } = await page.evaluate(() => ({
