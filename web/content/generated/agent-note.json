@@ -1,13 +1,13 @@
 {
-  "head": "0x1139895cebb198bbbeb629af9c276762c033e9738760caadc7b7b83caf280fe8",
-  "rows": 41,
+  "head": "0x97cb515bd2748fb1ff09d9faee1da12ad505950a338118a108b174b9135bd687",
+  "rows": 69,
   "note": {
-    "summary": "No rebalance this round. Cash is 23.6% against a 30% target, a drift of 6.4 points, and AAPLc is 4.84 points over its target, within the 5-point band. Suggestions are empty, the market is closed, and two price feeds are stale, so I am proposing nothing.",
-    "ts": 1795802485.582,
-    "when": "Fri 27 Nov 13:01 ET",
-    "commit": "b8c914a722a8e96b91fb67dae1ef2ff6b101275f",
+    "summary": "I propose nothing. The market is closed, so the vault would refuse any trade; the largest drift, AAPLc at 28.15% against 23.33%, is under the 5-point threshold in any case. Feeds are stale as a fact, not a second reason.",
+    "ts": 1795899396.928,
+    "when": "Sat 28 Nov 15:56 ET",
+    "commit": "abced269c26ebb4623ae0b05595ca301151c8029",
     "mode": "live",
-    "file": "2026-11-27.jsonl",
-    "line": 41
+    "file": "2026-11-28.jsonl",
+    "line": 23
   }
 }
