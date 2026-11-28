@@ -420,6 +420,16 @@ describe("MarketWeek's confirming list", () => {
     expect(container.querySelector("[data-week-confirming]")).toBeNull();
     expect(container.querySelector("[data-week-source]")).not.toBeNull();
   });
+
+  it("counts only the dated Decisions as this week's, and says how many have no time yet", () => {
+    const undated = decision({ key: "3", timestamp: null, timeLabel: "block 63010831", ordinal: 3 });
+    const { container, rerender } = render(
+      <MarketWeek nowSec={SATURDAY} line={null} decisions={{ state: "confirming", status: "confirming", block: 62_875_303n, decisions: [undated, ...RECORDED] }} />,
+    );
+    expect(container.querySelector("[data-week-count]")?.textContent).toBe("2 Decisions this week · 1 not dated yet");
+    rerender(<MarketWeek nowSec={SATURDAY} line={null} decisions={{ state: "confirming", status: "confirming", block: 62_875_303n, decisions: RECORDED }} />);
+    expect(container.querySelector("[data-week-count]")?.textContent).toBe("2 Decisions this week");
+  });
 });
 
 describe("MarketWeek's source line", () => {
