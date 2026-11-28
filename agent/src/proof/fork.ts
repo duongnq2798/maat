@@ -174,9 +174,23 @@ export async function startForkAnvil(o: { bin: string; forkUrl: string; fallback
   throw new Error(`base-anvil did not start: ${failures.join("; ")}`);
 }
 
+/** Environment names anvil never needs and must never see: the Claude key path of the paid stages. */
+const SECRET_ENV = /^ANTHROPIC_|_KEY$|_SECRET$|_TOKEN$/i;
+
+/**
+ * The child's environment: this process's, minus every name SECRET_ENV matches (a paid replay stage holds
+ * ANTHROPIC_API_KEY in the same process that starts anvil), plus FOUNDRY_BASE=true for base-anvil.
+ */
+export function anvilEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = {};
+  for (const [k, v] of Object.entries(env)) if (!SECRET_ENV.test(k)) out[k] = v;
+  out.FOUNDRY_BASE = "true";
+  return out;
+}
+
 async function spawnAnvil(o: { bin: string; forkUrl: string; block: number; port: number; cachePath: string; url: string }): Promise<{ stop: () => Promise<void> } | { error: string }> {
   const args = ["--base", "--fork-url", o.forkUrl, "--fork-block-number", String(o.block), "--port", String(o.port), "--silent", "--cache-path", o.cachePath];
-  const proc = spawn(o.bin, args, { stdio: "ignore", env: { ...process.env, FOUNDRY_BASE: "true" }, windowsHide: true });
+  const proc = spawn(o.bin, args, { stdio: "ignore", env: anvilEnv(process.env), windowsHide: true });
   let failure: string | undefined;
   const exited = new Promise<void>((resolve) => {
     proc.once("exit", () => resolve());

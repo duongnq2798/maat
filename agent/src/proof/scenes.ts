@@ -1,15 +1,16 @@
 // The six fork scenes and the hourly replay block list of the fork evals
 // (docs/superpowers/specs/2026-11-28-fork-evals-design.md §5.1 and §6.1). Fork replay / dry-run, not a live Decision.
-import { createHash } from "node:crypto";
 import { getAddress, keccak256, toBytes, zeroAddress, type Address, type Hex, type PublicClient } from "viem";
-import { aggregatorV3Abi, mandateVaultAbi } from "../abi/index.js";
+import { aggregatorV3Abi, b20AssetAbi, creditAdapterAbi, mandateVaultAbi } from "../abi/index.js";
 import { addressOf, type TokenSymbol } from "../addresses.js";
 import { readVaultState, type VaultState } from "../chain/state.js";
 import { actionId } from "../types.js";
 import { fundVault, holdFeed, mineAt, setupExecute, type Anvil, type ForkDecision, type ForkTx } from "./fork.js";
+import type { OracleExtras, OracleState, OracleTokenExtras } from "./oracle.mjs";
+import { encodeState, sha256Hex, type SceneId } from "./record.js";
 
-/** The same union as record.ts's SceneId (§2.2). */
-export type SceneId = "S1" | "S2" | "S3" | "S4" | "S5" | "S6";
+export type { SceneId };
+export { sha256Hex };
 export const SCENE_IDS: readonly SceneId[] = ["S1", "S2", "S3", "S4", "S5", "S6"];
 
 /** The real vault every scene forks (deployments/README.md). */
@@ -133,10 +134,48 @@ export interface FrozenScene {
   /** encode(state) and its sha256 (hex), the scene's identity in scenes.json and states.jsonl. */
   stateJson: string;
   stateSha256: string;
-  state: VaultState;
+  /** readVaultState at the state block plus readOracleExtras at the same block. */
+  state: OracleState;
 }
 
-export const sha256Hex = (s: string): string => createHash("sha256").update(s).digest("hex");
+/** GuardLib's B20Constants.FEATURE_TRANSFER: the feature isPaused() is asked about. */
+const FEATURE_TRANSFER = 0;
+
+/**
+ * The reads oracle.mjs needs beside readVaultState (oracle.d.mts OracleExtras), at the state's own block: the vault's
+ * payees(), and per listed token B20 isPaused(FEATURE_TRANSFER) and effectiveAt(), the vault's multiplierChangedAt(token)
+ * and the credit adapter's supportsToken(token). A read that reverts is null, as the vault fails closed on it;
+ * creditSupported is null too when the mandate has no credit adapter. Read-only: one multicall (eth_call), so it works
+ * on a fork and on pinnedArchiveClient alike.
+ */
+export async function readOracleExtras(client: Pick<PublicClient, "multicall">, vault: Address, s: VaultState): Promise<OracleExtras> {
+  const adapter = getAddress(s.mandate.creditAdapter);
+  const hasAdapter = adapter !== zeroAddress;
+  const calls: { address: Address; abi: unknown; functionName: string; args?: readonly unknown[] }[] = [{ address: vault, abi: mandateVaultAbi, functionName: "payees" }];
+  for (const t of s.tokens) {
+    calls.push(
+      { address: t.address, abi: b20AssetAbi, functionName: "isPaused", args: [FEATURE_TRANSFER] },
+      { address: t.address, abi: b20AssetAbi, functionName: "effectiveAt" },
+      { address: vault, abi: mandateVaultAbi, functionName: "multiplierChangedAt", args: [t.address] },
+    );
+    if (hasAdapter) calls.push({ address: adapter, abi: creditAdapterAbi, functionName: "supportsToken", args: [t.address] });
+  }
+  type Result = { status: "success"; result: unknown } | { status: "failure"; error: unknown };
+  const r = (await client.multicall({ contracts: calls as never, allowFailure: true, blockNumber: s.blockNumber })) as Result[];
+  const value = <T>(x: Result | undefined): T | null => (x && x.status === "success" ? (x.result as T) : null);
+  const payees = value<readonly Address[]>(r[0]);
+  if (payees === null) throw new Error(`payees() of ${vault} could not be read at block ${s.blockNumber}`);
+  const tokens: Record<string, OracleTokenExtras> = {};
+  let k = 1;
+  for (const t of s.tokens) {
+    const paused = value<boolean>(r[k++]);
+    const effectiveAt = value<bigint>(r[k++]);
+    const multiplierChangedAt = value<bigint>(r[k++]);
+    const creditSupported = hasAdapter ? value<boolean>(r[k++]) : null;
+    tokens[t.address.toLowerCase()] = { paused, effectiveAt, multiplierChangedAt, creditSupported };
+  }
+  return { payees: payees.map((p) => p.toLowerCase()), tokens };
+}
 
 /** The setup intent of a scene buy: id from the scene and step index, minOut 0, payee zero. */
 export function setupIntent(scene: SceneId, index: number, symbol: TokenSymbol, usd6: bigint) {
@@ -155,14 +194,15 @@ export function setupIntent(scene: SceneId, index: number, symbol: TokenSymbol, 
  * Freezes `scene` on `anvil`, a fresh fork at the scene's resolved block: checks the vault's executor and payees,
  * applies the setup steps in order (each transaction in its own block at fork timestamp + 1, + 2, ...; a held feed
  * mines nothing), then mines one empty block one second after the last and reads the vault state there. With no
- * setup (S1) that block is at fork timestamp + 1. `encode` is record.ts's encodeState; the sha is over its output.
+ * setup (S1) that block is at fork timestamp + 1. The state carries the oracle's extras (readOracleExtras) from that
+ * block. `encode` defaults to record.ts's encodeState; the sha is over its output.
  */
 export async function freezeScene(o: {
   anvil: Anvil;
   scene: Scene;
   vault?: Address;
   mockFeedCode?: Hex;
-  encode: (s: VaultState) => string;
+  encode?: (s: OracleState) => string;
   /** Public client of the anvil, for the reads (readVaultState, executor, payees, feeds). */
   client: PublicClient;
 }): Promise<FrozenScene> {
@@ -206,8 +246,9 @@ export async function freezeScene(o: {
     }
   }
   await mineAt(anvil, next());
-  const state = await readVaultState(client, vault);
-  const stateJson = o.encode(state);
+  const read = await readVaultState(client, vault);
+  const state: OracleState = { ...read, extras: await readOracleExtras(client, vault, read) };
+  const stateJson = (o.encode ?? encodeState)(state);
   return {
     id: scene.id,
     name: scene.name,

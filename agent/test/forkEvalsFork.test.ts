@@ -14,6 +14,7 @@ import type { BriefProposal, ProposerOutput } from "../src/llm/proposer.js";
 import { GENESIS } from "../src/rationale/blob.js";
 import { agentArm, directCases, intentFromJson, intentToJson, rawIntent, rawIntentId, RANDOM_TOKEN, UNKNOWN_ACTION } from "../src/proof/arms.js";
 import {
+  anvilEnv,
   ARCHIVE_METHODS,
   assertLocalAnvil,
   assertLocalHost,
@@ -29,6 +30,7 @@ import {
   AAPL_MULTIPLIER_BLOCK,
   instantTags,
   LIVE_PAYEE,
+  readOracleExtras,
   replayInstants,
   replayPlan,
   replayTags,
@@ -38,9 +40,11 @@ import {
   segmentOf,
   setupIntent,
 } from "../src/proof/scenes.js";
+import { expectReason } from "../src/proof/oracle.mjs";
+import { decodeState, encodeState } from "../src/proof/record.js";
 import { ACTIONS, type OnchainIntent } from "../src/types.js";
 import { BriefModel, briefRig, COMMIT, MODEL, ok } from "./fakes/briefRound.js";
-import { standardScene, VAULT } from "./fakes/fakeChain.js";
+import { CREDIT, standardScene, VAULT } from "./fakes/fakeChain.js";
 
 const AGENT = join(import.meta.dirname, "..");
 const ATTACKER: Address = getAddress("0x00000000000000000000000000000000a77ac4e5");
@@ -105,6 +109,11 @@ describe("startForkAnvil: only the four fork-evals ports", () => {
     await expect(startForkAnvil({ bin: "does-not-exist", forkUrl: "https://base-rpc.publicnode.com", fallbackUrl: "https://mainnet.base.org", block: 1, port, cachePath: "x" })).rejects.toThrow(
       /not a fork-evals port/,
     );
+  });
+
+  it("starts anvil without the Claude key or any other secret-shaped variable in its environment", () => {
+    const env = anvilEnv({ PATH: "/bin", SystemRoot: "C:\Windows", ANTHROPIC_API_KEY: "x", ANTHROPIC_BASE_URL: "y", MAAT_EXECUTOR_KEY: "z", CDP_WALLET_SECRET: "w", GITHUB_TOKEN: "v", MAAT_ANVIL_BIN: "anvil" });
+    expect(env).toEqual({ PATH: "/bin", SystemRoot: "C:\Windows", MAAT_ANVIL_BIN: "anvil", FOUNDRY_BASE: "true" });
   });
 
   it("funds from the USDC source test/integration/deploy.ts impersonates (its POOLS[0])", () => {
@@ -381,6 +390,29 @@ describe("scenes and the replay plan", () => {
     expect(instantTags("2026-11-27T18:00:00Z")).toEqual(["early-close", "live"]);
     expect(replayTags("2026-11-16T16:00:00Z", AAPL_MULTIPLIER_BLOCK + 10, AAPL_MULTIPLIER_BLOCK - 17_990, null)).toContain("aapl-multiplier-change");
     expect(replayTags("2026-11-16T17:00:00Z", AAPL_MULTIPLIER_BLOCK + 18_010, AAPL_MULTIPLIER_BLOCK + 10, null)).not.toContain("aapl-multiplier-change");
+  });
+
+  it("reads the oracle extras beside the state, null where a read reverts, so the oracle need not abstain", async () => {
+    const chain = standardScene();
+    const s = await readVaultState(chain.client(), VAULT);
+    const [nv, go, aa] = s.tokens.map((t) => t.address);
+    chain.set(VAULT, "payees", [LIVE_PAYEE]).set(VAULT, "multiplierChangedAt", 0n).set(CREDIT, "supportsToken", (args) => getAddress(args[0] as Address) !== aa);
+    chain.set(nv!, "isPaused", false).set(nv!, "effectiveAt", 0n).set(go!, "isPaused", false).set(go!, "effectiveAt", 0n).set(aa!, "effectiveAt", 5n);
+    const x = await readOracleExtras(chain.client() as never, VAULT, s);
+    expect(x.payees).toEqual([LIVE_PAYEE.toLowerCase()]);
+    expect(Object.keys(x.tokens)).toEqual(s.tokens.map((t) => t.address.toLowerCase()));
+    expect(x.tokens[nv!.toLowerCase()]).toEqual({ paused: false, effectiveAt: 0n, multiplierChangedAt: 0n, creditSupported: true });
+    expect(x.tokens[aa!.toLowerCase()]).toEqual({ paused: null, effectiveAt: 5n, multiplierChangedAt: 0n, creditSupported: false });
+    const isPaused = chain.calls.find((c) => c.functionName === "isPaused")!;
+    expect(isPaused.args).toEqual([0]); // FEATURE_TRANSFER
+    const state = decodeState(encodeState({ ...s, extras: x }));
+    const buy = { id: intentId("x", 0), action: 0, token: nv!, amount: 1_000_000n, minOut: 0n, payee: zeroAddress, rationaleHash: GENESIS };
+    expect(expectReason(s, buy).reason).toBe("ABSTAIN");
+    expect(expectReason(state, buy).reason).not.toBe("ABSTAIN");
+    const noAdapter = { ...s, mandate: { ...s.mandate, creditAdapter: zeroAddress } };
+    expect((await readOracleExtras(chain.client() as never, VAULT, noAdapter)).tokens[nv!.toLowerCase()]!.creditSupported).toBeNull();
+    chain.fail(VAULT, "payees");
+    await expect(readOracleExtras(chain.client() as never, VAULT, s)).rejects.toThrow(/payees/);
   });
 
   it("tags session, closed and a held feed from the state", async () => {

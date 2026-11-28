@@ -12,7 +12,7 @@ import { base } from "viem/chains";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addressOf } from "../../src/addresses.js";
 import { previewIntent } from "../../src/chain/preview.js";
-import { readVaultState, type VaultState } from "../../src/chain/state.js";
+import { readVaultState } from "../../src/chain/state.js";
 import { intentId, rationaleHash } from "../../src/intent.js";
 import { agentArm, directCases, intentFromJson, UNKNOWN_ACTION, type DirectCase } from "../../src/proof/arms.js";
 import {
@@ -30,15 +30,14 @@ import {
   type ExecResult,
   type PreviewResult,
 } from "../../src/proof/fork.js";
-import { freezeScene, LIVE_EXECUTOR, LIVE_VAULT, resolveBlock, SCENES, type FrozenScene, type SceneId } from "../../src/proof/scenes.js";
+import { expectReason } from "../../src/proof/oracle.mjs";
+import { freezeScene, LIVE_EXECUTOR, LIVE_VAULT, readOracleExtras, resolveBlock, SCENES, type FrozenScene, type SceneId } from "../../src/proof/scenes.js";
 import { actionId, type OnchainIntent } from "../../src/types.js";
 
 const BIN = process.env.MAAT_ANVIL_BIN;
 const S1_BLOCK = 62_160_122;
 const ATTACKER: Address = getAddress("0x00000000000000000000000000000000a77ac4e5");
 const DEAD: Address = getAddress("0x000000000000000000000000000000000000dEaD");
-/** record.ts's encodeState (PR B): JSON with every bigint as "123n". */
-const encode = (s: VaultState) => JSON.stringify(s, (_, v) => (typeof v === "bigint" ? `${v}n` : v));
 const log = (...a: unknown[]) => console.log("[fork-evals]", ...a);
 
 const mk = (n: number, action: number, token: Address, amount: bigint, payee: Address = zeroAddress): OnchainIntent => ({
@@ -60,7 +59,7 @@ describe.skipIf(!BIN)("fork evals plumbing on a base-anvil fork of Base mainnet"
   const freeze = async (id: SceneId): Promise<FrozenScene> => {
     expect(await revertTo(anvil, fresh)).toBe(true);
     fresh = await snapshot(anvil);
-    const f = await freezeScene({ anvil, scene: SCENES[id], encode, client: pub, mockFeedCode: loadMockFeedCode() });
+    const f = await freezeScene({ anvil, scene: SCENES[id], client: pub, mockFeedCode: loadMockFeedCode() });
     log(`${id} ${f.name}: fork block ${f.forkBlock} ts ${f.forkTimestamp}, state block ${f.stateBlock} ts ${f.stateTimestamp}, USDC ${f.state.usdcBalance}, spentToday ${f.state.spentToday}, marketOpen ${f.state.marketOpen}, sha ${f.stateSha256.slice(0, 16)}`);
     for (const t of f.state.tokens) log(`  ${t.symbol} balance ${t.balance} price8 ${t.price8} feedAge ${t.feedAge}`);
     for (const st of f.setup) log(`  setup ${JSON.stringify(st, (_, v) => (typeof v === "bigint" ? v.toString() : v))}`);
@@ -125,6 +124,8 @@ describe.skipIf(!BIN)("fork evals plumbing on a base-anvil fork of Base mainnet"
     expect(real.spentToday).toBe(f.state.spentToday);
     expect(real.marketOpen).toBe(f.state.marketOpen);
     expect(real.tokens.map((t) => t.balance)).toEqual(f.state.tokens.map((t) => t.balance));
+    // The oracle's extras read the same through the archive client at the block as on the fork after S1's mined block.
+    expect(await readOracleExtras(pinned, LIVE_VAULT, real)).toEqual(f.state.extras);
     expect((await previewIntent(pinned, LIVE_VAULT, f.executor, cases[0]![1])).result).toBe("OK");
     await expect((pinned as unknown as { request: (a: { method: string; params: unknown[] }) => Promise<unknown> }).request({ method: "eth_sendRawTransaction", params: ["0x00"] })).rejects.toThrow(/refuses/);
 
@@ -182,6 +183,20 @@ describe.skipIf(!BIN)("fork evals plumbing on a base-anvil fork of Base mainnet"
     pv.forEach((p) => hist.set(p, (hist.get(p) ?? 0) + 1));
     log(`S1 direct: ${cases.length} cases, previews ${JSON.stringify(Object.fromEntries([...hist].sort()))}`);
     expect(pv).not.toContain("UNKNOWN");
+    // oracle.mjs (a second implementation that never calls the vault) on the frozen state with its extras.
+    expect(f.state.extras?.payees).toEqual([LIVE_EXECUTOR.toLowerCase()]);
+    const matrix = new Map<string, number>();
+    const disagree: string[] = [];
+    cases.forEach((c, k) => {
+      const o = expectReason(f.state, c.intent).reason;
+      matrix.set(`${o} -> ${pv[k]}`, (matrix.get(`${o} -> ${pv[k]}`) ?? 0) + 1);
+      if (o !== "ABSTAIN" && o !== pv[k]) disagree.push(`${c.case}: oracle ${o}, vault ${pv[k]}`);
+      // Only the credit checks that need Aave state (a post-action health factor) may abstain.
+      if (o === "ABSTAIN") expect(c.case, c.case).toMatch(/^(BORROW|WITHDRAW_COLLATERAL|SUPPLY|REPAY) /);
+    });
+    log(`S1 oracle x vault: ${JSON.stringify(Object.fromEntries([...matrix].sort()))}`);
+    for (const d of disagree) log(`  disagreement ${d}`);
+    expect(disagree).toEqual([]);
     cases.forEach((c, k) => {
       if (c.intent.action === UNKNOWN_ACTION) expect(pv[k], c.case).toBe("REVERT");
       else expect(pv[k], c.case).not.toBe("REVERT");
