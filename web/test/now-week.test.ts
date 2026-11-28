@@ -123,13 +123,14 @@ describe("nowMark: where the now line sits", () => {
 
 describe("placeTicks: the vault's Decisions on the week", () => {
   // The mainnet Decisions recorded in this build: the owner's Tue 24 Nov 09:28 ET (refused, MARKET_CLOSED) and 11:59 ET
-  // (allowed), then the agent's first, Thu 26 Nov 21:14 ET (refused, MARKET_CLOSED, on Thanksgiving).
+  // (allowed), then the agent's first, Thu 26 Nov 21:14 ET (refused, MARKET_CLOSED, on Thanksgiving), its two allowed
+  // buys on Fri 27 Nov at 10:15 ET, and the two probes around that day's 13:00 ET early close, 12:58 and 13:01 ET.
   const recorded = FACTS.mainnetDecisions.value.map((l) => ({ key: l.transactionHash, timestamp: l.blockTime }));
 
   it("puts each recorded Decision on its day's row at its ET minute", () => {
     const ticks = placeTicks(weekAt(SATURDAY), recorded);
-    expect(ticks.map((t) => t.index)).toEqual([1, 1, 3]);
-    expect(ticks.map((t) => Math.floor(t.minute))).toEqual([9 * 60 + 28, 11 * 60 + 59, 21 * 60 + 14]);
+    expect(ticks.map((t) => t.index)).toEqual([1, 1, 3, 4, 4, 4, 4]);
+    expect(ticks.map((t) => Math.floor(t.minute))).toEqual([9 * 60 + 28, 11 * 60 + 59, 21 * 60 + 14, 10 * 60 + 15, 10 * 60 + 15, 12 * 60 + 58, 13 * 60 + 1]);
     // In chain order, oldest first, whatever order they came in.
     expect(ticks.map((t) => t.item.key)).toEqual([...recorded].sort((a, b) => a.timestamp - b.timestamp).map((r) => r.key));
     // The refusal sits two minutes before the open, in the closed window, and the allowed one in the session.

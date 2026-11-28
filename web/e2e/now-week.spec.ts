@@ -8,6 +8,7 @@ import deployments from "../content/generated/deployments.json" with { type: "js
 import { deploymentConfig } from "../lib/chain/config";
 import { canon } from "../lib/chain/rationale";
 import { decisionLog, hash32 } from "../test/helpers/fake-ledger";
+import decisionTxs from "../test/fixtures/decision-txs.json" with { type: "json" };
 import { executeCalldata, JOURNAL_HASHES, JOURNAL_LINES } from "../test/helpers/maat-v1";
 import { fixtureResults, routeLiveRpc } from "./fake-live-rpc";
 import { installFakeChain, RPC_HOSTS, type FakeScenario } from "./fake-rpc";
@@ -38,16 +39,23 @@ const OWNER: Address = getAddress("0x00000000000000000000000000000000000000a1");
 const AGENT: Address = getAddress("0x00000000000000000000000000000000000000a2");
 const USDC = getAddress(addresses.find((a) => a.name === "USDC")!.value);
 const NVDAC = getAddress(addresses.find((a) => a.name === "NVDAC")!.value);
-/** The recorded Decisions in chain order: the owner's two smoke-test buys, then the first of Maat's agent. */
-const [FIRST, SECOND, THIRD] = [...FACTS.mainnetDecisions.value].sort((a, b) => a.blockTime - b.blockTime);
+/**
+ * The recorded Decisions in chain order: the owner's two smoke-test buys, the first of Maat's agent, its two allowed
+ * buys of Fri 27 Nov and the two probes around that day's early close.
+ */
+const IN_ORDER = [...FACTS.mainnetDecisions.value].sort((a, b) => a.blockTime - b.blockTime);
+const [FIRST, SECOND, THIRD] = IN_ORDER;
+const LAST = IN_ORDER.at(-1)!;
 /** A Decision of the open week: Mon 30 Nov 10:15 ET, allowed, one block every 2 s after the recorded ones. */
-const MONDAY_BLOCK = BigInt(THIRD!.blockNumber) + BigInt(Math.floor((utc(2026, 11, 30, 15, 15) - THIRD!.blockTime) / 2));
+const MONDAY_BLOCK = BigInt(LAST.blockNumber) + BigInt(Math.floor((utc(2026, 11, 30, 15, 15) - LAST.blockTime) / 2));
 const MONDAY_TIME = utc(2026, 11, 30, 15, 15);
 const HEAD = MONDAY_BLOCK + 2_000n;
 
 /**
  * The vault on a fake Base: the Decisions recorded in this build (the owner's Tue 24 Nov 09:28 ET refused and 11:59 ET
- * allowed, then the agent's Thu 26 Nov 21:14 ET refused), and an allowed one on Mon 30 Nov 10:15 ET from the owner.
+ * allowed, the agent's Thu 26 Nov 21:14 ET refused, its two Fri 27 Nov 10:15 ET buys allowed, and the probes' 12:58 ET
+ * allowed and 13:01 ET refused), each with its real calldata (test/fixtures/decision-txs.json), so its blob names the
+ * probes, and an allowed one on Mon 30 Nov 10:15 ET from the owner.
  */
 const scenario: FakeScenario = {
   head: HEAD,
@@ -63,11 +71,15 @@ const scenario: FakeScenario = {
     ...Object.fromEntries(FACTS.mainnetDecisions.value.map((l) => [l.transactionHash.toLowerCase(), { block: BigInt(l.blockNumber), gasUsed: BigInt(l.gasUsed) }])),
     [hash32(9)]: { block: MONDAY_BLOCK, gasUsed: 110_000n },
   },
-  txs: Object.fromEntries(
-    [...FACTS.mainnetDecisions.value.map((l) => [l.transactionHash.toLowerCase(), l.sender === "agent" ? AGENT : OWNER] as const), [hash32(9), OWNER] as const].map(
-      ([h, from]) => [h, { from, to: VAULT, input: executeCalldata({ rationaleHash: keccak256(toBytes(h)) }) }],
+  txs: {
+    ...Object.fromEntries(
+      FACTS.mainnetDecisions.value.map((l) => [
+        l.transactionHash.toLowerCase(),
+        { from: l.sender === "owner, by hand" ? OWNER : AGENT, to: VAULT, input: decisionTxs.txs[l.transactionHash as keyof typeof decisionTxs.txs].input as Hash },
+      ]),
     ),
-  ),
+    [hash32(9)]: { from: OWNER, to: VAULT, input: executeCalldata({ rationaleHash: keccak256(toBytes(hash32(9))) }) },
+  },
   calls: {
     [VAULT.toLowerCase()]: {
       TIMELOCK: 86_400n,
@@ -219,11 +231,12 @@ for (const vp of VIEWPORTS) {
     await expect(saturday).toContainText("now 10:00 ET");
 
     // The owner's two recorded Decisions are ticks on Tuesday: the refusal two minutes before the open, the allowed one
-    // at 11:59; the agent's refusal is a tick on Thanksgiving at 21:14.
+    // at 11:59; the agent's refusal is a tick on Thanksgiving at 21:14, and Friday holds its two buys and the two probes.
     const tuesday = day(page, "2026-11-24");
     const ticks = tuesday.locator("[data-tick]");
     await expect(ticks).toHaveCount(2);
-    await expect(page.locator("[data-tick]")).toHaveCount(3);
+    await expect(page.locator("[data-tick]")).toHaveCount(7);
+    await expect(friday.locator("[data-tick]")).toHaveCount(4);
     const thursday = day(page, "2026-11-26");
     await expect(thursday.locator("[data-tick]")).toHaveAttribute("data-verdict", "refused");
     expect(await along(thursday.locator("[data-tick]"), bar(thursday))).toBeCloseTo((21 * 60 + 14) / 1440, 2);
@@ -231,12 +244,16 @@ for (const vp of VIEWPORTS) {
     expect(await along(ticks.nth(1), bar(tuesday))).toBeCloseTo((11 * 60 + 59) / 1440, 2);
     await expect(ticks.nth(0)).toHaveAttribute("data-verdict", "refused");
     await expect(ticks.nth(1)).toHaveAttribute("data-verdict", "allowed");
-    await expect(page.locator("[data-week-count]")).toHaveText("3 Decisions this week");
+    await expect(page.locator("[data-week-count]")).toHaveText("7 Decisions this week");
     const items = page.locator("[data-week-decisions] > li");
     await expect(items).toHaveText([
       "Weighing № 1 · Tue 24 Nov 09:28 ET · Refused · Market closed (MARKET_CLOSED) · BUY NVDAc · $5.00 · owner, by hand · Basescan ↗",
       "Weighing № 2 · Tue 24 Nov 11:59 ET · Allowed · All checks passed (OK) · BUY NVDAc · $5.00 · owner, by hand · Basescan ↗",
       "Weighing № 3 · Thu 26 Nov 21:14 ET · Refused · Market closed (MARKET_CLOSED) · BUY GOOGLc · $4.68 · agent · Basescan ↗",
+      "Weighing № 4 · Fri 27 Nov 10:15 ET · Allowed · All checks passed (OK) · BUY GOOGLc · $4.64 · agent · Basescan ↗",
+      "Weighing № 5 · Fri 27 Nov 10:15 ET · Allowed · All checks passed (OK) · BUY AAPLc · $4.64 · agent · Basescan ↗",
+      "Weighing № 6 · Fri 27 Nov 12:58 ET · Allowed · All checks passed (OK) · BUY AAPLc · $1.00 · probe · Basescan ↗",
+      "Weighing № 7 · Fri 27 Nov 13:01 ET · Refused · Market closed (MARKET_CLOSED) · BUY GOOGLc · $1.00 · probe · Basescan ↗",
     ]);
     expect(new Set([FIRST!.transactionHash, SECOND!.transactionHash, THIRD!.transactionHash]).size).toBe(3);
 
@@ -278,7 +295,7 @@ for (const vp of VIEWPORTS) {
     await expect(tick).toHaveAttribute("data-verdict", "allowed");
     expect(await along(tick, bar(monday))).toBeCloseTo((10 * 60 + 15) / 1440, 2);
     await expect(page.locator("[data-week-decisions] > li")).toHaveText([
-      "Weighing № 4 · Mon 30 Nov 10:15 ET · Allowed · All checks passed (OK) · BUY NVDAc · $5.00 · owner, by hand · Basescan ↗",
+      "Weighing № 8 · Mon 30 Nov 10:15 ET · Allowed · All checks passed (OK) · BUY NVDAc · $5.00 · owner, by hand · Basescan ↗",
     ]);
 
     // An empty journal holds no note, so there is no tile at all.
@@ -311,7 +328,7 @@ test("the week is reached by keyboard: Tab lands on each Decision's Basescan lin
   await page.setViewportSize({ width: 1440, height: 900 });
   await setUp(page, CLOSED_AT, PUBLISHED);
   await page.goto("/now");
-  await expect(page.locator("[data-week-decisions] > li")).toHaveCount(3);
+  await expect(page.locator("[data-week-decisions] > li")).toHaveCount(IN_ORDER.length);
   const names: string[] = [];
   for (let i = 0; i < 30 && names.length < 3; i++) {
     await page.keyboard.press("Tab");
@@ -333,7 +350,7 @@ for (const vp of VIEWPORTS) {
     await page.goto("/now");
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator("[data-agent-note]")).toBeVisible();
-    await expect(page.locator("[data-week-decisions] > li")).toHaveCount(3);
+    await expect(page.locator("[data-week-decisions] > li")).toHaveCount(IN_ORDER.length);
     expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target.join(" ")).slice(0, 5) }))).toEqual([]);
@@ -346,7 +363,7 @@ test("while the agent-journal branch does not exist, /now shows no note and no p
   const asked = page.waitForRequest(`${JOURNAL}index.json`);
   await page.goto("/now");
   await asked;
-  await expect(page.locator("[data-week-decisions] > li")).toHaveCount(3);
+  await expect(page.locator("[data-week-decisions] > li")).toHaveCount(IN_ORDER.length);
   await expect(page.locator("[data-agent-note]")).toHaveCount(0);
   await expect(page.getByText(/note from Maat's agent/)).toHaveCount(0);
   // The only error is the browser's line for GitHub's 404, as for the branch today.
