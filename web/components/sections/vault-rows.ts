@@ -1,9 +1,10 @@
 import { isoOfDay, localTime } from "@/content/calendar";
 import type { Bill } from "@/content/bill";
 import { ACTIONS, type ActionName } from "@/content/decisions";
-import { FACTS, type RecordedLog } from "@/content/facts";
+import type { RecordedLog } from "@/content/facts";
 import { clockLabel, dayLabel } from "@/content/format";
 import addresses from "@/content/generated/base-addresses.json";
+import { RECORDED_LATEST, RECORDED_TOTAL } from "@/content/recorded-latest";
 import { REASONS, type ReasonCode } from "@/content/reasons";
 import type { MainnetDecision, SenderLabel } from "@/lib/chain/ledger";
 
@@ -133,13 +134,17 @@ function recordedRow(l: RecordedLog): VaultRow {
   };
 }
 
-/** The Decisions recorded in this build (FACTS.mainnetDecisions), newest first. */
-export const RECORDED_ROWS: readonly VaultRow[] = [...FACTS.mainnetDecisions.value]
-  .sort((a, b) => (a.blockNumber === b.blockNumber ? a.logIndex - b.logIndex : Number(BigInt(a.blockNumber) - BigInt(b.blockNumber))))
-  .map(recordedRow)
-  .reverse();
-
-/** The sender a recorded Decision gives `txHash`, or null when this build records no Decision of that transaction. */
-export function recordedSender(txHash: string): SenderLabel | null {
-  return RECORDED_ROWS.find((r) => r.txHash.toLowerCase() === txHash.toLowerCase())?.sender ?? null;
+/** Recorded Decision logs as rows, newest first. */
+export function recordedRows(logs: readonly RecordedLog[]): VaultRow[] {
+  return [...logs]
+    .sort((a, b) => (a.blockNumber === b.blockNumber ? a.logIndex - b.logIndex : Number(BigInt(a.blockNumber) - BigInt(b.blockNumber))))
+    .map(recordedRow)
+    .reverse();
 }
+
+/**
+ * The newest Decisions recorded in this build, newest first (content/recorded-latest.ts): the rows the landing shows
+ * before its read of Base lands and if it fails. RECORDED_TOTAL is how many this build records in all.
+ */
+export const RECORDED_ROWS: readonly VaultRow[] = recordedRows(RECORDED_LATEST);
+export { RECORDED_TOTAL };

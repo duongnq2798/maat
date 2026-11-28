@@ -4,6 +4,7 @@ import { encodeFunctionData, getAddress, keccak256, toBytes, toHex, type Address
 import { ASK_OPEN } from "../content/ask-open";
 import { NAV_TOKENS } from "../content/b20-nav";
 import { FACTS } from "../content/facts";
+import { MAINNET_DECISIONS } from "../content/recorded-decisions";
 import { HERO_CTAS, HERO_DEFINITION } from "../content/hero";
 import agentNote from "../content/generated/agent-note.json" with { type: "json" };
 import addresses from "../content/generated/base-addresses.json" with { type: "json" };
@@ -38,7 +39,7 @@ const VIEWPORTS = [
 ] as const;
 
 // The Decisions recorded in this build, newest first (test/vault-decisions.test.tsx holds the landing's rows to them).
-const RECORDED = [...FACTS.mainnetDecisions.value].sort((a, b) => Number(BigInt(b.blockNumber) - BigInt(a.blockNumber)));
+const RECORDED = [...MAINNET_DECISIONS.value].sort((a, b) => Number(BigInt(b.blockNumber) - BigInt(a.blockNumber)));
 const NEWEST = RECORDED[0]!;
 const VAULT = deploymentConfig(deployments)!.vault;
 const DEPLOY_TX = deploymentConfig(deployments)!.deployTx!;
@@ -58,7 +59,7 @@ const scenario: FakeScenario = {
   headTime: NEW_TIME + 20,
   vault: VAULT,
   logs: [
-    ...FACTS.mainnetDecisions.value.map(({ blockNumber, logIndex, transactionHash, topics, data }) => ({
+    ...MAINNET_DECISIONS.value.map(({ blockNumber, logIndex, transactionHash, topics, data }) => ({
       blockNumber,
       logIndex,
       transactionHash,
@@ -67,10 +68,10 @@ const scenario: FakeScenario = {
     })),
     decisionLog(9, NEW_BLOCK, { token: NVDAC, reason: LONGEST, amount: 50_000_000n }),
   ],
-  times: { ...Object.fromEntries(FACTS.mainnetDecisions.value.map((l) => [l.blockNumber, l.blockTime])), [String(NEW_BLOCK)]: NEW_TIME },
+  times: { ...Object.fromEntries(MAINNET_DECISIONS.value.map((l) => [l.blockNumber, l.blockTime])), [String(NEW_BLOCK)]: NEW_TIME },
   receipts: {
     [DEPLOY_TX.toLowerCase()]: { block: DEPLOY, gasUsed: 4_000_000n },
-    ...Object.fromEntries(FACTS.mainnetDecisions.value.map((l) => [l.transactionHash.toLowerCase(), { block: BigInt(l.blockNumber), gasUsed: BigInt(l.gasUsed) }])),
+    ...Object.fromEntries(MAINNET_DECISIONS.value.map((l) => [l.transactionHash.toLowerCase(), { block: BigInt(l.blockNumber), gasUsed: BigInt(l.gasUsed) }])),
     [hash32(9)]: { block: NEW_BLOCK, gasUsed: 111_116n },
   },
   // The loader needs only the timelock to accept the vault; the treasury read fails, which the ledger tolerates.

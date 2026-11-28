@@ -2,16 +2,16 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { type LedgerDeps, useLedger } from "@/components/ledger/useLedger";
-import { FACTS } from "@/content/facts";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import type { DecisionTrail, MainnetDecision } from "@/lib/chain/ledger";
 import type { LedgerSnapshot } from "@/lib/chain/load";
 import { SNAPSHOT_REORG_WINDOW, SNAPSHOT_URL } from "@/lib/chain/snapshot";
 import { LIVE_RPCS } from "@/lib/live/rpc";
 import type { WeekDecision, WeekDecisionsView, WeekSnapshot } from "./MarketWeek";
 
-/** The sender this build records for a Decision (content/facts.ts), for a row whose transaction is not read yet. */
+/** The sender this build records for a Decision (content/recorded-decisions.ts), for a row whose transaction is not read yet. */
 function recordedSender(txHash: string): string | null {
-  return FACTS.mainnetDecisions.value.find((l) => l.transactionHash.toLowerCase() === txHash.toLowerCase())?.sender ?? null;
+  return MAINNET_DECISIONS.value.find((l) => l.transactionHash.toLowerCase() === txHash.toLowerCase())?.sender ?? null;
 }
 
 /**

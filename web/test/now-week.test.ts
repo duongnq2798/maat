@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { FACTS } from "@/content/facts";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { closedLine, nowMark, openLine, placeTicks, weekAt } from "@/lib/live/week";
 
 // The week grid of /now (culture plan Move 8a), drawn from content/calendar.ts. Every clock below is a fixed timestamp:
@@ -125,7 +126,7 @@ describe("placeTicks: the vault's Decisions on the week", () => {
   // The mainnet Decisions recorded in this build: the owner's Tue 24 Nov 09:28 ET (refused, MARKET_CLOSED) and 11:59 ET
   // (allowed), then the agent's first, Thu 26 Nov 21:14 ET (refused, MARKET_CLOSED, on Thanksgiving), its two allowed
   // buys on Fri 27 Nov at 10:15 ET, and the two probes around that day's 13:00 ET early close, 12:58 and 13:01 ET.
-  const recorded = FACTS.mainnetDecisions.value.map((l) => ({ key: l.transactionHash, timestamp: l.blockTime }));
+  const recorded = MAINNET_DECISIONS.value.map((l) => ({ key: l.transactionHash, timestamp: l.blockTime }));
 
   it("puts each recorded Decision on its day's row at its ET minute", () => {
     const ticks = placeTicks(weekAt(SATURDAY), recorded);

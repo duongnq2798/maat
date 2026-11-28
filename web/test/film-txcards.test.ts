@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import abis from "@/content/generated/abi.json";
 import addresses from "@/content/generated/base-addresses.json";
 import { FACTS } from "@/content/facts";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { REASON_LABEL, REASONS } from "@/content/reasons";
 import { etLabel, senderLabel as siteSenderLabel } from "@/lib/chain/ledger";
 import { decodeExecuteInput } from "@/lib/chain/rationale";
@@ -181,7 +182,7 @@ describe("a tx whose hash is set (the vault's first mainnet Decision)", () => {
   const model = txCardModel("thanksgiving", ownerDecision, fixture, ctx);
 
   it("is the real mainnet tx the site's facts record", () => {
-    const recorded = FACTS.mainnetDecisions.value[0];
+    const recorded = MAINNET_DECISIONS.value[0];
     const log = fixture.receipt.logs.find((l) => l.topics[0] === DECISION_TOPIC);
     expect(recorded?.transactionHash).toBe(HASH);
     expect(fixture.receipt.transactionHash).toBe(HASH);

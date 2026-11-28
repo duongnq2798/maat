@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { type LedgerDeps, useLedger } from "@/components/ledger/useLedger";
 import { RECORDED_VIEW, type VaultView } from "./VaultDecisions";
 import { liveRows } from "./vault-live";
-import { RECORDED_ROWS, type VaultRow } from "./vault-rows";
+import { RECORDED_ROWS, RECORDED_TOTAL, type VaultRow } from "./vault-rows";
 
 interface Whole {
   decisions: readonly VaultRow[];
@@ -29,8 +29,8 @@ export default function VaultReader({ deps, onView }: { deps?: LedgerDeps; onVie
   const failed = !whole && (ledger.mode === "error" || ledger.mode === "waiting" || (ledger.mode === "mainnet" && !ledger.loading && !isWhole));
   const retry = ledger.retry;
   useEffect(() => {
-    if (whole) onView({ status: "live", decisions: whole.decisions, head: whole.head, retry: null });
-    else if (failed) onView({ status: "recorded", decisions: RECORDED_ROWS, head: null, retry });
+    if (whole) onView({ status: "live", decisions: whole.decisions, total: whole.decisions.length, head: whole.head, retry: null });
+    else if (failed) onView({ status: "recorded", decisions: RECORDED_ROWS, total: RECORDED_TOTAL, head: null, retry });
     else onView(RECORDED_VIEW);
   }, [whole, failed, retry, onView]);
 

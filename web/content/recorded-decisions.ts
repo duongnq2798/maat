@@ -1,0 +1,83 @@
+import { fact, type RecordedLog } from "./facts";
+import { RECORDED_LATEST } from "./recorded-latest";
+
+/** The Decisions this build records before the newest three (content/recorded-latest.ts), oldest first. */
+const OLDER: readonly RecordedLog[] = [
+  {
+    address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+    blockNumber: "61700601",
+    logIndex: 24,
+    transactionHash: "0xdfdb6739912a73542d90129bd7269a939dc8b2d47a869f56d9ab5e3a02e86c3b",
+    topics: [
+      "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a33bfa2df322",
+      "0xdc06ec8e29767044d325cc10445a942d26a463a4ed08487b013c5fed2a59243c",
+      "0x000000000000000000000000b20000000000000000000078ee7ce2fe4908108c",
+    ],
+    data: "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004c4b40000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000060baa4c52e17e7acc5c7cc851e57a9df523c70b5a1530d77055bb2401370f57f6",
+    blockTime: 1795530495,
+    gasUsed: "113352",
+    sender: "owner, by hand",
+  },
+  {
+    address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+    blockNumber: "61745836",
+    logIndex: 46,
+    transactionHash: "0x61622340a151c73c3f2b3bc910292a3e3136bd4aa7ecd55a92f59914953a23c8",
+    topics: [
+      "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a33bfa2df322",
+      "0x475efb77a4242345466f42fc844ac578b99716db50eca20d0ffe27549a68ee3d",
+      "0x000000000000000000000000b20000000000000000000078ee7ce2fe4908108c",
+    ],
+    data: "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004c4b40000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000000baa4c52e17e7acc5c7cc851e57a9df523c70b5a1530d77055bb2401370f57f6",
+    blockTime: 1795539542,
+    gasUsed: "702443",
+    sender: "owner, by hand",
+  },
+  {
+    address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+    blockNumber: "62776552",
+    logIndex: 35,
+    transactionHash: "0xca9e2dfe58cea6dc033292a1733a64658e702c3de25627ee7af136d42a38bed6",
+    topics: [
+      "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a33bfa2df322",
+      "0x22b5b771641eee43c5b450b8ec57bacdfeb2f0e3f4ffcb7070bfb1cce1b6b4ed",
+      "0x000000000000000000000000b2000000000000000000002d0ba3164cc74f58b7",
+    ],
+    data: "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000476c1100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006b855268417f4edb7b305281f7d7afb5bd7dc5506878a9e36476cf0ca78e0a6c1",
+    blockTime: 1795745686,
+    gasUsed: "120814",
+    sender: "agent",
+  },
+  {
+    address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+    blockNumber: "63010831",
+    logIndex: 110,
+    transactionHash: "0xff1f5a3bb87c5bb4dba236565f24e68146c3b0981d4942be965c21950b53c503",
+    topics: [
+      "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a33bfa2df322",
+      "0xca1a95cee8835f737d7409e85f7e314a7114c45f85c602a47379644a2b417728",
+      "0x000000000000000000000000b2000000000000000000002d0ba3164cc74f58b7",
+    ],
+    data: "0x0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000046c14c0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000095696cf56c271cd3c34db96f578e1dec94da7cb802b39e64d13067c542fe8f87",
+    blockTime: 1795792541,
+    gasUsed: "753597",
+    sender: "agent",
+  },
+];
+
+/**
+ * Every Decision log of the Base mainnet vault this build records, oldest first: the server HTML and the rows the
+ * landing, /ledger and /now show before Base is read or if the read fails, and the block times and gas /ledger and /now
+ * give a snapshot row before they read its transaction.
+ */
+export const MAINNET_DECISIONS = fact<readonly RecordedLog[]>(
+  [...OLDER, ...RECORDED_LATEST],
+  // Each log is the vault's Decision log in its tx's receipt (eth_getTransactionReceipt), with its block's timestamp
+  // (eth_getBlockByNumber), the tx's gasUsed, and its sender (eth_getTransactionByHash) labelled as lib/chain/ledger.ts
+  // senderLabel does against the vault's owner() 0x3c3a66f7...1D6a, read from base-rpc.publicnode.com and
+  // mainnet.base.org: the owner's two smoke-test Decisions on 2026-11-24 UTC; on 2026-11-27 UTC the first Decision of
+  // Maat's agent (02:14), sent by its executor 0x9bC6E49d...115A, its two allowed buys (15:15) and two probes (17:58,
+  // 18:01), whose maat:v1 blobs carry k=probe. The snapshot's scan from the deploy block 61,698,517 through block
+  // 63,551,134 found these seven Decision logs and no other; /ledger and the landing read any later one from Base.
+  "test/recorded-decisions.test.ts: each log is the committed snapshot's, and its block time, gas and sender are its tx's on Base (test/fixtures/decision-txs.json)",
+);

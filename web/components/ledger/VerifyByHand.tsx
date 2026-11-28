@@ -16,7 +16,7 @@ export interface VerifyTargets {
 /** The Decision blocks and the default rationale text the commands read (deployments/README.md, agent/scripts/first-decision.ts). */
 const DECISION_BLOCKS = ["61700601", "61745836"] as const;
 const OWNER_TEXT = "Owner-sent first decision: BUY 5 USD of NVDAc";
-/** The first Decision of Maat's agent, sent through its CDP executor on 2026-11-27 (content/facts.ts mainnetDecisions). */
+/** The first Decision of Maat's agent, sent through its CDP executor on 2026-11-27 (content/recorded-decisions.ts). */
 export const AGENT_DECISION = { tx: "0xca9e2dfe58cea6dc033292a1733a64658e702c3de25627ee7af136d42a38bed6", block: "62776552" } as const;
 /** The agent's first allowed buy, BUY GOOGLc on 2026-11-27 (content/hero-reason.ts), and the journal day file that holds it. */
 export const AGENT_BUY = { tx: "0xff1f5a3bb87c5bb4dba236565f24e68146c3b0981d4942be965c21950b53c503", journal: "2026-11-27.jsonl" } as const;
