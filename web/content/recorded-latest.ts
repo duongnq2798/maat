@@ -1,0 +1,59 @@
+import type { RecordedLog } from "./facts";
+
+// What the landing's first load carries of the Decisions this build records: how many there are, and the newest three,
+// the rows its vault card lists (components/sections/Vault.tsx LISTED) and the latest it names. The older ones are in
+// content/recorded-decisions.ts, which only /ledger, /now, the server render and the landing's lazy read of Base load,
+// so the landing's first load carries three logs however many Decisions this build records.
+// test/recorded-decisions.test.ts holds both to that list and to the committed snapshot.
+
+/** How many Decisions this build records: content/recorded-decisions.ts MAINNET_DECISIONS, the newest three included. */
+export const RECORDED_TOTAL = 7;
+
+/** The newest three Decisions this build records, oldest first. */
+export const RECORDED_LATEST: readonly RecordedLog[] = [
+  {
+    address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+    blockNumber: "63010853",
+    logIndex: 228,
+    transactionHash: "0xdd01af80020bcf80fd4e71aca45b539a2c78d807607cd785edd8cd31b808ff69",
+    topics: [
+      "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a33bfa2df322",
+      "0xe63a8378b25098e0aa5cb371aaf38430110cf1300a0fb6cec57c109f29ff8a11",
+      "0x000000000000000000000000b200000000000000000000c2e324d24d7eecd1fb",
+    ],
+    data: "0x0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000046c14c00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000090ac5b4aab31b23b17dd934e2fa563dcf81f0d8a74c169a6fbc5b2ecf6b8118",
+    blockTime: 1795792546,
+    gasUsed: "765024",
+    sender: "agent",
+  },
+  {
+    address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+    blockNumber: "63059534",
+    logIndex: 239,
+    transactionHash: "0x605ea741681e3a105020a2de2491829b2cc58707b5f2f89b8f7c7cf58986e0e2",
+    topics: [
+      "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a33bfa2df322",
+      "0x6c8dad97c451bb7768d8a3cca0d6b477c4c9765b4676e6ee48f549fc6bfcb2b3",
+      "0x000000000000000000000000b200000000000000000000c2e324d24d7eecd1fb",
+    ],
+    data: "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f424000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000506270df3ab0a0b7b3bf4fb0192a9b62cd266640ddbcf5b0cf0bd0b601e6006a",
+    blockTime: 1795802282,
+    gasUsed: "737962",
+    sender: "probe",
+  },
+  {
+    address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+    blockNumber: "63060437",
+    logIndex: 165,
+    transactionHash: "0x7c086145003fde5a42437d9d3637d51e694f6b371d63fbb9669a9538745c1f0f",
+    topics: [
+      "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a33bfa2df322",
+      "0x1b3e7336bccbb9dd96b384bc570eb4413924d7a2e41e4a0f7cd61e77786b0a87",
+      "0x000000000000000000000000b2000000000000000000002d0ba3164cc74f58b7",
+    ],
+    data: "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f424000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006396d82d2a42d890b3fa2ac35975169403959f1c53c0e38644c883b6c99f1b714",
+    blockTime: 1795802463,
+    gasUsed: "120499",
+    sender: "probe",
+  },
+];

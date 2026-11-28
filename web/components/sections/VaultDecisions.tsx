@@ -2,13 +2,14 @@
 
 import { createContext, lazy, type ReactNode, Suspense, useContext, useEffect, useState } from "react";
 import type { LedgerDeps } from "@/components/ledger/useLedger";
-import { RECORDED_ROWS, type VaultRow } from "./vault-rows";
+import { RECORDED_ROWS, RECORDED_TOTAL, type VaultRow } from "./vault-rows";
 
 /**
  * What the landing shows of the mainnet vault:
  * - "live": every Decision since the deploy, read from Base by this browser;
  * - "reading": the read is under way (or JavaScript has not run yet), and the recorded Decisions stand in;
  * - "recorded": the read failed, so the recorded Decisions show.
+ * A recorded view lists only the newest of the Decisions this build records, and `total` counts them all.
  */
 export type VaultStatus = "live" | "reading" | "recorded";
 
@@ -16,6 +17,8 @@ export interface VaultView {
   status: VaultStatus;
   /** Newest first. */
   decisions: readonly VaultRow[];
+  /** How many Decisions the view stands for: every one read live, or every one this build records. */
+  total: number;
   /** The block the live read reached, decimal, or null before one lands. */
   head: string | null;
   /** Starts the read again after it failed; null while there is nothing to retry. */
@@ -23,7 +26,7 @@ export interface VaultView {
 }
 
 /** The view before the read lands, in the static HTML and where no provider runs: the recorded Decisions. */
-export const RECORDED_VIEW: VaultView = { status: "reading", decisions: RECORDED_ROWS, head: null, retry: null };
+export const RECORDED_VIEW: VaultView = { status: "reading", decisions: RECORDED_ROWS, total: RECORDED_TOTAL, head: null, retry: null };
 
 const VaultContext = createContext<VaultView | null>(null);
 

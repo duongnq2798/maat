@@ -6,6 +6,7 @@ import { HowItWorks } from "@/components/sections/HowItWorks";
 import { Problem, splitMultiplierText } from "@/components/sections/Problem";
 import { CodePanel } from "@/components/ui/CodePanel";
 import { FACTS } from "@/content/facts";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { PUBLISHED } from "@/content/gap-index";
 
 const width = (el: Element | null | undefined) => Number(el?.getAttribute("width"));
@@ -123,8 +124,8 @@ describe("HowItWorks", () => {
     expect(screen.getByText(/^Nine checks in order/)).toBeInTheDocument();
     const decoded = screen.getByText("DECODED · THU 26 NOV 21:14 ET · BASE MAINNET · SENT BY MAAT'S AGENT").parentElement!;
     const pairs = [...decoded.querySelectorAll("dt")].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
-    // The Decision log of tx 0xca9e…bed6 (content/facts.ts), no placeholder: its rationaleHash shortened, in full in a title.
-    const agent = FACTS.mainnetDecisions.value.find((l) => l.sender === "agent")!;
+    // The Decision log of tx 0xca9e…bed6 (content/recorded-decisions.ts), no placeholder: its rationaleHash shortened, in full in a title.
+    const agent = MAINNET_DECISIONS.value.find((l) => l.sender === "agent")!;
     const rationaleHash = `0x${agent.data.slice(2 + 4 * 64)}`;
     expect(pairs).toEqual([
       ["action", "BUY"],

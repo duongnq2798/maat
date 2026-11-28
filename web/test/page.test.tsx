@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import Page from "@/app/(site)/page";
-import { FACTS } from "@/content/facts";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { REASON_GROUPS, REASON_LABEL, REASON_MEANING, REASONS, type RefusalCode } from "@/content/reasons";
 import { SITE } from "@/lib/site";
 
@@ -251,7 +251,7 @@ describe("landing page", () => {
     const text = setup().textContent ?? "";
     expect(text).not.toMatch(/0x[0-9a-fA-F]{40,}/);
     expect(text).not.toContain("[from mainnet tx]");
-    const agent = FACTS.mainnetDecisions.value.find((l) => l.sender === "agent")!;
+    const agent = MAINNET_DECISIONS.value.find((l) => l.sender === "agent")!;
     const rationaleHash = `0x${agent.data.slice(2 + 4 * 64)}`;
     expect(text).toContain(`rationaleHash${rationaleHash.slice(0, 10)}…${rationaleHash.slice(-4)}`);
   });

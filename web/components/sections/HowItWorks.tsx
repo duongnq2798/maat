@@ -3,9 +3,10 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 import { FACTS } from "@/content/facts";
 import { numberWord } from "@/content/format";
 import { REASON_LABEL } from "@/content/reasons";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { basescanDecision, basescanRefusalNote } from "@/lib/live/basescan";
 import { HeroReason } from "./HeroReason";
-import { RECORDED_ROWS } from "./vault-rows";
+import { recordedRows } from "./vault-rows";
 
 const STEPS = [
   {
@@ -37,10 +38,13 @@ const STEPS = [
 /** "0xb8552684…a6c1", as cast's outputs on /ledger shorten a hash. */
 const shortHash = (h: string) => `${h.slice(0, 10)}…${h.slice(-4)}`;
 
-/** The first refusal of Maat's agent on Base mainnet, as this build records it (content/facts.ts mainnetDecisions). */
+/**
+ * The first refusal of Maat's agent on Base mainnet, as this build records it (content/recorded-decisions.ts). This is
+ * a server component, so the full list stays out of the landing's scripts.
+ */
 function agentRefusal() {
-  const row = [...RECORDED_ROWS].reverse().find((r) => r.sender === "agent" && !r.allowed);
-  const log = FACTS.mainnetDecisions.value.find((l) => l.transactionHash === row?.txHash);
+  const row = recordedRows(MAINNET_DECISIONS.value).reverse().find((r) => r.sender === "agent" && !r.allowed);
+  const log = MAINNET_DECISIONS.value.find((l) => l.transactionHash === row?.txHash);
   if (!row || !log || row.reason === "OK") throw new Error("this build records no refusal of Maat's agent to decode");
   // The Decision log's data, one word each: action, amount, allowed, reason, rationaleHash.
   const amount = BigInt(`0x${log.data.slice(2 + 64, 2 + 128)}`);

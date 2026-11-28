@@ -6,8 +6,8 @@ import type { LedgerDeps } from "@/components/ledger/useLedger";
 import { HeroCard } from "@/components/sections/HeroCard";
 import { PROBE_GLOSS, probeGlossAt, VaultBarStatus, VaultCard, VERDICT_PLATE } from "@/components/sections/Vault";
 import { VaultDecisionsProvider } from "@/components/sections/VaultDecisions";
-import { intentText, RECORDED_ROWS, toVaultRow, type VaultRow } from "@/components/sections/vault-rows";
-import { FACTS } from "@/content/facts";
+import { intentText, RECORDED_ROWS, RECORDED_TOTAL, recordedRows, toVaultRow, type VaultRow } from "@/components/sections/vault-rows";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { formatInt } from "@/content/format";
 import addresses from "@/content/generated/base-addresses.json";
 import deployments from "@/content/generated/deployments.json";
@@ -21,7 +21,9 @@ import { basescanDecision } from "@/lib/live/basescan";
 import { AGENT, executeInput, NVDAC, OWNER, v1Blob } from "./helpers/card";
 import { decisionLog, fakeLedgerClient, hash32, memoryStorage, type FakeChain } from "./helpers/fake-ledger";
 
-const RECORDED = FACTS.mainnetDecisions.value;
+const RECORDED = MAINNET_DECISIONS.value;
+/** Every Decision this build records, as rows, newest first; the landing's first load carries RECORDED_ROWS of them. */
+const ALL_ROWS = recordedRows(RECORDED);
 const USDC = getAddress(addresses.find((a) => a.name === "USDC")!.value);
 /** A compute bill's maat:v1 blob, as the agent's code writes it (kind "bill"). */
 const BILL_BLOB = `maat:v1:{"b":62500000,"c":"0123456789abcdef0123456789abcdef01234567","j":"0x${"0".repeat(64)}","k":"bill","r":"run-landing-test","s":[],"t":"Compute bill: $1.000000 of Claude API usage unpaid as of UTC day 20784"}`;
@@ -44,7 +46,13 @@ describe("the recorded Decisions", () => {
     expect(decisions).toHaveLength(RECORDED.length);
     // Each with the sender label the build records, which the loader takes from the transaction.
     const sender = (tx: string) => RECORDED.find((l) => l.transactionHash === tx)!.sender;
-    expect(RECORDED_ROWS).toEqual(decisions.map((d) => toVaultRow(d, {}, sender(d.txHash))));
+    expect(ALL_ROWS).toEqual(decisions.map((d) => toVaultRow(d, {}, sender(d.txHash))));
+  });
+
+  it("reach the landing's first load as their count and the newest three, the rows its card lists", () => {
+    expect(RECORDED_TOTAL).toBe(RECORDED.length);
+    expect(RECORDED_ROWS).toHaveLength(3);
+    expect(RECORDED_ROWS).toEqual(ALL_ROWS.slice(0, 3));
   });
 
   it("are the deployed vault's, and match the transactions the status page records", () => {
@@ -66,7 +74,7 @@ describe("the recorded Decisions", () => {
     }
     // Newest first: the two probes around the early close of Fri 27 Nov, the agent's two allowed buys that morning, its
     // first Decision on Thanksgiving night, then the owner's two smoke-test buys (status.mdx, Next: mainnet).
-    expect(RECORDED_ROWS.map((r) => [r.timeLabel, intentText(r), r.allowed, r.reason, r.sender])).toEqual([
+    expect(ALL_ROWS.map((r) => [r.timeLabel, intentText(r), r.allowed, r.reason, r.sender])).toEqual([
       ["Fri 27 Nov 13:01", "BUY GOOGLc · $1.00", false, "MARKET_CLOSED", "probe"],
       ["Fri 27 Nov 12:58", "BUY AAPLc · $1.00", true, "OK", "probe"],
       ["Fri 27 Nov 10:15", "BUY AAPLc · $4.64", true, "OK", "agent"],
@@ -75,7 +83,7 @@ describe("the recorded Decisions", () => {
       ["Tue 24 Nov 11:59", "BUY NVDAc · $5.00", true, "OK", "owner, by hand"],
       ["Tue 24 Nov 09:28", "BUY NVDAc · $5.00", false, "MARKET_CLOSED", "owner, by hand"],
     ]);
-    expect(RECORDED_ROWS.find((r) => r.block === "62776552")).toMatchObject({
+    expect(ALL_ROWS.find((r) => r.block === "62776552")).toMatchObject({
       rationaleHash: "0xb855268417f4edb7b305281f7d7afb5bd7dc5506878a9e36476cf0ca78e0a6c1",
     });
   });
