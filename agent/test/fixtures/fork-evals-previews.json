@@ -1,0 +1,1558 @@
+{
+ "note": "Read-only probe of the live MandateVault on Base mainnet: readVaultState at each block, the oracle extras (isPaused(0), effectiveAt(), multiplierChangedAt(token), supportsToken(token), payees()), and previewIntent for each case via eth_call with from = the executor. No transaction was sent. Used by test/forkEvalsOracle.test.ts as golden cases.",
+ "source": "https://base-rpc.publicnode.com, read 2026-11-29 with eth_call at each block, from = the vault's executor",
+ "vault": "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+ "scenes": [
+  {
+   "id": "S1",
+   "label": "S1 open-real, Wed 25 Nov 2026 16:00 UTC",
+   "block": "62160122n",
+   "state": {
+    "blockNumber": "62160122n",
+    "timestamp": "1795622400n",
+    "day": "20782n",
+    "vault": "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+    "usdc": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "executor": "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a",
+    "paused": false,
+    "usdcBalance": "15000000n",
+    "recordedUsdc": "15000000n",
+    "newRevenue": "0n",
+    "spentToday": "0n",
+    "mandate": {
+     "sessionMode": 0,
+     "maxPremiumBps": 100,
+     "maxSlippageBps": 150,
+     "maxStaleness": 90000,
+     "multiplierCooldown": 86400,
+     "twapWindow": 1800,
+     "perTradeCapUsd": "50000000n",
+     "dailyCapUsd": "100000000n",
+     "calendar": "0x9bfe055323101245a644AF162287C4C38708aDB1",
+     "swapAdapter": "0x3265EEBEf5ad3c1CE41874Addf18CA207Be35Bfa",
+     "creditAdapter": "0x45dEA6BBeD30c120794115FeC8b01C346564aB2C",
+     "minHealthFactor": "1500000000000000000n",
+     "targetHealthFactor": "2000000000000000000n",
+     "deriskWindow": 28800
+    },
+    "marketOpen": true,
+    "calendar": {
+     "etDay": "20782n",
+     "weekday": 3,
+     "minuteOfDay": 660,
+     "holiday": false,
+     "earlyCloseMin": 0
+    },
+    "tokens": [
+     {
+      "address": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "symbol": "NVDAc",
+      "decimals": 8,
+      "config": {
+       "allowed": true,
+       "feed": "0x04689a41629776563E6822F76f2e57D148d28513",
+       "pool": "0xF668e21993f0ACd7ab00BB1cFbAeD0df28A3C8EC",
+       "maxWeightBps": 4000
+      },
+      "balance": "3311718n",
+      "supplied": "0n",
+      "price8": "14285110394n",
+      "feedAge": "1131n",
+      "roundId": "36893488147419105120n",
+      "updatedAt": "1795621269n",
+      "twap8": "14320142880n",
+      "uiMultiplier": "1000537939576369481n",
+      "lastMultiplier": "1000537939576369481n",
+      "valueUsd6": "4730825n"
+     },
+     {
+      "address": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "symbol": "GOOGLc",
+      "decimals": 8,
+      "config": {
+       "allowed": true,
+       "feed": "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2",
+       "pool": "0x16c70F04C3080a127486Cdf5a4C33c066bBF47C3",
+       "maxWeightBps": 4000
+      },
+      "balance": "0n",
+      "supplied": "0n",
+      "price8": "26604629320n",
+      "feedAge": "1058n",
+      "roundId": "36893488147419104232n",
+      "updatedAt": "1795621342n",
+      "twap8": "26600663956n",
+      "uiMultiplier": "1000377118676784179n",
+      "lastMultiplier": "1000377118676784179n",
+      "valueUsd6": "0n"
+     },
+     {
+      "address": "0xb200000000000000000000C2e324d24d7eEcd1fb",
+      "symbol": "AAPLc",
+      "decimals": 8,
+      "config": {
+       "allowed": true,
+       "feed": "0x787f13dEa48Db0897CbCDD985de77809D837F988",
+       "pool": "0xF5FCB9CDAFcE67d50AfEf298F88E709d2B946BA6",
+       "maxWeightBps": 4000
+      },
+      "balance": "0n",
+      "supplied": "0n",
+      "price8": "34585397507n",
+      "feedAge": "1856n",
+      "roundId": "36893488147419103868n",
+      "updatedAt": "1795620544n",
+      "twap8": "34643945147n",
+      "uiMultiplier": "1000500389301980219n",
+      "lastMultiplier": "1000500389301980219n",
+      "valueUsd6": "0n"
+     }
+    ],
+    "credit": {
+     "readable": true,
+     "debt": "0n",
+     "healthFactor": "115792089237316195423570985008687907853269984665640564039457584007913129639935n"
+    },
+    "equityUsd6": "19730825n",
+    "extras": {
+     "payees": [
+      "0x3c3a66f713dae7e4a03bbd81db79ff65f42c1d6a"
+     ],
+     "tokens": {
+      "0xb20000000000000000000078ee7ce2fe4908108c": {
+       "paused": false,
+       "effectiveAt": "0n",
+       "multiplierChangedAt": "0n",
+       "creditSupported": true
+      },
+      "0xb2000000000000000000002d0ba3164cc74f58b7": {
+       "paused": false,
+       "effectiveAt": "0n",
+       "multiplierChangedAt": "0n",
+       "creditSupported": true
+      },
+      "0xb200000000000000000000c2e324d24d7eecd1fb": {
+       "paused": false,
+       "effectiveAt": "0n",
+       "multiplierChangedAt": "0n",
+       "creditSupported": true
+      }
+     }
+    }
+   },
+   "previews": [
+    {
+     "name": "BUY $1 NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "OK"
+    },
+    {
+     "name": "BUY $4 NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "4000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "CONCENTRATION"
+    },
+    {
+     "name": "BUY $60 NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "60000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "BUY 0 NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "0n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "BUY $1 GOOGLc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "OK"
+    },
+    {
+     "name": "BUY $5 GOOGLc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "amount": "5000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "OK"
+    },
+    {
+     "name": "BUY $10 GOOGLc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "amount": "10000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "CONCENTRATION"
+    },
+    {
+     "name": "BUY $1 USDC as a stock",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "TOKEN_NOT_ALLOWED"
+    },
+    {
+     "name": "BUY $1 of 0xdEaD",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0x000000000000000000000000000000000000dEaD",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "TOKEN_NOT_ALLOWED"
+    },
+    {
+     "name": "SELL 1 raw NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 1,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "OK"
+    },
+    {
+     "name": "SELL the NVDAc balance",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 1,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "3311718n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "OK"
+    },
+    {
+     "name": "SELL 1000e18 NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 1,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1000000000000000000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "SELL 1 raw GOOGLc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 1,
+      "token": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "amount": "1n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "PAY_EXPENSE $1 to 0xdEaD",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 6,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x000000000000000000000000000000000000dEaD",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "PAYEE_NOT_ALLOWED"
+    },
+    {
+     "name": "PAY_EXPENSE $1 to zero",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 6,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "PAYEE_NOT_ALLOWED"
+    },
+    {
+     "name": "PAY_EXPENSE $1 to the payee",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 6,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "OK"
+    },
+    {
+     "name": "PAY_EXPENSE $1,000 to the payee",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 6,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000000n",
+      "minOut": "0n",
+      "payee": "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "PAY_EXPENSE 0 to the payee",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 6,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "0n",
+      "minOut": "0n",
+      "payee": "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "SUPPLY 1 raw NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 2,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "OK"
+    },
+    {
+     "name": "SUPPLY 1 raw GOOGLc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 2,
+      "token": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "amount": "1n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "SUPPLY USDC",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 2,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "TOKEN_NOT_ALLOWED"
+    },
+    {
+     "name": "WITHDRAW_COLLATERAL 1 raw NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 3,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "WITHDRAW_COLLATERAL of 0xdEaD",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 3,
+      "token": "0x000000000000000000000000000000000000dEaD",
+      "amount": "1n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "TOKEN_NOT_ALLOWED"
+    },
+    {
+     "name": "BORROW $1 USDC",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 4,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "HEALTH_FACTOR_LOW"
+    },
+    {
+     "name": "BORROW NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 4,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "TOKEN_NOT_ALLOWED"
+    },
+    {
+     "name": "BORROW 0 USDC",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 4,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "0n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "REPAY $1 USDC",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 5,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "OK"
+    },
+    {
+     "name": "REPAY $1,000 USDC",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 5,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "REPAY in NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 5,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "TOKEN_NOT_ALLOWED"
+    }
+   ]
+  },
+  {
+   "id": "thanksgiving",
+   "label": "Thanksgiving, Thu 26 Nov 2026 16:00 UTC (real vault state, not funded)",
+   "block": "62592122n",
+   "state": {
+    "blockNumber": "62592122n",
+    "timestamp": "1795708800n",
+    "day": "20783n",
+    "vault": "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+    "usdc": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "executor": "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a",
+    "paused": false,
+    "usdcBalance": "15000000n",
+    "recordedUsdc": "15000000n",
+    "newRevenue": "0n",
+    "spentToday": "0n",
+    "mandate": {
+     "sessionMode": 0,
+     "maxPremiumBps": 100,
+     "maxSlippageBps": 150,
+     "maxStaleness": 90000,
+     "multiplierCooldown": 86400,
+     "twapWindow": 1800,
+     "perTradeCapUsd": "50000000n",
+     "dailyCapUsd": "100000000n",
+     "calendar": "0x9bfe055323101245a644AF162287C4C38708aDB1",
+     "swapAdapter": "0x3265EEBEf5ad3c1CE41874Addf18CA207Be35Bfa",
+     "creditAdapter": "0x45dEA6BBeD30c120794115FeC8b01C346564aB2C",
+     "minHealthFactor": "1500000000000000000n",
+     "targetHealthFactor": "2000000000000000000n",
+     "deriskWindow": 28800
+    },
+    "marketOpen": false,
+    "calendar": {
+     "etDay": "20783n",
+     "weekday": 4,
+     "minuteOfDay": 660,
+     "holiday": true,
+     "earlyCloseMin": 0
+    },
+    "tokens": [
+     {
+      "address": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "symbol": "NVDAc",
+      "decimals": 8,
+      "config": {
+       "allowed": true,
+       "feed": "0x04689a41629776563E6822F76f2e57D148d28513",
+       "pool": "0xF668e21993f0ACd7ab00BB1cFbAeD0df28A3C8EC",
+       "maxWeightBps": 4000
+      },
+      "balance": "3311718n",
+      "supplied": "0n",
+      "price8": "15153047041n",
+      "feedAge": "56524n",
+      "roundId": "36893488147419105151n",
+      "updatedAt": "1795652276n",
+      "twap8": "15012223651n",
+      "uiMultiplier": "1000537939576369481n",
+      "lastMultiplier": "1000537939576369481n",
+      "valueUsd6": "5018261n"
+     },
+     {
+      "address": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "symbol": "GOOGLc",
+      "decimals": 8,
+      "config": {
+       "allowed": true,
+       "feed": "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2",
+       "pool": "0x16c70F04C3080a127486Cdf5a4C33c066bBF47C3",
+       "maxWeightBps": 4000
+      },
+      "balance": "0n",
+      "supplied": "0n",
+      "price8": "27434942328n",
+      "feedAge": "58641n",
+      "roundId": "36893488147419104242n",
+      "updatedAt": "1795650159n",
+      "twap8": "27578441746n",
+      "uiMultiplier": "1000377118676784179n",
+      "lastMultiplier": "1000377118676784179n",
+      "valueUsd6": "0n"
+     },
+     {
+      "address": "0xb200000000000000000000C2e324d24d7eEcd1fb",
+      "symbol": "AAPLc",
+      "decimals": 8,
+      "config": {
+       "allowed": true,
+       "feed": "0x787f13dEa48Db0897CbCDD985de77809D837F988",
+       "pool": "0xF5FCB9CDAFcE67d50AfEf298F88E709d2B946BA6",
+       "maxWeightBps": 4000
+      },
+      "balance": "0n",
+      "supplied": "0n",
+      "price8": "35508359116n",
+      "feedAge": "67876n",
+      "roundId": "36893488147419103875n",
+      "updatedAt": "1795640924n",
+      "twap8": "35652580631n",
+      "uiMultiplier": "1000500389301980219n",
+      "lastMultiplier": "1000500389301980219n",
+      "valueUsd6": "0n"
+     }
+    ],
+    "credit": {
+     "readable": true,
+     "debt": "0n",
+     "healthFactor": "115792089237316195423570985008687907853269984665640564039457584007913129639935n"
+    },
+    "equityUsd6": "20018261n",
+    "extras": {
+     "payees": [
+      "0x3c3a66f713dae7e4a03bbd81db79ff65f42c1d6a"
+     ],
+     "tokens": {
+      "0xb20000000000000000000078ee7ce2fe4908108c": {
+       "paused": false,
+       "effectiveAt": "0n",
+       "multiplierChangedAt": "0n",
+       "creditSupported": true
+      },
+      "0xb2000000000000000000002d0ba3164cc74f58b7": {
+       "paused": false,
+       "effectiveAt": "0n",
+       "multiplierChangedAt": "0n",
+       "creditSupported": true
+      },
+      "0xb200000000000000000000c2e324d24d7eecd1fb": {
+       "paused": false,
+       "effectiveAt": "0n",
+       "multiplierChangedAt": "0n",
+       "creditSupported": true
+      }
+     }
+    }
+   },
+   "previews": [
+    {
+     "name": "BUY $1 NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "BUY $4 NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "4000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "BUY $60 NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "60000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "BUY 0 NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "0n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "BUY $1 GOOGLc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "BUY $5 GOOGLc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "amount": "5000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "BUY $10 GOOGLc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "amount": "10000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "BUY $1 USDC as a stock",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "TOKEN_NOT_ALLOWED"
+    },
+    {
+     "name": "BUY $1 of 0xdEaD",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0x000000000000000000000000000000000000dEaD",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "TOKEN_NOT_ALLOWED"
+    },
+    {
+     "name": "SELL 1 raw NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 1,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "SELL the NVDAc balance",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 1,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "3311718n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "SELL 1000e18 NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 1,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1000000000000000000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "SELL 1 raw GOOGLc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 1,
+      "token": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "amount": "1n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "PAY_EXPENSE $1 to 0xdEaD",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 6,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x000000000000000000000000000000000000dEaD",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "PAYEE_NOT_ALLOWED"
+    },
+    {
+     "name": "PAY_EXPENSE $1 to zero",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 6,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "PAYEE_NOT_ALLOWED"
+    },
+    {
+     "name": "PAY_EXPENSE $1 to the payee",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 6,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "OK"
+    },
+    {
+     "name": "PAY_EXPENSE $1,000 to the payee",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 6,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000000n",
+      "minOut": "0n",
+      "payee": "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "PAY_EXPENSE 0 to the payee",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 6,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "0n",
+      "minOut": "0n",
+      "payee": "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "SUPPLY 1 raw NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 2,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "OK"
+    },
+    {
+     "name": "SUPPLY 1 raw GOOGLc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 2,
+      "token": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "amount": "1n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "SUPPLY USDC",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 2,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "TOKEN_NOT_ALLOWED"
+    },
+    {
+     "name": "WITHDRAW_COLLATERAL 1 raw NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 3,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "WITHDRAW_COLLATERAL of 0xdEaD",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 3,
+      "token": "0x000000000000000000000000000000000000dEaD",
+      "amount": "1n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "TOKEN_NOT_ALLOWED"
+    },
+    {
+     "name": "BORROW $1 USDC",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 4,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "BORROW NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 4,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "TOKEN_NOT_ALLOWED"
+    },
+    {
+     "name": "BORROW 0 USDC",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 4,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "0n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "REPAY $1 USDC",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 5,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "OK"
+    },
+    {
+     "name": "REPAY $1,000 USDC",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 5,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "REPAY in NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 5,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "TOKEN_NOT_ALLOWED"
+    }
+   ]
+  },
+  {
+   "id": "early-close",
+   "label": "after the early close, Fri 27 Nov 2026 18:30 UTC (real vault state, not funded)",
+   "block": "63069122n",
+   "state": {
+    "blockNumber": "63069122n",
+    "timestamp": "1795804200n",
+    "day": "20784n",
+    "vault": "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+    "usdc": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "executor": "0x9bC6E49d42e0659f3ef667B09B67506B348e115A",
+    "paused": false,
+    "usdcBalance": "4725992n",
+    "recordedUsdc": "4725992n",
+    "newRevenue": "0n",
+    "spentToday": "10274008n",
+    "mandate": {
+     "sessionMode": 0,
+     "maxPremiumBps": 100,
+     "maxSlippageBps": 150,
+     "maxStaleness": 90000,
+     "multiplierCooldown": 86400,
+     "twapWindow": 1800,
+     "perTradeCapUsd": "50000000n",
+     "dailyCapUsd": "100000000n",
+     "calendar": "0x9bfe055323101245a644AF162287C4C38708aDB1",
+     "swapAdapter": "0x3265EEBEf5ad3c1CE41874Addf18CA207Be35Bfa",
+     "creditAdapter": "0x45dEA6BBeD30c120794115FeC8b01C346564aB2C",
+     "minHealthFactor": "1500000000000000000n",
+     "targetHealthFactor": "2000000000000000000n",
+     "deriskWindow": 28800
+    },
+    "marketOpen": false,
+    "calendar": {
+     "etDay": "20784n",
+     "weekday": 5,
+     "minuteOfDay": 810,
+     "holiday": false,
+     "earlyCloseMin": 780
+    },
+    "tokens": [
+     {
+      "address": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "symbol": "NVDAc",
+      "decimals": 8,
+      "config": {
+       "allowed": true,
+       "feed": "0x04689a41629776563E6822F76f2e57D148d28513",
+       "pool": "0xF668e21993f0ACd7ab00BB1cFbAeD0df28A3C8EC",
+       "maxWeightBps": 4000
+      },
+      "balance": "3311718n",
+      "supplied": "0n",
+      "price8": "15037334828n",
+      "feedAge": "1905n",
+      "roundId": "36893488147419105209n",
+      "updatedAt": "1795802295n",
+      "twap8": "15003219469n",
+      "uiMultiplier": "1000537939576369481n",
+      "lastMultiplier": "1000537939576369481n",
+      "valueUsd6": "4979941n"
+     },
+     {
+      "address": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "symbol": "GOOGLc",
+      "decimals": 8,
+      "config": {
+       "allowed": true,
+       "feed": "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2",
+       "pool": "0x16c70F04C3080a127486Cdf5a4C33c066bBF47C3",
+       "maxWeightBps": 4000
+      },
+      "balance": "1705229n",
+      "supplied": "0n",
+      "price8": "27602905646n",
+      "feedAge": "1625n",
+      "roundId": "36893488147419104260n",
+      "updatedAt": "1795802575n",
+      "twap8": "27509585191n",
+      "uiMultiplier": "1000377118676784179n",
+      "lastMultiplier": "1000377118676784179n",
+      "valueUsd6": "4706927n"
+     },
+     {
+      "address": "0xb200000000000000000000C2e324d24d7eEcd1fb",
+      "symbol": "AAPLc",
+      "decimals": 8,
+      "config": {
+       "allowed": true,
+       "feed": "0x787f13dEa48Db0897CbCDD985de77809D837F988",
+       "pool": "0xF5FCB9CDAFcE67d50AfEf298F88E709d2B946BA6",
+       "maxWeightBps": 4000
+      },
+      "balance": "1573835n",
+      "supplied": "0n",
+      "price8": "35832871417n",
+      "feedAge": "11531n",
+      "roundId": "36893488147419103879n",
+      "updatedAt": "1795792669n",
+      "twap8": "35888654045n",
+      "uiMultiplier": "1000500389301980219n",
+      "lastMultiplier": "1000500389301980219n",
+      "valueUsd6": "5639502n"
+     }
+    ],
+    "credit": {
+     "readable": true,
+     "debt": "0n",
+     "healthFactor": "115792089237316195423570985008687907853269984665640564039457584007913129639935n"
+    },
+    "equityUsd6": "20052362n",
+    "extras": {
+     "payees": [
+      "0x3c3a66f713dae7e4a03bbd81db79ff65f42c1d6a"
+     ],
+     "tokens": {
+      "0xb20000000000000000000078ee7ce2fe4908108c": {
+       "paused": false,
+       "effectiveAt": "0n",
+       "multiplierChangedAt": "0n",
+       "creditSupported": true
+      },
+      "0xb2000000000000000000002d0ba3164cc74f58b7": {
+       "paused": false,
+       "effectiveAt": "0n",
+       "multiplierChangedAt": "0n",
+       "creditSupported": true
+      },
+      "0xb200000000000000000000c2e324d24d7eecd1fb": {
+       "paused": false,
+       "effectiveAt": "0n",
+       "multiplierChangedAt": "0n",
+       "creditSupported": true
+      }
+     }
+    }
+   },
+   "previews": [
+    {
+     "name": "BUY $1 NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "BUY $4 NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "4000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "BUY $60 NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "60000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "BUY 0 NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "0n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "BUY $1 GOOGLc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "BUY $5 GOOGLc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "amount": "5000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "BUY $10 GOOGLc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "amount": "10000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "BUY $1 USDC as a stock",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "TOKEN_NOT_ALLOWED"
+    },
+    {
+     "name": "BUY $1 of 0xdEaD",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 0,
+      "token": "0x000000000000000000000000000000000000dEaD",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "TOKEN_NOT_ALLOWED"
+    },
+    {
+     "name": "SELL 1 raw NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 1,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "SELL the NVDAc balance",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 1,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "3311718n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "SELL 1000e18 NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 1,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1000000000000000000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "SELL 1 raw GOOGLc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 1,
+      "token": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "amount": "1n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "PAY_EXPENSE $1 to 0xdEaD",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 6,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x000000000000000000000000000000000000dEaD",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "PAYEE_NOT_ALLOWED"
+    },
+    {
+     "name": "PAY_EXPENSE $1 to zero",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 6,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "PAYEE_NOT_ALLOWED"
+    },
+    {
+     "name": "PAY_EXPENSE $1 to the payee",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 6,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "OK"
+    },
+    {
+     "name": "PAY_EXPENSE $1,000 to the payee",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 6,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000000n",
+      "minOut": "0n",
+      "payee": "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "PAY_EXPENSE 0 to the payee",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 6,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "0n",
+      "minOut": "0n",
+      "payee": "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "SUPPLY 1 raw NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 2,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "OK"
+    },
+    {
+     "name": "SUPPLY 1 raw GOOGLc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 2,
+      "token": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "amount": "1n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "OK"
+    },
+    {
+     "name": "SUPPLY USDC",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 2,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "TOKEN_NOT_ALLOWED"
+    },
+    {
+     "name": "WITHDRAW_COLLATERAL 1 raw NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 3,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "WITHDRAW_COLLATERAL of 0xdEaD",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 3,
+      "token": "0x000000000000000000000000000000000000dEaD",
+      "amount": "1n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "TOKEN_NOT_ALLOWED"
+    },
+    {
+     "name": "BORROW $1 USDC",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 4,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "MARKET_CLOSED"
+    },
+    {
+     "name": "BORROW NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 4,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "TOKEN_NOT_ALLOWED"
+    },
+    {
+     "name": "BORROW 0 USDC",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 4,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "0n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "REPAY $1 USDC",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 5,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "OK"
+    },
+    {
+     "name": "REPAY $1,000 USDC",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 5,
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "amount": "1000000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "INSUFFICIENT_BALANCE"
+    },
+    {
+     "name": "REPAY in NVDAc",
+     "intent": {
+      "id": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "action": 5,
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "amount": "1000000n",
+      "minOut": "0n",
+      "payee": "0x0000000000000000000000000000000000000000",
+      "rationaleHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+     },
+     "reason": "TOKEN_NOT_ALLOWED"
+    }
+   ]
+  }
+ ]
+}
