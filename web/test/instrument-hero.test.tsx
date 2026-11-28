@@ -109,7 +109,11 @@ describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
 
   it("shows a note as text, never as markup, and nothing at all when the build records none", () => {
     const { container, unmount } = render(
-      <HeroNote recorded={{ summary: "<b>no</b> trade", ts: 1_795_788_934.097, when: "Fri 27 Nov 09:15 ET", file: "2026-11-27.jsonl", line: 3 }} />,
+      // No Decision newer than the note, so the quote shows whatever the build records.
+      <HeroNote
+        recorded={{ summary: "<b>no</b> trade", ts: 1_795_788_934.097, when: "Fri 27 Nov 09:15 ET", file: "2026-11-27.jsonl", line: 3 }}
+        view={{ status: "reading", decisions: [], head: null, retry: null }}
+      />,
     );
     expect(container.querySelector("b")).toBeNull();
     expect(container.querySelector("blockquote")!.textContent).toBe("<b>no</b> trade");

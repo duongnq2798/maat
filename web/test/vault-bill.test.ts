@@ -149,9 +149,14 @@ describe("a live PAY_EXPENSE on the landing", () => {
 });
 
 describe("the recorded Decisions", () => {
-  it("are three trades, so none is a bill", () => {
-    // Newest first: the agent's refused buy, then the owner's allowed and refused buys.
+  it("are seven trades, so none is a bill", () => {
+    // Newest first: the two probes, the agent's two allowed buys and its refused one, then the owner's allowed and
+    // refused buys.
     expect(RECORDED_ROWS.map((r) => [r.bill, plateOf(r)])).toEqual([
+      [null, "refused"],
+      [null, "allowed"],
+      [null, "allowed"],
+      [null, "allowed"],
       [null, "refused"],
       [null, "allowed"],
       [null, "refused"],

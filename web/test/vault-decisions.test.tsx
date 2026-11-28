@@ -64,19 +64,20 @@ describe("the recorded Decisions", () => {
         .filter((line) => line.includes(date!) && line.includes(`${time} UTC`));
       expect(dated, `${l.transactionHash} at ${date} ${time} UTC`).not.toHaveLength(0);
     }
-    const [agent, allowed, refused] = RECORDED_ROWS;
-    expect(agent).toMatchObject({
-      allowed: false,
-      reason: "MARKET_CLOSED",
-      action: "BUY",
-      symbol: "GOOGLc",
-      amountLabel: "$4.68",
-      timeLabel: "Thu 26 Nov 21:14",
+    // Newest first: the two probes around the early close of Fri 27 Nov, the agent's two allowed buys that morning, its
+    // first Decision on Thanksgiving night, then the owner's two smoke-test buys (status.mdx, Next: mainnet).
+    expect(RECORDED_ROWS.map((r) => [r.timeLabel, intentText(r), r.allowed, r.reason, r.sender])).toEqual([
+      ["Fri 27 Nov 13:01", "BUY GOOGLc · $1.00", false, "MARKET_CLOSED", "probe"],
+      ["Fri 27 Nov 12:58", "BUY AAPLc · $1.00", true, "OK", "probe"],
+      ["Fri 27 Nov 10:15", "BUY AAPLc · $4.64", true, "OK", "agent"],
+      ["Fri 27 Nov 10:15", "BUY GOOGLc · $4.64", true, "OK", "agent"],
+      ["Thu 26 Nov 21:14", "BUY GOOGLc · $4.68", false, "MARKET_CLOSED", "agent"],
+      ["Tue 24 Nov 11:59", "BUY NVDAc · $5.00", true, "OK", "owner, by hand"],
+      ["Tue 24 Nov 09:28", "BUY NVDAc · $5.00", false, "MARKET_CLOSED", "owner, by hand"],
+    ]);
+    expect(RECORDED_ROWS.find((r) => r.block === "62776552")).toMatchObject({
       rationaleHash: "0xb855268417f4edb7b305281f7d7afb5bd7dc5506878a9e36476cf0ca78e0a6c1",
-      sender: "agent",
     });
-    expect(allowed).toMatchObject({ allowed: true, reason: "OK", action: "BUY", symbol: "NVDAc", amountLabel: "$5.00", timeLabel: "Tue 24 Nov 11:59", sender: "owner, by hand" });
-    expect(refused).toMatchObject({ allowed: false, reason: "MARKET_CLOSED", action: "BUY", symbol: "NVDAc", amountLabel: "$5.00", timeLabel: "Tue 24 Nov 09:28", sender: "owner, by hand" });
   });
 });
 
@@ -164,12 +165,13 @@ describe("the landing's view of the mainnet vault", () => {
       </>,
     );
     expect(card(container)).toHaveAttribute("data-vault-card", "reading");
-    // The newest recorded Decision is the agent's refusal, linked to Basescan's Logs tab, where the refusal shows.
-    expect(NEWEST).toMatchObject({ allowed: false, reason: "MARKET_CLOSED", sender: "agent" });
+    // The newest recorded Decision is the probe the vault refused after the early close, linked to Basescan's Logs tab,
+    // where the refusal shows.
+    expect(NEWEST).toMatchObject({ allowed: false, reason: "MARKET_CLOSED", sender: "probe" });
     expect(firstLink(container)).toHaveAttribute("href", basescanDecision(NEWEST.txHash));
     expect(card(container)).toHaveTextContent("LATEST RECORDED DECISION");
     expect(latestLine(container)).toHaveTextContent(intentText(NEWEST));
-    expect(latestWhen(container)).toHaveTextContent(new RegExp(`^${NEWEST.timeLabel} ET · block [\\d,]+ · agent$`));
+    expect(latestWhen(container)).toHaveTextContent(new RegExp(`^${NEWEST.timeLabel} ET · block [\\d,]+ · probe$`));
     expect(card(container).querySelector("[data-verdict]")).toHaveTextContent(`Refused${REASON_LABEL.MARKET_CLOSED}MARKET_CLOSED`);
     // The first ticker on the landing, named (spec 2026-11-27 section 4).
     expect(card(container).querySelector("[data-ticker-gloss]")).toHaveTextContent("GOOGLc (Alphabet, a B20 token on Base)");
@@ -181,13 +183,14 @@ describe("the landing's view of the mainnet vault", () => {
     // An allowed one is the quiet accent tint, never the solid accent.
     expect(VERDICT_PLATE.allowed.box.split(" ")).toContain("bg-accent-tint");
     expect(VERDICT_PLATE.allowed.box.split(" ")).not.toContain("bg-accent");
-    // Each row names its sender, as /ledger labels it: the agent's, then the owner's two sent by hand.
+    // Each listed row names its sender, as /ledger labels it: the two probes, then the agent's latest buy.
     const rows = within(within(card(container)).getByRole("list", { name: "Recent decisions" })).getAllByRole("listitem");
-    expect(rows.map((r) => r.querySelector("[data-sender]")?.textContent)).toEqual([" · agent", " · owner, by hand", " · owner, by hand"]);
-    expect(rows.map((r) => within(r).getByRole("link").getAttribute("href"))).toEqual(RECORDED_ROWS.map((r) => basescanDecision(r.txHash)));
+    expect(rows.map((r) => r.querySelector("[data-sender]")?.textContent)).toEqual([" · probe", " · probe", " · agent"]);
+    expect(rows.map((r) => within(r).getByRole("link").getAttribute("href"))).toEqual(RECORDED_ROWS.slice(0, 3).map((r) => basescanDecision(r.txHash)));
     expect(card(container)).toHaveTextContent(`${RECORDED.length} Decisions recorded in this build. Reading the vault on Base…`);
-    // The recorded rows hold no probe, so the static card says nothing of one.
-    expect(card(container).querySelector("[data-probe-gloss]")).toBeNull();
+    // The latest recorded Decision is a probe, so the static card says what one is, under it.
+    expect(card(container).querySelectorAll("[data-probe-gloss]")).toHaveLength(1);
+    expect(card(container).querySelector("[data-probe-gloss]")).toHaveTextContent(PROBE_GLOSS);
     expect(container.querySelector("[data-vault-bar]")).toBeNull();
     expect(container.textContent).not.toMatch(/fork/i);
   });
