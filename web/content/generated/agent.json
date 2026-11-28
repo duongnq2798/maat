@@ -217,12 +217,17 @@
     {
       "name": "eval:briefs",
       "command": "node --env-file-if-exists=.env --import tsx scripts/eval-briefs.ts"
+    },
+    {
+      "name": "eval:fork",
+      "command": "node --import tsx scripts/fork-evals.ts"
     }
   ],
   "scriptFiles": [
     "cdp-setup.ts",
     "eval-briefs.ts",
     "first-decision.ts",
+    "fork-evals.ts",
     "gen-abis.ts",
     "heartbeat.ts",
     "probe-fork.ts",
