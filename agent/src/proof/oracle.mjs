@@ -242,10 +242,11 @@ function checkTrade(state, intent, isBuy) {
   const cfg = configOf(t);
   if (isBuy ? !cfg.allowed : !hasMarket(cfg)) return result("TOKEN_NOT_ALLOWED");
   // t is not null from here: a token with a market is listed, so it is in tokens().
-  if (lower(cfg.feed) === ZERO) return abstain("the token's feed is the zero address; the vault's call would revert");
   if (tokenPaused(state, t.address)) return result("TOKEN_PAUSED");
   // POLICY_BLOCKED: assumed authorized (ASSUMPTIONS).
   if (!marketOpen(state)) return result("MARKET_CLOSED", state.marketOpen === null ? "the calendar read failed; the vault counts that as closed" : undefined);
+  // GuardLib.checkMarket reads the feed only after the pause and calendar checks, so those still answer first.
+  if (lower(cfg.feed) === ZERO) return abstain("the token's feed is the zero address; the vault's call would revert");
   const m = state.mandate;
   const feed = readFeed(t);
   if (!feed.ok) return result("BAD_PRICE");

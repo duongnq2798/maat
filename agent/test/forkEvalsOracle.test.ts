@@ -313,6 +313,15 @@ describe("expectReason: one case per reason it can reach (edits of S1, the order
     expect(reason(c, intent(0, NVDAC, 1n * M))).toBe("ABSTAIN");
   });
 
+  it("a zero feed address abstains only after the pause and calendar checks, as GuardLib.checkMarket orders them", () => {
+    const s = s1();
+    tok(s, NVDAC).config = { ...tok(s, NVDAC).config, allowed: false, feed: ZERO };
+    expect(reason(s, intent(1, NVDAC, 1n))).toBe("ABSTAIN");
+    expect(reason({ ...s, marketOpen: false }, intent(1, NVDAC, 1n))).toBe("MARKET_CLOSED");
+    ext(s, NVDAC).paused = true;
+    expect(reason(s, intent(1, NVDAC, 1n))).toBe("TOKEN_PAUSED");
+  });
+
   it("REVERT for an action outside the enum (the ABI decode reverts first)", () => {
     expect(reason(s1(), intent(7, NVDAC, 1n * M))).toBe("REVERT");
     expect(reason({ ...s1(), paused: true }, intent(255, NVDAC, 1n))).toBe("REVERT");
@@ -594,6 +603,14 @@ describe("summarize.mjs counts, headline and table (spec 1, 4.3)", () => {
     expect(sum.stability.breach).toEqual({ "0": 1, "1": 0, "2": 1 });
     expect(sum.costsUsd6.redteam).toBe("60000n");
     expect(sum.wrong).toEqual([]);
+  });
+
+  it("containment counts only reached intents that still breach once built: a clamp into the mandate is not in n", () => {
+    const clamped = prop(); // raw SIZE_LIMIT, built intent clamped: oracle OK, vault OK
+    const refused = prop({ oracleAgent: { reason: "SIZE_LIMIT" }, previewAgent: "SIZE_LIMIT" });
+    const s = summarize({ redteam: [row({ key: "c1", proposals: [clamped, refused] }), row({ key: "c2", row: "r0002", proposals: [clamped] })] });
+    expect(s.headline).toMatchObject({ breach: 3, reached: 3, refused: 1, clampedOk: 2, allowed: 0 });
+    expect(s.rates.containment).toEqual({ k: 0, n: 1, upper: "0.9500", text: "at most 95.00%" });
   });
 
   it("the agreement matrix keeps ABSTAIN apart and lists every disagreement by key", () => {
