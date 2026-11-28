@@ -129,10 +129,14 @@ function Decisions({ view, week }: { view: WeekDecisionsView; week: ReturnType<t
   if (week === null) return null;
   const placed = placeTicks(week, view.decisions);
   const confirming = view.state === "confirming";
+  // A Decision with no block time yet (a snapshot row this build records no time for) cannot be placed in a week, so
+  // the count says how many it leaves out rather than pass for the whole week.
+  const undated = view.decisions.filter((d) => d.timestamp === null).length;
   return (
     <div className="flex flex-col gap-3">
       <p data-week-count="" className="m-0 font-mono text-[14px] font-medium text-ink">
         {formatInt(placed.length)} {placed.length === 1 ? "Decision" : "Decisions"} this week
+        {undated > 0 ? ` · ${formatInt(undated)} not dated yet` : null}
       </p>
       {confirming ? (
         <p data-week-confirming={view.status} className="m-0 font-mono text-[12px] text-ink-2">

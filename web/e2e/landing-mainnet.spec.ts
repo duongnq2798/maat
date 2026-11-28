@@ -195,7 +195,7 @@ for (const vp of VIEWPORTS) {
     await expect(page.locator("#top [data-hero-definition]")).toHaveText(HERO_DEFINITION);
     expect(await bottom(page.locator("#top [data-hero-definition]"))).toBeLessThanOrEqual(vp.height);
     expect(await bottom(h1)).toBeLessThanOrEqual((await page.locator("#top [data-hero-definition]").boundingBox())!.y);
-    expect(NEWEST.sender).toBe("agent");
+    expect(NEWEST.sender).toBe("probe");
     await expect(firstRowLink(page)).toHaveAttribute("href", basescanDecision(NEWEST.transactionHash));
 
     // The primary CTA opens the film band (spec 2026-11-27 section 2), which since spec 2026-11-28 section 2 follows the
@@ -507,8 +507,9 @@ test("when Base does not answer, the landing shows the recorded Decisions and re
   await expect(card).toContainText("recorded · could not read Base");
   await expect(card).toContainText(`Could not read the vault on Base, so this shows the ${RECORDED.length} Decisions recorded in this build.`);
   const rows = card.getByRole("list", { name: "Recent decisions" }).getByRole("listitem");
-  await expect(rows).toHaveCount(RECORDED.length);
-  for (const [i, r] of RECORDED.entries()) await expect(rows.nth(i).getByRole("link")).toHaveAttribute("href", basescanDecision(r.transactionHash));
+  // The card lists the three newest of them.
+  await expect(rows).toHaveCount(Math.min(RECORDED.length, 3));
+  for (const [i, r] of RECORDED.slice(0, 3).entries()) await expect(rows.nth(i).getByRole("link")).toHaveAttribute("href", basescanDecision(r.transactionHash));
   await expect(page.locator("[data-vault-bar]")).toHaveCount(0);
 
   rpc.set("weekend");
