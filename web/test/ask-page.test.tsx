@@ -35,28 +35,30 @@ const SENDER: Address = "0x00000000000000000000000000000000000A11cE";
 const DEPLOY = 2_000_000n;
 const SENT: Hash = `0x${"5e".repeat(32)}`;
 
-describe("/ask while the owner's switch in web/content/ask-open.ts is off", () => {
-  it("is closed with the committed switch and deployments table", () => {
-    expect(ASK_OPEN).toBe(false);
-    expect(askIsOpen(askConfig(docsData.deployments))).toBe(false);
+describe("/ask with the owner's switch in web/content/ask-open.ts on", () => {
+  it("is open with the committed switch and deployments table", () => {
+    expect(ASK_OPEN).toBe(true);
+    expect(askIsOpen(askConfig(docsData.deployments))).toBe(true);
   });
 
-  it("shows the notice word for word, the not-open state and the free preview, with no way to send", () => {
+  it("shows the notice word for word, the send form, the free preview and the feed, with no not-open state", () => {
     render(<AskPage />);
     expect(screen.getByRole("heading", { level: 1, name: "Brief the agent" })).toBeInTheDocument();
     expect(screen.getByRole("note").textContent).toBe(
       "Nobody trades through Maat; the vault trades only its own funds. Tokenized stocks are only available in eligible jurisdictions outside of the U.S.",
     );
-    expect(screen.getByText("The inbox is not open yet.")).toBeInTheDocument();
+    expect(screen.queryByText("The inbox is not open yet.")).toBeNull();
+    expect(document.querySelector('[data-ask-state="not-open"]')).toBeNull();
+    expect(screen.queryByText("The form appears here once /ask opens.")).toBeNull();
+    expect(screen.getByLabelText("Your brief")).toBeInTheDocument();
     expect(screen.getByRole("form", { name: "Ask the real vault" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ask the vault" })).toBeEnabled();
-    expect(screen.queryByRole("button", { name: /^Send with/ })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Briefs" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Briefs" })).toBeInTheDocument();
   });
 
-  it("names its canonical URL and asks search engines not to index it yet", () => {
+  it("names its canonical URL and lets search engines index it", () => {
     expect(metadata.alternates?.canonical).toBe("/ask");
-    expect(metadata.robots).toEqual({ index: false, follow: true });
+    expect(metadata.robots).toBeUndefined();
     expect(String(metadata.title)).toBe("Brief the agent · Maat");
     const d = String(metadata.description);
     expect(d.length).toBeGreaterThanOrEqual(50);

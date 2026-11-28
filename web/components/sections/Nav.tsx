@@ -29,10 +29,10 @@ const GITHUB = "View on GitHub";
 /**
  * The site's top bar, in NavBar: white, and pinned from lg. On the landing (`onLanding`) the home link goes to the top
  * of the page and the bar docks the page's live reading once the hero has scrolled away; elsewhere the home link goes
- * to the landing. Up to 720 px the links give way to a Menu disclosure, a <details>, so it opens without JavaScript; it
- * lists the same pages and, under them, the repository, whose pill the bar shows only from 721 px (spec 2026-11-28,
- * landing "a calmer first screen", section 3): on a phone the bar holds the wordmark and Menu alone, on one row even at
- * 360 px. `askOpen` is the owner's switch, content/ask-open.ts: while it is off, the nav links neither
+ * to the landing. Below 800 px the links give way to a Menu disclosure, a <details>, so it opens without JavaScript; it
+ * lists the same pages and, under them, the repository, whose pill the bar shows only from 800 px (spec 2026-11-28,
+ * landing "a calmer first screen", section 3, which set 721 px before Ask and Proof joined the bar; with them the row
+ * needs 772 px): on a phone or a small tablet the bar holds the wordmark and Menu alone, on one row even at 360 px. `askOpen` is the owner's switch, content/ask-open.ts: while it is off, the nav links neither
  * /ask nor /proof. `plate` goes before the first link: /gap-index, which reads no chain, puts its unlit docked plate there.
  */
 export function Nav({ onLanding = true, askOpen = ASK_OPEN, plate }: { onLanding?: boolean; askOpen?: boolean; plate?: ReactNode }) {
@@ -47,11 +47,11 @@ export function Nav({ onLanding = true, askOpen = ASK_OPEN, plate }: { onLanding
         <div className="flex flex-wrap items-center gap-1">
           {plate}
           {pages.map((l) => (
-            <a key={l.href} href={l.href} className="navlink max-[721px]:hidden">
+            <a key={l.href} href={l.href} className="navlink max-[800px]:hidden">
               {l.label}
             </a>
           ))}
-          <details data-phone-menu="" className="relative min-[721px]:hidden">
+          <details data-phone-menu="" className="relative min-[800px]:hidden">
             <summary className="navlink flex min-h-11 cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
               Menu
               <span aria-hidden="true" className="text-[11px] text-ink-2">
@@ -76,7 +76,7 @@ export function Nav({ onLanding = true, askOpen = ASK_OPEN, plate }: { onLanding
               </div>
             </div>
           </details>
-          <a href={SITE.repoUrl} className="pill-dark ml-2 px-[18px] py-[11px] max-[721px]:hidden">
+          <a href={SITE.repoUrl} className="pill-dark ml-2 px-[18px] py-[11px] max-[800px]:hidden">
             {GITHUB}
             <span aria-hidden="true"> ↗</span>
           </a>

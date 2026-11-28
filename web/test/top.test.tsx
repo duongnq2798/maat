@@ -102,10 +102,10 @@ describe("nav", () => {
     const menu = nav.querySelector<HTMLElement>("[data-phone-menu]")!;
     const { bar, menu: pages, foot, all } = navLinks();
     expect(bar).toEqual([["maat", "#top"], ...PAGES, ["View on GitHub ↗", SITE.repoUrl]]);
-    // Spec 2026-11-28 section 3: the pill shows from 721 px only, and the phone menu ends on the same link, under the
+    // Spec 2026-11-28 section 3: the pill shows from 800 px only, and the phone menu ends on the same link, under the
     // pages, so a phone's bar holds the wordmark and Menu alone.
     const pill = all.find((a) => a.classList.contains("pill-dark"))!;
-    expect(pill.className.split(" ")).toContain("max-[721px]:hidden");
+    expect(pill.className.split(" ")).toContain("max-[800px]:hidden");
     expect(foot).toEqual([["View on GitHub ↗", SITE.repoUrl]]);
     expect(within(nav).getByRole("link", { name: "Maat home" })).toBeInTheDocument();
     expect(nav.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
@@ -114,12 +114,12 @@ describe("nav", () => {
     // A <details>, so it opens without JavaScript; shown up to 720 px, where the links above are hidden.
     expect(menu.tagName).toBe("DETAILS");
     expect(menu.querySelector("summary")).toHaveTextContent("Menu");
-    expect(menu.className.split(" ")).toContain("min-[721px]:hidden");
+    expect(menu.className.split(" ")).toContain("min-[800px]:hidden");
     expect(within(menu).getByRole("list", { name: "Pages" })).toBeInTheDocument();
     expect(pages).toEqual(PAGES);
     const navlinks = all.filter((a) => a.classList.contains("navlink") && !a.closest("[data-phone-menu]"));
     expect(navlinks.map((a) => a.textContent)).toEqual(PAGES.map(([label]) => label));
-    for (const a of navlinks) expect(a.className).toBe("navlink max-[721px]:hidden");
+    for (const a of navlinks) expect(a.className).toBe("navlink max-[800px]:hidden");
   });
 
   it("points its home link at the landing from any other page, and every page link as it is", () => {
@@ -139,7 +139,7 @@ describe("nav", () => {
     // In the bar they give way to the Menu up to 720 px, as the other pages do.
     const navlinks = all.filter((a) => a.classList.contains("navlink") && !a.closest("[data-phone-menu]"));
     expect(navlinks.map((a) => a.textContent)).toEqual(["Now", "Gap Index", "Ledger", "Ask", "Proof", "Docs"]);
-    for (const a of navlinks) expect(a.className).toBe("navlink max-[721px]:hidden");
+    for (const a of navlinks) expect(a.className).toBe("navlink max-[800px]:hidden");
   });
 
   it("links /ask and /proof as they are from any other page, and by default follows the owner's switch", () => {
