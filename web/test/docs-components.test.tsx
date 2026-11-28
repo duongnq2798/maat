@@ -69,7 +69,7 @@ describe("RouterCards", () => {
   it("links each reader to their first page", () => {
     render(<RouterCards exists={() => true} />);
     expect(screen.getAllByRole("link")).toHaveLength(READER_PATHS.length);
-    expect(screen.getByRole("link", { name: "Verify it in five minutes →" })).toHaveAttribute("href", "/docs/get-started/quickstart");
+    expect(screen.getByRole("link", { name: "Verify it by hand →" })).toHaveAttribute("href", "/docs/guides/verify-by-hand");
   });
 
   it("shows a page that has not shipped without a link", () => {
