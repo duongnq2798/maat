@@ -25,7 +25,7 @@ import {
   shipsPublicly,
 } from "../lib/check-out";
 import { ASK_OPEN } from "../content/ask-open";
-import { FACTS } from "../content/facts";
+import { MAINNET_DECISIONS } from "../content/recorded-decisions";
 import agentNote from "../content/generated/agent-note.json";
 import { CARD_PAGES } from "../content/page-cards";
 import rationales from "../content/generated/rationales.json";
@@ -210,7 +210,7 @@ if (existsSync(join(OUT, "api/search.json"))) {
 }
 
 // Warnings: the landing ships either way.
-for (const w of checkAgentNote(agentNote.note, FACTS.mainnetDecisions.value)) console.warn(`! ${w}`);
+for (const w of checkAgentNote(agentNote.note, MAINNET_DECISIONS.value)) console.warn(`! ${w}`);
 
 if (problems.length > 0) {
   console.error(problems.map((p) => `✗ ${p}`).join("\n"));

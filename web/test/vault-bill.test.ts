@@ -4,8 +4,9 @@ import { keccak256, toBytes, type Address, type Hash } from "viem";
 import { describe, expect, it } from "vitest";
 import { VERDICT_PLATE } from "@/components/sections/Vault";
 import { intentPayee, liveRows } from "@/components/sections/vault-live";
-import { intentText, plateOf, RECORDED_ROWS, toVaultRow } from "@/components/sections/vault-rows";
+import { intentText, plateOf, recordedRows, toVaultRow } from "@/components/sections/vault-rows";
 import { billLine } from "@/content/bill";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { decisionTrails, type MainnetDecision, type TxInput } from "@/lib/chain/ledger";
 import type { Treasury } from "@/lib/chain/treasury";
 import { executeInput, NVDAC, OTHER_PAYEE, OWNER, USDC, VAULT } from "./helpers/card";
@@ -152,7 +153,7 @@ describe("the recorded Decisions", () => {
   it("are seven trades, so none is a bill", () => {
     // Newest first: the two probes, the agent's two allowed buys and its refused one, then the owner's allowed and
     // refused buys.
-    expect(RECORDED_ROWS.map((r) => [r.bill, plateOf(r)])).toEqual([
+    expect(recordedRows(MAINNET_DECISIONS.value).map((r) => [r.bill, plateOf(r)])).toEqual([
       [null, "refused"],
       [null, "allowed"],
       [null, "allowed"],

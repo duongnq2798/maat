@@ -9,7 +9,7 @@ import NowDecisions, { weekDecisions } from "@/components/live/NowDecisions";
 import type { LedgerDeps } from "@/components/ledger/useLedger";
 import { type Hex, MULTICALL3 } from "@/content/b20-nav";
 import { regularSession } from "@/content/calendar";
-import { FACTS } from "@/content/facts";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { memoryStorage } from "@/lib/chain/cache";
 import { type MainnetDecision, verifyJournal, type JournalRead } from "@/lib/chain/ledger";
 import { canon, type RationaleSource } from "@/lib/chain/rationale";
@@ -28,7 +28,7 @@ import { SNAP_BLOCK, SNAP_DEPLOY_TX, snapshotChain } from "./helpers/snapshot-ch
 const utc = (y: number, mo: number, d: number, h: number, mi: number, s = 0) => Date.UTC(y, mo - 1, d, h, mi, s) / 1000;
 const SATURDAY = utc(2026, 11, 28, 15, 0); // Sat 28 Nov 10:00 ET: closed, Thanksgiving week
 const MONDAY_SESSION = utc(2026, 11, 30, 16, 0); // Mon 30 Nov 11:00 ET: in session
-const [REFUSED, ALLOWED] = [...FACTS.mainnetDecisions.value].sort((a, b) => a.blockTime - b.blockTime);
+const [REFUSED, ALLOWED] = [...MAINNET_DECISIONS.value].sort((a, b) => a.blockTime - b.blockTime);
 
 const decision = (over: Partial<WeekDecision> & Pick<WeekDecision, "key" | "timestamp">): WeekDecision => ({
   txHash: `0x${"ab".repeat(32)}`,

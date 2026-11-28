@@ -114,7 +114,7 @@ function Plate({ view }: { view: VaultView }) {
 }
 
 function Footnote({ view }: { view: VaultView }) {
-  const n = view.decisions.length;
+  const n = view.total;
   const decisions = `${formatInt(n)} ${n === 1 ? "Decision" : "Decisions"}`;
   if (view.status === "live") return <>{decisions} on Base mainnet, read from Base by your browser.</>;
   if (view.status === "reading") return <>{decisions} recorded in this build. Reading the vault on Base…</>;

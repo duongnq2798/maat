@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 import { getAddress, keccak256, toBytes, type Address, type Hash } from "viem";
 import { regularSession } from "../content/calendar";
-import { FACTS } from "../content/facts";
+import { MAINNET_DECISIONS } from "../content/recorded-decisions";
 import addresses from "../content/generated/base-addresses.json" with { type: "json" };
 import deployments from "../content/generated/deployments.json" with { type: "json" };
 import { deploymentConfig } from "../lib/chain/config";
@@ -43,7 +43,7 @@ const NVDAC = getAddress(addresses.find((a) => a.name === "NVDAC")!.value);
  * The recorded Decisions in chain order: the owner's two smoke-test buys, the first of Maat's agent, its two allowed
  * buys of Fri 27 Nov and the two probes around that day's early close.
  */
-const IN_ORDER = [...FACTS.mainnetDecisions.value].sort((a, b) => a.blockTime - b.blockTime);
+const IN_ORDER = [...MAINNET_DECISIONS.value].sort((a, b) => a.blockTime - b.blockTime);
 const [FIRST, SECOND, THIRD] = IN_ORDER;
 const LAST = IN_ORDER.at(-1)!;
 /** A Decision of the open week: Mon 30 Nov 10:15 ET, allowed, one block every 2 s after the recorded ones. */
@@ -62,18 +62,18 @@ const scenario: FakeScenario = {
   headTime: MONDAY_TIME + 4_000,
   vault: VAULT,
   logs: [
-    ...FACTS.mainnetDecisions.value.map(({ blockNumber, logIndex, transactionHash, topics, data }) => ({ blockNumber, logIndex, transactionHash, topics: [...topics], data })),
+    ...MAINNET_DECISIONS.value.map(({ blockNumber, logIndex, transactionHash, topics, data }) => ({ blockNumber, logIndex, transactionHash, topics: [...topics], data })),
     decisionLog(9, MONDAY_BLOCK, { token: NVDAC, amount: 5_000_000n }),
   ],
-  times: { ...Object.fromEntries(FACTS.mainnetDecisions.value.map((l) => [l.blockNumber, l.blockTime])), [String(MONDAY_BLOCK)]: MONDAY_TIME },
+  times: { ...Object.fromEntries(MAINNET_DECISIONS.value.map((l) => [l.blockNumber, l.blockTime])), [String(MONDAY_BLOCK)]: MONDAY_TIME },
   receipts: {
     [RECORDED.deployTx!.toLowerCase()]: { block: DEPLOY, gasUsed: 4_000_000n },
-    ...Object.fromEntries(FACTS.mainnetDecisions.value.map((l) => [l.transactionHash.toLowerCase(), { block: BigInt(l.blockNumber), gasUsed: BigInt(l.gasUsed) }])),
+    ...Object.fromEntries(MAINNET_DECISIONS.value.map((l) => [l.transactionHash.toLowerCase(), { block: BigInt(l.blockNumber), gasUsed: BigInt(l.gasUsed) }])),
     [hash32(9)]: { block: MONDAY_BLOCK, gasUsed: 110_000n },
   },
   txs: {
     ...Object.fromEntries(
-      FACTS.mainnetDecisions.value.map((l) => [
+      MAINNET_DECISIONS.value.map((l) => [
         l.transactionHash.toLowerCase(),
         { from: l.sender === "owner, by hand" ? OWNER : AGENT, to: VAULT, input: decisionTxs.txs[l.transactionHash as keyof typeof decisionTxs.txs].input as Hash },
       ]),

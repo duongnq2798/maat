@@ -1,6 +1,8 @@
 import { getAddress, type Address, type Hex } from "viem";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
+import type { SenderLabel } from "@/lib/chain/ledger";
 import type { LedgerSnapshot } from "@/lib/chain/load";
-import { recordedSender, toVaultRow, type VaultRow } from "./vault-rows";
+import { toVaultRow, type VaultRow } from "./vault-rows";
 
 // The landing's live rows, with what its read of Base tells about a bill. Loaded with VaultReader, in the chunk that
 // carries viem and the ledger's loader, never in the landing's first load.
@@ -13,6 +15,11 @@ const PAYEE_TO = 2 + 2 * (4 + 6 * 32);
 export function intentPayee(input: Hex): Address | null {
   if (input.length < PAYEE_TO) return null;
   return getAddress(`0x${input.slice(PAYEE_FROM, PAYEE_TO)}`);
+}
+
+/** The sender a recorded Decision gives `txHash`, or null when this build records no Decision of that transaction. */
+export function recordedSender(txHash: string): SenderLabel | null {
+  return MAINNET_DECISIONS.value.find((l) => l.transactionHash.toLowerCase() === txHash.toLowerCase())?.sender ?? null;
 }
 
 /**

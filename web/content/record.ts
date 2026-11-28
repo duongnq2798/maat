@@ -10,7 +10,7 @@ import type { ReasonCode } from "./reasons";
  * - tx, block, intent, amount, verdict and reason to the moment's Decision log in the committed snapshot
  *   (content/generated/decisions-snapshot.json), read with the site's own decoder;
  * - `ts` to the README's table of Decisions (block time to the second) and isOpen proof; it is the block's timestamp,
- *   read with eth_getBlockByNumber from mainnet.base.org on 2026-11-28, and the first is FACTS.mainnetDecisions' too;
+ *   read with eth_getBlockByNumber from mainnet.base.org on 2026-11-28, and the first is content/recorded-decisions.ts' too;
  * - `sender`, `quote` and the holiday story's figures to the transaction's calldata (test/fixtures/record-inputs.json,
  *   copied from Base), whose maat:v1 blob hashes to the rationaleHash the vault logged: Claude's words for the holiday,
  *   a probe's for the other two;
