@@ -123,7 +123,13 @@ const SCOPE = [
  * words. The lexicon quotes the retired variants it lists, so it is checked against LINES and RULES instead.
  */
 const DATED = /^docs\/superpowers\/(?:.+\/)?\d{4}-\d{2}-\d{2}-[^/]+$/;
-const SKIPPED = (path: string) => path === LEXICON || path.startsWith("web/content/generated/") || DATED.test(path);
+/**
+ * The fork evals' recorded rows (section 10.1 of docs/superpowers/specs/2026-11-28-fork-evals-design.md): JSON lines
+ * that hold the briefs, prompts and Claude's text as sent and returned. They are data, not copy; the folder's README.md
+ * and .json files are still scanned.
+ */
+const FORK_EVAL_ROWS = /^docs\/security\/fork-evals\/.+\.jsonl(?:\.gz)?$/;
+const SKIPPED = (path: string) => path === LEXICON || path.startsWith("web/content/generated/") || DATED.test(path) || FORK_EVAL_ROWS.test(path);
 
 /**
  * Files the two culture lanes in progress own, feat/now-market-clock and feat/landing-verdict-first, that hold a
