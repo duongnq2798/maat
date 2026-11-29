@@ -92,7 +92,7 @@ export interface SnapshotPreview {
   decisions: MainnetDecision[];
 }
 
-/** A Decision's block time and gas this build records (content/facts.ts mainnetDecisions), by block and by tx. */
+/** A Decision's block time and gas this build records (content/recorded-decisions.ts), by block and by tx. */
 export interface RecordedDetails {
   blockTimes: Readonly<Record<string, number>>;
   gasUsed: Readonly<Record<string, string>>;

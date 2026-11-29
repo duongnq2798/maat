@@ -1,6 +1,7 @@
 import { getAddress, type Address, type Hex } from "viem";
 import { describe, expect, it } from "vitest";
-import { FACTS } from "@/content/facts";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
+import { RECORDED_LATEST, RECORDED_TOTAL } from "@/content/recorded-latest";
 import type { CachedLog } from "@/lib/chain/cache";
 import snapshot from "@/content/generated/decisions-snapshot.json";
 import { decodeVaultLogs } from "@/lib/chain/events";
@@ -8,12 +9,12 @@ import { senderLabel } from "@/lib/chain/ledger";
 import { decodeExecuteInput } from "@/lib/chain/rationale";
 import decisionTxs from "./fixtures/decision-txs.json";
 
-// The Decisions this build records (content/facts.ts mainnetDecisions) are the landing's server HTML, its rows before
+// The Decisions this build records (content/recorded-decisions.ts) are the landing's server HTML, its rows before
 // and if the live read fails, and the times and gas /ledger and /now give a snapshot row before Base is read. So the
 // build records every Decision the committed snapshot holds: a snapshot refresh that brings a new Decision fails here
-// until FACTS records it too, and /now's preview never counts a week from rows with no time.
+// until content/recorded-decisions.ts records it too, and /now's preview never counts a week from rows with no time.
 
-const RECORDED = FACTS.mainnetDecisions.value;
+const RECORDED = MAINNET_DECISIONS.value;
 const TXS: Readonly<Record<string, { from: string; to: string; blockTime: number; gasUsed: string; input: string }>> = decisionTxs.txs;
 const key = (l: { blockNumber: string; logIndex: number }) => `${l.blockNumber}:${l.logIndex}`;
 const snapshotDecisions = (snapshot.logs as CachedLog[]).filter((l) => decodeVaultLogs([l]).some((e) => e.name === "Decision"));
@@ -54,5 +55,11 @@ describe("the Decisions this build records", () => {
   it("name who sent each one: the owner's two smoke tests, the agent's three Decisions and its two probes", () => {
     const oldestFirst = [...RECORDED].sort((a, b) => a.blockTime - b.blockTime).map((l) => l.sender);
     expect(oldestFirst.slice(0, 7)).toEqual(["owner, by hand", "owner, by hand", "agent", "agent", "agent", "probe", "probe"]);
+  });
+
+  it("reach the landing's first load as their count and the newest three, and nothing older", () => {
+    const byBlock = [...RECORDED].sort((a, b) => Number(BigInt(a.blockNumber) - BigInt(b.blockNumber)) || a.logIndex - b.logIndex);
+    expect(RECORDED_TOTAL).toBe(RECORDED.length);
+    expect(RECORDED_LATEST.map(key)).toEqual(byBlock.slice(-3).map(key));
   });
 });

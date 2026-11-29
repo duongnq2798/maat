@@ -10,6 +10,7 @@ import { PROBE_GLOSS } from "@/components/sections/Vault";
 import { toVaultRow } from "@/components/sections/vault-rows";
 import { localTime, regularSession } from "@/content/calendar";
 import { FACTS } from "@/content/facts";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { clockLabel, formatInt } from "@/content/format";
 import snapshot from "@/content/generated/decisions-snapshot.json";
 import { REASON_LABEL } from "@/content/reasons";
@@ -114,7 +115,7 @@ describe("On the record: every moment is a real Decision of the mainnet vault (s
     // The early-close pair, as the README proves it with the contract's own view.
     expect(readme).toContain(`\`isOpen(${BEFORE.ts}, 0)\` is \`true\`, \`isOpen(${AFTER.ts}, 0)\` is \`false\``);
     // The first moment's block time is also the one this build records for it.
-    expect(FACTS.mainnetDecisions.value.find((l) => l.transactionHash === HOLIDAY.txHash)?.blockTime).toBe(HOLIDAY.ts);
+    expect(MAINNET_DECISIONS.value.find((l) => l.transactionHash === HOLIDAY.txHash)?.blockTime).toBe(HOLIDAY.ts);
   });
 
   it("says what the calendar held that day, from the calendar itself", () => {

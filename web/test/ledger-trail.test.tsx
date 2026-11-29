@@ -10,7 +10,7 @@ import { LedgerApp } from "@/components/ledger/LedgerApp";
 import { RoundsPanel } from "@/components/ledger/RoundsPanel";
 import type { LedgerState } from "@/components/ledger/useLedger";
 import { AGENT_BUY, AGENT_DECISION, VerifyByHand } from "@/components/ledger/VerifyByHand";
-import { FACTS } from "@/content/facts";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { HERO_REASON_TX } from "@/content/hero-reason";
 import { SCAN_FLOOR_BLOCK } from "@/lib/chain/config";
 import { briefMap, JOURNAL_RAW_URL, verifyJournal } from "@/lib/chain/ledger";
@@ -512,7 +512,7 @@ describe("Verify it by hand", () => {
 
   it("checks the agent's first Decision: who sent it, the refusal it logged and the hash of its blob", () => {
     render(<VerifyByHand targets={{ vault: FAKE_VAULT, deployTx: hash32(42), calendar: OTHER }} />);
-    const agent = FACTS.mainnetDecisions.value.find((l) => l.sender === "agent")!;
+    const agent = MAINNET_DECISIONS.value.find((l) => l.sender === "agent")!;
     expect(AGENT_DECISION).toEqual({ tx: agent.transactionHash, block: agent.blockNumber });
     const command = screen.getByRole("region", { name: "Command 6" }).textContent ?? "";
     expect(command.split("\n")).toEqual([
@@ -551,7 +551,7 @@ describe("Verify it by hand", () => {
     if (call.blob.status !== "v1") throw new Error("the buy carries no maat:v1 blob");
     const f = call.blob.fields;
     const short = (h: string) => `${h.slice(0, 10)}…${h.slice(-4)}`;
-    const vault = FACTS.mainnetDecisions.value[0]!.address;
+    const vault = MAINNET_DECISIONS.value[0]!.address;
     const output = (screen.getByRole("region", { name: "Output of command 7" }).textContent ?? "").split("\n");
     // The intent's id is its first word, right after the selector.
     expect(output[0]).toBe(`intent ${short(slice(HERO_REASON_TX.input, 4, 36))}, rationaleHash ${short(call.intentRationaleHash)}`);

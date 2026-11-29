@@ -1,4 +1,4 @@
-import { FACTS } from "@/content/facts";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { formatInt } from "@/content/format";
 import { basescanDecision } from "@/lib/chain/basescan";
 import type { DecisionTrail, MainnetDecision, SenderLabel } from "@/lib/chain/ledger";
@@ -12,7 +12,7 @@ export const DECISIONS_ID = "decisions";
 /** The sender of a Decision: its trail's label once its transaction is read, else the one this build records for it. */
 function senderOf(d: MainnetDecision, trail: DecisionTrail | undefined): SenderLabel | null {
   if (trail?.label) return trail.label;
-  return FACTS.mainnetDecisions.value.find((l) => l.transactionHash.toLowerCase() === d.txHash.toLowerCase())?.sender ?? null;
+  return MAINNET_DECISIONS.value.find((l) => l.transactionHash.toLowerCase() === d.txHash.toLowerCase())?.sender ?? null;
 }
 
 /**

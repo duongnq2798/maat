@@ -5,7 +5,7 @@ import { isAddress, isHash, type Address, type Hash } from "viem";
 import { z } from "zod";
 import { browserStorage, memoryStorage } from "@/lib/chain/cache";
 import type { TxInput } from "@/lib/chain/ledger";
-import { FACTS } from "@/content/facts";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import {
   errorText,
   loadLedger,
@@ -64,8 +64,8 @@ export interface LedgerDeps {
 
 /** The block time and gas of each Decision this build records, which the preview's rows take before Base is read. */
 const RECORDED: RecordedDetails = {
-  blockTimes: Object.fromEntries(FACTS.mainnetDecisions.value.map((l) => [l.blockNumber, l.blockTime])),
-  gasUsed: Object.fromEntries(FACTS.mainnetDecisions.value.map((l) => [l.transactionHash.toLowerCase(), l.gasUsed])),
+  blockTimes: Object.fromEntries(MAINNET_DECISIONS.value.map((l) => [l.blockNumber, l.blockTime])),
+  gasUsed: Object.fromEntries(MAINNET_DECISIONS.value.map((l) => [l.transactionHash.toLowerCase(), l.gasUsed])),
 };
 
 const deploymentsSchema = z.object({

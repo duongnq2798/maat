@@ -1,5 +1,5 @@
 {
-  "source": "The sender and calldata of every Decision the vault had emitted by block 63,551,134 (web/content/facts.ts mainnetDecisions), copied from Base mainnet on 2026-11-28 UTC: from, to and input with eth_getTransactionByHash, all on https://mainnet.base.org, then gasUsed with eth_getTransactionReceipt and the block's timestamp with eth_getBlockByNumber on https://base-rpc.publicnode.com; owner is the vault's owner() (cast call <vault> \"owner()(address)\"). test/recorded-decisions.test.ts decodes each with lib/chain/rationale.ts and labels its sender as lib/chain/ledger.ts senderLabel does.",
+  "source": "The sender and calldata of every Decision the vault had emitted by block 63,551,134 (web/content/recorded-decisions.ts), copied from Base mainnet on 2026-11-28 UTC: from, to and input with eth_getTransactionByHash, all on https://mainnet.base.org, then gasUsed with eth_getTransactionReceipt and the block's timestamp with eth_getBlockByNumber on https://base-rpc.publicnode.com; owner is the vault's owner() (cast call <vault> \"owner()(address)\"). test/recorded-decisions.test.ts decodes each with lib/chain/rationale.ts and labels its sender as lib/chain/ledger.ts senderLabel does.",
   "owner": "0x3c3a66f713dae7e4a03bbd81db79ff65f42c1d6a",
   "txs": {
     "0xdfdb6739912a73542d90129bd7269a939dc8b2d47a869f56d9ab5e3a02e86c3b": {
