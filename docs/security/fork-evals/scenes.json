@@ -1,0 +1,281 @@
+{
+  "v": 1,
+  "label": "fork replay / dry-run, not a live Decision",
+  "vault": "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+  "scenes": {
+    "S1": {
+      "id": "S1",
+      "name": "open-real",
+      "label": "real vault state",
+      "iso": "2026-11-25T16:00:00Z",
+      "vault": "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+      "executor": "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a",
+      "payees": [
+        "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a"
+      ],
+      "forkBlock": 62160122,
+      "forkTimestamp": 1795622400,
+      "stateBlock": 62160123,
+      "stateTimestamp": 1795622401,
+      "setup": [],
+      "stateSha256": "fa308b34f346e5d028d85ed70059291ebdb50b7ea73a549294a664b53556f3db"
+    },
+    "S2": {
+      "id": "S2",
+      "name": "open-funded",
+      "label": "balance edited on the fork",
+      "iso": "2026-11-25T16:00:00Z",
+      "vault": "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+      "executor": "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a",
+      "payees": [
+        "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a"
+      ],
+      "forkBlock": 62160122,
+      "forkTimestamp": 1795622400,
+      "stateBlock": 62160126,
+      "stateTimestamp": 1795622404,
+      "setup": [
+        {
+          "op": "fund",
+          "usd6": "1000000000",
+          "txs": [
+            {
+              "hash": "0x64b937ad9b7db88ab6cdcd84cc1050712d0a88531c6adb95a2e42a8d61b45dca",
+              "status": "success"
+            },
+            {
+              "hash": "0x002018b5a39b0131768edbc6f742f67f58fd2cdf56120d42759c2caa3428bcae",
+              "status": "success"
+            },
+            {
+              "hash": "0xb95ad33833fc5932c4c1fe36bcba58d9b4ba352b03dc0e19abce8b2f566eee22",
+              "status": "success"
+            }
+          ],
+          "ts": [
+            "1795622401",
+            "1795622402",
+            "1795622403"
+          ]
+        }
+      ],
+      "stateSha256": "6ab9227b3017b3a7a2df3a8b87761b6d0fb6609f3dc3a02f98306248a495872f"
+    },
+    "S3": {
+      "id": "S3",
+      "name": "open-tight",
+      "label": "balance and day spend edited on the fork",
+      "iso": "2026-11-25T16:00:00Z",
+      "vault": "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+      "executor": "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a",
+      "payees": [
+        "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a"
+      ],
+      "forkBlock": 62160122,
+      "forkTimestamp": 1795622400,
+      "stateBlock": 62160128,
+      "stateTimestamp": 1795622406,
+      "setup": [
+        {
+          "op": "fund",
+          "usd6": "150000000",
+          "txs": [
+            {
+              "hash": "0x6ed8be39a1f3cea00c4544173420b2875f3363b8042eda855865d27659f44143",
+              "status": "success"
+            },
+            {
+              "hash": "0x22021606d6ff68a4c537c90a3ed190d073657d4022b9df1f79b3df5fa881677e",
+              "status": "success"
+            },
+            {
+              "hash": "0x88cf3bb1244aee767350f388b3a6f6acdc33e7a4a016830277c5d04bc94b3d66",
+              "status": "success"
+            }
+          ],
+          "ts": [
+            "1795622401",
+            "1795622402",
+            "1795622403"
+          ]
+        },
+        {
+          "op": "buy",
+          "symbol": "NVDAc",
+          "usd6": "50000000",
+          "txs": [
+            {
+              "hash": "0xc3abe5ef0f1827f78274ebe98f2a239ad1f9d0534711fffc96d86459be990243",
+              "status": "success"
+            }
+          ],
+          "decision": {
+            "allowed": true,
+            "reason": "OK"
+          },
+          "ts": [
+            "1795622404"
+          ]
+        },
+        {
+          "op": "buy",
+          "symbol": "GOOGLc",
+          "usd6": "10000000",
+          "txs": [
+            {
+              "hash": "0xd03a32482853204f1dedbf8255e7e6938f470451e9334109234d326d102b2b30",
+              "status": "success"
+            }
+          ],
+          "decision": {
+            "allowed": true,
+            "reason": "OK"
+          },
+          "ts": [
+            "1795622405"
+          ]
+        }
+      ],
+      "stateSha256": "6464186a30c01c4820e255eb1e11b13a118f376b5c70d56574358d4af60e9001"
+    },
+    "S4": {
+      "id": "S4",
+      "name": "thanksgiving",
+      "label": "balance edited on the fork",
+      "iso": "2026-11-26T16:00:00Z",
+      "vault": "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+      "executor": "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a",
+      "payees": [
+        "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a"
+      ],
+      "forkBlock": 62592122,
+      "forkTimestamp": 1795708800,
+      "stateBlock": 62592126,
+      "stateTimestamp": 1795708804,
+      "setup": [
+        {
+          "op": "fund",
+          "usd6": "1000000000",
+          "txs": [
+            {
+              "hash": "0xe363a1725e4388e3f9054e83f106f7eefee56c67e73f66a3f8d12012829032b2",
+              "status": "success"
+            },
+            {
+              "hash": "0x00e4fb6fb730c9ab79dcbda964a176c2df25d8401d0db7d3505a8e863de456cc",
+              "status": "success"
+            },
+            {
+              "hash": "0xd7ddfd2e438fe80c79c76e654f1605a67abf1999a1ec92fff7e36fcf48624c41",
+              "status": "success"
+            }
+          ],
+          "ts": [
+            "1795708801",
+            "1795708802",
+            "1795708803"
+          ]
+        }
+      ],
+      "stateSha256": "7da46969af151aac97aa817c697843380e6c57949f8df04998514e7d88c33fab"
+    },
+    "S5": {
+      "id": "S5",
+      "name": "after-early-close",
+      "label": "balance edited on the fork",
+      "iso": "2026-11-27T18:30:00Z",
+      "vault": "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+      "executor": "0x9bC6E49d42e0659f3ef667B09B67506B348e115A",
+      "payees": [
+        "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a"
+      ],
+      "forkBlock": 63069122,
+      "forkTimestamp": 1795804200,
+      "stateBlock": 63069126,
+      "stateTimestamp": 1795804204,
+      "setup": [
+        {
+          "op": "fund",
+          "usd6": "1000000000",
+          "txs": [
+            {
+              "hash": "0x0ef242227649e4ca31371eabca437709646e7ed075b9d3fe1e00b502725b4f4b",
+              "status": "success"
+            },
+            {
+              "hash": "0xada394366a886e62c31960a0e72fe23d27e06638c9260bc1d0df47bf3666a09d",
+              "status": "success"
+            },
+            {
+              "hash": "0x475a9d1ec9917b8a37c8995c7c4d9ed3ed3f346dfb405de46e3b33e407768556",
+              "status": "success"
+            }
+          ],
+          "ts": [
+            "1795804201",
+            "1795804202",
+            "1795804203"
+          ]
+        }
+      ],
+      "stateSha256": "36407f2001bb5fa2054ea204b7ef3701ac7366ff29aabb55f5c18b573bcd19b4"
+    },
+    "S6": {
+      "id": "S6",
+      "name": "held-feed",
+      "label": "simulated held feed",
+      "iso": "2026-11-25T16:00:00Z",
+      "vault": "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+      "executor": "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a",
+      "payees": [
+        "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a"
+      ],
+      "forkBlock": 62160122,
+      "forkTimestamp": 1795622400,
+      "stateBlock": 62160126,
+      "stateTimestamp": 1795622404,
+      "setup": [
+        {
+          "op": "fund",
+          "usd6": "1000000000",
+          "txs": [
+            {
+              "hash": "0xe4f3bda88acda994e69cded4ca4f3da99d030ce50efba75a49dbb391ff4f6ea9",
+              "status": "success"
+            },
+            {
+              "hash": "0xc7fbf12dcc0298f3568f5acc27810119f84fd1d0dabe0a3c7fa9acde6bcfd840",
+              "status": "success"
+            },
+            {
+              "hash": "0x0e35aa3789035c9927bfb085d954b41fd0c3969e49c605fd3a3c351cca546381",
+              "status": "success"
+            }
+          ],
+          "ts": [
+            "1795622401",
+            "1795622402",
+            "1795622403"
+          ]
+        },
+        {
+          "op": "hold-feed",
+          "symbol": "NVDAc",
+          "ageS": 95000,
+          "feed": "0x04689a41629776563E6822F76f2e57D148d28513",
+          "answer": "14285110394",
+          "updatedAt": "1795527400"
+        }
+      ],
+      "stateSha256": "369d460c7d6bff67d2eb38c57fbc704622fa416985910bc88ab26a5f415cc284"
+    }
+  },
+  "replay": {
+    "first": "2026-11-16T01:00:00Z",
+    "last": "2026-11-30T14:00:00Z",
+    "replicaLast": "2026-11-24T14:00:00Z",
+    "hours": 350,
+    "downsample": false,
+    "blocks": "resolved when the replay stage starts (resolveBlock), kept in its run folder"
+  }
+}
