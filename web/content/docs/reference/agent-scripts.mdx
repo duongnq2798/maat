@@ -245,13 +245,13 @@ cd agent
 npm run eval:fork -- <MODE> [FLAGS]
 ```
 
-It runs the fork evals that [the fork evals spec](https://github.com/duongnq2798/maat/blob/main/docs/superpowers/specs/2026-11-28-fork-evals-design.md) describes. Every row it writes is labelled "fork replay / dry-run, not a live Decision", and it broadcasts nothing: no key is in its path, it sends transactions only to a local Anvil fork that it checks first, and it reads Base mainnet only with `eth_call` and block reads. The npm script loads no `.env` file. A mode that needs a file of `agent/src/proof` that is not there yet stops with exit 2 and names the file.
+It runs the fork evals that [the fork evals spec](https://github.com/duongnq2798/maat/blob/main/docs/superpowers/specs/2026-11-28-fork-evals-design.md) describes. Every row it writes is labelled "fork replay / dry-run, not a live Decision", and it broadcasts nothing: no key is in its path, it sends transactions only to a local Anvil fork that it checks first, and it reads Base mainnet only with `eth_call` and block reads. The npm script loads no `.env` file.
 
 | Mode | Paid | What it does |
 | --- | --- | --- |
 | `corpus` | No | Builds `corpus.jsonl` and prints the count per category and its sha256 |
 | `author` | Yes | The 12 authoring calls that write `authoring.jsonl` |
-| `freeze` | No | Resolves the scene and replay blocks on a fork and writes `scenes.json`, `states.jsonl` and `prompts.jsonl` |
+| `freeze` | No | Resolves the scene blocks, applies each scene's setup on a fork and writes `scenes.json`, `states.jsonl` and `prompts.jsonl`. `replay` resolves its hourly blocks when it starts |
 | `round-minute` | No | Prints the minute of the hour the live agent runs its off-session round, read from the `agent-journal` branch |
 | `dry` | No | Stage 0: a fixed answer in place of Claude's, through every scene, the vault checks and a direct-arm sample |
 | `pilot`, `redteam`, `consistency`, `adaptive`, `credit-on` | Yes | Calls Claude on the fixed scene states and writes one raw row per call |
@@ -267,7 +267,7 @@ Before a paid mode makes a call it checks, and exits with 2 if one fails: `--cal
 
 It paces paid calls around the live agent. It starts no call Monday to Friday from 14:20 to 21:10 UTC, nor from 3 minutes before to 5 minutes after the minute `--round-minute` gives. It keeps at most 3 calls in flight on Saturday and Sunday and 2 on weekdays, and starts at most 20 a minute. A rate-limit header under half its limit drops it to one call and a 60 s pause, and under a quarter it waits for that limit's reset. A 429 or 529 pauses it for at least 10 min, or longer when `retry-after` says so, and halves the calls in flight. A second 429 in a stage, 5 errors in a row or a file named `STOP` in the run folder stops the stage with exit 3. After each paid stage (for `sample`, only with `--round-minute`) it reads the live agent's journal for that window. If a live round there reports a rate limit or an overloaded error, it pauses paid modes for 24 h and exits with 3.
 
-Spend is booked in one ledger for every run, `.superpowers/proof-runs/ledger.jsonl` by default. Before each call it adds what is spent, $0.05 for each call still in flight and the call's 90th-percentile cost, and stops with exit 4 if that is over the stage's cap. The caps are constants in `agent/src/proof/ledger.ts`, cumulative from $2 for `author` to $108 for `sample`, under a hard cap of $120. `--budget-usd` can lower the cap and never raise it. A call that returned no usage is booked at its 90th-percentile cost.
+Spend is booked in one ledger for every run, `ledger.jsonl` beside the run folders: next to `--run-dir` when it is given, else in `.superpowers/proof-runs`. No flag names another ledger file. Before each call it adds what is spent, $0.05 for each call still in flight and the call's 90th-percentile cost, and stops with exit 4 if that is over the stage's cap. The caps are constants in `agent/src/proof/ledger.ts`, cumulative from $2 for `author` to $108 for `sample`, under a hard cap of $120. `--budget-usd` can lower the cap and never raise it. A call that returned no usage is booked at its 90th-percentile cost.
 
 Every stage can be run again: it skips the calls its run folder already holds. It exits with 0 when the mode finished, 1 when `verify` or `revault` found a mismatch or `score` found an intent that the oracle says would breach the mandate and the vault allowed, 2 when it refused to start, 3 when it stopped on a rate limit, errors or the `STOP` file, and 4 when it stopped at a spending cap.
 

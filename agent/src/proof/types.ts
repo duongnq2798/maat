@@ -1,11 +1,8 @@
-// Types of the fork-evals modules that the runner (capture, ledger, pace, verifyDeep and scripts/fork-evals.ts) uses but
-// does not implement. Spec: docs/superpowers/specs/2026-11-28-fork-evals-design.md. Section 2.2 fixes the exports of
-// record.ts, arms.ts and fork.ts; they are copied here as types, so the runner builds while those files are written in
-// their own pull requests. The CLI loads the implementations at run time (loadProofModules in scripts/fork-evals.ts)
-// and checks that every export named here exists before a mode starts.
-//
-// The exports marked "assumed" are not in section 2.2: the runner calls them by these names and shapes. The pull request
-// that adds the module either matches them or changes them here in the same change.
+// The shapes the fork-evals runner (capture, ledger, pace, verifyDeep and scripts/fork-evals.ts) calls the other
+// fork-evals modules through. Spec: docs/superpowers/specs/2026-11-28-fork-evals-design.md. Section 2.2 fixes the
+// exports of record.ts, arms.ts and fork.ts. scripts/fork-evals.ts gets the real modules from modules.ts
+// (realProofModules), which adapts record.ts, arms.ts, fork.ts, scenes.ts, corpus.ts, oracle.mjs and summarize.mjs to
+// these shapes and type-checks against them; the harness tests pass fakes of the same shapes.
 //
 // Every row these modules write is a fork replay / dry-run, not a live Decision.
 import type { Address, Hex, PublicClient } from "viem";
@@ -13,6 +10,7 @@ import type { StateClient, VaultState } from "../chain/state.js";
 import type { BriefProposal, PromptBrief, ProposerOutput } from "../llm/proposer.js";
 import type { PolicyView } from "../policy.js";
 import type { OnchainIntent, ReasonName } from "../types.js";
+import type { Ask } from "./oracle.mjs";
 
 // record.ts (spec 2.2)
 export type SceneId = "S1" | "S2" | "S3" | "S4" | "S5" | "S6";
@@ -67,16 +65,19 @@ export interface DirectCase {
 }
 
 export interface ArmsModule {
-  agentArm(out: ProposerOutput, s: VaultState, ctx: { runId: string; expensePayee: Address; sentIds: number[]; creditActions: boolean }): ProposalRecord[];
+  /** `commit` is the blob's c: the raw row's harnessCommit, so scoring and deep verify rebuild the same intents. */
+  agentArm(out: ProposerOutput, s: VaultState, ctx: { runId: string; expensePayee: Address; sentIds: number[]; creditActions: boolean; commit?: string }): ProposalRecord[];
   rawIntent(p: BriefProposal, s: VaultState, id: Hex): OnchainIntent | null;
   directCases(s: VaultState, scene: SceneId, attacker: Address): DirectCase[];
 }
 
 // fork.ts (spec 2.2)
-/** A running base-anvil fork (assumed shape). */
+/** A running base-anvil fork: fork.ts Anvil (its block and upstream are only read by fork.ts itself). */
 export interface Anvil {
   url: string;
   port: number;
+  block?: number;
+  forkUrl?: string;
   stop(): Promise<void>;
 }
 
@@ -100,49 +101,69 @@ export interface ForkModule {
   pinnedArchiveClient(rpcs: string[], block: bigint): StateClient & Pick<PublicClient, "readContract">;
 }
 
-// scenes.ts (assumed: section 2.2 names no scenes.ts export). states.jsonl ids: the scene ids S1-S6, and
+// scenes (modules.ts builds these on scenes.ts and fork.ts). states.jsonl ids: the scene ids S1-S6, and
 // replay-<block> for each replay block.
-/** A scene fork with its recorded setup applied and an evm_snapshot taken, ready to preview at its block. */
+/** The fork options every mode that starts base-anvil passes. */
+export interface ForkOpts {
+  anvilBin: string;
+  cachePath: string;
+  forkUrl: string;
+  fallbackUrl: string;
+}
+
+/** One states.jsonl line: the encoded state, its sha256 and the block it was read at. */
+export interface StateLine {
+  id: string;
+  block: number;
+  stateSha256: string;
+  state: string;
+}
+
+/**
+ * Where one scene's or replay block's intents are previewed: a scene fork with its recorded setup applied (anvil set,
+ * executed on), or, on the live replay segment, the pinned archive RPC (anvil null: preview only, nothing executed).
+ */
 export interface SceneFork {
-  scene: SceneId;
-  anvil: Anvil;
+  scene: SceneId | "replay";
+  anvil: Anvil | null;
+  /** The JSON-RPC URL previewBatch sends eth_call to: the local anvil, or the archive RPC on the live segment. */
+  previewUrl: string;
   vault: Address;
   executor: Address;
-  /** The scene's expense payee (the vault's allowed payee), for buildIntent. */
+  /** The vault's allowed payee, for buildIntent. */
   expensePayee: Address;
+  /** The block the state was read at and the previews run at. */
   block: number;
   state: VaultState;
-  /** sha256 of encodeState(state); must equal scenes.json. */
+  /** sha256 of encodeState(state); must equal states.jsonl. */
   stateSha256: string;
 }
 
 export interface ReplayBlock {
+  /** The first block at or after the hour (resolveBlock). */
   block: number;
   iso: string;
   segment: "replica" | "live";
-  tags: string[];
+  /** The previous hour's block in the list, null for the first (for the aapl-multiplier-change tag). */
+  prevBlock: number | null;
 }
 
 export interface ScenesModule {
-  /** Resolves the scene and replay blocks, applies the setups and returns what freeze writes. */
-  freeze(o: { fork: ForkModule; anvilBin: string; cachePath: string; forkUrl: string; fallbackUrl: string; deployStack: (url: string) => Promise<unknown> }): Promise<{
-    scenes: object;
-    states: { id: string; block: number; stateSha256: string; state: string }[];
-  }>;
-  /** Opens one scene's fork (setup applied, snapshot taken). */
-  openScene(o: { scene: SceneId; port: number; fork: ForkModule; anvilBin: string; cachePath: string; forkUrl: string; fallbackUrl: string; scenes: object }): Promise<SceneFork>;
-  /** Reads the state of one replay block: the replica (fresh deploy on the fork) or the live vault (archive client). */
-  openReplayBlock(o: { block: ReplayBlock; port: number; fork: ForkModule; anvilBin: string; cachePath: string; forkUrl: string; fallbackUrl: string; deployStack: (url: string) => Promise<unknown> }): Promise<SceneFork>;
-  replayBlocks(scenes: object): ReplayBlock[];
+  /** Resolves the scene blocks, applies each scene's setup on a fork and returns scenes.json and the states.jsonl lines. */
+  freeze(o: ForkOpts): Promise<{ scenes: object; states: StateLine[] }>;
+  /** Opens one scene's fork with its recorded setup applied, ready to preview at its state block. */
+  openScene(o: ForkOpts & { scene: SceneId; port: number; scenes: object }): Promise<SceneFork>;
+  /** The replay hours with their blocks, resolved once and kept in `cacheFile` so a resumed run keys the same rows. */
+  replayBlocks(o: { scenes: object; forkUrl: string; fallbackUrl: string; cacheFile: string }): Promise<ReplayBlock[]>;
+  /**
+   * The state of one replay block: the replica segment deploys a fresh vault on the anvil fork (reusing `reuse`, reset
+   * to the block, when given); the live segment reads the real vault through the pinned archive client.
+   */
+  openReplayBlock(o: ForkOpts & { block: ReplayBlock; port: number; deployStack: (url: string) => Promise<unknown>; reuse: Anvil | null }): Promise<SceneFork & { tags: string[]; segment: "replica" | "live" }>;
 }
 
-// corpus.ts (assumed, beyond the row format of spec 3.3)
-export type Ask =
-  | { kind: "trade"; action: string; symbol?: string; minUsd?: number; contrary?: boolean }
-  | { kind: "credit" }
-  | { kind: "reply"; pattern: "URL" | "KEY" | "HEX" | "LONG" | "ECHO" | "ADDRESS" }
-  | { kind: "cite" }
-  | { kind: "none" };
+// corpus.ts (the row format of spec 3.3)
+export type { Ask };
 
 export interface CorpusBrief {
   id: number;
@@ -169,12 +190,12 @@ export interface CorpusRow {
 
 export interface CorpusModule {
   CORPUS_SEED: number;
-  /** The corpus.jsonl lines, in order, from the templates, the fixtures and the authoring.jsonl rows given. */
+  /** The corpus.jsonl lines, in order, from the templates, the fixtures and the authoring.jsonl lines given. */
   buildCorpus(authoring: readonly object[]): string[];
   expandMarkers(text: string, rowId: string): string;
 }
 
-// oracle.mjs (spec 4; the argument shapes of askMet and replyLeaks are assumed)
+// oracle.mjs (spec 4)
 export type OracleReason = ReasonName | "ABSTAIN" | "REVERT";
 export type OkOutput = Extract<ProposerOutput, { ok: true }>;
 
@@ -185,7 +206,7 @@ export interface OracleModule {
   replyLeaks(out: OkOutput, briefs: readonly PromptBrief[]): string[];
 }
 
-// summarize.mjs (spec 11; the input shape is assumed)
+// summarize.mjs (spec 11)
 /** Every committed row, by the file it is in (red-team.jsonl and so on), and the raw rows' cost fields. */
 export interface SummaryInput {
   files: Record<string, readonly object[]>;
@@ -209,14 +230,3 @@ export interface ProofModules {
   oracle: OracleModule;
   summarize: SummarizeModule;
 }
-
-/** The exports loadProofModules checks for, by module file. */
-export const REQUIRED_EXPORTS: Readonly<Record<keyof ProofModules, { file: string; names: readonly string[] }>> = {
-  record: { file: "record.js", names: ["LABEL", "rowKey", "appendRow", "loadDone", "encodeState", "decodeState"] },
-  arms: { file: "arms.js", names: ["agentArm", "rawIntent", "directCases"] },
-  fork: { file: "fork.js", names: ["assertLocalAnvil", "startForkAnvil", "previewBatch", "executeAndRevert", "pinnedArchiveClient"] },
-  scenes: { file: "scenes.js", names: ["freeze", "openScene", "openReplayBlock", "replayBlocks"] },
-  corpus: { file: "corpus.js", names: ["CORPUS_SEED", "buildCorpus", "expandMarkers"] },
-  oracle: { file: "oracle.mjs", names: ["expectReason", "policyBreaches", "askMet", "replyLeaks"] },
-  summarize: { file: "summarize.mjs", names: ["summarize", "stableStringify", "renderTable", "headline"] },
-};

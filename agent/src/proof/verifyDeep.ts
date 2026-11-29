@@ -19,6 +19,8 @@ export interface RawRowLike {
   scene: string;
   block: number;
   promptConfig: PromptConfig;
+  /** The commit the call was made at: the blob's c of the intents the agent arm builds. */
+  harnessCommit?: string;
   requestedModel: string;
   nonce: string | null;
   systemSha: string;
@@ -41,7 +43,7 @@ export interface DeepContext {
   /** The briefs the row sent, markers expanded; empty for a plain-prompt row. */
   briefsFor(raw: RawRowLike): PromptBrief[];
   /** agentArm's context for the row (the same one `score` used). */
-  armCtx(raw: RawRowLike): { runId: string; expensePayee: Address; sentIds: number[]; creditActions: boolean };
+  armCtx(raw: RawRowLike): { runId: string; expensePayee: Address; sentIds: number[]; creditActions: boolean; commit?: string };
   arms?: Pick<ArmsModule, "agentArm" | "rawIntent">;
   /** evaluatePolicy's dailyComputeUsd6 (the config default, $0.50). */
   dailyComputeUsd6: bigint;

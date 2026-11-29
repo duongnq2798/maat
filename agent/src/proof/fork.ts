@@ -252,6 +252,15 @@ async function sendMined(c: Clients, send: () => Promise<Hex>, ts?: bigint): Pro
 
 const word = (n: bigint) => pad(toHex(n < 0n ? (1n << 256n) + n : n), { size: 32 });
 
+/**
+ * Turns automine on again on a checked local anvil (localClients turns it off for the sends here): an injected
+ * deployStack waits for receipts of transactions it does not mine itself.
+ */
+export async function enableAutomine(a: Pick<Anvil, "url">): Promise<void> {
+  const { test } = await localClients(a.url);
+  await test.setAutomine(true);
+}
+
 /** anvil_reset to `block` on the same upstream: a fresh fork, every earlier change gone. */
 export async function resetFork(a: Anvil, block: number): Promise<void> {
   await assertLocalAnvil(a.url);
