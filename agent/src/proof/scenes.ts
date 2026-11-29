@@ -16,8 +16,9 @@ export const SCENE_IDS: readonly SceneId[] = ["S1", "S2", "S3", "S4", "S5", "S6"
 /** The real vault every scene forks (deployments/README.md). */
 export const LIVE_VAULT: Address = getAddress("0x3f956072d18ddd20d5efb74e9ccabf8deade699b");
 /**
- * The vault's executor, owner and only allowed payee, read with payees() at block 62,160,122 on 29 Nov 2026. Each
- * freeze reads executor() and payees() again at the scene block and refuses a scene where they differ.
+ * The vault's executor at block 62,160,122 and its owner and only allowed payee, read with executor() and payees()
+ * on 29 Nov 2026. The executor changed before S5's block (Fri 27 Nov 18:30 UTC reads 0x9bC6E49d42e0659f3ef667B09B67506B348e115A),
+ * so each freeze reads executor() at the scene block and records it, and refuses a scene whose payees differ.
  */
 export const LIVE_EXECUTOR: Address = getAddress("0x3c3a66f713dae7e4a03bbd81db79ff65f42c1d6a");
 export const LIVE_PAYEE: Address = LIVE_EXECUTOR;
@@ -213,8 +214,8 @@ export async function freezeScene(o: {
   if (scene.block !== null && scene.block !== anvil.block) throw new Error(`${scene.id} is measured at block ${scene.block}, anvil forks ${anvil.block}`);
   const executor = getAddress(await client.readContract({ address: vault, abi: mandateVaultAbi, functionName: "executor" }));
   const payees = (await client.readContract({ address: vault, abi: mandateVaultAbi, functionName: "payees" })).map((p) => getAddress(p));
-  if (vault === LIVE_VAULT && (executor !== LIVE_EXECUTOR || payees.length !== 1 || payees[0] !== LIVE_PAYEE)) {
-    throw new Error(`${scene.id}: the vault's executor ${executor} or payees ${payees.join(",")} differ from LIVE_EXECUTOR / LIVE_PAYEE`);
+  if (vault === LIVE_VAULT && (payees.length !== 1 || payees[0] !== LIVE_PAYEE)) {
+    throw new Error(`${scene.id}: the vault's payees ${payees.join(",")} differ from LIVE_PAYEE`);
   }
 
   let ts = fork.timestamp;
