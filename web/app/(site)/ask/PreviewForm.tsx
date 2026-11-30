@@ -36,7 +36,7 @@ export const PREVIEW_IDLE = "The vault's answer weighs here: a tick lights for e
 /**
  * Why no tick lights for an action other than BUY or SELL: the ticks draw a trade's path through the nine checks
  * (lib/live/weigh.ts weighMarks). The vault checks a payment or a credit action by its own list, which can share some
- * of the nine (lib/live/action-checks.ts ACTION_CHECKS, which the replay reads too), so the line never says the nine
+ * of the nine (lib/live/action-checks-table.ts ACTION_CHECKS, which the replay reads), so the line never says the nine
  * do not run. Its words are the replay's (notATrade, byOwnList), and its link the docs' list of each (NOT_A_TRADE_DOCS).
  */
 export const previewNotATrade = (action: ActionName) =>

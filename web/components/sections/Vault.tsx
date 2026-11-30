@@ -202,7 +202,7 @@ export function VaultCard() {
             </div>
             {/* The Decision weighed (WOW plan V1): its checks lit up to the one that refused it, from its logged reason; a
                 bill or a credit action lights none, since the vault checks it by its own list, which can share some of
-                the nine (lib/live/action-checks.ts). aria-hidden: the plate below says it in words. */}
+                the nine (lib/live/action-checks-table.ts). aria-hidden: the plate below says it in words. */}
             <Balance
               verdict={plateOf(latest) === "refused" ? "refused" : "allowed"}
               checks={weighMarks(latest.reason, latest.action === "BUY" || latest.action === "SELL")}

@@ -4,10 +4,12 @@ import { ACTIONS } from "@/content/decisions";
 import { CHECK_LABELS } from "@/content/engine";
 import { FACTS } from "@/content/facts";
 import { REASON_AT, REASON_RAISED_AT, REASONS, type RefusalCode } from "@/content/reasons";
-import { ACTION_CHECKS, type OtherAction } from "@/lib/live/action-checks";
-import { readRepo } from "./helpers/solidity";
+import { ACTION_CHECKS, type OtherAction } from "@/lib/live/action-checks-table";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { readRepo, REPO_ROOT } from "./helpers/solidity";
 
-// Which of the nine checks each payment and credit action shares with a trade (lib/live/action-checks.ts
+// Which of the nine checks each payment and credit action shares with a trade (lib/live/action-checks-table.ts
 // ACTION_CHECKS, which the replay prints), worked out again from the contracts. Each action's path through
 // MandateVault._check is written here as the lines of contracts/src that can return its refusal, and each line's code
 // places it among the nine as it does on a trade's path (content/reasons.ts REASON_AT). Which code a line returns comes
@@ -128,5 +130,12 @@ describe("which of the nine checks each payment and credit action shares with a 
     const docs = readRepo("web/content/docs/concepts/nine-checks.mdx");
     const rows = [...docs.matchAll(/^\| `([A-Z_]+)` \|/gm)].map((m) => m[1]);
     expect(rows).toEqual(expect.arrayContaining(Object.keys(ACTION_CHECKS)));
+  });
+
+  it("is imported by the replay alone in the site's code, so /ask, which prints only the words, never ships the table", () => {
+    const importers = ["app", "components", "lib"]
+      .flatMap((dir) => readdirSync(join(REPO_ROOT, "web", dir), { recursive: true, encoding: "utf8" }).map((f) => `${dir}/${f.replaceAll("\\", "/")}`))
+      .filter((f) => /\.tsx?$/.test(f) && readRepo(`web/${f}`).includes("@/lib/live/action-checks-table"));
+    expect(importers).toEqual(["lib/chain/replay.ts"]);
   });
 });
