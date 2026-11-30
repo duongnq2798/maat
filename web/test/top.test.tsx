@@ -30,6 +30,15 @@ describe("announcement bar", () => {
     expect(container.textContent).not.toMatch(/safe/i);
   });
 
+  // Redesign "One balance", H4: the bar's dot means "deployed", not a reading, so it does not pulse. Only the strip's
+  // LIVE dot pulses, and only while its reading is fresh (test/instrument-chassis-palette.test.tsx).
+  it("draws a still dot: the vault is deployed, which no reading changes", () => {
+    const { container } = render(<AnnouncementBar />);
+    const dot = container.querySelector('[data-announcement-bar] [aria-hidden="true"].rounded-full')!;
+    expect(dot.className).toBe("size-[7px] rounded-full bg-accent");
+    expect(container.querySelector(".anim-live")).toBeNull();
+  });
+
   it("holds a short phone line and the long line in the HTML, and lets CSS pick one, with no JavaScript", () => {
     // PR #123 review, finding 37: the long line took three rows at 360 px.
     const { container } = render(<AnnouncementBar />);
