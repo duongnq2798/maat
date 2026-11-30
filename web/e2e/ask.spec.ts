@@ -355,3 +355,52 @@ test.describe("/ask's first screen, with the switch on", () => {
     }
   }
 });
+
+test.describe("/ask's send phases and its receipt, with the switch on", () => {
+  test.beforeEach(async ({ page }) => {
+    await serveInbox(page, true);
+    await serveJournal(page);
+  });
+
+  for (const width of [360, 390, 768, 1440]) {
+    test(`at ${width} px the rail waits for Base, then the receipt takes the focus, fits the width and says what happens next`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await installWallet(page);
+      const c = chain(true);
+      // Base does not have the receipt the first time the page asks, so the rail is seen waiting for Base.
+      const include = c.onReceipt!;
+      let asked = 0;
+      c.onReceipt = (hash) => {
+        if (hash === SENT && ++asked === 1) return;
+        include(hash);
+      };
+      await installAskChain(page, c);
+      await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
+      await page.goto("/ask");
+      await expect(page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`)).toBeAttached({ timeout: 15_000 });
+
+      const rail = page.getByRole("list", { name: "Sending a brief" });
+      await expect(rail).toHaveAttribute("data-send-phase", "write");
+      await page.getByLabel("Your brief").fill("sell it all");
+      await page.getByRole("button", { name: "Send with Fake Wallet" }).click();
+      await expect(rail).toHaveAttribute("data-send-phase", "base");
+      // The send's own status line: the free preview below the form has its own.
+      await expect(page.getByRole("region", { name: "Send a brief" }).getByRole("status")).toContainText("Fake Wallet signed it. Waiting for Base to include it…");
+      await expect(page.locator("[data-brief-receipt]")).toHaveCount(0);
+      await rail.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/screens/ask-send-base-${width}.png` });
+
+      const heading = page.getByRole("heading", { name: "Brief #2 is on Base" });
+      await expect(heading).toBeFocused({ timeout: 15_000 });
+      await expect(rail).toHaveAttribute("data-send-phase", "done");
+      const receipt = page.getByRole("region", { name: "Brief #2 is on Base" });
+      await expect(receipt.locator("[data-receipt-base-time]")).toHaveText("2026-11-30 04:00:06 UTC");
+      await expect(receipt.locator("[data-receipt-next] li")).toHaveCount(4);
+      expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+      const { violations } = await new AxeBuilder({ page }).include("[data-brief-receipt]").include("[data-send-phase]").analyze();
+      expect(violations.map((v) => v.id)).toEqual([]);
+      await receipt.screenshot({ path: `test-results/screens/ask-receipt-${width}.png` });
+      expect(errors).toEqual([]);
+    });
+  }
+});

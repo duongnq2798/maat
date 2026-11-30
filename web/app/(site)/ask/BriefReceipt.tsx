@@ -165,7 +165,7 @@ export function BriefReceipt({ included, client }: { included: IncludedBrief; cl
         </p>
       ) : null}
       <h4 className="m-0 text-[13px] font-semibold text-ink">What happens next</h4>
-      <ul data-receipt-next="" className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-[15px] leading-relaxed text-ink-body">
+      <ul data-receipt-next="" className="m-0 flex max-w-[720px] list-disc flex-col gap-1.5 pl-5 text-[15px] leading-relaxed text-ink-body">
         {NEXT_STEPS.map((s) => (
           <li key={s}>{s}</li>
         ))}
