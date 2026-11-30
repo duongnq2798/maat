@@ -16,6 +16,15 @@ export const FRAME_CSS = `
 pre,pre code{white-space:pre-wrap !important;overflow-wrap:anywhere !important}
 `;
 
+/**
+ * The promo's frame: the film's, without the site's nav bar, which a push-in would slice at the top edge of every
+ * 16:9 frame (it sticks there) and which carries the GitHub button the promo never shows (lib/forbidden.mjs), and with
+ * any other GitHub link hidden in its place. The promo's end card names the site instead.
+ */
+export const PROMO_FRAME_CSS = `${FRAME_CSS}[data-nav-bar]{display:none !important}
+a[href*="github.com"]{visibility:hidden !important}
+`;
+
 /** The selectors FRAME_CSS hides, for the tests. */
 export const HIDDEN_IN_FILM = Object.freeze(["[data-vault-bar]", "[data-vault-plate]", "[data-since-line]", "[data-since-new]", "[data-nav-dock]", "[data-thumb-bar]"]);
 

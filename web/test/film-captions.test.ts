@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { BEATS, captionIds } from "../../film/lib/beats.mjs";
 import { captionProblems, pickCaption, renderCaption } from "../../film/lib/captions.mjs";
 import { ciHeading } from "../../film/lib/cards.mjs";
+import { cardWords } from "../../film/lib/kinetic.mjs";
+import { PROMO_SHOTS } from "../../film/lib/promo.mjs";
 import {
   CAPTURED,
   CI_MAX_AGE_DAYS,
@@ -384,6 +386,35 @@ describe("the words of the captions, the tx labels and the beat titles", () => {
       expect(t, id).not.toMatch(/Decisions|agent's (own )?intent/);
     }
     expect(captionsFile.captions["early-tx"]).toMatch(/not Claude proposals/);
+  });
+});
+
+describe("the promo's words", () => {
+  // film/promo.json: the lines voiced and burned in as karaoke, the end card and the PLACEHOLDER slate, and what the
+  // plan's shots and hooks say on a slate. None of them reads a source yet, so none may carry a number at all.
+  const promo = JSON.parse(lf("film/promo.json")) as { lines: Record<string, string>; cards: { end: Record<string, string>; placeholder: Record<string, string> } };
+  const texts = (): [string, string][] => [
+    ...Object.entries(promo.lines).map(([id, t]): [string, string] => [`promo line ${id}`, t]),
+    ...cardWords({ words: { ...promo.cards.end, ...promo.cards.placeholder }, title: undefined, waitsFor: undefined }).map((t, i): [string, string] => [`promo card text ${i}`, t]),
+    ...PROMO_SHOTS.flatMap((s) => [[`promo shot ${s.id}`, s.title] as [string, string], ...s.screens.filter((x) => x.waitsFor).map((x): [string, string] => [`promo hook ${x.id}`, x.waitsFor ?? ""])]),
+  ];
+
+  it("carry no digit typed into the text: a number would have to come from a source", () => {
+    expect(texts().length).toBeGreaterThan(10);
+    for (const [id, t] of texts()) expect(captionProblems(id, t, new Set()), id).toEqual([]);
+  });
+
+  it("carry no number spelled out in words either", () => {
+    const counted = new RegExp(String.raw`\b(${COUNT_WORDS.join("|")}|hundreds?|thousands?|millions?|dozens?)\b`, "i");
+    expect("a no on one check").toMatch(counted);
+    expect("Thanksgiving. The vault said no.").not.toMatch(counted);
+    for (const [id, t] of texts()) expect(t, id).not.toMatch(counted);
+  });
+
+  it("say the line over the first shot word for word, and the sign-off on the end card", () => {
+    expect(promo.lines.thanksgiving).toBe("Thanksgiving. Claude proposed a buy, expecting a no. The vault said no.");
+    expect(promo.cards.end?.signOff).toBe("Every trade is weighed.");
+    expect(promo.cards.end?.url).toBe("maatonbase.xyz/ask");
   });
 });
 
