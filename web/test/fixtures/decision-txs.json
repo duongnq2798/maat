@@ -98,5 +98,11 @@
       "0xb2000000000000000000002d0ba3164cc74f58b7",
       "0xb200000000000000000000c2e324d24d7eecd1fb"
     ]
+  },
+  "snapshot": {
+    "source": "The block the committed snapshot reads to (content/generated/decisions-snapshot.json), with its timestamp and hash from eth_getBlockByNumber, equal on https://base-rpc.publicnode.com and https://mainnet.base.org on 2026-11-30 UTC. No vault log came after Decision 8 up to block 64,461,306 (eth_getLogs on https://base-rpc.publicnode.com).",
+    "block": 64403674,
+    "blockTime": 1796071110,
+    "blockHash": "0xae7f0b7886d03f321056b4a7830332832898e6ccdda93586aa6b62604bd63de8"
   }
 }
