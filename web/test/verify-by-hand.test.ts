@@ -161,7 +161,7 @@ const VERIFY = "skills/maat-market-guard/scripts/verify.mjs";
  * the file at that commit (git rev-parse <commit>:skills/maat-market-guard/scripts/verify.mjs). A change to verify.mjs
  * changes its blob id: commit it, then pin the links to that commit and its blob id here.
  */
-const PIN = { commit: "1631baf2c8c0987ac75044abfb6bee5b51793831", blob: "b4bacc1df8f41bed8106f92b2ea00e0fcf453d91" } as const;
+const PIN = { commit: "169744a6f8261c3b92de6e4e0e16d9c01b1263e3", blob: "f123e444133c093d56fb2a782946e63639a25cb9" } as const;
 /** The agent's first Decision, the refusal on Thanksgiving night, which the page and the README's first lines verify. */
 const THANKSGIVING_TX = "0xca9e2dfe58cea6dc033292a1733a64658e702c3de25627ee7af136d42a38bed6";
 const SHORT_WAY = "## The short way: one script";

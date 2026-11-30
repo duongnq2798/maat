@@ -20,15 +20,16 @@
 //
 // Exit code 0: PASS. 1: FAIL. 2: PENDING (the journal has no row for the tx yet). 3: bad arguments, an unreadable
 // file or a failed read. It makes JSON-RPC reads only (eth_getTransactionByHash, eth_getTransactionReceipt, eth_call),
-// sends nothing, holds no key and reads no settings file; the RPC URL is never printed. Node.js 18 or later, built-ins
-// only.
+// sends nothing, holds no key and reads no settings file; the RPC URL is never printed. Node.js 18.3 or later, built-ins
+// only: fetch came in 18.0 and util.parseArgs in 18.3. util is imported whole, so an older Node.js still loads this
+// file and the script can say which of the two it lacks, with exit code 3.
 
 import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
+import * as util from "node:util";
 
 /** The Base mainnet MandateVault (deployments/README.md): the vault --rpc checks a tx against unless --vault names one. */
 export const DEFAULT_VAULT = "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b";
@@ -799,9 +800,12 @@ export async function main(argv, o = {}) {
   const err = o.err ?? ((s) => process.stderr.write(`${s}\n`));
   const net = { ...(o.fetchImpl ? { fetchImpl: o.fetchImpl } : {}), ...(o.wait ? { wait: o.wait } : {}) };
   try {
+    if (typeof util.parseArgs !== "function") {
+      throw new Usage(`Node.js ${process.versions.node} has no util.parseArgs: run verify.mjs with Node.js 18.3 or later`);
+    }
     let values;
     try {
-      ({ values } = parseArgs({
+      ({ values } = util.parseArgs({
         args: [...argv],
         options: {
           input: { type: "string" },
@@ -829,7 +833,7 @@ export async function main(argv, o = {}) {
     const retries = values.retries === undefined ? DEFAULT_RETRIES : Number(values.retries);
     const reads = values.rpc !== undefined || (values.journal ?? []).some((p) => /^https?:\/\//i.test(p));
     if (reads && typeof (o.fetchImpl ?? globalThis.fetch) !== "function") {
-      throw new Usage(`Node.js ${process.versions.node} has no fetch: run verify.mjs with Node.js 18 or later`);
+      throw new Usage(`Node.js ${process.versions.node} has no fetch: run verify.mjs with Node.js 18.3 or later`);
     }
     const txHash = values.tx;
     const req = {};
