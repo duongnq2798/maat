@@ -14,6 +14,14 @@ import { Shim, ShimLine } from "./Shim";
 /** Where the Decisions list starts on /ledger; the card's jump link points at it. */
 export const DECISIONS_ID = "decisions";
 
+/**
+ * What the card adds to the Basescan line every refusal carries (lib/live/basescan.ts basescanRefusalNote): why the
+ * vault does not revert. A reverted transaction keeps no logs, so the refusal would leave no Decision log to read
+ * (README, "a failed check does not revert"). One more sentence in the same note, never a second note (redesign "One
+ * Balance", X4); the rows, the Decision pages and the landing keep the line as it is.
+ */
+export const REVERT_WHY = "A revert would leave no Decision log.";
+
 /** The sender of a Decision: its trail's label once its transaction is read, else the one this build records for it. */
 function senderOf(d: MainnetDecision, trail: DecisionTrail | undefined): SenderLabel | null {
   if (trail?.label) return trail.label;
@@ -128,7 +136,16 @@ export function LatestDecision({
           </span>
         )}
       </p>
-      {d.allowed || d.reason === "OK" ? null : <p className="mt-1.5 text-xs text-ink-2">{basescanRefusalNote(widest?.noteReason ?? d.reason)}</p>}
+      {d.allowed || d.reason === "OK" ? null : (
+        // The added sentence starts a line of its own: it fits one line at any width in Geist and in the fallback face,
+        // so the line wraps where it did before and a font swap moves the card exactly as much as it did (measured at
+        // 141 widths from 320 to 1440 px, PR #168).
+        <p data-latest-basescan-note="" className="mt-1.5 text-xs text-ink-2">
+          {`${basescanRefusalNote(widest?.noteReason ?? d.reason)} `}
+          <br />
+          {REVERT_WHY}
+        </p>
+      )}
     </div>
   );
 }
