@@ -355,10 +355,12 @@ for (const { scenario, name, blockTs, kind } of [
       await page.evaluate(() => document.fonts.ready);
 
       const s = strip(page);
-      // Spec 2026-11-27 section 1: the two CTAs sit right under the live line.
-      const ctas = page.locator("#top [data-live-strip] + div");
-      await expect(ctas.locator("[data-hero-cta]")).toHaveCount(2);
-      const top = () => ctas.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+      // Spec 2026-11-30 (landing "brief the agent first"): the two CTAs sit above the strip and the three steps right
+      // under it, so the steps are what a reading that changed the strip's height would move.
+      await expect(page.locator("#top div:has(> [data-hero-cta]) + [data-live-strip]")).toHaveCount(1);
+      const steps = page.locator("#top [data-live-strip] + [data-hero-steps]");
+      await expect(steps).toHaveCount(1);
+      const top = () => steps.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
 
       await expect(s).toHaveAttribute("data-live-strip", "reading");
       await expect(s).toContainText("Reading Base mainnet…");
@@ -374,7 +376,7 @@ for (const { scenario, name, blockTs, kind } of [
       const line = await s.locator(":scope > p").evaluate((el) => el.getBoundingClientRect().height);
       const box = await s.evaluate((el) => el.getBoundingClientRect().height);
       test.info().annotations.push({
-        type: "CTA row top",
+        type: "steps row top",
         description: `reading ${reading} px, live ${live} px; the live line ${line} px in the strip's ${box} px`,
       });
       expect(Math.abs(live - reading)).toBeLessThanOrEqual(1);
