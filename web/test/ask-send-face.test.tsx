@@ -64,8 +64,14 @@ describe("the Send buttons wear the Balance as their face", () => {
       expect(face(name)).not.toBeNull();
       expect(face(name).querySelector("svg")).toHaveAttribute("aria-hidden", "true");
       expect(faceState(name)).toEqual(LEVEL);
-      // The full column, up to 28rem, with the lead's 17 px label.
-      expect(button(name)).toHaveClass("w-full", "justify-center", "text-[17px]");
+      // The full column, up to 28rem. The label's size and the row's height are clamp() and max() values that jsdom does
+      // not parse: e2e/ask.spec.ts measures them in a browser, from 320 px up, with a wallet that announces itself late.
+      expect(button(name)).toHaveClass("w-full", "justify-center");
+      // The label keeps one line at any width: a name too long for it ends in an ellipsis, and the button's name keeps
+      // the whole text, so the wallets' row stays one pill tall when a wallet announces itself (review of #170).
+      const label = button(name).querySelector("[data-send-face] + span")!;
+      expect(label).toHaveClass("min-w-0", "truncate");
+      expect(label.textContent).toBe(name);
       // A wallet's buttons share the row that caps them; Base Account carries its own cap.
       const capped = name === "Send with Base Account" ? button(name) : button(name).parentElement!;
       expect(capped.style.maxWidth).toBe("28rem");
@@ -86,6 +92,23 @@ describe("the Send buttons wear the Balance as their face", () => {
     expect(send.style.borderColor).toBe("transparent");
     expect(face("Send with Base Account").querySelector("svg")).toHaveAttribute("data-tone", "inverse");
     expect(faceState("Send with Base Account")).toEqual(LEVEL);
+  });
+
+  it("draws the face in one light tone while a dark Send button is hovered, so the feather never sinks into the accent", () => {
+    form([wallet]);
+    fireEvent.change(screen.getByLabelText("Your brief"), { target: { value: "Hold more USDC before the weekend?" } });
+    const dark = "Send with Fake Wallet";
+    expect(face(dark)).toHaveAttribute("data-send-face", "");
+    fireEvent.pointerEnter(button(dark));
+    expect(face(dark)).toHaveAttribute("data-send-face", "on-accent");
+    expect(face(dark).style.filter).toBe("brightness(0) invert(1)");
+    expect(faceState(dark)).toEqual(LEVEL);
+    fireEvent.pointerLeave(button(dark));
+    expect(face(dark)).toHaveAttribute("data-send-face", "");
+    expect(face(dark).style.filter).toBe("");
+    // The outlined Base Account button does not turn accent on hover, so its face keeps its ink.
+    fireEvent.pointerEnter(button("Send with Base Account"));
+    expect(face("Send with Base Account")).toHaveAttribute("data-send-face", "");
   });
 
   it("never lights a tick or tips the beam while the brief is with the wallet: the rail says the phase", async () => {
