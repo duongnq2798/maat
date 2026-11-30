@@ -7,6 +7,7 @@ import { vaultAbi } from "./abi";
 import type { CachedLog } from "./cache";
 import { SCAN_FLOOR_BLOCK } from "./config";
 import { decodeVaultLogs } from "./events";
+import type { RpcErrorCode } from "./rpc-error";
 import { decisionTrails, toMainnetDecisions, type DecisionTrail, type MainnetDecision, type TxInput } from "./ledger";
 import { confirmBriefsSnapshot, MAX_FAILED, readBriefsSnapshot, type LedgerClient, type TakenSnapshot } from "./load";
 import { COMMIT_RE } from "./rationale";
@@ -409,7 +410,7 @@ export type JournalSource =
   /** `complete` is false when a line failed the chain check, so rows after it are not read. */
   | { state: "read"; answers: ReadonlyMap<number, BriefAnswer>; complete: boolean };
 
-export type VerdictSource = { state: "reading" } | { state: "error"; message: string } | ({ state: "read" } & VerdictRead);
+export type VerdictSource = { state: "reading" } | { state: "error"; message: string; code?: RpcErrorCode } | ({ state: "read" } & VerdictRead);
 
 /**
  * What keeps /proof's team set from being complete, as /ask names it: each team wallet with sends that neither the logs
@@ -427,7 +428,7 @@ export interface TeamShortfall {
  */
 export type TeamSource =
   | { state: "reading" }
-  | { state: "error"; message: string }
+  | { state: "error"; message: string; code?: RpcErrorCode }
   | { state: "read"; members: ReadonlySet<string>; complete: boolean; shortfall?: TeamShortfall };
 
 export interface WeighingSources {

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type RefObject } from "react";
 import { getAddress, isAddress, type Address } from "viem";
 import { Balance } from "@/components/instrument/Balance";
+import { RpcErrorCard } from "@/components/ui/RpcErrorCard";
 import { ACTIONS, type ActionName } from "@/content/decisions";
 import { FACTS } from "@/content/facts";
 import { numberWord } from "@/content/format";
@@ -11,16 +12,19 @@ import { basescanBlock } from "@/lib/live/basescan";
 import { formatBlock } from "@/lib/live/format";
 import { isTrade, tipAtMs, weighMarks } from "@/lib/live/weigh";
 import type { LedgerClient } from "@/lib/chain/load";
-import { errorText } from "@/lib/chain/load";
 import { amountUnit, parseAmount, previewIntent, previewTokens, tokenDecimals, vaultPayees } from "@/lib/chain/preview";
 import { reasonDisplay } from "@/lib/chain/reason";
+import { rpcFailure, type RpcFailure } from "@/lib/chain/rpc-error";
 import { shortAddress } from "@/lib/chain/tokens";
 
 type Answer =
   | { state: "idle" }
   | { state: "asking" }
   | { state: "answer"; reason: ReasonCode; blockNumber: bigint; asked: string; action: ActionName; run: number }
-  | { state: "error"; message: string };
+  /** An amount or a payee the form cannot send: said beside the Balance, in words. */
+  | { state: "error"; message: string }
+  /** The vault could not be asked: the RPC error card. */
+  | ({ state: "failed" } & RpcFailure);
 
 /** Nine unlit ticks and a level beam: the Balance before the vault has answered, or when it did not. */
 const UNLIT = weighMarks("OK", false);
@@ -57,6 +61,7 @@ export function PreviewForm({ vault, client }: { vault: Address | null; client: 
   const [payeeNote, setPayeeNote] = useState<string | null>(null);
   const payeesRead = useRef(false);
   const runs = useRef(0);
+  const status = useRef<HTMLDivElement>(null);
   const unit = amountUnit(action);
   const symbol = tokens.find((t) => t.address === token)?.symbol ?? token;
   const expense = action === "PAY_EXPENSE";
@@ -76,8 +81,7 @@ export function PreviewForm({ vault, client }: { vault: Address | null; client: 
     );
   }, [expense, vault, client]);
 
-  const ask = async (e: FormEvent) => {
-    e.preventDefault();
+  const ask = async () => {
     if (!vault) return;
     const to = payee.trim();
     if (expense && !isAddress(to, { strict: false })) {
@@ -97,14 +101,21 @@ export function PreviewForm({ vault, client }: { vault: Address | null; client: 
       const asked = `${action} ${symbol}, ${amount.trim()} ${unit === "usdc" ? "USDC" : symbol}${payeeAddress ? ` to ${shortAddress(payeeAddress)}` : ""}`;
       setAnswer({ state: "answer", reason: r.reason, blockNumber: r.blockNumber, asked, action, run: ++runs.current });
     } catch (err) {
-      setAnswer({ state: "error", message: `The vault could not be asked: ${errorText(err)}` });
+      setAnswer({ state: "failed", ...rpcFailure(err) });
     }
   };
 
   if (!vault) return <p className="m-0 text-[15px] text-ink-2">The vault is not recorded in deployments/README.md yet, so there is nothing to ask.</p>;
 
   return (
-    <form onSubmit={ask} className="card flex flex-col gap-5 p-5 sm:p-6" aria-label="Ask the real vault">
+    <form
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        void ask();
+      }}
+      className="card flex flex-col gap-5 p-5 sm:p-6"
+      aria-label="Ask the real vault"
+    >
       <div className="grid gap-4 sm:grid-cols-3">
         <label className="flex min-w-0 flex-col gap-1.5" htmlFor={`${id}-action`}>
           <span className="font-mono text-[11px] text-ink-2">Action</span>
@@ -159,7 +170,15 @@ export function PreviewForm({ vault, client }: { vault: Address | null; client: 
         </button>
         <span className="text-[13px] text-ink-2">Free: an eth_call from your browser. Nothing is signed or sent.</span>
       </div>
-      <PreviewWeighing answer={answer} />
+      <PreviewWeighing
+        answer={answer}
+        statusRef={status}
+        onRetry={() => {
+          // Retry takes its own button away: the status line that says the vault is asked again takes focus.
+          status.current?.focus();
+          void ask();
+        }}
+      />
     </form>
   );
 }
@@ -174,7 +193,7 @@ export function PreviewForm({ vault, client }: { vault: Address | null; client: 
  * Below sm the words go under the Balance, so they keep the card's width; from sm they sit beside it. The base style is
  * the final frame, so reduced motion shows the answer at once.
  */
-function PreviewWeighing({ answer }: { answer: Answer }) {
+function PreviewWeighing({ answer, onRetry, statusRef }: { answer: Answer; onRetry: () => void; statusRef: RefObject<HTMLDivElement | null> }) {
   const shown = answer.state === "answer" ? answer : null;
   const marks = shown === null ? UNLIT : weighMarks(shown.reason, isTrade(shown.action));
   const tip = { "--tip-at": `${tipAtMs(marks)}ms` } as CSSProperties;
@@ -189,10 +208,22 @@ function PreviewWeighing({ answer }: { answer: Answer }) {
       >
         <Balance verdict={shown === null ? "reading" : shown.reason === "OK" ? "allowed" : "refused"} checks={marks} size={SIZE} />
       </div>
-      <div role="status" aria-live="polite" className="flex min-w-0 flex-1 flex-col" style={{ minHeight: `${SIZE}px` }}>
+      <div ref={statusRef} tabIndex={-1} role="status" aria-live="polite" className="flex min-w-0 flex-1 flex-col outline-none" style={{ minHeight: `${SIZE}px` }}>
         {answer.state === "idle" ? <p className="m-0 text-[15px] text-ink-2">{PREVIEW_IDLE}</p> : null}
         {answer.state === "asking" ? <p className="m-0 text-[15px] text-ink-2">Asking the vault on Base…</p> : null}
         {answer.state === "error" ? <p className="m-0 text-[15px] text-refuse">{answer.message}</p> : null}
+        {answer.state === "failed" ? (
+          // The status line around it announces the card, so the card adds no alert of its own.
+          <RpcErrorCard
+            data-preview-error=""
+            title="The vault could not be asked."
+            note="No answer came back, so the beam stays level and no verdict is shown."
+            message={answer.message}
+            code={answer.code}
+            onRetry={onRetry}
+            announce={false}
+          />
+        ) : null}
         {shown !== null ? <PreviewAnswer key={shown.run} {...shown} tip={tip} /> : null}
       </div>
     </div>

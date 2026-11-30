@@ -349,14 +349,17 @@ test.describe("/ask's counters while /proof's count is not complete, or Base can
     });
   }
 
-  test("shows a dash and a way to read again in every counter when Base cannot be read, never an endless ellipsis", async ({ page }) => {
+  test("shows a dash in every counter and the RPC error card when Base cannot be read, never an endless ellipsis", async ({ page }) => {
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 390, height: 844 });
     let down = true;
     await installChain(page, chain(), () => down);
     await page.goto("/ask");
 
-    await expect(page.getByText(/The briefs could not be read: .*Request exceeds defined limit\./)).toBeVisible({ timeout: 15_000 });
+    const card = page.locator("[data-briefs-error]");
+    await expect(card.getByRole("alert")).toHaveText("The briefs could not be read from Base.", { timeout: 15_000 });
+    await expect(card).toHaveAttribute("data-rpc-error", "RATE_LIMITED");
+    await expect(card.locator("[data-rpc-upstream] bdi")).toContainText("Request exceeds defined limit.");
     const cells = page.locator('[data-testid^="count-"]');
     await expect(cells).toHaveCount(10);
     await expect(page.locator("[data-count-failed]")).toHaveCount(10);
@@ -370,7 +373,7 @@ test.describe("/ask's counters while /proof's count is not complete, or Base can
     }
 
     down = false;
-    await page.getByRole("button", { name: "Read again" }).click();
+    await card.getByRole("button", { name: "Retry" }).click();
     await expect(page.getByTestId("count-team-briefs")).toHaveText("1", { timeout: 15_000 });
     await expect(page.locator("[data-count-failed]")).toHaveCount(0);
     expect(errors).toEqual([]);
