@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { formatUnits, getAddress, type Address } from "viem";
 import { describe, expect, it } from "vitest";
+import { weekDecisions } from "@/components/live/NowDecisions";
 import { intentText, recordedRows } from "@/components/sections/vault-rows";
 import { USDC_DECIMALS } from "@/content/b20-nav";
 import { decisionPage, decisionNumber } from "@/content/decision-pages";
@@ -87,6 +88,11 @@ describe("the agent's first sell, as its receipt and the record give it", () => 
     const sell = decisions.find((d) => d.txHash === SELL_TX)!;
     expect(decisionIntent(sell)).toBe(`SELL · ${sell.amountLabel}`);
     expect(decisionIntent(sell)).not.toContain(`${SYMBOL} ·`);
+    // /now's week names it once too, its amount bound by no-break spaces so it never splits across two lines.
+    const nbsp = String.fromCharCode(0xa0);
+    const week = weekDecisions(decisions).find((w) => w.txHash === SELL_TX)!;
+    expect(week.intent).toBe(`SELL ${sell.amountLabel.replaceAll(" ", nbsp)}`);
+    expect(week.intent.replaceAll(nbsp, " ")).toBe(rows.map(intentText)[decisions.indexOf(sell)]);
   });
 });
 

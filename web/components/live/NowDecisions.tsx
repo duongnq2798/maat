@@ -31,7 +31,8 @@ export function weekDecisions(decisions: readonly MainnetDecision[], trails?: Re
       timeLabel: d.timeLabel,
       allowed: d.allowed,
       reason: d.reason,
-      intent: decisionIntent(d, " ", " · "),
+      // Its amount bound by no-break spaces, so "0.0039 AAPLc" never splits across two lines.
+      intent: decisionIntent(d, " ", " · ").replace(d.amountLabel, d.amountLabel.replaceAll(" ", "\u00a0")),
       sender: trail?.label ?? recordedSender(d.txHash) ?? (trail === undefined ? "sender not read" : "sender unknown"),
       ordinal: n - i,
     };

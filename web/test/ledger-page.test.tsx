@@ -12,6 +12,7 @@ import { mandateRows } from "@/content/mandate";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { formatInt } from "@/content/format";
 import { SCAN_FLOOR_BLOCK } from "@/lib/chain/config";
+import { decisionIntent } from "@/lib/chain/ledger";
 import { loadLedger, type LedgerSnapshot } from "@/lib/chain/load";
 import { basescanRefusalNote } from "@/lib/live/basescan";
 import type { Treasury } from "@/lib/chain/treasury";
@@ -346,7 +347,8 @@ describe("/ledger when Base cannot be read", () => {
     expect(card).toHaveAttribute("data-latest-decision", "recorded");
     expect(card).toHaveTextContent("Newest recorded");
     expect(card).toHaveTextContent("As recorded, not read from Base now");
-    expect(card).toHaveTextContent(`${RECORDED_ROWS[0]!.action} · ${RECORDED_ROWS[0]!.symbol} · ${RECORDED_ROWS[0]!.amountLabel}`);
+    // Its token named once: the newest recorded Decision is a sell, whose amount in the stock's units already names it.
+    expect(card).toHaveTextContent(decisionIntent(RECORDED_ROWS[0]!));
     // Nothing claims a read of Base: no reading line, no calldata, no balances.
     expect(screen.queryByText(/Reading Base mainnet/)).toBeNull();
     expect(screen.queryByText("Reading the calldata…")).toBeNull();
