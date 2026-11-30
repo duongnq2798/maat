@@ -106,6 +106,15 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
     expect(screen.getByRole("link", { name: "Every Decision on the ledger" })).toHaveAttribute("href", "/ledger#decisions");
   });
 
+  it("give each Decision's exact amount, its logged units and their decimals, where the heading rounds it", async () => {
+    for (const p of DECISION_PAGES) {
+      const { container, unmount } = await view(String(p.n));
+      expect(container.querySelector("[data-amount]")!.textContent).toBe(p.amount.text);
+      expect(container.querySelector("[data-amount-units]")!.textContent).toBe(`${formatInt(Number(p.row.amount))} units in the log, at ${p.amount.decimals} decimals`);
+      unmount();
+    }
+  });
+
   it("say what each sender label means under it, in the words /ledger's chip gives as its title", async () => {
     for (const p of DECISION_PAGES) {
       const { container, unmount } = await view(String(p.n));

@@ -6,7 +6,7 @@ import { formatInt } from "@/content/format";
 import type { RefusalCode } from "@/content/reasons";
 import { basescanDecision } from "@/lib/chain/basescan";
 import { basescanRefusalNote } from "@/lib/live/basescan";
-import { anchorState, etLabel, type DecisionTrail, type MainnetDecision } from "@/lib/chain/ledger";
+import { anchorState, decisionIntent, etLabel, type DecisionTrail, type MainnetDecision } from "@/lib/chain/ledger";
 import type { LedgerSnapshot } from "@/lib/chain/load";
 import { verifyRationale, type RationaleCheck } from "@/lib/chain/rationale";
 import { reasonDisplay } from "@/lib/chain/reason";
@@ -197,9 +197,7 @@ function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key
       </div>
       <div className="flex min-w-0 flex-col gap-2">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="text-base font-medium text-ink">
-            {d.action} · {d.symbol} · {d.amountLabel}
-          </span>
+          <span className="text-base font-medium text-ink">{decisionIntent(d)}</span>
           <span
             className={`inline-block rounded-lg px-2.5 py-1 text-xs font-semibold ${
               d.allowed ? "bg-accent-tint text-accent" : "bg-refuse-tint text-refuse"
