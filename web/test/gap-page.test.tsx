@@ -156,7 +156,7 @@ describe("the /gap-index page", () => {
     expect(figure.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(figure.compareDocumentPosition(firstEdition) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The gap with its side, time and prices, as its window's chart has them; the edition's number and title (its dates)
-    // in the caption, under the plot, so however its free text wraps it never moves the plot.
+    // end the caption, the figure's last line, so however its free text wraps it moves nothing in the figure.
     const edition = figure.querySelector("[data-lead-edition]")!;
     expect(edition.textContent).toBe(`Edition ${lead.edition.edition} · ${lead.edition.title}`);
     expect(edition.parentElement!.tagName).toBe("FIGCAPTION");
@@ -179,10 +179,10 @@ describe("the /gap-index page", () => {
     }
     expect(plot.querySelector("linearGradient")!.id).not.toBe(own.querySelector("linearGradient")!.id);
     expect(figure.querySelector("[data-window-ends]")!.textContent).toBe(`${lead.window.closeLabel}${lead.window.openLabel}`);
-    // Its caption: the edition, then the required line first, then why it leads and what it compares.
+    // Its caption: the required line first, then why it leads and what it compares, then the edition, last.
     const caption = figure.querySelector("figcaption")!;
-    expect(caption.firstElementChild).toBe(edition);
-    expect(edition.nextElementSibling!.textContent!.startsWith(NOT_A_TRADE_IDEA)).toBe(true);
+    expect(caption.textContent!.startsWith(NOT_A_TRADE_IDEA)).toBe(true);
+    expect(figure.lastElementChild!.lastElementChild).toBe(edition);
     expect(caption).toHaveTextContent(`No token in any window of edition ${lead.edition.edition} had a larger one.`);
     expect(caption).toHaveTextContent(TWAP_SENTENCE);
     const link = within(caption).getByRole("link", { name: `${lead.row.symbol} in its window, with its blocks` });
