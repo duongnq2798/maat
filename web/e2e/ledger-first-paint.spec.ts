@@ -65,7 +65,8 @@ test.describe("/ledger's first paint is its final layout", () => {
       // that arrives after the first paint moves every page's text, the nav's included, so it is not /ledger's to gate
       // here; the strip and the card keep their size in the fallback face too (measured in PR #162).
       await page.goto("/fonts-first");
-      await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
+      // allSettled: a fallback face's local() source (Arial) is missing on Linux runners, and its load() rejects.
+      await page.evaluate(() => Promise.allSettled([...document.fonts].map((f) => f.load())));
       const errors = collectErrors(page);
       await page.goto("/ledger");
       const decisions = page.getByRole("list", { name: "Mainnet decisions" }).getByRole("listitem");
