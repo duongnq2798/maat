@@ -1,10 +1,10 @@
 ---
 title: Brief the agent
-description: Send Maat's agent a public brief through MaatInbox, from /ask, Basescan or a terminal, and ask the live vault for free.
+description: Send Maat's agent a public brief through MaatInbox, from /ask, Basescan, a terminal or Coinbase Wallet MCP, and ask the live vault for free.
 type: guide
 audience: [watcher, evaluator]
 status: fork-tested
-lastReviewed: 2026-11-28
+lastReviewed: 2026-11-30
 sources:
   - contracts/src/MaatInbox.sol
   - contracts/script/DeployMaatInbox.s.sol
@@ -26,6 +26,8 @@ sources:
   - web/content/proof-bounty.ts
   - scripts/recount.mjs
   - scripts/brief.mjs
+  - web/public/wallet-plugin.md
+  - web/scripts/wallet-plugin-fork.ts
 next: [guides/watch-decisions-onchain, concepts/refusal-codes]
 ---
 
@@ -65,7 +67,7 @@ The page lists every browser wallet that announces itself through EIP-6963, and 
 
 ### Check the Builder Code line
 
-The page reads the Builder Code from the vault's first [Decision](/docs/help/glossary#decision), the one the [owner](/docs/help/glossary#owner) sent, as the [mainnet ledger](/ledger) does. No code is written into the site. When it cannot be read, one line says why and the brief is sent without a suffix. Once the brief is included, the page reads the transaction's input and says whether the suffix ends it, sits inside the wallet's call, or is missing. It says the brief is in the feed only when the receipt holds its `Brief` log.
+The page reads the Builder Code from the vault's first [Decision](/docs/help/glossary#decision), the one the [owner](/docs/help/glossary#owner) sent, as the [mainnet ledger](/ledger) does. No code is written into the page. When it cannot be read, one line says why and the brief is sent without a suffix. Once the brief is included, the page reads the transaction's input and says whether the suffix ends it, sits inside the wallet's call, or is missing. It says the brief is in the feed only when the receipt holds its `Brief` log.
 
 </Step>
 
@@ -73,7 +75,7 @@ The page reads the Builder Code from the vault's first [Decision](/docs/help/glo
 
 ## Send one without /ask
 
-The inbox takes briefs from anyone, with or without `/ask`. Two more ways send one from your own wallet; neither asks you for a key.
+The inbox takes briefs from anyone, with or without `/ask`. Three more ways send one from your own wallet; none asks you for a key.
 
 **From Basescan, no code.** Open the inbox's [Write Contract tab](https://basescan.org/address/0x6a3D27f2d8a5BC991Bf4511aAA698A5B2DCDf12a#writeContract), connect your wallet on Base, write your text in `brief`, and press Write. The transaction carries no ETH; you pay only gas. A brief sent this way has no Builder Code suffix.
 
@@ -84,6 +86,10 @@ node scripts/brief.mjs "Should Maat hold more USDC into a long weekend?" --from 
 ```
 
 It checks the byte count, reads the Builder Code from the vault's first Decision as `/ask` does, simulates the brief from your address, and prints the transaction (to, value 0, data) and a `cast send` line that signs with your own Foundry keystore or `--ledger`. Once it is sent, `node scripts/brief.mjs --status <tx hash>` prints the brief's id, sender and text from its `Brief` log.
+
+**From an agent with Coinbase Wallet MCP.** [`/wallet-plugin.md`](/wallet-plugin.md) is a plugin file in the format of the [Wallet MCP plugins](https://github.com/coinbase/agents/blob/89ce2d871354b94ff3c38eed089d4e94f49f5837/skills/wallet-mcp/references/plugin-spec.md), and it works with Coinbase Wallet MCP. It is not in Wallet MCP's own plugin list, so give it to your agent by pasting the file's URL into the chat. It tells the agent to read the vault's calendar, `previewIntent` and the inbox through `chain_rpc_request`, and to build `brief(text)` with the Builder Code suffix as one unsigned call to `send_calls`, which you approve in your own wallet: a 280-byte message your wallet signs; zero value; Maat holds none of your funds.
+
+The plugin file's addresses, selectors and worked calldata are tested against viem, and `npm run wallet-plugin:fork` in `web/` sends its worked brief on a local base-anvil fork of Base mainnet and checks that `MaatInbox` emits `Brief` with the exact text. It has not yet run in a live Wallet MCP session.
 
 Maat's agent has run from the tag `agent-r3`, which reads briefs, since 2026-11-28. It reads every `Brief` log from the inbox's deploy block on, so a brief sent while the agent is stopped is read in turn once it starts again, within the caps below.
 
