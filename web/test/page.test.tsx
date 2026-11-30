@@ -231,6 +231,12 @@ describe("landing page", () => {
 
   it("closes with the CTA, disclaimer and tagline verbatim", () => {
     setup();
+    // Spec 2026-11-30 (landing "brief the agent first"): /ask leads the hero's CTAs and the footer's.
+    const briefs = screen.getAllByRole("link", { name: "Brief the agent" });
+    expect(briefs.map((a) => [a.closest("header, footer")!.tagName, a.getAttribute("href")])).toEqual([
+      ["HEADER", "/ask"],
+      ["FOOTER", "/ask"],
+    ]);
     expect(screen.getByRole("link", { name: "Follow @maatonbase" })).toHaveAttribute("href", SITE.xUrl);
     // Spec 2026-11-27 section 2: "Watch it say no." gains the film, in the page on the landing.
     expect(screen.getByRole("link", { name: "Watch the film" })).toHaveAttribute("href", "#film");

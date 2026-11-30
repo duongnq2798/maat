@@ -26,9 +26,10 @@ const num = (n: number) => Number(n.toFixed(4));
 /**
  * The Balance as components/instrument/Balance.tsx draws it, as a standalone SVG: the post, the two pans and the beam
  * with its nine ticks. A refusal tips the beam by BALANCE.refusedDeg about the pivot and moves each pan by the
- * translate app/globals.css gives it (8 units, the pivot to each end, times the tilt's cosine and sine).
+ * translate app/globals.css gives it (8 units, the pivot to each end, times the tilt's cosine and sine). `palette` colours
+ * the ticks: the card's instrument lamps by default; the post banners (brand/banner) pass Signal tokens.
  */
-export function balanceSvg(balance: CardModel["balance"]): string {
+export function balanceSvg(balance: CardModel["balance"], palette: Readonly<Record<CheckMark, string>> = TICK_COLOR): string {
   const tilt = balance.verdict === "refused" ? BALANCE.refusedDeg : 0;
   const rad = (tilt * Math.PI) / 180;
   const arm = BALANCE.pivot.x - BALANCE.ends.feather.x;
@@ -39,7 +40,7 @@ export function balanceSvg(balance: CardModel["balance"]): string {
   const box = MARK.order;
   const ink = PALETTE.ink;
   const ticks = balance.ticks
-    .map((mark, i) => `<path d="${tickPath(i)}" stroke="${TICK_COLOR[mark]}" stroke-width="${BALANCE.tickWidth}" stroke-linecap="butt"/>`)
+    .map((mark, i) => `<path d="${tickPath(i)}" stroke="${palette[mark]}" stroke-width="${BALANCE.tickWidth}" stroke-linecap="butt"/>`)
     .join("");
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${MARK.size}" height="${MARK.size}" viewBox="0 0 ${MARK.size} ${MARK.size}">` +

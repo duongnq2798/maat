@@ -51,7 +51,9 @@ export function thumbShown(v: ThumbView): boolean {
 type Mode = "none" | "shown" | "hidden";
 
 /**
- * The phone bottom bar (spec 2026-11-23 section 6.2): a lamp from the page's one reading and "Try to make it say no".
+ * The phone bottom bar (spec 2026-11-23 section 6.2): a lamp from the page's one reading and one link, "Brief the agent"
+ * to /ask since spec 2026-11-30 (landing "brief the agent first"; it was "Try to make it say no", to #try). While the
+ * owner's switch keeps /ask closed, the landing passes the simulator's link instead.
  * The lamp prints the verdict words of the hero's line, "A buy right now: Refused · Market closed", at the label's 13 px,
  * or says "No live reading" unlit (thumbWord; cold read of 2026-11-28, gap 5). The row is at least 56 px and grows when
  * the words wrap, so "Refused for NVDAc and GOOGLc" stays inside it at 320 px (review of PR #120). It renders nothing
@@ -61,7 +63,7 @@ type Mode = "none" | "shown" | "hidden";
  * still counts, and one for #try and the footer on the screen. Where there is none, the bar never shows. Below md only.
  * Mounted from app/(site)/page.tsx, never from the Hero.
  */
-export function ThumbBar({ href = "#try" }: { href?: string }) {
+export function ThumbBar({ href = "/ask", label = "Brief the agent" }: { href?: string; label?: string }) {
   const live = useLiveIfAny();
   const [mode, setMode] = useState<Mode>("none");
 
@@ -113,7 +115,7 @@ export function ThumbBar({ href = "#try" }: { href?: string }) {
           {word === null ? THUMB_NOT_LIVE : THUMB_LEAD} <Lamp state={thumbLamp(live?.state)} word={word ?? undefined} size="label" />
         </span>
         <a href={href} className="pill-dark min-h-11 shrink-0 px-4 py-2.5 text-sm">
-          Try to make it say no
+          {label}
         </a>
       </div>
     </div>
