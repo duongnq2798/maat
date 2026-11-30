@@ -194,6 +194,8 @@ describe("the team set of inbox spec §5, traced from the chain", () => {
       `${lower(OWNER)} is delegated to code by EIP-7702 at block 62,120,000: that code can send ETH inside the wallet's own transactions, which no log shows, and its nonce counts authorizations as well as sends, so its sends cannot be checked.`,
     ]);
     expect(t.notes).toEqual([]);
+    // Its sends cannot be checked at all, so it is not a wallet with a number of sends missing.
+    expect(t.missingSends).toEqual([]);
     // Its sends are still read, so the wallets it funded stay on the team.
     expect(byAddress(t)[lower(FUNDED)]).toMatchObject({ hop: 1 });
   });
@@ -201,6 +203,7 @@ describe("the team set of inbox spec §5, traced from the chain", () => {
   it("names the gap for a recorded contract with no deploy transaction", async () => {
     const t = await trace(CHAIN, { ...INPUTS, deployments: [...INPUTS.deployments, { contract: "MarketCalendar", address: ROUTER, tx: "" }] });
     expect(t.gaps).toEqual(["deployments/README.md gives no transaction for MarketCalendar, so its deployer is not known."]);
+    expect(t.missingSends).toEqual([]);
   });
 
   it("reads the vault and the nonces at the block it traces to", async () => {
@@ -256,6 +259,7 @@ describe("the sends the trace finds from the vault's logs and the inbox's briefs
   it("is complete with the committed lists as they are while the executor sends Decisions and the owner sent setExecutor", async () => {
     const t = await trace(withTxs(...HANDOVER));
     expect(t.gaps).toEqual([]);
+    expect(t.missingSends).toEqual([]);
     expect(byAddress(t)[lower(EXECUTOR)]).toMatchObject({ hop: 0, why: ["web/content/proof-team.ts (agent executor)", "the vault's executor()"] });
   });
 
@@ -263,6 +267,8 @@ describe("the sends the trace finds from the vault's logs and the inbox's briefs
     const t = await trace(withTxs(...HANDOVER, plainSend(7)));
     expect(t.gaps).toEqual([missing(OWNER, 8, 1)]);
     expect(teamLines(t)).toContain(`Incomplete: ${missing(OWNER, 8, 1)}`);
+    // The same gap as numbers, for /ask's notice: the wallet, the sends it made by the block, and how many are missing.
+    expect(t.missingSends).toEqual([{ wallet: lower(OWNER), sent: 8, missing: 1 }]);
     // The missing send is not read, so the wallet it paid is not on the team.
     expect(byAddress(t)[lower(PLAIN)]).toBeUndefined();
   });
