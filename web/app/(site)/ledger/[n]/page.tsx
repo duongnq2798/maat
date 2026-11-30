@@ -3,9 +3,11 @@ import { notFound } from "next/navigation";
 import { SenderChip, senderGloss } from "@/components/ledger/AgentTrail";
 import { Footer } from "@/components/sections/Footer";
 import { Nav } from "@/components/sections/Nav";
+import { ReplayButton } from "@/components/replay/ReplayButton";
 import { ClaudeWords } from "@/components/ui/ClaudeWords";
 import { DECISION_PAGES, decisionHeading, decisionOgImage, decisionPage, decisionPath, hashGroups, type DecisionPage } from "@/content/decision-pages";
-import { formatInt } from "@/content/format";
+import { FACTS } from "@/content/facts";
+import { formatInt, numberWord } from "@/content/format";
 import { reasonGloss } from "@/content/hero-reason";
 import { basescanDecision } from "@/lib/chain/basescan";
 import { reasonDisplay } from "@/lib/chain/reason";
@@ -13,8 +15,9 @@ import { basescanRefusalNote } from "@/lib/live/basescan";
 import { SITE } from "@/lib/site";
 
 // One static page per Decision this build records (content/decision-pages.ts), so a Decision has an address of its
-// own to share. Built from the committed record only: the page never reads Base, says so, and links the transaction on
-// Basescan, where Base shows it. The owner said yes to these pages on Mon 30 Nov 2026 (redesign "One Balance", X2).
+// own to share. Built from the committed record only: the page reads Base only when the visitor replays the Decision
+// (components/replay, X1), says so, and links the transaction on Basescan, where Base shows it. The owner said yes to
+// these pages on Mon 30 Nov 2026 (redesign "One Balance", X2).
 export const dynamicParams = false;
 
 export function generateStaticParams() {
@@ -97,8 +100,8 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
               {row.allowed ? "The vault allowed it: every check passed." : `The vault refused it. ${reason.meaning}`}
             </p>
             <p data-recorded="" className="max-w-[720px] text-sm text-ink-2">
-              Recorded with this build from Base mainnet. This page does not read Base: Basescan shows the transaction as
-              Base has it.
+              Recorded with this build from Base mainnet. This page reads Base only when you replay the Decision. Basescan
+              shows the transaction as Base has it.
             </p>
           </header>
 
@@ -172,6 +175,19 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
               </p>
             </section>
           ) : null}
+
+          <section aria-labelledby="decision-replay" className="flex max-w-[820px] flex-col gap-4">
+            <h2 id="decision-replay" className="text-lg font-semibold tracking-[-0.01em] text-ink">
+              Replay it from Base
+            </h2>
+            <p data-replay-lead="" className="max-w-[720px] text-sm text-ink-2">
+              Your browser reads this transaction and its receipt from Base, then tells the Decision again, step by step: the
+              input, {claude ? "Claude's sentence" : p.probe ? "the probe's note" : "what its calldata carries"}, keccak256
+              against the logged hash, the {numberWord(FACTS.checksPerTrade.value).toLowerCase()} checks and the vault&apos;s answer.
+              Nothing is read before you press it.
+            </p>
+            <ReplayButton txHash={log.transactionHash} logIndex={log.logIndex} />
+          </section>
 
           <nav aria-label="Recorded Decisions" className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line pt-6 text-sm font-medium">
             {prev ? <a href={decisionPath(prev.n)}>← Decision {formatInt(prev.n)}</a> : null}
