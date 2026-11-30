@@ -322,7 +322,7 @@ describe("the dialog's start pages", () => {
 
   it("labels each page with its title, as a result names it, not with a call to action", () => {
     for (const { label, url } of SEARCH_START_PAGES) expect(label, url).toBe(titles.get(url.slice("/docs/".length)));
-    expect(SEARCH_START_PAGES.map((p) => p.label)).toContain("Quickstart: verify Maat in five minutes");
+    expect(SEARCH_START_PAGES.map((p) => p.label)).toContain("Verify Maat by hand");
   });
 
   it("names only pages that exist", () => {

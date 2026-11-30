@@ -37,7 +37,7 @@ export const HEADING_SEARCH_PARAMS = { limit: Infinity, where: { type: "heading"
 export const SEARCH_START_PAGES: readonly { label: string; url: string }[] = [
   { label: "What is Maat", url: "/docs/get-started/what-is-maat" },
   { label: "Read a decision", url: "/docs/get-started/read-a-decision" },
-  { label: "Quickstart: verify Maat in five minutes", url: "/docs/get-started/quickstart" },
+  { label: "Verify Maat by hand", url: "/docs/guides/verify-by-hand" },
   { label: "Deploy your own vault", url: "/docs/guides/deploy-your-own-vault" },
   { label: "Security model", url: "/docs/security/model" },
   { label: "Refusal codes", url: "/docs/concepts/refusal-codes" },
