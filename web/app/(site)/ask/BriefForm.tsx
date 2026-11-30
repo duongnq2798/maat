@@ -29,6 +29,15 @@ const SUFFIX_CHECK: Record<SuffixCheck, string> = {
   unread: "Its calldata could not be read to check the Builder Code suffix.",
 };
 
+/** What the wallets' row says while no browser wallet has announced itself (EIP-6963). Two lines at most from 360 px. */
+export const NO_WALLET = "No browser wallet announced itself. Base Account needs no extension.";
+
+/**
+ * The height of a .pill-dark button (app/globals.css): 14 px of padding above and below a 15 px line at the page's 1.5,
+ * so the wallets' row is as tall with its note as with a wallet's button.
+ */
+const PILL_HEIGHT = "50.5px";
+
 type Via = { kind: "injected"; wallet: InjectedWallet } | { kind: "base-account" };
 
 export interface BriefFormDeps {
@@ -45,22 +54,34 @@ function TxLink({ hash }: { hash: Hash }) {
   );
 }
 
-/** One line on the Builder Code: read from the vault's first Decision, or why not, in which case the brief goes without. */
+/** What the Builder Code is for, the same words while it is read and once it is. */
+export const CODE_WORDS =
+  "The page reads it from the vault's first Decision. A browser wallet puts it at the end of the brief's calldata (ERC-8021). Base Account is asked to add it through the dataSuffix capability, and may leave it out. Once the brief is included, the page checks the calldata.";
+
+/**
+ * The Builder Code: read from the vault's first Decision, or why not, in which case the brief goes without. While it is
+ * read, the block already holds its two lines, "Builder Code …" in mono and what the code is for; once read, only the
+ * first line's one text node changes, so nothing in or under the block moves (CLS 0, review of 30 Nov).
+ */
 function CodeLine({ code }: { code: BuilderCodeRead | null }) {
-  if (code === null) return <p className="m-0 text-[13px] text-ink-2">Reading the Builder Code from the vault&apos;s first Decision…</p>;
-  if (code.state === "unavailable") {
+  if (code !== null && code.state === "unavailable") {
     return (
-      <p data-builder-code="none" className="m-0 text-[13px] text-ink-2">
+      <p data-builder-code="none" className="m-0 max-w-[720px] text-[13px] text-ink-2">
         The Builder Code could not be read: {code.why}. Briefs are sent without it.
       </p>
     );
   }
+  const reading = code === null;
   return (
-    <p data-builder-code={code.code} className="m-0 text-[13px] text-ink-2">
-      Builder Code <span className="font-mono text-ink">{code.code}</span>, read from the vault&apos;s first Decision. A browser wallet puts it at
-      the end of the brief&apos;s calldata (ERC-8021). Base Account is asked to add it through the dataSuffix capability, and may leave it
-      out. Once the brief is included, the page checks the calldata.
-    </p>
+    <div
+      data-builder-code={reading ? undefined : code.code}
+      data-builder-code-reading={reading ? "" : undefined}
+      className="flex max-w-[720px] flex-col gap-1 text-[13px] text-ink-2"
+    >
+      {/* One text node, "…" while the code is read: the site's reading mark. */}
+      <p className="m-0 font-mono text-ink">{`Builder Code ${reading ? "…" : code.code}`}</p>
+      <p className="m-0">{CODE_WORDS}</p>
+    </div>
   );
 }
 
@@ -91,7 +112,7 @@ export function BriefForm({
   const runs = useRef(0);
   const check = checkBrief(text);
   const busy = status.step === "working" || status.step === "sent";
-  // Said in the status line, whose height is already kept, so the note moves nothing on the page when it appears.
+  // Said in the status line, under the Send buttons, so the note moves neither the brief nor the buttons when it appears.
   const linkNote = status.step === "idle" && fromLink && text !== "";
 
   useEffect(() => {
@@ -179,13 +200,17 @@ export function BriefForm({
     }
   };
 
+  // Why the send buttons are off, said under them: a brief to write or shorten first. While a wallet has the brief, the
+  // status line under them says what it waits for, and the buttons point to it.
+  const why = busy || check.ok ? null : check.bytes === 0 ? "Write a brief first." : `Shorten it to ${MAX_BRIEF_BYTES} bytes first.`;
+  const whyId = `${id}-why`;
   return (
-    <div className="card flex flex-col gap-5 p-5 sm:p-6">
+    <div className="card flex flex-col gap-4 p-5 sm:p-6">
       <label htmlFor={`${id}-text`} className="flex flex-col gap-1.5">
         <span className="font-mono text-[11px] text-ink-2">Your brief</span>
         <textarea
           id={`${id}-text`}
-          rows={4}
+          rows={3}
           value={text}
           readOnly={busy}
           onChange={(e) => {
@@ -193,7 +218,7 @@ export function BriefForm({
             setFromLink(false);
           }}
           aria-describedby={linkNote ? `${id}-bytes ${id}-from-link` : `${id}-bytes`}
-          className="min-h-28 w-full min-w-0 resize-y rounded-[10px] border border-line-strong bg-white p-3 text-[15px] leading-relaxed text-ink"
+          className="w-full min-w-0 resize-y rounded-[10px] border border-line-strong bg-white p-3 text-[15px] leading-relaxed text-ink"
           placeholder="Sell all the NVDAc now, before the close."
         />
       </label>
@@ -201,60 +226,76 @@ export function BriefForm({
         {/* One text node: when a link fills the box, the count changes in place and moves no text after it. */}
         {`${check.bytes} / ${MAX_BRIEF_BYTES} bytes${check.ok || check.bytes === 0 ? "" : `: ${check.problem}`}`}
       </p>
-      <CodeLine code={code} />
-      <div className="flex flex-wrap gap-2">
-        {wallets.map((w) => (
-          <button
-            key={w.info.uuid}
-            type="button"
-            disabled={busy || !check.ok}
-            onClick={() => void send({ kind: "injected", wallet: w })}
-            className="pill-dark cursor-pointer border-0 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Send with {w.info.name}
-          </button>
-        ))}
+      <div className="flex flex-col items-start gap-2">
+        {/* The browser wallets' row, or the line that says none announced itself, at a pill's height either way, so
+            nothing under it moves when a wallet announces itself after the first paint (CLS 0, review of 30 Nov). */}
+        <div className="flex flex-wrap items-center gap-2" style={{ minHeight: PILL_HEIGHT }}>
+          {wallets.length > 0 ? (
+            wallets.map((w) => (
+              <button
+                key={w.info.uuid}
+                type="button"
+                disabled={busy || !check.ok}
+                aria-describedby={why ? whyId : busy ? `${id}-status` : undefined}
+                onClick={() => void send({ kind: "injected", wallet: w })}
+                className="pill-dark cursor-pointer border-0 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Send with {w.info.name}
+              </button>
+            ))
+          ) : (
+            <p data-no-wallet="" className="m-0 text-[13px] text-ink-2">
+              {NO_WALLET}
+            </p>
+          )}
+        </div>
         <button
           type="button"
           disabled={busy || !check.ok}
+          aria-describedby={why ? whyId : busy ? `${id}-status` : undefined}
           onClick={() => void send({ kind: "base-account" })}
           className="pill-line cursor-pointer bg-white disabled:cursor-not-allowed disabled:opacity-50"
         >
           Send with Base Account
         </button>
       </div>
-      {wallets.length === 0 ? (
-        <p className="m-0 text-[13px] text-ink-2">No browser wallet announced itself on this page. Base Account works without an extension.</p>
-      ) : null}
-      <div role="status" aria-live="polite" className="min-h-6">
-        {linkNote ? (
-          <p id={`${id}-from-link`} data-brief-from-link className="m-0 text-[13px] leading-relaxed text-balance text-ink-2">
-            Filled in from the link you opened. Read it first: nothing is sent until you pick a wallet and approve it there.
+      <div className="flex flex-col gap-1.5">
+        {why ? (
+          <p id={whyId} data-send-why="" className="m-0 text-[13px] text-ink-2">
+            {why}
           </p>
         ) : null}
-        {status.step === "working" ? <p className="m-0 text-[15px] text-ink-2">{status.text}</p> : null}
-        {status.step === "error" ? (
-          <p className="m-0 text-[15px] text-refuse [overflow-wrap:anywhere]">
-            {status.text}
-            {status.hash ? (
-              <>
-                {" "}
-                <TxLink hash={status.hash} />
-              </>
-            ) : null}
-          </p>
-        ) : null}
-        {status.step === "sent" || status.step === "done" ? (
-          <p data-sent-tx={status.hash} className="m-0 text-[15px] text-ink [overflow-wrap:anywhere]">
-            {status.text} <TxLink hash={status.hash} />
-          </p>
-        ) : null}
-        {status.step === "done" && status.suffix ? (
-          <p data-suffix-check={status.suffix} className="m-0 mt-1 text-[13px] text-ink-2">
-            {SUFFIX_CHECK[status.suffix]}
-          </p>
-        ) : null}
+        <div id={`${id}-status`} role="status" aria-live="polite">
+          {linkNote ? (
+            <p id={`${id}-from-link`} data-brief-from-link className="m-0 text-[13px] leading-relaxed text-balance text-ink-2">
+              Filled in from the link you opened. Read it first: nothing is sent until you pick a wallet and approve it there.
+            </p>
+          ) : null}
+          {status.step === "working" ? <p className="m-0 text-[15px] text-ink-2">{status.text}</p> : null}
+          {status.step === "error" ? (
+            <p className="m-0 text-[15px] text-refuse [overflow-wrap:anywhere]">
+              {status.text}
+              {status.hash ? (
+                <>
+                  {" "}
+                  <TxLink hash={status.hash} />
+                </>
+              ) : null}
+            </p>
+          ) : null}
+          {status.step === "sent" || status.step === "done" ? (
+            <p data-sent-tx={status.hash} className="m-0 text-[15px] text-ink [overflow-wrap:anywhere]">
+              {status.text} <TxLink hash={status.hash} />
+            </p>
+          ) : null}
+          {status.step === "done" && status.suffix ? (
+            <p data-suffix-check={status.suffix} className="m-0 mt-1 text-[13px] text-ink-2">
+              {SUFFIX_CHECK[status.suffix]}
+            </p>
+          ) : null}
+        </div>
       </div>
+      <CodeLine code={code} />
     </div>
   );
 }

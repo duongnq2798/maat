@@ -24,7 +24,7 @@ import { decisionLog, hash32 } from "../test/helpers/fake-ledger";
 import { AGENT_TEST_CODE, AGENT_TEST_SUFFIX, erc8021Suffix, executeCalldata } from "../test/helpers/maat-v1";
 import { createServer as createMcpServer } from "../../skills/maat-market-guard/scripts/mcp.mjs";
 import { installAskChain, type AskChain } from "./fake-ask-rpc";
-import { collectErrors } from "./helpers";
+import { collectErrors, measureFit } from "./helpers";
 
 const addr = (name: string) => getAddress(addresses.find((a) => a.name === name)!.value);
 const GOOGLC = addr("GOOGLC");
@@ -351,4 +351,82 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     await expect(page.locator("[data-brief-from-link]")).toHaveCount(0);
     await expect(box).toHaveAccessibleDescription("37 / 280 bytes");
   });
+});
+
+test.describe("/ask's first screen, with the switch on", () => {
+  test.beforeEach(async ({ page }) => {
+    await serveInbox(page, true);
+    await serveJournal(page);
+  });
+
+  /** The top and bottom of `el` in the viewport, in CSS px. */
+  const edges = async (el: ReturnType<Page["locator"]>) => {
+    const box = await el.boundingBox();
+    if (!box) throw new Error("the element has no box");
+    return { top: box.y, bottom: box.y + box.height };
+  };
+
+  // Two phones (the fold the redesign fixed), a tablet and a desktop.
+  for (const [width, height] of [
+    [390, 844],
+    [360, 780],
+    [768, 1024],
+    [1440, 900],
+  ] as const) {
+    for (const wallet of [false, true]) {
+      test(`at ${width}x${height} the H1, the brief and every Send button sit in the first screen, ${wallet ? "with a browser wallet" : "with Base Account only"}`, async ({ page }) => {
+        const errors = collectErrors(page);
+        // Every layout shift in the page's main with no input before it, from the first paint on: a wallet that announces
+        // itself and the Builder Code once read must move nothing (review of 30 Nov). The site's header is left out: its
+        // nav is every page's, and can move a sub-pixel at 1440 px as its fonts settle.
+        await page.addInitScript(() => {
+          const w = window as unknown as { layoutShift: number };
+          w.layoutShift = 0;
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean; sources: { node?: Node | null }[] }[]) {
+              const main = document.querySelector("main");
+              if (!entry.hadRecentInput && entry.sources.some((s) => s.node && main?.contains(s.node))) w.layoutShift += entry.value;
+            }
+          }).observe({ type: "layout-shift", buffered: true });
+        });
+        if (wallet) await installWallet(page);
+        await installAskChain(page, chain(true));
+        await page.setViewportSize({ width, height });
+        await page.goto("/ask");
+
+        const sends = page.getByRole("button", { name: /^Send with/ });
+        await expect(sends).toHaveCount(wallet ? 2 : 1);
+        // The page has settled: the runtime files gave the test inbox, whose brief is in the feed, and the Builder Code is read.
+        await expect(page.locator('[data-brief-id="1"]')).toBeAttached({ timeout: 15_000 });
+        await expect(page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`)).toBeAttached();
+        // Nothing has scrolled: the first screen is the page's top.
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+        // Nothing in the first screen moved while the page settled. Two frames, so the last shift is reported.
+        await page.evaluate(() => document.fonts.ready);
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        expect(await page.evaluate(() => (window as unknown as { layoutShift: number }).layoutShift)).toBe(0);
+        const parts = [page.getByRole("heading", { level: 1, name: "Brief the agent" }), page.getByLabel("Your brief"), ...(await sends.all())];
+        for (const part of parts) {
+          const { top, bottom } = await edges(part);
+          expect(top, await part.evaluate((e) => e.outerHTML.slice(0, 60))).toBeGreaterThanOrEqual(0);
+          expect(bottom, await part.evaluate((e) => e.outerHTML.slice(0, 60))).toBeLessThanOrEqual(height);
+        }
+        // A disabled Send button says why, in the same screen.
+        const why = page.getByText("Write a brief first.");
+        await expect(why).toBeVisible();
+        for (const send of await sends.all()) {
+          await expect(send).toBeDisabled();
+          await expect(send).toHaveAccessibleDescription("Write a brief first.");
+        }
+        expect((await edges(why)).bottom).toBeLessThanOrEqual(height);
+        expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+        // The lines under the form keep the page's 720 px measure: none runs the card's full width on a desktop.
+        for (const line of [page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`), page.locator("[data-ask-notice]"), page.locator("[data-ask-what]")]) {
+          expect((await line.boundingBox())!.width).toBeLessThanOrEqual(720);
+        }
+        await page.screenshot({ path: `test-results/screens/ask-fold-${width}x${height}${wallet ? "-wallet" : ""}.png` });
+        expect(errors).toEqual([]);
+      });
+    }
+  }
 });

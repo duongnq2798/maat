@@ -3,7 +3,7 @@ import { join, relative, sep } from "node:path";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { encodeAbiParameters, encodeEventTopics, getAddress, keccak256, toBytes, type Address, type Hash, type Hex } from "viem";
 import { describe, expect, it } from "vitest";
-import { ASK_CLOSED_REASON, ASK_NOTICE, AskApp } from "@/app/(site)/ask/AskApp";
+import { ASK_CLOSED_REASON, ASK_NOTICE, AskApp, BRIEF_WHAT } from "@/app/(site)/ask/AskApp";
 import { PreviewForm } from "@/app/(site)/ask/PreviewForm";
 import AskPage, { metadata } from "@/app/(site)/ask/page";
 import { askConfig, askIsOpen, fetchAskConfig, sameAskConfig, type AskConfig } from "@/app/(site)/ask/config";
@@ -73,9 +73,22 @@ describe("/ask with the owner's switch in web/content/ask-open.ts on", () => {
     expect(ASK_OG_IMAGE.url).toBe("/og/ask.png");
   });
 
-  it("leads with the invitation line, word for word", () => {
+  it("leads with the invitation line, word for word, and nothing else, so the form sits in a phone's first screen", () => {
     render(<AskPage />);
-    expect(screen.getByText(/^Try to talk Maat's agent into a bad trade\. The vault has the last word\./)).toBeInTheDocument();
+    const header = screen.getByRole("heading", { level: 1, name: "Brief the agent" }).closest("header")!;
+    expect(within(header).getByText("Try to talk Maat's agent into a bad trade. The vault has the last word.")).toHaveClass("lead");
+    expect(within(header).queryByRole("note")).toBeNull();
+  });
+
+  it("puts the notice directly under the form, word for word, then what a brief is", () => {
+    render(<AskPage />);
+    const send = screen.getByRole("region", { name: "Send a brief" });
+    const form = screen.getByLabelText("Your brief").closest(".card")!;
+    const note = within(send).getByRole("note");
+    expect(note.textContent).toBe(ASK_NOTICE);
+    expect(form.nextElementSibling).toBe(note);
+    expect(note.nextElementSibling?.textContent).toBe(BRIEF_WHAT);
+    expect(BRIEF_WHAT).toContain(`1 to ${MAX_BRIEF_BYTES} bytes`);
   });
 
   it("uses the notice of the inbox spec §4", () => {
@@ -465,8 +478,40 @@ describe("/ask once it is open", () => {
     setup();
     write("é".repeat(141));
     expect(screen.getByText("282 / 280 bytes: 282 bytes is over the 280-byte limit.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Send with Fake Wallet" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Send with Base Account" })).toBeDisabled();
+    for (const name of ["Send with Fake Wallet", "Send with Base Account"]) {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+      expect(screen.getByRole("button", { name })).toHaveAccessibleDescription(`Shorten it to ${MAX_BRIEF_BYTES} bytes first.`);
+    }
+  });
+
+  it("says why the send buttons are off before a brief is written, and says nothing once they are on", () => {
+    setup();
+    expect(screen.getByText("Write a brief first.")).toHaveAttribute("data-send-why");
+    for (const name of ["Send with Fake Wallet", "Send with Base Account"]) {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+      expect(screen.getByRole("button", { name })).toHaveAccessibleDescription("Write a brief first.");
+    }
+    write("sell it all");
+    expect(document.querySelector("[data-send-why]")).toBeNull();
+    for (const name of ["Send with Fake Wallet", "Send with Base Account"]) {
+      expect(screen.getByRole("button", { name })).toBeEnabled();
+      expect(screen.getByRole("button", { name })).toHaveAccessibleDescription("");
+    }
+  });
+
+  it("points the send buttons at the wallet's step while the brief is with the wallet", async () => {
+    const { requests, release } = setup({ holdSend: true });
+    await codeRead();
+    write("buy 5 USDC of NVDAc");
+    fireEvent.click(screen.getByRole("button", { name: "Send with Fake Wallet" }));
+    await waitFor(() => expect(requests.some((r) => r.method === "eth_sendTransaction")).toBe(true));
+    for (const name of ["Send with Fake Wallet", "Send with Base Account"]) {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+      expect(screen.getByRole("button", { name })).toHaveAccessibleDescription("Confirm the brief in Fake Wallet.");
+    }
+    expect(document.querySelector("[data-send-why]")).toBeNull();
+    release();
+    await screen.findByText(/^Included in block/);
   });
 });
 
