@@ -73,7 +73,7 @@ export function findClips(inputDir) {
 }
 
 /** Playwright, from the web app's installed packages (film/ has no dependencies of its own). */
-function playwright() {
+export function playwright() {
   const require = createRequire(join(ROOT, "web/package.json"));
   try {
     return require("@playwright/test");
