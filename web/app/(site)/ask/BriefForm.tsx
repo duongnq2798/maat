@@ -198,7 +198,8 @@ export function BriefForm({
         />
       </label>
       <p id={`${id}-bytes`} data-brief-bytes={check.bytes} className={`m-0 font-mono text-[12px] ${check.ok || check.bytes === 0 ? "text-ink-2" : "text-refuse"}`}>
-        {check.bytes} / {MAX_BRIEF_BYTES} bytes{check.ok || check.bytes === 0 ? "" : `: ${check.problem}`}
+        {/* One text node: when a link fills the box, the count changes in place and moves no text after it. */}
+        {`${check.bytes} / ${MAX_BRIEF_BYTES} bytes${check.ok || check.bytes === 0 ? "" : `: ${check.problem}`}`}
       </p>
       <CodeLine code={code} />
       <div className="flex flex-wrap gap-2">
