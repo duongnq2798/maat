@@ -1,12 +1,12 @@
 import { getAddress } from "viem";
 import addresses from "@/content/generated/base-addresses.json";
-import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
+import { MAINNET_DECISIONS, RECORDED_DECIMALS } from "@/content/recorded-decisions";
 import { decodeVaultLogs } from "@/lib/chain/events";
 import { summarize, toMainnetDecisions, type MainnetDecision, type SenderLabel, type Summary } from "@/lib/chain/ledger";
 
 // The Decisions this build records (content/recorded-decisions.ts), as /ledger's rows: what the page shows, marked as
 // recorded, when Base cannot be read, and the shape its placeholders take while Base is read. Nothing here is a read of
-// Base: every time, gas and sender is the one the record holds.
+// Base: every time, gas, sender and stock decimals is the one the record holds.
 
 const USDC = getAddress(addresses.find((a) => a.name === "USDC")!.value);
 const LOGS = MAINNET_DECISIONS.value;
@@ -17,7 +17,7 @@ const events = decodeVaultLogs(
 );
 
 /** The recorded Decisions, newest first, as the timeline draws them. */
-export const RECORDED_ROWS: readonly MainnetDecision[] = toMainnetDecisions(events, { blockTimes, gasUsed, decimals: {}, usdc: USDC });
+export const RECORDED_ROWS: readonly MainnetDecision[] = toMainnetDecisions(events, { blockTimes, gasUsed, decimals: RECORDED_DECIMALS, usdc: USDC });
 
 /** The block of the newest recorded Decision. */
 export const RECORDED_NEWEST_BLOCK: number = Math.max(...LOGS.map((l) => Number(l.blockNumber)));

@@ -39,11 +39,16 @@ const OWNER: Address = getAddress("0x00000000000000000000000000000000000000a1");
 const AGENT: Address = getAddress("0x00000000000000000000000000000000000000a2");
 const USDC = getAddress(addresses.find((a) => a.name === "USDC")!.value);
 const NVDAC = getAddress(addresses.find((a) => a.name === "NVDAC")!.value);
+/** Mon 30 Nov 2026 00:00 ET: the end of Thanksgiving week. */
+const NEXT_MONDAY = utc(2026, 11, 30, 5, 0);
 /**
- * The recorded Decisions in chain order: the owner's two smoke-test buys, the first of Maat's agent, its two allowed
- * buys of Fri 27 Nov and the two probes around that day's early close.
+ * The recorded Decisions of Thanksgiving week, which this fake chain holds: the owner's two smoke-test buys, the first of
+ * Maat's agent, its two allowed buys of Fri 27 Nov and the two probes around that day's early close. The record's later
+ * ones (the agent's sell of Mon 30 Nov) are left off it: its Monday holds a made-up Decision of its own.
  */
-const IN_ORDER = [...MAINNET_DECISIONS.value].sort((a, b) => a.blockTime - b.blockTime);
+const WEEK_DECISIONS = MAINNET_DECISIONS.value.filter((l) => l.blockTime < NEXT_MONDAY);
+/** Those Decisions in chain order. */
+const IN_ORDER = [...WEEK_DECISIONS].sort((a, b) => a.blockTime - b.blockTime);
 const [FIRST, SECOND, THIRD] = IN_ORDER;
 const LAST = IN_ORDER.at(-1)!;
 /** A Decision of the open week: Mon 30 Nov 10:15 ET, allowed, one block every 2 s after the recorded ones. */
@@ -62,18 +67,18 @@ const scenario: FakeScenario = {
   headTime: MONDAY_TIME + 4_000,
   vault: VAULT,
   logs: [
-    ...MAINNET_DECISIONS.value.map(({ blockNumber, logIndex, transactionHash, topics, data }) => ({ blockNumber, logIndex, transactionHash, topics: [...topics], data })),
+    ...WEEK_DECISIONS.map(({ blockNumber, logIndex, transactionHash, topics, data }) => ({ blockNumber, logIndex, transactionHash, topics: [...topics], data })),
     decisionLog(9, MONDAY_BLOCK, { token: NVDAC, amount: 5_000_000n }),
   ],
-  times: { ...Object.fromEntries(MAINNET_DECISIONS.value.map((l) => [l.blockNumber, l.blockTime])), [String(MONDAY_BLOCK)]: MONDAY_TIME },
+  times: { ...Object.fromEntries(WEEK_DECISIONS.map((l) => [l.blockNumber, l.blockTime])), [String(MONDAY_BLOCK)]: MONDAY_TIME },
   receipts: {
     [RECORDED.deployTx!.toLowerCase()]: { block: DEPLOY, gasUsed: 4_000_000n },
-    ...Object.fromEntries(MAINNET_DECISIONS.value.map((l) => [l.transactionHash.toLowerCase(), { block: BigInt(l.blockNumber), gasUsed: BigInt(l.gasUsed) }])),
+    ...Object.fromEntries(WEEK_DECISIONS.map((l) => [l.transactionHash.toLowerCase(), { block: BigInt(l.blockNumber), gasUsed: BigInt(l.gasUsed) }])),
     [hash32(9)]: { block: MONDAY_BLOCK, gasUsed: 110_000n },
   },
   txs: {
     ...Object.fromEntries(
-      MAINNET_DECISIONS.value.map((l) => [
+      WEEK_DECISIONS.map((l) => [
         l.transactionHash.toLowerCase(),
         { from: l.sender === "owner, by hand" ? OWNER : AGENT, to: VAULT, input: decisionTxs.txs[l.transactionHash as keyof typeof decisionTxs.txs].input as Hash },
       ]),
@@ -235,7 +240,7 @@ for (const vp of VIEWPORTS) {
     const tuesday = day(page, "2026-11-24");
     const ticks = tuesday.locator("[data-tick]");
     await expect(ticks).toHaveCount(2);
-    await expect(page.locator("[data-tick]")).toHaveCount(7);
+    await expect(page.locator("[data-tick]")).toHaveCount(IN_ORDER.length);
     await expect(friday.locator("[data-tick]")).toHaveCount(4);
     const thursday = day(page, "2026-11-26");
     await expect(thursday.locator("[data-tick]")).toHaveAttribute("data-verdict", "refused");
@@ -244,7 +249,7 @@ for (const vp of VIEWPORTS) {
     expect(await along(ticks.nth(1), bar(tuesday))).toBeCloseTo((11 * 60 + 59) / 1440, 2);
     await expect(ticks.nth(0)).toHaveAttribute("data-verdict", "refused");
     await expect(ticks.nth(1)).toHaveAttribute("data-verdict", "allowed");
-    await expect(page.locator("[data-week-count]")).toHaveText("7 Decisions this week");
+    await expect(page.locator("[data-week-count]")).toHaveText(`${IN_ORDER.length} Decisions this week`);
     const items = page.locator("[data-week-decisions] > li");
     await expect(items).toHaveText([
       "Weighing № 1 · Tue 24 Nov 09:28 ET · Refused · Market closed (MARKET_CLOSED) · BUY NVDAc · $5.00 · owner, by hand · Basescan ↗",

@@ -1,3 +1,4 @@
+import { B20_DECIMALS } from "@/content/b20-nav";
 import { isoOfDay, localTime } from "@/content/calendar";
 import type { Bill } from "@/content/bill";
 import { ACTIONS, type ActionName } from "@/content/decisions";
@@ -100,6 +101,11 @@ function usd6(v: bigint): string {
   return `$${(Number(v) / 1e6).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+/** A B20 stock amount at most four decimals long, as lib/chain/ledger.ts prints one in the decimals() it reads. */
+function b20Qty(v: bigint): string {
+  return (Number(v) / 10 ** B20_DECIMALS).toLocaleString("en-US", { maximumFractionDigits: 4 });
+}
+
 /**
  * One recorded Decision log as a row: topics [event, intentId, token]; data, one word each, action, amount, allowed,
  * reason, rationaleHash (contracts/src/IMandateVaultEvents.sol, FACTS.decisionEvent).
@@ -113,7 +119,9 @@ function recordedRow(l: RecordedLog): VaultRow {
   const token = `0x${(l.topics[2] ?? "").slice(26)}`.toLowerCase();
   const symbol = USDC_AMOUNT.has(action) && action !== "BUY" ? "USDC" : (SYMBOLS.get(token) ?? `${token.slice(0, 6)}…${token.slice(-4)}`);
   const t = localTime(l.blockTime);
-  const amountLabel = USDC_AMOUNT.has(action) ? usd6(amount) : `${amount} raw ${symbol}`;
+  // A stock amount (a SELL's) in the B20 decimals every stock the record names has on Base (RECORDED_DECIMALS).
+  const b20 = SYMBOLS.has(token) && symbol !== "USDC";
+  const amountLabel = USDC_AMOUNT.has(action) ? usd6(amount) : b20 ? `${b20Qty(amount)} ${symbol}` : `${amount} raw ${symbol}`;
   const allowed = word(l.data, 2) === 1n;
   return {
     key: `${l.transactionHash}:${l.logIndex}`,

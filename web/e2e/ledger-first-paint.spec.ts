@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { MAINNET_DECISIONS } from "../content/recorded-decisions";
 import { installFakeChain } from "./fake-rpc";
 import { collectErrors } from "./helpers";
 import { recordedScenario, withNewerRefusal } from "./recorded-chain";
@@ -75,7 +76,7 @@ test.describe("/ledger's first paint is its final layout", () => {
         const errors = collectErrors(page);
         await page.goto("/ledger");
         const decisions = page.getByRole("list", { name: "Mainnet decisions" }).getByRole("listitem");
-        await expect(decisions).toHaveCount(newer ? 8 : 7, { timeout: 30_000 });
+        await expect(decisions).toHaveCount(MAINNET_DECISIONS.value.length + (newer ? 1 : 0), { timeout: 30_000 });
         if (newer) await expect(page.locator("[data-latest-decision]")).toContainText(newer);
         await expect(page.getByText(/Reading the vault's history/)).toHaveCount(0, { timeout: 30_000 });
         await expect(page.getByText("Checking rationale…")).toHaveCount(0);

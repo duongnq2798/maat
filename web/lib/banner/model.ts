@@ -870,7 +870,8 @@ function recount(c: Captures): BannerModel {
   const to = f.add("recount.toBlock", formatInt(toBlock), "captured recount.mjs --to-block", toBlock, toBlock);
   const from = f.add("vault.deployBlock", formatInt(vault.deployBlock), "web/content/generated/decisions-snapshot.json floor", vault.deployBlock);
   lines.forEach((l, i) => f.add(`recount.line${i}`, l, "captured recount.mjs, verbatim", l, toBlock));
-  const decisions = recordedDecisions();
+  // The rail draws the recorded Decisions the recount counted: those up to the block it was counted to.
+  const decisions = recordedDecisions().filter((d) => d.blockNumber <= toBlock);
   const lane = (sender: string, label: string) => ({ label, ticks: decisions.filter((d) => d.sender === sender).map((d) => ({ at: d.blockNumber, allowed: d.allowed })) });
   // The recount's Decision lines must count what the rail draws.
   for (const [sender, label] of [["owner, by hand", "Owner by hand Decisions"], ["agent", "Agent Decisions"], ["probe", "Probe Decisions"]] as const) {

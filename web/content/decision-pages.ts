@@ -3,6 +3,7 @@ import addresses from "./generated/base-addresses.json" with { type: "json" };
 import type { RecordedLog } from "@/content/facts";
 import { DECISION_ORDER, decisionPath } from "@/content/decision-numbers";
 import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
+import { RECORDED_DECIMALS } from "@/content/recorded-decisions";
 import { decodeVaultLogs } from "@/lib/chain/events";
 import { toMainnetDecisions, type MainnetDecision, type SenderLabel } from "@/lib/chain/ledger";
 import { claudeWrote, decodeExecuteInput } from "@/lib/chain/rationale";
@@ -62,7 +63,7 @@ const ROWS = toMainnetDecisions(
   {
     blockTimes: Object.fromEntries(ORDERED.map((l) => [l.blockNumber, l.blockTime])),
     gasUsed: Object.fromEntries(ORDERED.map((l) => [l.transactionHash.toLowerCase(), l.gasUsed])),
-    decimals: {},
+    decimals: RECORDED_DECIMALS,
     usdc: USDC,
   },
 );

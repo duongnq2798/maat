@@ -196,7 +196,7 @@ for (const vp of VIEWPORTS) {
     await expect(page.locator("#top [data-hero-definition]")).toHaveText(HERO_DEFINITION);
     expect(await bottom(page.locator("#top [data-hero-definition]"))).toBeLessThanOrEqual(vp.height);
     expect(await bottom(h1)).toBeLessThanOrEqual((await page.locator("#top [data-hero-definition]").boundingBox())!.y);
-    expect(NEWEST.sender).toBe("probe");
+    expect(NEWEST.sender).toBe("agent");
     await expect(firstRowLink(page)).toHaveAttribute("href", basescanDecision(NEWEST.transactionHash));
 
     // Since spec 2026-11-30 (landing "brief the agent first") the primary CTA opens /ask, and the second the film band
