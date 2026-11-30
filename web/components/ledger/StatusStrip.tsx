@@ -1,4 +1,6 @@
 import type { Address } from "viem";
+import { Digits } from "@/components/instrument/Digits";
+import { Lamp, type LampState } from "@/components/instrument/Lamp";
 import { formatInt } from "@/content/format";
 import { basescanAddress } from "@/lib/chain/basescan";
 import type { LedgerSnapshot } from "@/lib/chain/load";
@@ -6,6 +8,7 @@ import { SNAPSHOT_REORG_WINDOW, SNAPSHOT_URL } from "@/lib/chain/snapshot";
 import { shortAddress } from "@/lib/chain/tokens";
 import { repoFileUrl } from "@/lib/site";
 import { etClock, hostOf } from "./format";
+import { Shim } from "./Shim";
 
 const card = "rounded-xl border px-5 py-4";
 
@@ -26,22 +29,45 @@ export function WaitingStrip() {
   );
 }
 
-export function ConnectingStrip() {
-  return (
-    <div className={`${card} border-line bg-surface-soft`}>
-      <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-        <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-accent" />
-        Connecting to Base…
-      </p>
-    </div>
-  );
+/**
+ * What the build knows of the vault before Base is read (app/(site)/ledger/page.tsx reads it from the deployments table
+ * and the committed snapshot), so the static HTML draws the strip with every line it keeps once Base answers.
+ */
+export interface LedgerFacts {
+  vault: Address;
+  /** The block the vault's history starts at, its deploy block, as the snapshot records it; null without one. */
+  floor: number | null;
+  /** The committed snapshot's block N, or null when the build serves none for this vault. */
+  snapshotBlock: number | null;
 }
 
-export function ErrorStrip({ message, vault, onRetry }: { message: string; vault?: Address; onRetry: () => void }) {
+/** Why the read of Base did not finish: a title, what to do, and the upstream message in the machine's voice. */
+export function ErrorStrip({
+  message,
+  vault,
+  recordedBlock = null,
+  onRetry,
+}: {
+  message: string;
+  vault?: Address;
+  /** The block the Decisions below were recorded at, when the page shows them in the read's place. */
+  recordedBlock?: number | null;
+  onRetry: () => void;
+}) {
   return (
-    <div className={`${card} border-refuse-hatch bg-refuse-tint`}>
-      <p className="text-sm font-semibold text-refuse">Base could not be read</p>
-      <p className="mt-1 text-sm text-ink [overflow-wrap:anywhere]">{message}</p>
+    <div data-ledger-error="" className={`${card} border-refuse-hatch bg-refuse-tint`}>
+      <p className="flex items-center gap-2 text-sm font-semibold text-refuse">
+        <Lamp state="refuse" word="" />
+        Base could not be read
+      </p>
+      <p className="mt-1 max-w-[760px] text-sm text-ink">
+        This page reads Base from your browser, and this read did not finish.
+        {recordedBlock === null
+          ? null
+          : ` Below are the Decisions this build recorded, up to block ${formatInt(recordedBlock)}, each marked as recorded.`}{" "}
+        Retry reads Base again.
+      </p>
+      <p className="mt-2 font-mono text-xs text-ink-2 [overflow-wrap:anywhere]">{message}</p>
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
         <button type="button" onClick={onRetry} className="pill-dark px-4 py-2">
           Retry
@@ -80,66 +106,119 @@ export function missingBlocksText(scan: Pick<LedgerSnapshot["scan"], "gaps" | "s
   return `Blocks ${list} could not be read, so decisions in them are missing here.${read}`;
 }
 
-export function MainnetStrip({
-  snapshot,
+/** The check of the committed snapshot, as its lamp and word say it; the sentence beside them is the same in every state. */
+function snapshotLamp(read: LedgerSnapshot | null): { state: LampState; word: string } {
+  if (!read) return { state: "reading", word: "checking" };
+  return read.scan.fromSnapshot ? { state: "pass", word: "matched" } : { state: "skip", word: "not used" };
+}
+
+/**
+ * The history line: reading, read to the head, or stopped with blocks it could not read. The first three say the same
+ * thing at about the same length, so the line keeps its height while the read moves through them.
+ */
+function HistoryLine({ read, floor, loading, onRetry }: { read: LedgerSnapshot | null; floor: number | null; loading: boolean; onRetry: () => void }) {
+  if (!read) {
+    return (
+      <p className="mt-2 text-xs text-ink-2">
+        Reading the vault&apos;s history since {floor === null ? "its deploy" : `block ${formatInt(floor)}`}: checking which blocks to read…
+      </p>
+    );
+  }
+  const { scan } = read;
+  if (scan.done) {
+    return (
+      <p data-history-read="" className="mt-2 text-xs text-ink-2">
+        Read the vault&apos;s whole history, every block from block {formatInt(Number(scan.floor))} to the head.
+      </p>
+    );
+  }
+  if (loading) {
+    const total = scan.head - scan.floor + 1n;
+    const pct = total > 0n ? Number((blocksRead(scan) * 1000n) / total) / 10 : 100;
+    return (
+      <p className="mt-2 text-xs text-ink-2">
+        Reading the vault&apos;s history since block {formatInt(Number(scan.floor))}: {pct.toFixed(1)}% of blocks so far.
+      </p>
+    );
+  }
+  return (
+    <p data-ledger-missing="" className="mt-2 text-xs text-refuse">
+      {missingBlocksText(scan)}{" "}
+      <button type="button" onClick={onRetry} className="font-semibold underline">
+        Read again
+      </button>
+    </p>
+  );
+}
+
+/**
+ * Where the page reads Base and how far it got. Before Base answers (the static HTML included) it has every line it
+ * keeps after: the lamp is unlit and the block and the clock are placeholders of their own width, so the first paint is
+ * the strip's final size and nothing under it moves when the read lands (redesign "One Balance", L2). The lamp lights
+ * when the first read returns, and the block number rolls when a refresh reads a newer head.
+ */
+export function LedgerStrip({
+  facts,
   endpoints,
+  read,
   loading,
   refreshError,
   onRetry,
 }: {
-  snapshot: LedgerSnapshot;
+  facts: LedgerFacts | null;
   endpoints: readonly string[];
+  /** The page's read of Base, or null before the first one returns. */
+  read: LedgerSnapshot | null;
   loading: boolean;
   refreshError: string | null;
   onRetry: () => void;
 }) {
-  const { scan, vault, treasury } = snapshot;
-  const total = scan.head - scan.floor + 1n;
-  const pct = total > 0n ? Number((blocksRead(scan) * 1000n) / total) / 10 : 100;
+  const vault = read?.vault ?? facts?.vault ?? null;
+  // The build's snapshot is of the vault it records: a read of another vault (a test's) says nothing of it.
+  const ownVault = !read || !facts || read.vault.toLowerCase() === facts.vault.toLowerCase();
+  const snapshotBlock = read?.scan.fromSnapshot ? Number(read.scan.fromSnapshot.block) : ownVault ? (facts?.snapshotBlock ?? null) : null;
+  const lamp = snapshotLamp(read);
   return (
-    <div className={`${card} border-line bg-bg`}>
+    <div data-ledger-strip={read ? "read" : "connecting"} className={`${card} border-line bg-bg`}>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <p className="flex flex-wrap items-center gap-x-2 text-sm text-ink">
-          <span aria-hidden="true" className={`h-2 w-2 rounded-full bg-accent ${loading ? "animate-pulse" : ""}`} />
-          Reading Base mainnet · block <span className="font-mono tabular-nums">{formatInt(Number(scan.head))}</span>
-          <span className="text-ink-2">· read at {etClock(snapshot.updatedAt)}</span>
+        {/* The words that change sit alone on their line, so a longer word moves nothing beside it. */}
+        <p className="flex items-center gap-2 text-sm font-medium text-ink">
+          <Lamp state={read ? "pass" : "reading"} word="" />
+          {read ? "Reading Base mainnet" : "Connecting to Base…"}
         </p>
-        <a href={basescanAddress(vault)} className="tap text-sm font-medium">
-          View the vault on Basescan<span aria-hidden="true"> ↗</span>
-        </a>
+        {vault ? (
+          <a href={basescanAddress(vault)} className="tap text-sm font-medium">
+            View the vault on Basescan<span aria-hidden="true"> ↗</span>
+          </a>
+        ) : null}
       </div>
-      <p className="mt-1 font-mono text-xs text-ink-2 [overflow-wrap:anywhere]">
-        Vault {shortAddress(vault)} · via {endpoints.map(hostOf).join(", then ")}
-        {treasury?.paused ? <span className="ml-2 rounded bg-refuse-tint px-1.5 py-0.5 font-semibold text-refuse">paused by the owner</span> : null}
+      <p data-strip-head="" className="mt-1 text-sm text-ink-2">
+        Head block {read ? <Digits value={formatInt(Number(read.scan.head))} /> : <Shim ch={10} font="digits" />} · read at{" "}
+        {read ? <span className="font-mono">{etClock(read.updatedAt)}</span> : <Shim ch={11} />}
       </p>
-      {scan.fromSnapshot ? (
-        <p className="mt-1 text-xs text-ink-2">
-          Logs up to block {formatInt(Number(scan.fromSnapshot.block - SNAPSHOT_REORG_WINDOW - 1n))} are from the{" "}
+      {vault ? (
+        <p className="mt-1 font-mono text-xs text-ink-2 [overflow-wrap:anywhere]">
+          Vault {shortAddress(vault)} · via {endpoints.map(hostOf).join(", then ")}
+          {read?.treasury?.paused ? <span className="ml-2 rounded bg-refuse-tint px-1.5 py-0.5 font-semibold text-refuse">paused by the owner</span> : null}
+        </p>
+      ) : null}
+      {snapshotBlock === null ? null : (
+        <p data-snapshot-line={lamp.word} className="mt-2 text-xs text-ink-2">
+          <span className="inline-block font-mono text-xs" style={{ width: "11ch" }}>
+            <Lamp state={lamp.state} word={lamp.word} />
+          </span>{" "}
+          Logs up to block {formatInt(snapshotBlock - Number(SNAPSHOT_REORG_WINDOW) - 1)} can come from the{" "}
           <a href={SNAPSHOT_URL} className="underline underline-offset-2">
             committed snapshot
           </a>{" "}
-          of block {formatInt(Number(scan.fromSnapshot.block))}. Base gave the same hash for that block and the same logs in
-          their transaction receipts.
+          of block {formatInt(snapshotBlock)}, only when Base gives the same hash for that block and the same logs in their transaction receipts.
         </p>
-      ) : null}
-      {!scan.done ? (
-        loading ? (
-          <p className="mt-2 text-xs text-ink-2">
-            Reading the vault&apos;s history since block {formatInt(Number(scan.floor))}: {pct.toFixed(1)}% of blocks so far.
-          </p>
-        ) : (
-          <p data-ledger-missing="" className="mt-2 text-xs text-refuse">
-            {missingBlocksText(scan)}{" "}
-            <button type="button" onClick={onRetry} className="font-semibold underline">
-              Read again
-            </button>
-          </p>
-        )
-      ) : null}
-      {snapshot.treasuryError ? <p className="mt-2 text-xs text-refuse">Balances could not be read: {snapshot.treasuryError}</p> : null}
-      {refreshError ? (
+      )}
+      <HistoryLine read={read} floor={facts?.floor ?? null} loading={loading} onRetry={onRetry} />
+      {read?.treasuryError ? <p className="mt-2 text-xs text-refuse">Balances could not be read: {read.treasuryError}</p> : null}
+      {read && refreshError ? (
         <p className="mt-2 text-xs text-refuse">
-          The last refresh failed ({refreshError}). Showing the read from {etClock(snapshot.updatedAt)}.
+          The last refresh failed ({refreshError}). Showing the read from {etClock(read.updatedAt)}.
         </p>
       ) : null}
     </div>

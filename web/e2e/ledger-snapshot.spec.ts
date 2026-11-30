@@ -84,8 +84,10 @@ test.describe("/ledger's first read with a decisions snapshot", () => {
     await page.goto("/ledger");
     await expect(decisions(page)).toHaveCount(SNAP_ROWS.length);
     await expect(page.getByText(/Reading the vault's history/)).toHaveCount(0);
-    await expect(page.getByText(/^Logs up to block/)).toHaveText(
-      `Logs up to block ${(SNAP_BLOCK - SNAPSHOT_REORG_WINDOW - 1n).toLocaleString("en-US")} are from the committed snapshot of block ${SNAP_BLOCK.toLocaleString("en-US")}. Base gave the same hash for that block and the same logs in their transaction receipts.`,
+    // The sentence is the same before and after the check; the lamp beside it says how the check came out.
+    await expect(page.locator("[data-snapshot-line]")).toHaveAttribute("data-snapshot-line", "matched");
+    await expect(page.locator("[data-snapshot-line]")).toHaveText(
+      `matched Logs up to block ${(SNAP_BLOCK - SNAPSHOT_REORG_WINDOW - 1n).toLocaleString("en-US")} can come from the committed snapshot of block ${SNAP_BLOCK.toLocaleString("en-US")}, only when Base gives the same hash for that block and the same logs in their transaction receipts.`,
     );
     await expect(page.getByRole("link", { name: "committed snapshot" })).toHaveAttribute("href", SNAPSHOT_URL);
     expect(logRequests.length).toBeGreaterThan(0);
@@ -107,7 +109,7 @@ test.describe("/ledger's first read with a decisions snapshot", () => {
       await page.goto("/ledger");
       await expect(decisions(page)).toHaveCount(SNAP_ROWS.length);
       await expect(page.getByText(/Reading the vault's history/)).toHaveCount(0);
-      await expect(page.getByText(/^Logs up to block/)).toHaveCount(0);
+      await expect(page.locator('[data-snapshot-line="matched"]')).toHaveCount(0);
       // The rows can show from the snapshot preview before the whole read drops the file and reads from the
       // deploy, so wait for that read instead of checking the requests once.
       await expect.poll(() => lowest(logRequests)).toBe(SNAP_DEPLOY);
@@ -149,7 +151,7 @@ async function coldRead(browser: Browser, baseURL: string, snapshot?: string) {
     await expect(page.getByText(/Reading the vault's history/)).toHaveCount(0, { timeout: 60_000 });
     await expect(page.getByText("Checking rationale…")).toHaveCount(0, { timeout: 60_000 });
     const ms = Date.now() - started;
-    return { ms, froms, decisions: await decisions(page).count(), fromSnapshot: await page.getByText(/^Logs up to block/).count() };
+    return { ms, froms, decisions: await decisions(page).count(), fromSnapshot: await page.locator('[data-snapshot-line="matched"]').count() };
   } finally {
     await context.close();
   }

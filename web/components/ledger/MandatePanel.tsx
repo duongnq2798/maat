@@ -48,7 +48,16 @@ function AddressLink({ label, address }: { label: string; address: Address }) {
  * The rules the vault enforces. Before the deploy: the configured defaults. After: the onchain mandate, each row flagged
  * where it differs from the default, the rule addresses, and any change waiting out the timelock.
  */
-export function MandatePanel({ treasury, pending }: { treasury: Treasury | null; pending: readonly PendingChange[] }) {
+export function MandatePanel({
+  treasury,
+  pending,
+  unread = null,
+}: {
+  treasury: Treasury | null;
+  pending: readonly PendingChange[];
+  /** Said in place of "None yet." when the vault is deployed and its changes are not read (yet). */
+  unread?: string | null;
+}) {
   const caps = treasury?.tokens.map((t) => (t.maxWeightBps.ok ? t.maxWeightBps.value : null)) ?? [];
   const sharedCap = caps.length > 0 && caps.every((c) => c !== null && c === caps[0]) ? caps[0]! : null;
   const rows = treasury ? onchainMandateRows(treasury.mandate, sharedCap) : DEFAULTS;
@@ -123,7 +132,7 @@ export function MandatePanel({ treasury, pending }: { treasury: Treasury | null;
           <h3 className="text-sm font-semibold text-ink">Rule changes waiting out the timelock</h3>
           {pending.length === 0 ? (
             <p className="mt-2 text-sm text-ink-2">
-              {treasury ? "None pending." : "None yet."} Every change waits {FACTS.timelockHours.value} hours in public before the
+              {treasury ? "None pending." : (unread ?? "None yet.")} Every change waits {FACTS.timelockHours.value} hours in public before the
               owner can apply it.
             </p>
           ) : (

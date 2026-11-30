@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { DecisionsPerDayChart } from "@/components/charts/DecisionsPerDayChart";
 import { HealthFactorChart } from "@/components/charts/HealthFactorChart";
 import { RefusalsByReasonChart } from "@/components/charts/RefusalsByReasonChart";
@@ -9,15 +9,18 @@ import { FACTS } from "@/content/facts";
 import type { RefusalCode } from "@/content/reasons";
 import { briefMap } from "@/lib/chain/ledger";
 import type { LedgerSnapshot } from "@/lib/chain/load";
+import { rpcUrls } from "@/lib/chain/rpc";
 import type { Treasury } from "@/lib/chain/treasury";
 import { DecisionTimeline } from "./DecisionTimeline";
 import { KpiTiles } from "./KpiTiles";
-import { DECISIONS_ID, LatestDecision } from "./LatestDecision";
+import { DECISIONS_ID, LatestDecision, LatestSlot } from "./LatestDecision";
 import { MandatePanel } from "./MandatePanel";
+import { RECORDED_NEWEST_BLOCK, RECORDED_ROWS, RECORDED_STOCKS, RECORDED_SUMMARY } from "./recorded";
 import { RoundsPanel } from "./RoundsPanel";
-import { ConnectingStrip, ErrorStrip, MainnetStrip, WaitingStrip } from "./StatusStrip";
+import { Arrival } from "./Shim";
+import { ErrorStrip, LedgerStrip, WaitingStrip, type LedgerFacts } from "./StatusStrip";
 import { TrailTabs, type TrailTab } from "./TrailTabs";
-import { TreasuryTable } from "./TreasuryTable";
+import { TreasuryPlaceholder, TreasuryTable, TreasuryUnread } from "./TreasuryTable";
 import { useJournal } from "./useJournal";
 import { useLastLook, type LookDeps } from "./useLastLook";
 import { useLedger } from "./useLedger";
@@ -26,7 +29,16 @@ const WAD = 1e18;
 /** Aave reports type(uint256).max as the health factor of a position with no debt. */
 const NO_DEBT = 10n ** 30n;
 
-function healthFactor(snapshot: LedgerSnapshot | null): { hf: number | null; emptyText: string } {
+/**
+ * Where the page is: "waiting" before the deploy; "reading" until the first read of Base returns (the static HTML
+ * included); "read" once it has; "error" when Base could not be read, and the page shows what this build records.
+ */
+type Phase = "waiting" | "reading" | "read" | "error";
+
+const NOT_READ = "Not read: Base could not be read.";
+
+function healthFactor(snapshot: LedgerSnapshot | null, phase: Phase): { hf: number | null; emptyText: string } {
+  if (phase === "error") return { hf: null, emptyText: NOT_READ };
   if (!snapshot) return { hf: null, emptyText: "Shown once the vault is deployed and borrows." };
   const t: Treasury | null = snapshot.treasury;
   if (!t) return { hf: null, emptyText: "Health factor unavailable: the vault's balances could not be read." };
@@ -37,29 +49,38 @@ function healthFactor(snapshot: LedgerSnapshot | null): { hf: number | null; emp
   return { hf: Number(r.value) / WAD, emptyText: "" };
 }
 
-function Charts({ snapshot, reason, onReason }: { snapshot: LedgerSnapshot | null; reason: RefusalCode | null; onReason: (c: RefusalCode | null) => void }) {
+/**
+ * The four charts. While Base is read, each is laid out from the Decisions this build records under a placeholder of
+ * its size; when Base cannot be read, the two Decision charts draw the record, marked as recorded, and the two treasury
+ * charts say they were not read.
+ */
+function Charts({ snapshot, phase, reason, onReason }: { snapshot: LedgerSnapshot | null; phase: Phase; reason: RefusalCode | null; onReason: (c: RefusalCode | null) => void }) {
   const t = snapshot?.treasury ?? null;
   const m = FACTS.mandate.value;
-  const { hf, emptyText } = healthFactor(snapshot);
+  const reading = phase === "reading";
+  const recorded = phase === "error";
+  const summary = snapshot?.summary ?? (reading || recorded ? RECORDED_SUMMARY : null);
+  const { hf, emptyText } = healthFactor(snapshot, phase);
+  const holdings = reading
+    ? RECORDED_STOCKS.map((symbol) => ({ symbol, weightBps: null, maxWeightBps: null }))
+    : (t?.tokens ?? []).map((h) => ({ symbol: h.symbol, weightBps: h.weightBps, maxWeightBps: h.maxWeightBps.ok ? h.maxWeightBps.value : null }));
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <DecisionsPerDayChart days={snapshot?.summary.perDay ?? []} />
-      <RefusalsByReasonChart reasons={snapshot?.summary.byReason ?? []} selected={reason} onSelect={onReason} />
-      <WeightsChart
-        holdings={(t?.tokens ?? []).map((h) => ({ symbol: h.symbol, weightBps: h.weightBps, maxWeightBps: h.maxWeightBps.ok ? h.maxWeightBps.value : null }))}
-        targetPct={FACTS.targetWeightPct.value}
-      />
+      <DecisionsPerDayChart days={summary?.perDay ?? []} reading={reading} recorded={recorded} />
+      <RefusalsByReasonChart reasons={summary?.byReason ?? []} selected={reason} onSelect={onReason} reading={reading} recorded={recorded} />
+      <WeightsChart holdings={holdings} targetPct={FACTS.targetWeightPct.value} reading={reading} emptyText={recorded ? NOT_READ : undefined} />
       <HealthFactorChart
         hf={hf}
         min={t ? Number(t.mandate.minHealthFactor) / WAD : m.minHealthFactor}
         target={t ? Number(t.mandate.targetHealthFactor) / WAD : m.targetHealthFactor}
         emptyText={emptyText}
+        reading={reading}
       />
     </div>
   );
 }
 
-function Block({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) {
+function Block({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
     <div id={id} className="flex scroll-mt-20 flex-col gap-4">
       <h2 className="text-lg font-semibold tracking-[-0.01em] text-ink">{title}</h2>
@@ -68,18 +89,32 @@ function Block({ title, id, children }: { title: string; id?: string; children: 
   );
 }
 
+/** What Base gave, printed in where its placeholder was (Arrival); a placeholder itself is simply there from the first paint. */
+function Landed({ on, className, children }: { on: boolean; className?: string; children: ReactNode }) {
+  return on ? <Arrival className={className}>{children}</Arrival> : <>{children}</>;
+}
+
 /**
  * The mainnet ledger. `initial` comes from the build's deployments table, so the static HTML shows the same state the
- * page settles on: the waiting view before the deploy, a connecting line after it. `look` is where the viewer's last look
- * is kept (default: this browser's localStorage).
+ * page settles on: the waiting view before the deploy and, after it, every block in its final place and size, each
+ * value a placeholder until Base answers (redesign "One Balance", L2: the first paint is the final layout). `facts` is
+ * what the build knows of the vault. `look` is where the viewer's last look is kept (default: this browser's
+ * localStorage).
  */
-export function LedgerApp({ initial, look }: { initial: "waiting" | "loading"; look?: LookDeps }) {
+export function LedgerApp({ initial, facts = null, look }: { initial: "waiting" | "loading"; facts?: LedgerFacts | null; look?: LookDeps }) {
   const state = useLedger();
   const [reason, setReason] = useState<RefusalCode | null>(null);
   const [tab, setTab] = useState<TrailTab>("decisions");
   const [roundsOpened, setRoundsOpened] = useState(false);
-  const mode = state.mode === "loading-config" ? initial : state.mode;
   const snapshot = state.mode === "mainnet" ? state.snapshot : null;
+  const phase: Phase =
+    state.mode === "waiting" || (state.mode === "loading-config" && initial === "waiting")
+      ? "waiting"
+      : state.mode === "error"
+        ? "error"
+        : snapshot
+          ? "read"
+          : "reading";
   const since = useLastLook(snapshot, state.mode === "mainnet" && state.loading, look);
   // The committed snapshot's Decisions, shown while Base confirms the file; the first read of Base replaces them.
   const preview = state.mode === "loading-config" ? (state.preview ?? null) : null;
@@ -93,6 +128,72 @@ export function LedgerApp({ initial, look }: { initial: "waiting" | "loading"; l
     if (t === "rounds") setRoundsOpened(true);
   };
 
+  const card =
+    phase === "error" ? (
+      <LatestDecision decision={RECORDED_ROWS[0]!} count={RECORDED_ROWS.length} status="recorded" />
+    ) : snapshot && latest ? (
+      <LatestDecision
+        decision={latest}
+        trail={snapshot.trails.get(latest.key)}
+        count={snapshot.decisions.length}
+        status={snapshot.scan.done ? "read" : "reading"}
+        block={snapshot.scan.head}
+      />
+    ) : preview ? (
+      <LatestDecision decision={preview.decisions[0]!} count={preview.decisions.length} status="confirming" />
+    ) : null;
+  // A vault read to the head with no Decision has no card; until then the card's place holds.
+  const slot = phase !== "waiting" && !(snapshot && !latest && snapshot.scan.done);
+
+  const timeline =
+    phase === "error" ? (
+      <DecisionTimeline
+        decisions={RECORDED_ROWS}
+        rationales={new Map()}
+        rationaleState="unavailable"
+        txState="read"
+        reason={reason}
+        onReason={setReason}
+        scanning={false}
+        recorded={RECORDED_NEWEST_BLOCK}
+      />
+    ) : snapshot ? (
+      <DecisionTimeline
+        decisions={snapshot.decisions}
+        rationales={snapshot.rationales}
+        rationaleState={snapshot.rationaleState}
+        trails={snapshot.trails}
+        txState={snapshot.txState}
+        journal={journal}
+        reason={reason}
+        onReason={setReason}
+        scanning={state.mode === "mainnet" && state.loading && !snapshot.scan.done}
+        since={since}
+      />
+    ) : preview ? (
+      <DecisionTimeline
+        decisions={preview.decisions}
+        rationales={new Map()}
+        rationaleState="checking"
+        txState="checking"
+        reason={null}
+        onReason={() => {}}
+        scanning={false}
+        confirming={preview.block}
+      />
+    ) : (
+      <DecisionTimeline
+        decisions={[]}
+        rationales={new Map()}
+        rationaleState="checking"
+        txState="checking"
+        reason={null}
+        onReason={() => {}}
+        scanning={false}
+        pending={RECORDED_ROWS.length}
+      />
+    );
+
   return (
     <div className="wrap flex flex-col gap-10 py-12 md:py-20">
       <header className="flex max-w-[820px] flex-col gap-4">
@@ -104,77 +205,78 @@ export function LedgerApp({ initial, look }: { initial: "waiting" | "loading"; l
         </p>
       </header>
 
-      {mode === "waiting" ? <WaitingStrip /> : null}
-      {mode === "loading" ? <ConnectingStrip /> : null}
-      {state.mode === "error" ? <ErrorStrip message={state.message} vault={state.vault} onRetry={state.retry} /> : null}
-      {state.mode === "mainnet" ? (
-        <MainnetStrip snapshot={state.snapshot} endpoints={state.endpoints} loading={state.loading} refreshError={state.refreshError} onRetry={state.retry} />
+      {phase === "waiting" ? <WaitingStrip /> : null}
+      {state.mode === "error" ? (
+        <ErrorStrip message={state.message} vault={state.vault ?? facts?.vault} recordedBlock={RECORDED_NEWEST_BLOCK} onRetry={state.retry} />
       ) : null}
-
-      {preview ? <LatestDecision decision={preview.decisions[0]!} count={preview.decisions.length} status="confirming" /> : null}
-      {snapshot && latest ? (
-        <LatestDecision
-          decision={latest}
-          trail={snapshot.trails.get(latest.key)}
-          count={snapshot.decisions.length}
-          status={snapshot.scan.done ? "read" : "reading"}
+      {phase === "reading" || phase === "read" ? (
+        <LedgerStrip
+          facts={facts}
+          endpoints={state.mode === "mainnet" ? state.endpoints : rpcUrls()}
+          read={snapshot}
+          loading={state.mode === "mainnet" && state.loading}
+          refreshError={state.mode === "mainnet" ? state.refreshError : null}
+          onRetry={state.retry}
         />
       ) : null}
 
-      {preview ? (
-        <Block title="Decisions" id={DECISIONS_ID}>
-          <DecisionTimeline
-            decisions={preview.decisions}
-            rationales={new Map()}
-            rationaleState="checking"
-            txState="checking"
-            reason={null}
-            onReason={() => {}}
-            scanning={false}
-            confirming={preview.block}
-          />
-        </Block>
+      {slot ? (
+        <LatestSlot template={RECORDED_ROWS[0]!} count={RECORDED_ROWS.length}>
+          {card ? (
+            <Arrival key="card" className="grid">
+              {card}
+            </Arrival>
+          ) : null}
+        </LatestSlot>
       ) : null}
 
-      {snapshot ? <KpiTiles summary={snapshot.summary} treasury={snapshot.treasury} /> : null}
+      <Block title="Summary">
+        {phase === "waiting" ? null : (
+          <Landed on={phase !== "reading"}>
+            <KpiTiles
+              summary={phase === "error" ? RECORDED_SUMMARY : (snapshot?.summary ?? null)}
+              treasury={snapshot?.treasury ?? null}
+              state={phase === "reading" ? "reading" : phase === "error" ? "recorded" : "read"}
+            />
+          </Landed>
+        )}
+        <Landed on={phase === "read" || phase === "error"}>
+          <Charts snapshot={snapshot} phase={phase} reason={reason} onReason={setReason} />
+        </Landed>
+      </Block>
 
-      {mode === "waiting" || snapshot ? <Charts snapshot={snapshot} reason={reason} onReason={setReason} /> : null}
-
-      {snapshot?.treasury ? (
+      {phase === "waiting" ? null : (
         <Block title="Treasury">
-          <TreasuryTable treasury={snapshot.treasury} />
+          {snapshot?.treasury ? (
+            <Arrival>
+              <TreasuryTable treasury={snapshot.treasury} />
+            </Arrival>
+          ) : phase === "reading" ? (
+            <TreasuryPlaceholder />
+          ) : (
+            <TreasuryUnread why={phase === "error" ? `${NOT_READ} The vault's balances are not shown.` : "The vault's balances could not be read this time."} />
+          )}
         </Block>
-      ) : null}
+      )}
 
-      {snapshot ? (
+      {phase === "waiting" ? null : (
         <Block title="Decisions and rounds" id={DECISIONS_ID}>
           <TrailTabs
             tab={tab}
             onTab={openTab}
-            decisions={
-              <DecisionTimeline
-                decisions={snapshot.decisions}
-                rationales={snapshot.rationales}
-                rationaleState={snapshot.rationaleState}
-                trails={snapshot.trails}
-                txState={snapshot.txState}
-                journal={journal}
-                reason={reason}
-                onReason={setReason}
-                scanning={state.mode === "mainnet" && state.loading && !snapshot.scan.done}
-                since={since}
-              />
-            }
-            rounds={<RoundsPanel journal={journal} onReload={journal.reload} briefs={briefMap(snapshot.decisions, snapshot.trails)} />}
+            decisions={timeline}
+            rounds={<RoundsPanel journal={journal} onReload={journal.reload} briefs={snapshot ? briefMap(snapshot.decisions, snapshot.trails) : undefined} />}
           />
         </Block>
-      ) : null}
+      )}
 
-      {mode === "waiting" || snapshot ? (
-        <Block title="Mandate">
-          <MandatePanel treasury={snapshot?.treasury ?? null} pending={snapshot?.summary.pending ?? []} />
-        </Block>
-      ) : null}
+      <Block title="Mandate">
+        <MandatePanel
+          treasury={snapshot?.treasury ?? null}
+          pending={snapshot?.summary.pending ?? []}
+          unread={phase === "reading" ? "Shown once Base is read." : phase === "error" ? NOT_READ : null}
+        />
+      </Block>
     </div>
   );
 }

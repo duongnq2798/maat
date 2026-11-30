@@ -3,14 +3,17 @@ import { getAddress, isAddress } from "viem";
 import { LedgerTable } from "@/components/LedgerTable";
 import { HowWeRead } from "@/components/ledger/HowWeRead";
 import { LedgerApp } from "@/components/ledger/LedgerApp";
+import type { LedgerFacts } from "@/components/ledger/StatusStrip";
 import { VerifyByHand, type VerifyTargets } from "@/components/ledger/VerifyByHand";
 import { Footer } from "@/components/sections/Footer";
 import { Nav } from "@/components/sections/Nav";
 import { DataBadge } from "@/components/ui/DataBadge";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { getDecisions } from "@/content/decisions";
+import snapshot from "@/content/generated/decisions-snapshot.json";
 import { pageOgImage } from "@/content/page-cards";
 import { deploymentConfig } from "@/lib/chain/config";
+import { parseSnapshot } from "@/lib/chain/snapshot";
 import { docsData } from "@/lib/docs/generated";
 import { SITE } from "@/lib/site";
 
@@ -35,9 +38,22 @@ function verifyTargets(): VerifyTargets | null {
   return { vault: vault.vault, deployTx: vault.deployTx, calendar: getAddress(calendar) };
 }
 
+/**
+ * What the build knows of the vault before Base is read: its address from the deployments table, and its deploy block
+ * and the block of the snapshot this build serves (app/data/decisions-snapshot.json), so the static HTML draws the
+ * strip with every line it keeps. Null before the deploy.
+ */
+function ledgerFacts(): LedgerFacts | null {
+  const vault = deploymentConfig(docsData.deployments)?.vault;
+  if (!vault) return null;
+  const s = parseSnapshot(snapshot, vault);
+  return { vault, floor: s ? Number(s.floor) : null, snapshotBlock: s ? Number(s.block) : null };
+}
+
 export default function LedgerPage() {
   // The build's deployments table decides the static HTML: the waiting view, or a connecting line once a vault is recorded.
-  const initial = deploymentConfig(docsData.deployments) ? "loading" : "waiting";
+  const facts = ledgerFacts();
+  const initial = facts ? "loading" : "waiting";
   const targets = verifyTargets();
   return (
     <>
@@ -46,7 +62,7 @@ export default function LedgerPage() {
       </a>
       <Nav onLanding={false} />
       <main id="main" tabIndex={-1} className="outline-none">
-        <LedgerApp initial={initial} />
+        <LedgerApp initial={initial} facts={facts} />
         {targets ? <VerifyByHand targets={targets} /> : null}
         <section id="fork" aria-labelledby="fork-title" className="border-t border-line">
           <div className="wrap flex flex-col gap-8 py-16 md:py-24">

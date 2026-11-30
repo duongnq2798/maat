@@ -14,7 +14,9 @@ import { reasonDisplay } from "@/lib/chain/reason";
 import type { Since } from "@/lib/chain/since";
 import { Tape, TapeRow } from "@/components/instrument/Tape";
 import { ReasonTag } from "@/components/ui/ReasonTag";
-import { BlobView, BuilderCodeLine, SenderLine, UndecodedBlob, type AnchorView } from "./AgentTrail";
+import { BlobView, BuilderCodeLine, SenderChip, SenderLine, UndecodedBlob, type AnchorView } from "./AgentTrail";
+import { recordedSender } from "./recorded";
+import { ShimLine } from "./Shim";
 import type { JournalView } from "./useJournal";
 
 type Verdict = "all" | "allowed" | "refused";
@@ -154,8 +156,32 @@ function OwnLink({ d }: { d: MainnetDecision }) {
   );
 }
 
-function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key: string) => void }) {
-  const { d, trail, txState, isNew, fresh, onPrinted } = props;
+/** A Decision this build records, drawn while Base cannot be read: its sender as the record holds it, nothing read now. */
+function RecordedLines({ d }: { d: MainnetDecision }) {
+  const sender = recordedSender(d.txHash);
+  return sender ? (
+    <p className="flex flex-wrap items-center gap-2">
+      <SenderChip label={sender} />
+    </p>
+  ) : null;
+}
+
+/** A row's place before Base is read: the row's grid, with a placeholder where its time, its Decision and its links go. */
+function PendingRow() {
+  return (
+    <div aria-hidden="true" data-pending-row="" className="grid gap-x-6 gap-y-2 border-b border-line-soft px-5 py-4 md:grid-cols-[150px_minmax(0,1fr)_auto]">
+      <ShimLine lineClass="text-[13px]" width="8rem" />
+      <span className="flex min-w-0 flex-col gap-2">
+        <ShimLine lineClass="text-base" width="70%" />
+        <ShimLine lineClass="text-sm" width="40%" />
+      </span>
+      <ShimLine lineClass="text-[12px]" width="5rem" />
+    </div>
+  );
+}
+
+function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key: string) => void; recorded: boolean }) {
+  const { d, trail, txState, isNew, fresh, onPrinted, recorded } = props;
   const reason = reasonDisplay(d.reason);
   return (
     <TapeRow
@@ -172,6 +198,7 @@ function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key
           {d.timestamp !== null ? " ET" : ""}
         </span>
         {isNew ? <NewMark /> : null}
+        {recorded ? <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-label">Recorded</span> : null}
       </div>
       <div className="flex min-w-0 flex-col gap-2">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -193,9 +220,15 @@ function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key
             {basescanRefusalNote(d.reason)}
           </p>
         )}
-        <SenderLine trail={trail} txState={txState} />
-        <Rationale {...props} />
-        {trail?.call ? <BuilderCodeLine check={trail.builderCode} /> : null}
+        {recorded ? (
+          <RecordedLines d={d} />
+        ) : (
+          <>
+            <SenderLine trail={trail} txState={txState} />
+            <Rationale {...props} />
+            {trail?.call ? <BuilderCodeLine check={trail.builderCode} /> : null}
+          </>
+        )}
       </div>
       <div className="flex flex-row flex-wrap gap-x-4 font-mono text-[12px] text-ink-2 md:flex-col md:items-end md:text-right">
         <span>{d.gasUsed === null ? "gas unknown" : `${formatInt(Number(d.gasUsed))} gas`}</span>
@@ -224,6 +257,8 @@ export function DecisionTimeline({
   scanning,
   since = null,
   confirming = null,
+  recorded = null,
+  pending = 0,
 }: {
   decisions: readonly MainnetDecision[];
   rationales: ReadonlyMap<Hex, string>;
@@ -240,6 +275,13 @@ export function DecisionTimeline({
   since?: Since | null;
   /** The committed snapshot's block while its Decisions show before Base has confirmed the file; null once Base is read. */
   confirming?: bigint | null;
+  /**
+   * The block of the newest recorded Decision while Base cannot be read and `decisions` are the ones this build
+   * records (components/ledger/recorded.ts); each row is marked as recorded. Null when they are read from Base.
+   */
+  recorded?: number | null;
+  /** Before Base is read, how many placeholder rows hold the list's place; 0 once there are Decisions to show. */
+  pending?: number;
 }) {
   const [verdict, setVerdict] = useState<Verdict>("all");
   // A link to a row (/ledger#0x…) lands before the rows are read from Base, so the browser finds no target: once the
@@ -300,7 +342,14 @@ export function DecisionTimeline({
             From the committed snapshot of block {formatInt(Number(confirming))} · confirming on Base…
           </p>
         )}
-        {rows.length === 0 ? (
+        {recorded === null ? null : (
+          <p data-recorded="" className="border-b border-line px-5 py-3 font-mono text-xs text-ink-2">
+            Recorded with this build, the newest in block {formatInt(recorded)} · not read from Base now
+          </p>
+        )}
+        {decisions.length === 0 && pending > 0 ? (
+          Array.from({ length: pending }, (_, i) => <PendingRow key={i} />)
+        ) : rows.length === 0 ? (
           <p className="px-5 py-5 text-sm text-ink-2">{decisions.length === 0 ? "The vault has recorded no decision yet." : "No decision matches this filter."}</p>
         ) : (
           <Tape label="Mainnet decisions">
@@ -318,6 +367,7 @@ export function DecisionTimeline({
                   isNew={isNew}
                   fresh={isNew && !printed.has(d.key)}
                   onPrinted={onPrinted}
+                  recorded={recorded !== null}
                 />
               );
             })}
