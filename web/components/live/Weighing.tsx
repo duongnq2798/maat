@@ -53,7 +53,7 @@ export function Weighing({ state, refreshing }: { state: LiveState; refreshing: 
       <div
         data-weigh-caption=""
         data-weigh={reason ?? (failed ? "failed" : "reading")}
-        className="flex min-w-0 flex-col items-start gap-1 font-mono text-[11px] leading-4 text-lcd-2 sm:flex-row sm:flex-wrap sm:content-start sm:items-center sm:gap-x-3 sm:gap-y-0"
+        className="font-mono text-[11px] leading-4 text-lcd-2"
       >
         <span data-weigh-intent="" className="max-sm:sr-only">
           {WEIGH_LABEL}
@@ -83,7 +83,7 @@ export function Weighing({ state, refreshing }: { state: LiveState; refreshing: 
             )}
             {/* The label wraps only between its words, never inside the block number or "not a Decision". The block
                 number is the eth_call's block on Basescan, with a 44 px target (.tap) that moves nothing. */}
-            <span data-weigh-plate="" className="sm:basis-full">
+            <span data-weigh-plate="">
               PREVIEW · eth_call at block{" "}
               <a
                 href={basescanBlock(shown!.block)}

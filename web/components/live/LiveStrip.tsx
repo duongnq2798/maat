@@ -190,7 +190,8 @@ interface KeysProps {
 /**
  * The bezel keys, outside the <p> (spec 6.1, amendment A7) and right over it, under the Weighing: the scan line, then
  * the read age and the RPC host once a reading is shown (its place kept until then), then Weigh again once a reading
- * is shown, and Pause in every state, last, so it never moves when Weigh again appears beside it. Weigh again reads
+ * is shown, and Pause in every state, last: the keys sit at the window's right edge (app/globals.css, .weigh-grid),
+ * so Pause never moves when Weigh again appears before it. Weigh again reads
  * Base at the new head at once: the market line and the vault's preview, which the Weighing draws again from its first
  * frame (WOW plan V1). While that read is in flight it says "Weighing…" and waits, at the width of "Weigh again"
  * (app/globals.css, .weigh-grid).
@@ -205,22 +206,20 @@ function Keys({ state, refreshing, hold, onRefresh, scanLine }: KeysProps) {
           ? null
           : `${hold ? "paused" : `read ${formatAge(shown.ageMs / 1000)} ago`} · ${new URL(shown.reading.snapshot.endpoint).host}`}
       </span>
-      <span className="ml-auto flex items-center gap-2">
-        {shown === null ? null : (
-          <button
-            type="button"
-            data-refresh-key=""
-            aria-disabled={refreshing || undefined}
-            onClick={() => {
-              if (!refreshing) onRefresh();
-            }}
-            className={KEY_CLASS}
-          >
-            {refreshing ? "Weighing…" : "Weigh again"}
-          </button>
-        )}
-        <HoldKey />
-      </span>
+      {shown === null ? null : (
+        <button
+          type="button"
+          data-refresh-key=""
+          aria-disabled={refreshing || undefined}
+          onClick={() => {
+            if (!refreshing) onRefresh();
+          }}
+          className={KEY_CLASS}
+        >
+          {refreshing ? "Weighing…" : "Weigh again"}
+        </button>
+      )}
+      <HoldKey />
     </ReadoutKeys>
   );
 }

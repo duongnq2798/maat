@@ -786,16 +786,26 @@
     grid-column: 1;
     grid-row: 1;
   }
-  /* 66 px: the tallest answer, four 16 px rows and the stamp's border, where the keys span the window under it from
-     62.5rem (at 1000 px); a reading in flight keeps that room, so the keys do not move when the answer lands. */
+  /* The caption: a column below sm, rows of 16 px from sm (the stamp takes no more, so nothing beside it moves when it
+     prints). 64 px: the tallest answer, four rows, where the keys span the window under it from 62.5rem (at 1000 px);
+     a reading in flight keeps that room, so the keys do not move when the answer lands. */
   .weigh-grid > [data-weigh-caption] {
     grid-column: 2;
     grid-row: 1;
-    min-height: 66px;
+    min-height: 64px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
   }
   .weigh-grid .balance {
     width: 64px;
     height: 64px;
+  }
+  /* The keys sit at the window's right edge, Pause last, so a key that appears before it moves nothing. */
+  .weigh-grid > [data-readout-keys] {
+    justify-content: flex-end;
   }
   .weigh-grid [data-read-age] {
     flex-basis: 100%;
@@ -809,6 +819,15 @@
   @media (min-width: 40rem) {
     .weigh-grid {
       column-gap: 16px;
+    }
+    .weigh-grid > [data-weigh-caption] {
+      flex-flow: row wrap;
+      align-content: start;
+      align-items: center;
+      gap: 0 12px;
+    }
+    .weigh-grid [data-weigh-plate] {
+      flex-basis: 100%;
     }
   }
   @media (min-width: 40rem) and (max-width: 62.4375rem), (min-width: 80rem) {
@@ -825,10 +844,11 @@
       grid-column: 2;
     }
     .weigh-grid [data-read-age] {
-      flex-basis: auto;
+      flex: 1;
     }
   }
   .weigh-stamp {
+    margin-block: -1px;
     animation: stamp 500ms cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--tip-at) + var(--t-weigh)) both;
   }
   .weigh-hatch {
