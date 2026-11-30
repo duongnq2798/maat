@@ -26,8 +26,10 @@ export function LeadGap({ lead }: { lead: LargestGap }) {
         </p>
         <p className="m-0 mt-1 text-[14px] text-ink-body">
           <strong className="font-semibold text-ink">{row.symbol}</strong> pool {side} the held answer{" "}
-          <span className="block whitespace-nowrap text-ink-2 sm:inline-block">
-            <span className="hidden sm:inline-block">·</span> {etDateTime(g.ts)}
+          <br className="sm:hidden" />
+          <span className="whitespace-nowrap text-ink-2">
+            <span className="max-sm:hidden">· </span>
+            {etDateTime(g.ts)}
           </span>
         </p>
         <p data-gap-prices className="m-0 font-mono text-[12px] text-ink-2">
@@ -44,9 +46,11 @@ export function LeadGap({ lead }: { lead: LargestGap }) {
           </a>
         </p>
         {/* On a phone the number and the title take a line each, so the title alone is what may wrap. */}
-        <p data-lead-edition className="m-0">
-          <span className="block sm:inline-block">Edition {e.edition}</span> <span className="hidden sm:inline-block">·</span>{" "}
-          <span className="block text-balance sm:inline-block">{e.title}</span>
+        <p data-lead-edition className="m-0 text-balance">
+          Edition {e.edition}
+          <span className="max-sm:hidden"> · </span>
+          <br className="sm:hidden" />
+          {e.title}
         </p>
       </figcaption>
     </figure>
