@@ -181,8 +181,9 @@ for (const [width, height] of [
       ),
     );
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    // What moved, by element. The engine card's column is left out: the vault card reads the vault on its own (its
-    // footer says so), and on this fake, which answers no log query, that read fails and its footer grows a line.
+    // What moved, by element. A shift of the engine card's column is left out: the vault card reads the vault on its
+    // own (its footer says so), and on this fake, which answers no log query, that read fails and its footer grows a
+    // line. A node gone by now cannot be placed: it counts unless the shift it is part of moved that column.
     const moved = await page.evaluate((n) => {
       const strip = document.querySelector("#top [data-live-strip]")!;
       let column: Element = document.querySelector("#top [data-vault-card]")!;
@@ -195,8 +196,10 @@ for (const [width, height] of [
       };
       return (window as unknown as { __shifts: (Node | null)[][] }).__shifts
         .slice(n)
-        .flat()
-        .filter((node) => node === null || !column.contains(node))
+        .flatMap((nodes) => {
+          const card = nodes.some((node) => node !== null && column.contains(node));
+          return nodes.filter((node) => (node === null ? !card : !column.contains(node)));
+        })
         .map(name);
     }, before);
     expect(moved).toEqual([]);
