@@ -2,32 +2,60 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { Address, Hash } from "viem";
+import { Lamp, type LampState } from "@/components/instrument/Lamp";
 import { formatInt } from "@/content/format";
 import { basescanTx } from "@/lib/chain/basescan";
-import { briefIdsIn, checkBrief, MAX_BRIEF_BYTES, waitForReceipt, type InboxDeployment } from "@/lib/chain/inbox";
+import { briefIdsIn, checkBrief, MAX_BRIEF_BYTES, waitForReceipt, type InboxDeployment, type ReceiptWait } from "@/lib/chain/inbox";
 import type { LedgerClient } from "@/lib/chain/load";
 import { baseAccountProvider } from "@/lib/wallet/base-account";
 import { readBuilderCode, type BuilderCodeRead } from "@/lib/wallet/builder-code";
 import { watchWallets, type Eip1193Provider, type InjectedWallet } from "@/lib/wallet/eip6963";
 import { suffixIn } from "@/lib/wallet/suffix";
 import { bundleTxHash, ensureBase, requestAccount, sendBriefBaseAccount, sendBriefInjected, walletErrorText } from "@/lib/wallet/send";
+import { BriefReceipt, type IncludedBrief } from "./BriefReceipt";
 
-type SuffixCheck = ReturnType<typeof suffixIn> | "unread";
-
+/**
+ * Where a brief is, in the order the chain answers (redesign 2026-11-30, M2): written, then with the wallet to sign,
+ * then with Base, then on Base, which only a receipt with the inbox's Brief log shows. A failed step stays where it
+ * failed. There is no hold to send: the wallet's own confirmation is the guard.
+ */
 type Status =
   | { step: "idle" }
-  | { step: "working"; text: string }
-  | { step: "sent"; hash: Hash; text: string }
-  | { step: "done"; hash: Hash; text: string; suffix?: SuffixCheck }
-  | { step: "error"; text: string; hash?: Hash };
+  | { step: "sign"; text: string }
+  | { step: "base"; text: string; hash?: Hash }
+  | { step: "late"; hash: Hash; text: string }
+  | { step: "done"; included: IncludedBrief }
+  | { step: "error"; at: "write" | "sign" | "base"; text: string; hash?: Hash };
 
-/** What the page found in the included transaction's calldata, in one sentence. */
-const SUFFIX_CHECK: Record<SuffixCheck, string> = {
-  end: "Its calldata ends with the Builder Code suffix.",
-  inside: "Its calldata carries the Builder Code suffix inside the wallet's call.",
-  none: "Its calldata does not carry the Builder Code suffix.",
-  unread: "Its calldata could not be read to check the Builder Code suffix.",
-};
+/** The four phases, as the rail under the Send buttons names them. */
+export const PHASES = [
+  { key: "write", word: "Write" },
+  { key: "sign", word: "Sign in your wallet" },
+  { key: "base", word: "Waiting for Base" },
+  { key: "done", word: "On Base" },
+] as const;
+type PhaseKey = (typeof PHASES)[number]["key"];
+
+const phaseOf = (s: Status): PhaseKey => (s.step === "idle" ? "write" : s.step === "late" ? "base" : s.step === "error" ? s.at : s.step);
+
+/**
+ * The phases as lamps: a phase passed is lit, the phase the brief is in shows the ring, and one not reached is unlit.
+ * The phase that failed lights the refuse lamp. On Base lights only with the receipt.
+ */
+function PhaseRail({ status }: { status: Status }) {
+  const at = PHASES.findIndex((p) => p.key === phaseOf(status));
+  const lamp = (i: number): LampState =>
+    i < at || status.step === "done" ? "pass" : i > at ? "reading" : status.step === "error" ? "refuse" : "skip";
+  return (
+    <ol aria-label="Sending a brief" data-send-phase={PHASES[at]!.key} className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
+      {PHASES.map((p, i) => (
+        <li key={p.key} aria-current={i === at ? "step" : undefined}>
+          <Lamp state={lamp(i)} word={p.word} />
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 type Via = { kind: "injected"; wallet: InjectedWallet } | { kind: "base-account" };
 
@@ -35,6 +63,8 @@ export interface BriefFormDeps {
   /** The wallets to offer; by default the EIP-6963 announcements on window. */
   watch?: (onChange: (wallets: InjectedWallet[]) => void) => () => void;
   baseAccount?: () => Promise<Eip1193Provider>;
+  /** How long and how often to ask Base for the receipt; by default waitForReceipt's own. */
+  receiptWait?: ReceiptWait;
 }
 
 function TxLink({ hash }: { hash: Hash }) {
@@ -88,7 +118,7 @@ export function BriefForm({
   const depsRef = useRef(deps);
   const runs = useRef(0);
   const check = checkBrief(text);
-  const busy = status.step === "working" || status.step === "sent";
+  const busy = status.step === "sign" || status.step === "base";
 
   useEffect(() => {
     const watch = depsRef.current.watch ?? ((onChange) => watchWallets(window, onChange));
@@ -110,60 +140,64 @@ export function BriefForm({
     const sent = text;
     const run = ++runs.current;
     if (!check.ok) {
-      setStatus({ step: "error", text: check.problem });
+      setStatus({ step: "error", at: "write", text: check.problem });
       return;
     }
     const name = via.kind === "injected" ? via.wallet.info.name : "Base Account";
+    // The phase a thrown error stopped in: the wallet's until it returns the transaction, Base's after.
+    let at: "sign" | "base" = "sign";
     try {
-      setStatus({ step: "working", text: `Connecting to ${name}…` });
+      setStatus({ step: "sign", text: `Connecting to ${name}…` });
       const provider = via.kind === "injected" ? via.wallet.provider : await (depsRef.current.baseAccount ?? baseAccountProvider)();
       const account = await requestAccount(provider);
       const read = await (codeRead.current ?? Promise.resolve<BuilderCodeRead>({ state: "unavailable", why: "the read did not start" }));
       const suffix = read.state === "read" ? read.suffix : null;
       let hash: Hash | null;
       if (via.kind === "injected") {
-        setStatus({ step: "working", text: `Checking that ${name} is on Base…` });
+        setStatus({ step: "sign", text: `Checking that ${name} is on Base…` });
         await ensureBase(provider);
-        setStatus({ step: "working", text: `Confirm the brief in ${name}.` });
+        setStatus({ step: "sign", text: `Confirm the brief in ${name}.` });
         hash = await sendBriefInjected({ provider, account, inbox: inbox.inbox, text: sent, suffix });
       } else {
-        setStatus({ step: "working", text: "Confirm the brief in Base Account." });
+        setStatus({ step: "sign", text: "Confirm the brief in Base Account." });
         const bundle = await sendBriefBaseAccount({ provider, account, inbox: inbox.inbox, text: sent, suffix });
-        setStatus({ step: "working", text: "Base Account took the call. Waiting for its transaction…" });
+        at = "base";
+        setStatus({ step: "base", text: "Base Account took the call. Waiting for its transaction…" });
         hash = await bundleTxHash(provider, bundle.id);
         if (!hash) {
-          setStatus({ step: "error", text: "Base Account did not report a transaction for the call. Check it in your wallet." });
+          setStatus({ step: "error", at, text: "Base Account did not report a transaction for the call. Check it in your wallet." });
           return;
         }
       }
-      setStatus({ step: "sent", hash, text: "Sent. Waiting for Base to include it…" });
-      const receipt = await waitForReceipt(client, hash);
+      at = "base";
+      setStatus({ step: "base", hash, text: `${name} signed it. Waiting for Base to include it…` });
+      const receipt = await waitForReceipt(client, hash, depsRef.current.receiptWait);
       if (receipt === null) {
-        setStatus({ step: "done", hash, text: "Sent, but Base has not included it yet. Reload the page in a minute." });
+        setStatus({ step: "late", hash, text: "Base has not included it yet. Check it on Basescan, or reload the page in a minute." });
         return;
       }
       const block = formatInt(Number(receipt.blockNumber));
       if (receipt.status === "reverted") {
-        setStatus({ step: "error", hash, text: `The transaction reverted in block ${block}.` });
+        setStatus({ step: "error", at, hash, text: `The transaction reverted in block ${block}.` });
         return;
       }
       // A smart wallet's transaction can succeed while the brief's call inside it fails: only a Brief log shows it landed.
       const [briefId] = briefIdsIn(receipt.logs, inbox.inbox);
       if (briefId === undefined) {
-        setStatus({ step: "error", hash, text: `Included in block ${block}, but the transaction emitted no Brief from the inbox, so the brief is not in the feed.` });
+        setStatus({ step: "error", at, hash, text: `Included in block ${block}, but the transaction emitted no Brief from the inbox, so the brief is not in the feed.` });
         return;
       }
-      const line = `Included in block ${block} as brief #${briefId}. It is in the feed below.`;
-      setStatus({ step: "done", hash, text: line });
+      const included: IncludedBrief = { hash, block: receipt.blockNumber, brief: briefId };
+      setStatus({ step: "done", included });
       setText((t) => (t === sent ? "" : t));
       onIncluded();
       if (suffix) {
         const input = await client.getTransaction({ hash }).then((t) => t.input, () => null);
-        // Skipped when another brief was sent meanwhile: the status line is that brief's.
-        if (runs.current === run) setStatus({ step: "done", hash, text: line, suffix: input === null ? "unread" : suffixIn(input, suffix) });
+        // Skipped when another brief was sent meanwhile: the receipt is that brief's.
+        if (runs.current === run) setStatus({ step: "done", included: { ...included, suffix: input === null ? "unread" : suffixIn(input, suffix) } });
       }
     } catch (e) {
-      setStatus({ step: "error", text: walletErrorText(e) });
+      setStatus({ step: "error", at, text: walletErrorText(e) });
     }
   };
 
@@ -218,8 +252,20 @@ export function BriefForm({
             {why}
           </p>
         ) : null}
+        <PhaseRail status={status} />
+        {/* The phase in words, for a screen reader: the rail names it, the line under it says what it waits for. */}
         <div id={`${id}-status`} role="status" aria-live="polite">
-          {status.step === "working" ? <p className="m-0 text-[15px] text-ink-2">{status.text}</p> : null}
+          {status.step === "sign" || status.step === "base" || status.step === "late" ? (
+            <p className="m-0 text-[15px] text-ink-2 [overflow-wrap:anywhere]">
+              <span className="sr-only">{PHASES.find((p) => p.key === phaseOf(status))!.word}:</span> {status.text}
+              {status.step !== "sign" && status.hash ? (
+                <>
+                  {" "}
+                  <TxLink hash={status.hash} />
+                </>
+              ) : null}
+            </p>
+          ) : null}
           {status.step === "error" ? (
             <p className="m-0 text-[15px] text-refuse [overflow-wrap:anywhere]">
               {status.text}
@@ -231,21 +277,13 @@ export function BriefForm({
               ) : null}
             </p>
           ) : null}
-          {status.step === "sent" || status.step === "done" ? (
-            <p data-sent-tx={status.hash} className="m-0 text-[15px] text-ink [overflow-wrap:anywhere]">
-              {status.text} <TxLink hash={status.hash} />
-            </p>
-          ) : null}
-          {status.step === "done" && status.suffix ? (
-            <p data-suffix-check={status.suffix} className="m-0 mt-1 text-[13px] text-ink-2">
-              {SUFFIX_CHECK[status.suffix]}
-            </p>
-          ) : null}
+          {status.step === "done" ? <p className="sr-only">On Base: brief #{status.included.brief}.</p> : null}
         </div>
         {wallets.length === 0 ? (
           <p className="m-0 text-[13px] text-ink-2">No browser wallet announced itself on this page. Base Account works without an extension.</p>
         ) : null}
       </div>
+      {status.step === "done" ? <BriefReceipt included={status.included} client={client} /> : null}
       <CodeLine code={code} />
     </div>
   );

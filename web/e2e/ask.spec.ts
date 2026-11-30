@@ -41,6 +41,7 @@ const SENDER = getAddress("0x00000000000000000000000000000000000a11ce");
 const INBOX = getAddress("0x00000000000000000000000000000000000b0001");
 const INBOX_TX = hash32(4242);
 const SENT: Hash = `0x${"5e".repeat(32)}`;
+const SENT_TIME = 1_796_011_206n;
 const NOTICE =
   "Nobody trades through Maat; the vault trades only its own funds. Tokenized stocks are only available in eligible jurisdictions outside of the U.S.";
 const MARKET_CLOSED = REASONS.indexOf("MARKET_CLOSED") + 1;
@@ -80,6 +81,8 @@ function chain(withInbox: boolean): AskChain {
     txs: { [hash32(1)]: { from: OWNER, to: VAULT, input: ownerInput } },
     preview: MARKET_CLOSED,
     decimals: { [GOOGLC.toLowerCase()]: 18 },
+    // The block the sent brief lands in, at 2026-11-30 04:00:06 UTC.
+    times: { [(HEAD - 5n).toString()]: SENT_TIME },
   };
   if (!withInbox) return c;
   return {
@@ -256,6 +259,16 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     await send.click();
 
     await expect(page.getByText(/^Included in block 61,818,512 as brief #2\. It is in the feed below\./)).toBeVisible({ timeout: 15_000 });
+    // The receipt: On Base lights only now, and focus moves to the receipt's heading.
+    await expect(page.locator("[data-send-phase]")).toHaveAttribute("data-send-phase", "done");
+    await expect(page.getByRole("heading", { name: "Brief #2 is on Base" })).toBeFocused();
+    const receipt = page.getByRole("region", { name: "Brief #2 is on Base" });
+    // The hash in full, in four rows of four groups.
+    await expect(receipt.locator("[data-hash-groups]")).toHaveText(`0x${"5e5e 5e5e 5e5e 5e5e".repeat(4)}`);
+    await expect(receipt.locator("[data-receipt-block]")).toHaveText("61,818,512");
+    await expect(receipt.locator("[data-receipt-base-time]")).toHaveText("2026-11-30 04:00:06 UTC");
+    await expect(receipt.getByRole("link", { name: "View the transaction on Basescan" })).toHaveAttribute("href", `https://basescan.org/tx/${SENT}`);
+    await expect(receipt.getByText("A brief is never a trade.", { exact: false })).toBeVisible();
     await expect(page.locator("[data-suffix-check]")).toHaveText("Its calldata ends with the Builder Code suffix.");
     await expect(page.locator("[data-suffix-check]")).toHaveAttribute("data-suffix-check", "end");
     const requests = await page.evaluate(() => (window as unknown as { __walletRequests: { method: string; params?: unknown }[] }).__walletRequests);
