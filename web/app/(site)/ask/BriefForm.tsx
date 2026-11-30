@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import type { Address, Hash } from "viem";
 import { Lamp, type LampState } from "@/components/instrument/Lamp";
 import { formatInt } from "@/content/format";
@@ -105,50 +105,34 @@ function TxLink({ hash }: { hash: Hash }) {
   );
 }
 
-/**
- * The width a Builder Code takes in the line while it is read: "bc_" and eight characters, as Base issues them, in mono.
- * The "…" holds that width with no-break spaces, so the words after it do not move when the code comes.
- */
-const CODE_SLOT = "…".padEnd(11, "\u00a0");
-
-/** What the line says about the code, the same words while it is read and once it is: no word moves when the code comes. */
-function CodeWords({ children }: { children: ReactNode }) {
-  return (
-    <>
-      Builder Code <span className="font-mono text-ink">{children}</span>, from the vault&apos;s first Decision. A browser wallet puts it at the end of
-      the brief&apos;s calldata (ERC-8021). Base Account is asked to add it through the dataSuffix capability, and may leave it out. Once the brief
-      is included, the page checks the calldata.
-    </>
-  );
-}
+/** What the Builder Code is for, the same words while it is read and once it is. */
+export const CODE_WORDS =
+  "The page reads it from the vault's first Decision. A browser wallet puts it at the end of the brief's calldata (ERC-8021). Base Account is asked to add it through the dataSuffix capability, and may leave it out. Once the brief is included, the page checks the calldata.";
 
 /**
- * One line on the Builder Code: read from the vault's first Decision, or why not, in which case the brief goes without.
- * While it is read, the line already says what the code is for, with "…" in the code's place at the code's width, so it
- * keeps its height and its words when the code comes, and nothing in or under it moves (CLS 0, review of 30 Nov).
+ * The Builder Code: read from the vault's first Decision, or why not, in which case the brief goes without. While it is
+ * read, the block already holds its two lines, "Builder Code …" in mono and what the code is for; once read, only the
+ * first line's one text node changes, so nothing in or under the block moves (CLS 0, review of 30 Nov).
  */
 function CodeLine({ code }: { code: BuilderCodeRead | null }) {
-  if (code === null) {
-    return (
-      <p data-builder-code-reading="" className="m-0 max-w-[720px] text-[13px] text-ink-2">
-        <CodeWords>
-          <span aria-hidden="true">{CODE_SLOT}</span>
-          <span className="sr-only">being read</span>
-        </CodeWords>
-      </p>
-    );
-  }
-  if (code.state === "unavailable") {
+  if (code !== null && code.state === "unavailable") {
     return (
       <p data-builder-code="none" className="m-0 max-w-[720px] text-[13px] text-ink-2">
         The Builder Code could not be read: {code.why}. Briefs are sent without it.
       </p>
     );
   }
+  const reading = code === null;
   return (
-    <p data-builder-code={code.code} className="m-0 max-w-[720px] text-[13px] text-ink-2">
-      <CodeWords>{code.code}</CodeWords>
-    </p>
+    <div
+      data-builder-code={reading ? undefined : code.code}
+      data-builder-code-reading={reading ? "" : undefined}
+      className="flex max-w-[720px] flex-col gap-1 text-[13px] text-ink-2"
+    >
+      {/* One text node, "…" while the code is read: the site's reading mark. */}
+      <p className="m-0 font-mono text-ink">{`Builder Code ${reading ? "…" : code.code}`}</p>
+      <p className="m-0">{CODE_WORDS}</p>
+    </div>
   );
 }
 
