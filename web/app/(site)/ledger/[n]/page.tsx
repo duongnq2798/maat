@@ -79,11 +79,14 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
         <article data-decision-page={p.n} className="wrap flex flex-col gap-10 py-12 md:py-20">
           <header className="flex max-w-[820px] flex-col gap-4">
             <span className="eyebrow">
-              <a href="/ledger">Mainnet ledger</a> · Recorded Decision{"\u00a0"}{formatInt(p.n)}{"\u00a0of\u00a0"}{formatInt(DECISION_PAGES.length)}
+              <a href="/ledger" className="underline underline-offset-2">
+                Mainnet ledger
+              </a>{" "}
+              · Recorded Decision{"\u00a0"}{formatInt(p.n)}{"\u00a0of\u00a0"}{formatInt(DECISION_PAGES.length)}
             </span>
             <h1 className="h2">{decisionHeading(p)}</h1>
             <p className="lead">
-              {row.allowed ? "The vault allowed it: every check passed." : `The vault refused it: ${reason.meaning}`}
+              {row.allowed ? "The vault allowed it: every check passed." : `The vault refused it. ${reason.meaning}`}
             </p>
             <p data-recorded="" className="max-w-[720px] text-sm text-ink-2">
               Recorded with this build from Base mainnet. This page does not read Base: Basescan shows the transaction as
