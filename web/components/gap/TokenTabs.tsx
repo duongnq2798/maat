@@ -1,6 +1,7 @@
 "use client";
 
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { gapPanelId } from "./ids";
 
 interface Props {
   /** The window's id, so the ids of two windows' tabs never collide. */
@@ -30,15 +31,52 @@ const pill = (on: boolean) => `${PILL} ${on ? "border-ink bg-ink text-bg" : "bor
  * Before hydration the first slot is an inert preview of the pill row and every panel is in the HTML, without `hidden`;
  * globals.css shows only the first one, so the page does not move when the tablist takes the preview's place. Without
  * JavaScript, the page's noscript style hides the preview and shows every panel, one after another.
+ *
+ * A link to one of its panels (ids.ts gapPanelId) opens that panel's tab once the tabs mount, on load or when the hash
+ * changes, and scrolls to the window's section, so its headline shows above the tabs; a click on such a link also moves
+ * focus to the tab, again when the address already names that panel and another tab was chosen since.
  */
 export function TokenTabs({ windowId, label, tabs, panels }: Props) {
   const [mounted, setMounted] = useState(false);
   const [selected, setSelected] = useState(0);
+  const [jump, setJump] = useState<{ to: number; focus: boolean } | null>(null);
+  const root = useRef<HTMLDivElement>(null);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    setMounted(true);
+    const open = (focus: boolean) => {
+      const to = tabs.findIndex((t) => `#${gapPanelId(windowId, t.id)}` === window.location.hash);
+      if (to < 0) return;
+      setSelected(to);
+      setJump({ to, focus });
+    };
+    open(false);
+    const onHashChange = () => open(true);
+    // A link to the panel the address already names changes no hash, so it fires no hashchange, and the browser's own
+    // jump would target a panel that may be hidden by now: such a click opens the tab here instead.
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target instanceof Element ? e.target.closest("a[href^='#gap-panel-']") : null;
+      const hash = window.location.hash;
+      if (!a || a.getAttribute("href") !== hash || !tabs.some((t) => `#${gapPanelId(windowId, t.id)}` === hash)) return;
+      e.preventDefault();
+      open(true);
+    };
+    window.addEventListener("hashchange", onHashChange);
+    document.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+      document.removeEventListener("click", onClick);
+    };
+  }, [tabs, windowId]);
+  useEffect(() => {
+    if (!jump) return;
+    (root.current?.closest("section") ?? root.current)?.scrollIntoView({ block: "start" });
+    if (jump.focus) buttons.current[jump.to]?.focus({ preventScroll: true });
+  }, [jump]);
 
   const tabId = (id: string) => `gap-tab-${windowId}-${id}`;
-  const panelId = (id: string) => `gap-panel-${windowId}-${id}`;
+  const panelId = (id: string) => gapPanelId(windowId, id);
   const select = (i: number) => {
     setSelected(i);
     buttons.current[i]?.focus();
@@ -51,7 +89,7 @@ export function TokenTabs({ windowId, label, tabs, panels }: Props) {
   };
 
   return (
-    <div data-token-tabs={mounted ? "tabs" : "all"} className="flex flex-col gap-4">
+    <div ref={root} data-token-tabs={mounted ? "tabs" : "all"} className="flex flex-col gap-4">
       {mounted ? (
         <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className={ROW}>
           {tabs.map((t, i) => {
@@ -87,9 +125,10 @@ export function TokenTabs({ windowId, label, tabs, panels }: Props) {
       )}
       {panels.map((panel, i) => {
         const t = tabs[i]!;
+        // The id is there before the tabs mount too, so a link to a panel has its target in the static HTML.
         const tab = mounted
           ? { role: "tabpanel", id: panelId(t.id), "aria-labelledby": tabId(t.id), hidden: i !== selected, tabIndex: 0 }
-          : {};
+          : { id: panelId(t.id) };
         return (
           <div key={t.id} data-panel {...tab} className="rounded-[20px] outline-offset-4">
             {panel}

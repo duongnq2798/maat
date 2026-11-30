@@ -18,8 +18,9 @@ export const READOUT_CLASS =
 /**
  * The display window a live reading sits in, 100% of its column wide. It renders one div and passes every other prop
  * through, so the live strip keeps data-live-strip, tabIndex={-1} and the useRetry ref on this one element, and its
- * children stay the div's direct children in the order given (the sr-only announcer, the one <p>, the bezel keys,
- * the <noscript>). It adds no aria-live: the strip's announcer stays the only live region inside it.
+ * children stay the div's direct children in the order given (the landing strip's: the Weighing, the sr-only
+ * announcer, the bezel keys, the one <p>, the <noscript>). It adds no aria-live: the strip's announcer stays the only
+ * live region inside it.
  */
 export function Readout({ reserve, className, children, ...rest }: ReadoutProps) {
   const classes = [READOUT_CLASS, reserve, className].filter(Boolean).join(" ");
@@ -35,7 +36,7 @@ export interface ReadoutKeysProps {
   className?: string;
 }
 
-/** The bezel keys under the reading: a div, never a <p>, so the strip keeps exactly one <p> child (spec 3.5). */
+/** The bezel keys beside the reading: a div, never a <p>, so the strip keeps exactly one <p> child (spec 3.5). */
 export function ReadoutKeys({ children, className }: ReadoutKeysProps) {
   const classes = ["flex flex-wrap items-center gap-2 font-mono text-[11px] text-lcd-2", className].filter(Boolean).join(" ");
   return (
