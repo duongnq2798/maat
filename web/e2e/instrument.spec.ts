@@ -55,8 +55,8 @@ test("at 1440x900 the H1, the definition, the three steps, both CTAs, the live R
 
 // Spec 2026-11-30 (landing "brief the agent first", redesign item H3): a phone's first screen says how to start. The
 // H1, what Maat is, who it is for and the CTA row, "Brief the agent" then the film, end inside the first screen at
-// 390x844 and at 360x780, above the live strip; so does the strip's Balance wherever this build draws one there (WOW
-// plan V1, the Weighing), so the test holds with and without it. The three steps follow the strip.
+// 390x844 and at 360x780, above the live strip; so does the strip's Balance, which the Weighing (WOW plan V1, merged
+// as #147) draws at every width. The three steps follow the strip.
 const PHONES = [
   { width: 390, height: 844 },
   { width: 360, height: 780 },
@@ -82,7 +82,8 @@ for (const vp of PHONES) {
       ["CTA row", row],
     ];
     const balance = strip(page).locator("svg.balance");
-    if ((await balance.count()) > 0) parts.push(["Balance", balance]);
+    await expect(balance).toHaveCount(1);
+    parts.push(["Balance", balance]);
     // The live verdict line stays in the first screen where it fits beside the CTAs: at 390x844, with or without V1.
     if (vp.width === 390) parts.push(["verdict line", strip(page).locator("[data-verdict-line]")]);
     // Soft, so a miss reports every part's bottom edge.

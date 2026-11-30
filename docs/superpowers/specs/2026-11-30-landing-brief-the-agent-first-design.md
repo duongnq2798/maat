@@ -73,9 +73,9 @@ only. At 1440x900 the steps stay in the first screen.
 ## Tests
 
 - `web/e2e/instrument.spec.ts`: one joint fold test at 390x844 and 360x780 holds the H1, the definition, the audience
-  line, the CTA row and, wherever the build draws one in the strip, the Weighing's Balance inside the first screen; the
-  CTA row above the strip and the steps right under it; every CTA and both text links whole 44 px tap targets. It passes
-  with and without #147. The ThumbBar test follows the `/ask` link.
+  line, the CTA row and the Weighing's Balance in the strip (#147, merged; the test fails if the strip draws none)
+  inside the first screen; the CTA row above the strip and the steps right under it; every CTA and both text links
+  whole 44 px tap targets. The ThumbBar test follows the `/ask` link.
 - `web/e2e/live.spec.ts`: the no-shift test measures the steps, the row right under the strip, instead of the CTAs.
 - `web/e2e/film.spec.ts` and `web/e2e/landing-mainnet.spec.ts`: the film is the second CTA, `/ask` the first.
 - Unit tests: `test/instrument-hero.test.tsx` (the order, the arrows, the closed switch), `test/top.test.tsx`,
