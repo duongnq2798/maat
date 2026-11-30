@@ -141,14 +141,24 @@ test("at 360, 390, 768 and 1440 px neither the H1 nor a step label ends on a lon
   expect(await wordLines(page.getByRole("heading", { level: 1 }))).toEqual(["The AI agent that knows", "when not to trade."]);
 });
 
-test("#top keeps two status regions, the engine's verdict window is the only div in them, and the Balance is outside both", async ({
+test("#top keeps one status region until the fork panel opens, then two; the engine's verdict window is the only div in them, and every Balance is outside both", async ({
   page,
 }) => {
   await liveWeekend(page, 1440, 900);
+  const inside = page.locator('#top [role="status"] svg.balance, #top [aria-label="Mandate checks"] svg.balance');
+  // WOW plan V1: the fork panel renders on click, so on load the strip's live region is the only one, and the Balances
+  // are the Weighing's and the card's latest Decision's.
+  await expect(page.locator('#top [role="status"]')).toHaveCount(1);
+  await expect(page.locator("#top svg.balance")).toHaveCount(2);
+  await expect(page.locator("#top [data-live-strip] svg.balance")).toHaveCount(1);
+  await expect(page.locator("#top [data-vault-card] svg.balance")).toHaveCount(1);
+  await expect(inside).toHaveCount(0);
+
+  await page.locator("#top").getByRole("tab", { name: "Before mainnet (fork test)" }).click();
   await expect(page.locator('#top [role="status"]')).toHaveCount(2);
   await expect(page.locator('#top [role="status"] > div')).toHaveCount(1);
-  await expect(page.locator("#top svg.balance")).toHaveCount(1);
-  await expect(page.locator('#top [role="status"] svg.balance, #top [aria-label="Mandate checks"] svg.balance')).toHaveCount(0);
+  await expect(page.locator("#top svg.balance")).toHaveCount(3);
+  await expect(inside).toHaveCount(0);
 });
 
 test("on a phone the ThumbBar rises once both CTAs are above the screen, and steps aside over #try and the footer", async ({

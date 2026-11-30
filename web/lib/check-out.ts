@@ -1,5 +1,4 @@
 import { isDeepStrictEqual } from "node:util";
-import { MOMENTS } from "../content/engine";
 import { formatHours, PUBLISHED } from "../content/gap-index";
 import { DEFAULT_SCENARIO, evaluate, replay } from "../content/simulator";
 import { DATA_COMPONENTS } from "./docs/data-components";
@@ -23,17 +22,16 @@ export function checkExport(html: string): string[] {
   need(html.includes('<meta name="twitter:card" content="summary_large_image"/>'), "twitter:card is not summary_large_image");
   need(html.includes(`<meta name="twitter:site" content="${SITE.xHandle}"/>`), "twitter:site is not the X handle");
 
-  // Crawlers, link previews and no-JS readers never hydrate: the default moment must be in the HTML itself.
-  // The verdict is read from the live region's own card; the text "Refused" alone also matches a ledger filter chip.
-  const sat = MOMENTS.sat;
-  const verdict = sat.allowed ? "allowed" : "refused";
+  // Crawlers, link previews and no-JS readers never hydrate. The hero's engine card opens on the mainnet vault, and the
+  // fork run is drawn only once its tab is opened (WOW plan V1): the HTML holds the mainnet face and the fork's empty,
+  // labelled, hidden panel, never a replay nobody asked for.
   need(
-    new RegExp(`aria-pressed="true"[^>]*>${sat.toggleLabel}<`).test(html),
-    `${sat.toggleLabel} is not the pressed moment in the exported HTML`,
+    /<div role="tabpanel" id="engine-panel-mainnet" aria-labelledby="engine-tab-mainnet"><div data-vault-card=/.test(html),
+    "the hero's engine card does not open on the mainnet vault in the exported HTML",
   );
   need(
-    new RegExp(`role="status"[^>]*><div[^>]*\\sdata-verdict="${verdict}"[^>]*\\sdata-reason="${sat.reason}"`).test(html),
-    `the ${sat.toggleLabel} verdict (${verdict} · ${sat.reason}) is not in the exported HTML`,
+    /<div role="tabpanel" id="engine-panel-fork" aria-labelledby="engine-tab-fork" hidden=""><\/div>/.test(html),
+    "the fork run's tab panel is missing, not hidden or not empty in the exported HTML",
   );
 
   // The simulator opens on the fork's allowed BUY; no-JS readers see that verdict in its own live region.
@@ -55,6 +53,15 @@ export function checkExport(html: string): string[] {
   need(!html.includes(">LIVE<"), "the exported HTML shows a LIVE pill, so a reading was baked into the page");
   need(!html.includes("basescan.org/block/"), "the exported HTML links a Base block, so a reading was baked into the page");
   need(!html.includes("data-verdict-line"), "the exported HTML holds a verdict line, so a reading was baked into the page");
+  // The Weighing (WOW plan V1) paints a level beam, unlit ticks and "reading Base…" until the vault answers in the browser.
+  need(
+    html.includes('data-weigh="reading"') && /<svg[^>]*\sdata-verdict="reading"[^>]*\sdata-tone="inverse"/.test(html),
+    "the Weighing's first frame (a level beam, unlit ticks, reading Base…) is not in the exported HTML",
+  );
+  need(
+    !html.includes("data-weigh-verdict") && !html.includes("eth_call at block"),
+    "the exported HTML holds a preview of the vault, so a reading was baked into the page",
+  );
 
   for (const [, id] of html.matchAll(/<a[^>]*\shref="#([^"]+)"/g)) {
     need(html.includes(` id="${id}"`), `link #${id} has no target`);

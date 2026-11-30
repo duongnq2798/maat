@@ -81,8 +81,12 @@ describe("landing page", () => {
 
   // Spec 2026-11-27 section 3: every number of the fork test or the simulator carries a badge, "fork · 5-7 Nov" or
   // "simulated", in the Problem charts and the simulator too; the hero's mainnet face carries none.
-  it("badges every fork or simulated number: the Problem's premiums and multiplier, the replay and the simulator", () => {
+  it("badges every fork or simulated number: the Problem's premiums and multiplier, the replay and the simulator", { timeout: 15_000 }, async () => {
     const c = setup();
+    // WOW plan V1: the replay renders when its tab is chosen.
+    fireEvent.click(screen.getByRole("tab", { name: "Before mainnet (fork test)" }));
+    // The panel's chunk loads on the click: a first import in the test runner can take over a second.
+    await screen.findByRole("group", { name: "Choose a moment" }, { timeout: 8000 });
     const badges = (root: Element, kind: "fork" | "simulated") =>
       [...root.querySelectorAll<HTMLElement>(`[data-badge="${kind}"]`)].map((b) => b.textContent);
     const problem = c.querySelector('section[aria-labelledby="problem-title"]')!;

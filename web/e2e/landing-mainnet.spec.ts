@@ -220,7 +220,8 @@ for (const vp of VIEWPORTS) {
       for (const cta of await page.locator("[data-hero-cta]").all()) expect(await bottom(cta)).toBeLessThanOrEqual(vp.height);
       // The one live proof: the card's latest mainnet Decision and its verdict, whole, in the first screen.
       expect(await bottom(vaultCard(page).locator("[data-latest-line]"))).toBeLessThanOrEqual(vp.height);
-      expect(await bottom(vaultCard(page).locator("[data-verdict]"))).toBeLessThanOrEqual(vp.height);
+      // The verdict plate: the latest Decision's Balance, an svg, carries data-verdict too (WOW plan V1).
+      expect(await bottom(vaultCard(page).locator("[data-verdict]:not(svg)"))).toBeLessThanOrEqual(vp.height);
     }
     // Both tabs of the engine card are 44 px targets (spec 2026-11-27, constraints), the fork one under its new name.
     // The check scrolls each to the middle of the screen, so it runs last, without smooth scrolling.
@@ -253,13 +254,13 @@ for (const vp of VIEWPORTS) {
     await expect(card.locator("[data-ticker-gloss]")).toHaveText("NVDAc (NVIDIA, a B20 token on Base)");
     // The note under the card is newer than this Decision, so its quote stays.
     await expect(page.locator("#top [data-hero-note]")).toHaveAttribute("data-hero-note", "recorded");
-    await expect(card.locator("[data-verdict]")).toContainText(REASON_LABEL[LONGEST]);
+    await expect(card.locator("[data-verdict]:not(svg)")).toContainText(REASON_LABEL[LONGEST]);
 
     await expect(card).toContainText(`${RECORDED.length + 1} Decisions on Base mainnet, read from Base by your browser.`);
     const rows = card.getByRole("list", { name: "Recent decisions" }).getByRole("listitem");
     await expect(rows).toHaveCount(3);
     await expect(rows.nth(1).getByRole("link")).toHaveAttribute("href", basescanDecision(NEWEST.transactionHash));
-    await expect(card.locator("[data-verdict]")).toHaveAttribute("data-reason", LONGEST);
+    await expect(card.locator("[data-verdict]:not(svg)")).toHaveAttribute("data-reason", LONGEST);
     await page.screenshot({ path: `test-results/screens/landing-mainnet-live-${vp.width}.png` });
 
     if (vp.width === 1440) {
@@ -268,7 +269,7 @@ for (const vp of VIEWPORTS) {
       // and its verdict.
       for (const cta of await page.locator("[data-hero-cta]").all()) expect(await bottom(cta)).toBeLessThanOrEqual(vp.height);
       expect(await bottom(card.locator("[data-latest-line]"))).toBeLessThanOrEqual(vp.height);
-      expect(await bottom(card.locator("[data-verdict]"))).toBeLessThanOrEqual(vp.height);
+      expect(await bottom(card.locator("[data-verdict]:not(svg)"))).toBeLessThanOrEqual(vp.height);
     } else {
       await expect(page.locator("[data-vault-bar]")).toBeHidden();
     }
@@ -292,7 +293,7 @@ for (const vp of VIEWPORTS) {
     // A bill names no ticker to explain.
     await expect(card.locator("[data-ticker-gloss]")).toHaveCount(0);
     await expect(card.locator("[data-latest-line]")).toHaveText(BILL_LINE);
-    const verdict = card.locator("[data-verdict]");
+    const verdict = card.locator("[data-verdict]:not(svg)");
     await expect(verdict).toHaveAttribute("data-verdict", "bill");
     await expect(verdict).toContainText("Paid");
     // A neutral plate: white or near-white behind ink, never the accent or the ink of a verdict.

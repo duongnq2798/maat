@@ -22,13 +22,15 @@ const CTA_LOOK = ["pill-dark", "pill-line"] as const;
  *
  * Since 2026-11-28 (landing "a calmer first screen", section 1) the spec plate closes the "On the record" block right
  * under the hero (SpecPlate), so the left column ends on the CTAs and the link to the tests, with more air between its parts.
+ * Since 2026-11-30 (WOW plan V1) the live window opens on the Weighing, so from xl the hero's top padding is 24 px, not
+ * 40, and both CTAs stay in the 1440x900 first screen.
  */
 export function Hero() {
   return (
     <header id="top" className="relative overflow-hidden">
       <Ruler className="absolute inset-x-0 top-0" />
       <div aria-hidden="true" className="hero-glow absolute -right-[10%] -top-[10%] hidden h-[120%] w-3/5 lg:block" />
-      <div className="wrap relative grid grid-cols-[repeat(auto-fit,minmax(min(100%,440px),1fr))] items-start gap-10 pb-16 pt-8 sm:pb-24 sm:pt-10 md:gap-14 xl:grid-cols-[minmax(0,1fr)_560px] xl:gap-12">
+      <div className="wrap relative grid grid-cols-[repeat(auto-fit,minmax(min(100%,440px),1fr))] items-start gap-10 pb-16 pt-8 sm:pb-24 sm:pt-10 md:gap-14 xl:pt-6 xl:grid-cols-[minmax(0,1fr)_560px] xl:gap-12">
         <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
           <h1 className="m-0 text-[clamp(44px,5.4vw,78px)] font-semibold leading-[0.96] tracking-[-0.055em] [text-wrap:balance]">
             The AI agent that knows <span className="text-accent">when not to trade.</span>
