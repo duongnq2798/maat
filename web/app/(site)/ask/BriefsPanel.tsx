@@ -25,6 +25,7 @@ import { readJournal, type JournalRead } from "@/lib/chain/ledger";
 import { errorText, type LedgerClient } from "@/lib/chain/load";
 import { fetchBriefsSnapshotJson } from "@/lib/chain/snapshot";
 import { BriefCounters, BriefFeed } from "./BriefFeed";
+import { CountNotice, countNotice } from "./CountNotice";
 import { traceTeamReader, type TeamReader } from "./team-set";
 
 type Read =
@@ -118,16 +119,34 @@ export function BriefsPanel({
   const briefs = read.state === "read" ? read.briefs : null;
   const journal = useJournal(briefs !== null, reloadKey, readAnswers);
   const sources: WeighingSources | null = briefs ? { briefs, hidden, journal: journalSource(journal, briefs), verdicts, team } : null;
+  const counts = sources ? weighingCounts(sources) : null;
+  const notice = briefs ? countNotice(team, briefs.length) : null;
+  const verdictsFailed = verdicts.state === "error" || (verdicts.state === "read" && !verdicts.complete);
+  // One way to read again, for every read that failed: the journal on its own, and Base from the Brief logs on, since
+  // the verdicts and the team set are read for the briefs just read. A failed read shows as reading again at once, so
+  // the press is seen.
+  const retry = () => {
+    if (journal.state === "error") journal.reload();
+    if (!(read.state === "error" || (read.state === "read" && !read.complete) || verdictsFailed || team.state === "error")) return;
+    setRead((r) => (r.state === "error" ? { state: "reading" } : r));
+    if (verdictsFailed) setVerdicts({ state: "reading" });
+    if (team.state === "error") setTeam({ state: "reading" });
+    setAttempt((n) => n + 1);
+  };
+  const again = (
+    <button type="button" onClick={retry} className="pill-line cursor-pointer bg-white">
+      Read again
+    </button>
+  );
+  const sourceFailed = journal.state === "error" || verdictsFailed;
   return (
     <div className="flex flex-col gap-8">
-      <BriefCounters counts={sources ? weighingCounts(sources) : null} />
+      {notice ? <CountNotice notice={notice} counts={counts} onRetry={retry} /> : <BriefCounters counts={counts} failed={read.state === "error"} />}
       {read.state === "reading" ? <p className="m-0 text-[15px] text-ink-2">Reading briefs from Base…</p> : null}
       {read.state === "error" || (read.state === "read" && !read.complete) ? (
         <p className="m-0 flex flex-wrap items-center gap-3 text-[15px] text-refuse">
           {read.state === "error" ? `The briefs could not be read: ${read.message}` : "Some blocks could not be read, so briefs may be missing."}
-          <button type="button" onClick={() => setAttempt((n) => n + 1)} className="pill-line cursor-pointer bg-white">
-            Read again
-          </button>
+          {again}
         </p>
       ) : null}
       {sources ? (
@@ -139,11 +158,16 @@ export function BriefsPanel({
             </p>
           ) : null}
           {journal.state === "error" ? <p className="m-0">The agent&apos;s answers could not be read from its journal: {journal.message}</p> : null}
-          {verdicts.state === "error" ? <p className="m-0">The vault&apos;s Decisions could not be read, so no verdict is shown: {verdicts.message}</p> : null}
-          {team.state === "error" ? <p className="m-0">/proof&apos;s team set could not be traced, so no brief is marked team: {team.message}</p> : null}
-          {team.state === "read" && !team.complete ? (
-            <p className="m-0">/proof&apos;s team set is incomplete at this block, so no brief is marked team and no line is split. /proof names what is missing.</p>
+          {journal.state === "read" && journal.failure ? (
+            <p className="m-0">
+              The agent&apos;s journal stops verifying at {journal.failure.file} line {journal.failure.line}, so Claude persuaded has no number.
+            </p>
           ) : null}
+          {verdicts.state === "error" ? <p className="m-0">The vault&apos;s Decisions could not be read, so no verdict is shown: {verdicts.message}</p> : null}
+          {verdicts.state === "read" && !verdicts.complete ? (
+            <p className="m-0">Some of the vault&apos;s Decisions could not be read, so vault allowed and vault refused have no number.</p>
+          ) : null}
+          {sourceFailed && read.state === "read" && read.complete ? <p className="m-0 mt-1.5">{again}</p> : null}
         </div>
       ) : null}
       {sources ? <BriefFeed items={weighings(sources)} /> : null}

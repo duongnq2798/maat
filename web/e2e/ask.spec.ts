@@ -244,10 +244,12 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     await expect(first.locator("[data-verdict]")).toHaveText("Vault's verdict: none, no intent took it to the vault");
     await expect(feed.locator("a, img")).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
-    // This chain answers /ask's own reads but not /proof's team trace (executor(), each wallet's code and nonce), so
-    // the counters that split outside from team say so; e2e/ask-weighing.spec.ts counts on a chain that answers it.
+    // This chain answers /ask's own reads but not /proof's team trace (executor(), each wallet's code and nonce), so one
+    // notice stands in for the counters that split outside from team; e2e/ask-weighing.spec.ts counts on a chain that
+    // answers it.
+    await expect(page.locator('[data-count-notice="unread"]')).toContainText("Not counted yet: /proof's team set could not be read from Base.");
     await expect(page.getByText("1 brief from 1 wallet read from the inbox's logs, team included.")).toBeVisible();
-    for (const id of ["count-briefs", "count-wallets", "count-persuaded", "count-allowed", "count-refused"]) await expect(page.getByTestId(id)).toHaveText("team set not read");
+    await expect(page.locator('[data-testid^="count-"]')).toHaveCount(0);
 
     const send = page.getByRole("button", { name: "Send with Fake Wallet" });
     await expect(send).toBeDisabled();

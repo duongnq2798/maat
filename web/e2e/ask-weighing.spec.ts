@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { getAddress, keccak256, toBytes, type Address, type Hash, type Hex } from "viem";
 import deployments from "../content/generated/deployments.json" with { type: "json" };
@@ -75,7 +76,8 @@ function chain(): ProofChain {
   };
 }
 
-async function installChain(page: Page, c: ProofChain) {
+/** `down()` true answers every JSON-RPC request with the error a rate-limited public RPC gives. */
+async function installChain(page: Page, c: ProofChain, down: () => boolean = () => false) {
   const seen = newRpcLog();
   const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "POST, OPTIONS" };
   await page.route(
@@ -83,7 +85,9 @@ async function installChain(page: Page, c: ProofChain) {
     async (route) => {
       const req = route.request();
       if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
-      const out = answerBody(c, seen, JSON.parse(req.postData() ?? "null"));
+      const body = JSON.parse(req.postData() ?? "null") as { id: number } | { id: number }[];
+      const limited = (r: { id: number }) => ({ jsonrpc: "2.0", id: r.id, error: { code: -32005, message: "Request exceeds defined limit." } });
+      const out = down() ? (Array.isArray(body) ? body.map(limited) : limited(body)) : answerBody(c, seen, body);
       await route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify(out) });
     },
   );
@@ -274,6 +278,84 @@ test.describe("/ask's feed while the agent's journal is not published", () => {
     await expect(page.getByText("The agent's journal is not published yet, so Claude persuaded has no source.")).toBeVisible();
     await expect(page.getByTestId("count-refused")).toHaveText("1");
     await expect(page.getByTestId("count-allowed")).toHaveText("0");
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("/ask's counters while /proof's count is not complete, or Base cannot be read", () => {
+  test.beforeEach(async ({ page }) => {
+    await serveInbox(page);
+    await serveJournal(page);
+  });
+
+  /** The owner's EAS stamp of 30 Nov as it was before #149: an owner transaction that leaves no log the trace reads. */
+  const STAMP: Hash = `0x${"5a".repeat(32)}`;
+  const EAS = getAddress("0x4200000000000000000000000000000000000021");
+  const OWNER_SENDS = PROOF_SENDS.find((s) => s.wallet.toLowerCase() === OWNER.toLowerCase())!.txs.length;
+  /** The chain with the stamp: its committed sends, then brief #3, then the stamp, which proof-sends.ts does not hold. */
+  const withStamp = (): ProofChain => {
+    const c = chain();
+    return { ...c, txs: [...c.txs!, { hash: STAMP, from: OWNER, nonce: OWNER_SENDS + 1, to: EAS, block: DEPLOY + 50n }] };
+  };
+
+  for (const width of [360, 390, 768, 1440]) {
+    test(`shows one notice in place of the ten counters, with a link to /proof's explanation, at ${width} px`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.setViewportSize({ width, height: 900 });
+      await installChain(page, withStamp());
+      await page.goto("/ask");
+
+      const notice = page.locator("[data-count-notice]");
+      await expect(notice).toHaveAttribute("data-count-notice", "incomplete", { timeout: 15_000 });
+      await expect(notice).toContainText("Not counted yet: 1 owner transaction is missing from /proof's list");
+      await expect(notice).toContainText("4 briefs from 3 wallets read from the inbox's logs, team included.");
+      await expect(page.locator('[data-testid^="count-"]')).toHaveCount(0);
+      const why = notice.getByRole("link", { name: "Why it is not counted yet, on /proof" });
+      await expect(why).toHaveAttribute("href", "/proof#counts-title");
+      // The feed is all there; only the team mark waits for the team set.
+      const feed = page.getByRole("list", { name: "Briefs" });
+      await expect(feed.locator("[data-brief-id]")).toHaveCount(4);
+      await expect(feed.locator("[data-team]")).toHaveCount(0);
+      await expect(page.getByText(/paused/i)).toHaveCount(0);
+      await expect(page.getByText(/\bincomplete\b/)).toHaveCount(0);
+
+      const { violations } = await new AxeBuilder({ page }).include("[data-count-notice]").analyze();
+      expect(violations.map((v) => v.id)).toEqual([]);
+      expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+      await notice.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/screens/ask-count-notice-${width}.png` });
+      // /proof explains it: the link lands on its counts, which name the stamp's wallet.
+      await why.click();
+      await expect(page).toHaveURL(/\/proof#counts-title$/);
+      await expect(page.locator('[data-proof-state="incomplete"]')).toContainText(OWNER.toLowerCase(), { timeout: 15_000 });
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("shows a dash and a way to read again in every counter when Base cannot be read, never an endless ellipsis", async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    let down = true;
+    await installChain(page, chain(), () => down);
+    await page.goto("/ask");
+
+    await expect(page.getByText(/The briefs could not be read: .*Request exceeds defined limit\./)).toBeVisible({ timeout: 15_000 });
+    const cells = page.locator('[data-testid^="count-"]');
+    await expect(cells).toHaveCount(10);
+    await expect(page.locator("[data-count-failed]")).toHaveCount(10);
+    for (const text of await cells.allTextContents()) expect(text).toBe("—not read");
+    // The dashes fit every width the notice is checked at.
+    for (const width of [390, 360, 768, 1440]) {
+      await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
+      expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+      await page.locator("[data-count-failed]").first().scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/screens/ask-count-failed-${width}.png` });
+    }
+
+    down = false;
+    await page.getByRole("button", { name: "Read again" }).click();
+    await expect(page.getByTestId("count-team-briefs")).toHaveText("1", { timeout: 15_000 });
+    await expect(page.locator("[data-count-failed]")).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });
