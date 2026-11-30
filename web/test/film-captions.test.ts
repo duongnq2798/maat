@@ -405,8 +405,17 @@ describe("the promo's words", () => {
   });
 
   it("carry no number spelled out in words either", () => {
-    const counted = new RegExp(String.raw`\b(${COUNT_WORDS.join("|")}|hundreds?|thousands?|millions?|dozens?)\b`, "i");
-    expect("a no on one check").toMatch(counted);
+    // Counts, teens, tens (with their compounds, as in twenty-one), ordinals and multiples: any of them would be a number
+    // typed by hand.
+    const teens = ["eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+    const tens = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+    const ordinals = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "\\w+teenth", "\\w+tieth", "hundredth", "thousandth"];
+    const multiples = ["half", "halves", "twice", "thrice", "double", "triple", "quarters?"];
+    const big = ["hundreds?", "thousands?", "millions?", "billions?", "dozens?"];
+    const counted = new RegExp(String.raw`\b(${[...COUNT_WORDS, ...teens, ...tens, ...ordinals, ...multiples, ...big].join("|")})\b`, "i");
+    for (const typed of ["a no on one check", "Nineteen typed refusals.", "Twenty checks, then a timelock.", "Twenty-one checks.", "Twelve Decisions on Base.", "Half the trades were refused.", "Twice it said no.", "The first no.", "Its thirtieth Decision."]) {
+      expect(typed).toMatch(counted);
+    }
     expect("Thanksgiving. The vault said no.").not.toMatch(counted);
     for (const [id, t] of texts()) expect(t, id).not.toMatch(counted);
   });

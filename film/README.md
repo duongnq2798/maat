@@ -291,7 +291,7 @@ slideshows.
 
 | Shot | Bars at 96 BPM | Screen | Line, voiced word for word and burned in as karaoke |
 | --- | --- | --- | --- |
-| Thanksgiving | 3 (7.5 s) | The landing's "On the record", Thanksgiving tab: the recorded Decision prints in, then a slow push toward its verdict. A hook waits for the Decision's own page (`feat/ledger-decision-pages`, `feat/ledger-replay`) | "Thanksgiving. Claude proposed a buy, expecting a no. The vault said no." |
+| Thanksgiving | 3 (7.5 s) | The fallback, with no weighing yet: the landing's "On the record", Thanksgiving tab, where the recorded Decision prints in, then a slow push toward its verdict. A hook waits for the Decision's own page (`feat/ledger-decision-pages`, `feat/ledger-replay`) | "Thanksgiving. Claude proposed a buy, expecting a no. The vault said no." |
 | Replay | 3 (7.5 s) | Hook: the replay from the raw bytes (`feat/ledger-replay`) | "Replay it from the raw bytes: Claude's words, the hash the vault logged, and every check in order." |
 | Basescan | 2 (5 s) | An owner recording, `film/input/basescan-success-note.*`, once `fix/basescan-success-note` is live | "Basescan says Success: a no is recorded, not reverted." |
 | Ask | 2 (5 s) | Hook: a brief weighed on /ask (`feat/ask-weigh`) | "Now brief Maat's agent yourself. The vault weighs what it proposes." |
@@ -306,14 +306,27 @@ every animation on the page and sets its `currentTime` to the film's clock befor
 fake clock moves the page's timers by the same step, so a shot films the same frames on every run and at any machine
 load. A shot stops filming once every animation has ended and holds its last frame; a slow push-in (zoompan,
 smoothstep, read from frames twice the format's size, at most 6% so the phone layout's text never reaches the frame's
-edge) keeps it moving, the end card's too. Both cuts are captured at a pixel ratio of 2. The capture stops when a line
-of a page's text would be cut by the frame's top or the caption panel's at any moment of the push.
+edge) runs over the hold, the end card's too. The push makes a held frame look like motion to freezedetect, so the
+gate below counts held frames on their own. A page shot's `openAt` starts its film clock a few frames into the
+page's print-in, so the cut never opens on a blank page. Both cuts are captured at twice the format's pixels. The
+capture stops when a line of a page's text would be cut by the frame's top or the caption panel's at any moment of the
+push.
+
+**Close enough to read.** A push stays small, so a shot is brought closer another way. A page shot can be filmed at a
+smaller CSS viewport of the format's shape (`viewport`), and the site then lays itself out at that size. The 16:9
+Thanksgiving shot films the desktop layout at 1024x576 CSS px, 1.875 times closer than at 1920 px, at a pixel ratio of
+3.75, so the screenshot keeps its 3840x2160 pixels. An owner recording is cut to a region of it (`crop`, fractions of
+its width and height) before it is fitted to the format. `reads` names the words a page shot is about. The capture
+stops when one of them is under 25 px tall in the 9:16 frame or 29 px in the 16:9 one, which is about 9 px on the
+screen each cut is watched on: a phone held upright, and X's desktop timeline.
 
 **Type cards.** HTML in the site's Geist, moving on the site's motion tokens, which `lib/kinetic.mjs` reads from
 `web/app/globals.css`, and stepped like a page. They carry words only. A number would come from a source, and
-`web/test/film-captions.test.ts` fails on a digit or a number spelled out in `promo.json`, the shots' titles or the hooks. `web/e2e/film-promo-cards.spec.ts`
-steps the end card and a slate in Chromium in both cuts: frame 0 holds the print-in, the same frame reads the same
-twice, every word has landed when the animations end, the end card fits the frame and a slate ends above the panel.
+`web/test/film-captions.test.ts` fails on a digit or a number spelled out in `promo.json`, the shots' titles or the
+hooks: a count, a teen, a ten, an ordinal, or a word like half or twice. `web/e2e/film-promo-cards.spec.ts` steps the
+end card and every slate the plan can show in Chromium in both cuts: frame 0 holds the print-in, the same frame reads
+the same twice, every word has landed when the animations end, the end card fits the frame, and each slate ends above
+the panel, the plan's longest title over its longest hook too.
 
 **Voice and captions.** Each line is sent to ElevenLabs text-to-speech with timestamps exactly as `promo.json` writes
 it, in the film's voice. Its character timings time the karaoke caption that libass burns in, so the caption is the
@@ -326,18 +339,30 @@ read from the font file, and libass draws them without wrapping on its own.
 
 **Never in frame.** An RPC host, an ANTc row, a GitHub button or link, a file path or a username. The capture reads
 every sixth frame's visible text, labels and links, and the last frame's, and stops on a match. The promo's frame style
-drops the site's nav bar, which carries the GitHub button and which a push would slice at the top of a 16:9 frame.
+drops the site's nav bar, which carries the GitHub button and which a push would slice at the top of a 16:9 frame. An
+owner recording has no page text for these rules to read. Its owner steps are in `film/input/README.md`, the report
+warns that it was not checked, and `--final` takes it only from a capture run with `--clip-reviewed`, which says the
+owner looked at every frame of it.
 
-**The no-slideshow gate.** ffmpeg's freezedetect at n=0.001 and d=0.5 s, the audit's settings, fails a cut with more
-than 35% of it frozen. It reads the picture before the captions are burned in, since a caption filling in word by word
-would hide a still frame, and the report also gives the finished cut's share and each shot's. Measured the same way on
+**The no-slideshow gate.** It reads the picture before the captions are burned in, since a caption filling in word by
+word would hide a still frame, and fails a cut on any one of three readings:
+
+- freezedetect at n=0.001 and d=0.5 s, the audit's settings, on the picture encoded without its push-ins: more than
+  35% frozen fails. The picture as cut, pushes included, is measured and reported beside it, never on its own, since a
+  4% push keeps freezedetect at 0% on a held still;
+- the held frames, counted from the capture: each shot's frames after its animations ended, and a recording's after it
+  ran out, when a hold lasts at least freezedetect's half second. More than 35% of the cut held fails;
+- frame 0, read with signalstats: a luma spread under 40 is a plain page, and many players and X show a video's first
+  frame as its poster.
+
+The report gives each reading, the finished cut's freezedetect share, and each shot's. Measured with freezedetect on
 30 Nov 2026, the 100 s film on the landing (`web/public/film/maat-film-720p.mp4`, unchanged) is 81.1 s of 100.0 s
 frozen, 81.0% in 27 spans: it would fail this gate.
 
 The commands, from the repository root. The capture and the assembly cost nothing; only `voice.mjs` spends credits:
 
 ```bash
-node film/promo/capture.mjs --work <dir>/work [--site http://localhost:4305 --fake-rpc weekend] [--final]
+node film/promo/capture.mjs --work <dir>/work [--site http://localhost:4305 --fake-rpc weekend] [--final [--clip-reviewed]]
 node --env-file=<the owner's ElevenLabs env file> film/promo/voice.mjs --out <dir>/audio --max-credits 6000
 node film/promo/assemble.mjs --work <dir>/work --audio <dir>/audio --out <dir> [--final]
 node film/promo/freeze.mjs <any video>
@@ -352,7 +377,7 @@ node film/promo/freeze.mjs <any video>
   `--env-file` only, never on a command line, and nothing written holds it.
 - `assemble.mjs` writes `maat-promo-9x16.mp4`, `maat-promo-16x9.mp4`, a contact sheet of one frame a second per cut,
   key frames, and `report.json`, with the gate, the lines' fit, the loudness (two-pass loudnorm to -16 LUFS, -1.5 dBTP)
-  and the credits. It exits 1 when a cut fails the gate; with `--final` it encodes no such cut.
+  and the credits. It exits 1 when a cut fails any of the gate's readings; with `--final` it encodes no such cut.
 
 Everything they write holds audio, so it goes outside the repository (a folder under `.superpowers/`, which git
 ignores), never in `film/`.

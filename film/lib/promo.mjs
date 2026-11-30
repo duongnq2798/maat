@@ -31,15 +31,22 @@ export const CAPTION_HOLD = 0.35;
  * screen is one of:
  * - page: the live site at `path`, ready once the page has `needs`; `frame` says where to scroll per format (an
  *   element and its distance from the top, in CSS px), `arm` whether the animations on the page restart when the shot
- *   starts, and `push` a slow push-in toward the centre of `focus`, from `from` to `to` seconds, to `zoom` in each
- *   format. The page must end above the caption panel (lib/karaoke.mjs KARAOKE_STYLE) all through the push, and a
- *   push stays small, so no text reaches the frame's edge;
- * - clip: an owner recording in film/input/ under the base name `clip`, ready once the file is there;
+ *   starts, `openAt` how far into them, in ms, the shot's first frame is (so it opens on a page already printing in,
+ *   not a blank one), and `push` a slow push-in toward the centre of `focus`, from `from` to `to` seconds, to
+ *   `zoom` in each format. The page must end above the caption panel (lib/karaoke.mjs KARAOKE_STYLE) all through the
+ *   push, and a push stays small, so no text reaches the frame's edge. `viewport` films a format at a smaller CSS
+ *   viewport of the same shape, so the page lays itself out at that size and every line of it is larger in the frame
+ *   (screenScale; a viewport two thirds of the format's CSS width is a 1.5x close-up), at a pixel ratio that keeps the
+ *   screenshot as sharp (screenDpr). `reads` is the selector of the words the shot is about: each of their lines must
+ *   be at least MIN_READ_PX tall in the frame, or the capture stops;
+ * - clip: an owner recording in film/input/ under the base name `clip`, ready once the file is there; `crop` cuts a
+ *   region out of it per format, as fractions of the recording's width and height, before it is fitted to the format;
  * - card: a type card that lib/kinetic.mjs draws from film/promo.json, with a `push` like a page's.
  * A screen with `waitsFor` and no `path` is a hook for a page that is not on the site yet: it is never ready until a
  * later PR fills in its path, needs and frame. When no screen is ready, a dry run shows a slate labelled PLACEHOLDER
  * and --final stops, so a posted cut never shows one.
- * @typedef {{ id: string, kind: "page" | "clip" | "card", path?: string | null, needs?: string, waitsFor?: string, label?: string, frame?: Record<string, { scrollTo: string, top: number }>, arm?: "restart" | "keep", push?: { from: number, to: number, zoom: Record<string, number>, focus: string }, clip?: string, card?: string }} Screen
+ * @typedef {{ x: number, y: number, width: number, height: number }} Crop
+ * @typedef {{ id: string, kind: "page" | "clip" | "card", path?: string | null, needs?: string, waitsFor?: string, label?: string, frame?: Record<string, { scrollTo: string, top: number }>, viewport?: Record<string, { width: number, height: number }>, reads?: string, openAt?: number, arm?: "restart" | "keep", push?: { from: number, to: number, zoom: Record<string, number>, focus: string }, clip?: string, crop?: Record<string, Crop>, card?: string }} Screen
  * A shot's line is burned in as a karaoke caption unless `caption` is false.
  * @typedef {{ id: string, seconds: number, line: string, title: string, caption?: boolean, screens: readonly Screen[] }} PromoShot
  */
@@ -64,10 +71,14 @@ export const PROMO_SHOTS = Object.freeze([
         path: "/",
         label: "the landing's On the record, Thanksgiving: the recorded Decision, from the committed record",
         needs: '#record-panel-holiday [data-record-verdict="refused"]',
-        // 9:16 opens on the card itself; 16:9 also shows the section's heading and the Thanksgiving tab above it. Both
-        // end above the caption panel, through the push toward the verdict that starts as the card finishes printing.
-        frame: { tall: { scrollTo: "#record-panel-holiday", top: 14 }, wide: { scrollTo: "#record-title", top: 76 } },
+        // Both cuts open on the card itself, 160 ms into its print-in, and end above the caption panel through the push
+        // toward the verdict that starts as the card finishes printing. 16:9 films the desktop layout at 1024x576 CSS
+        // px, a 1.875x close-up of the 1920 px page, so the verdict's words read at X's desktop timeline size.
+        frame: { tall: { scrollTo: "#record-panel-holiday", top: 14 }, wide: { scrollTo: "#record-panel-holiday", top: 16 } },
+        viewport: { wide: { width: 1024, height: 576 } },
+        reads: '#record-panel-holiday [data-record-verdict="refused"] .font-semibold, #record-panel-holiday [data-record-verdict="refused"] .font-medium',
         arm: "restart",
+        openAt: 160,
         push: { from: 0.3, to: 3 * BAR_SECONDS, zoom: { tall: 1.04, wide: 1.04 }, focus: '#record-panel-holiday [data-record-verdict="refused"]' },
       },
     ],
@@ -200,6 +211,66 @@ export function framingProblems({ lines, panelTop, push }) {
 /** The most a push may close in: past it, the phone layout's text, 16 CSS px from the edge, would leave the frame. */
 export const MAX_PUSH = 1.06;
 
+/**
+ * The smallest a line of the words a shot is about may be in the frame, in the format's pixels. Each is 9 px on the
+ * screen it is watched on: 9:16 full screen on a phone held upright, 390 CSS px across, and 16:9 in X's desktop
+ * timeline, whose player is about 600 px across.
+ */
+export const MIN_READ_PX = Object.freeze({ tall: 25, wide: 29 });
+
+/** The CSS viewport a page screen is filmed at in a format: its own `viewport`, or the format's. */
+export function screenViewport(screen, format) {
+  const f = FORMATS[format];
+  if (!f) throw new Error(`unknown format ${format}`);
+  return screen?.viewport?.[format] ?? f.viewport;
+}
+
+/** The format's pixels per CSS px of a page screen: 2 in 9:16 and 1 in 16:9 at the formats' own viewports. */
+export function screenScale(screen, format) {
+  return FORMATS[format].width / screenViewport(screen, format).width;
+}
+
+/** How much closer a screen is than the format's own viewport: 1, or 1.875 for a 1024 px viewport in 16:9. */
+export function screenZoom(screen, format) {
+  return FORMATS[format].viewport.width / screenViewport(screen, format).width;
+}
+
+/** The pixel ratio a page screen is filmed at: PROMO_DPR scaled by its close-up, so its screenshot keeps its pixels. */
+export function screenDpr(screen, format) {
+  return round(PROMO_DPR[format] * screenZoom(screen, format));
+}
+
+/**
+ * The lines of the words a shot is about that are too small to read in the frame: each line's text and its font size
+ * in the format's pixels (CSS px times screenScale), against MIN_READ_PX. A push only makes them larger, so the
+ * check reads the unzoomed frame.
+ * @param {{ sizes: { text: string, px: number }[], format: string }} o
+ */
+export function legibilityProblems({ sizes, format }) {
+  const min = /** @type {Record<string, number>} */ (MIN_READ_PX)[format];
+  if (sizes.length === 0) return ["the words the shot is about (reads) are not on the page"];
+  return sizes.filter((x) => x.px < min - 1e-6).map((x) => `"${x.text}" is ${Math.round(x.px * 10) / 10} px tall in the frame, under the ${min} px it needs to read`);
+}
+
+/** What is wrong with a page screen's own viewport or a clip's crop, one line each. */
+function scaleProblems(at, screen) {
+  const problems = [];
+  for (const [format, vp] of Object.entries(screen.viewport ?? {})) {
+    const f = FORMATS[format];
+    if (!f) {
+      problems.push(`${at}: a viewport for an unknown format ${format}`);
+      continue;
+    }
+    if (!(vp.width > 0 && vp.height > 0 && vp.width <= f.viewport.width)) problems.push(`${at}: a ${format} viewport is at most the format's ${f.viewport.width} CSS px across`);
+    else if (Math.abs(vp.height - (vp.width * f.height) / f.width) > 1) problems.push(`${at}: a ${format} viewport keeps the format's shape, ${f.label}`);
+  }
+  for (const [format, c] of Object.entries(screen.crop ?? {})) {
+    const ok = [c.x, c.y, c.width, c.height].every((v) => typeof v === "number" && v >= 0 && v <= 1) && c.width > 0 && c.height > 0 && c.x + c.width <= 1 + 1e-9 && c.y + c.height <= 1 + 1e-9;
+    if (!FORMATS[format] || !ok) problems.push(`${at}: a ${format} crop is a region inside the recording, as fractions of its width and height`);
+  }
+  return problems;
+}
+
 /** What is wrong with a push, one line each. */
 function pushProblems(at, p, seconds) {
   const problems = [];
@@ -236,10 +307,16 @@ export function validatePromo(shots = PROMO_SHOTS, words = { lines: {} }) {
           if (!screen.path.startsWith("/")) problems.push(`${at}: a page needs a site path`);
           if (!screen.needs) problems.push(`${at}: a page needs the selector that says it is ready`);
           for (const f of PROMO_FORMATS) if (!screen.frame?.[f]?.scrollTo) problems.push(`${at}: no frame for ${f}`);
+          if (!screen.reads) problems.push(`${at}: a page needs the selector of the words it is about, to check they read`);
+          if (screen.openAt !== undefined && !(screen.openAt >= 0 && screen.openAt < shot.seconds * 1000)) problems.push(`${at}: openAt is a time inside the shot, in ms`);
+          if (screen.crop) problems.push(`${at}: a page is brought closer with a viewport, not cropped`);
+          problems.push(...scaleProblems(at, screen));
           if (screen.push) problems.push(...pushProblems(at, screen.push, shot.seconds));
         }
       } else if (screen.kind === "clip") {
         if (!screen.clip) problems.push(`${at}: a clip screen needs the clip's base name`);
+        if (screen.viewport) problems.push(`${at}: a recording is brought closer with a crop, not a viewport`);
+        problems.push(...scaleProblems(at, screen));
       } else if (screen.kind === "card") {
         if (screen.card !== "end") problems.push(`${at}: unknown card ${screen.card}`);
         if (screen.push) problems.push(...pushProblems(at, screen.push, shot.seconds));
@@ -322,19 +399,37 @@ export function promoSegmentArgs({ list, format, seconds, push, padStart, padEnd
 }
 
 /**
- * One shot from an owner recording (a desktop screen capture), encoded alone like promoSegmentArgs: fitted to the
- * format as the film fits its clips (lib/ffmpeg.mjs layoutPlan: padded in 16:9, over a blurred fill of itself in
- * 9:16), from `trim` seconds into the file, and padded at each inner end by half a dissolve.
- * @param {{ file: string, format: string, source: { width: number, height: number }, seconds: number, trim?: number, padStart: boolean, padEnd: boolean, out: string }} o
+ * A crop of a recording in its own pixels, from fractions of its width and height: whole, even numbers, as libx264's
+ * 4:2:0 frames need, and inside the recording.
+ * @param {Crop} crop @param {{ width: number, height: number }} source
  */
-export function promoClipArgs({ file, format, source, seconds, trim = 0, padStart, padEnd, out }) {
+export function cropPixels(crop, source) {
+  const even = (/** @type {number} */ v) => Math.max(2, 2 * Math.round(v / 2));
+  const width = Math.min(even(crop.width * source.width), source.width - (source.width % 2));
+  const height = Math.min(even(crop.height * source.height), source.height - (source.height % 2));
+  const x = Math.min(source.width - width, Math.max(0, Math.round(crop.x * source.width)));
+  const y = Math.min(source.height - height, Math.max(0, Math.round(crop.y * source.height)));
+  return { x, y, width, height };
+}
+
+/**
+ * One shot from an owner recording (a desktop screen capture), encoded alone like promoSegmentArgs: cut to `crop`
+ * when it has one (cropPixels), fitted to the format as the film fits its clips (lib/ffmpeg.mjs layoutPlan: padded in
+ * 16:9, over a blurred fill of itself in 9:16), from `trim` seconds into the file, and padded at each inner end by half
+ * a dissolve.
+ * @param {{ file: string, format: string, source: { width: number, height: number }, crop?: Crop, seconds: number, trim?: number, padStart: boolean, padEnd: boolean, out: string }} o
+ */
+export function promoClipArgs({ file, format, source, crop, seconds, trim = 0, padStart, padEnd, out }) {
   const half = XFADE_SECONDS / 2;
   // A recording shorter than its shot holds its last frame, so the shot keeps its length and the dissolves their place.
   const tail = [`fps=${PROMO_FPS}`, `tpad=stop_mode=clone:stop_duration=${num(seconds)}`, `trim=duration=${num(seconds)}`, "setpts=PTS-STARTPTS"];
   if (padStart) tail.push(`tpad=start_mode=clone:start_duration=${num(half)}`);
   if (padEnd) tail.push(`tpad=stop_mode=clone:stop_duration=${num(half)}`);
   tail.push(`setpts=N/(${PROMO_FPS}*TB)`, "format=yuv420p");
-  const graph = `${layoutFilter(layoutPlan("clip", format, source))};[base]${tail.join(",")}[v]`;
+  const cut = crop ? cropPixels(crop, source) : null;
+  const layout = layoutFilter(layoutPlan("clip", format, cut ?? source));
+  const head = cut ? `[0:v]crop=${cut.width}:${cut.height}:${cut.x}:${cut.y}[src];${layout.replace("[0:v]", "[src]")}` : layout;
+  const graph = `${head};[base]${tail.join(",")}[v]`;
   return [
     "-y",
     "-hide_banner",

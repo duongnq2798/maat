@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Turns a promo capture (film/promo/capture.mjs) and its sound (film/promo/voice.mjs) into the cuts: each shot's
 // frames encoded alone with its push-in, the shots joined by a dissolve centred on each cut (xfade), the no-slideshow
-// gate on that picture (freezedetect, lib/freeze.mjs), the voice's own words burned in as karaoke captions (libass,
+// gate on that picture (lib/freeze.mjs: freezedetect on the picture with and without its push-ins, the share of held
+// frames from the capture, and a frame 0 that shows something), the voice's own words burned in as karaoke captions (libass,
 // timed by the voice's character timings), and the voice over the music bed, ducked and normalised (loudnorm, two
 // passes). Local only: it needs ffmpeg and ffprobe, and costs nothing.
 // Usage: node film/promo/assemble.mjs --work <capture dir> --audio <voice dir> --out <dir> [--formats tall,wide] [--final]
@@ -14,7 +15,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { FORMATS } from "../lib/formats.mjs";
-import { freezeLine, frozenByShot } from "../lib/freeze.mjs";
+import { freezeLine, frozenByShot, heldFrames, heldLine, openingArgs, openingReport, slideshowVerdict } from "../lib/freeze.mjs";
 import { KARAOKE_STYLE, assFile, fontMetrics, lineSpan, textWidth, wordTimes } from "../lib/karaoke.mjs";
 import {
   CAPTION_HOLD,
@@ -58,29 +59,67 @@ function readVoice(audio, words) {
   return voice;
 }
 
-/** One format's picture: a segment per shot, then the dissolves. Returns the picture's file and its shots. */
+/**
+ * One format's picture: a segment per shot, then the dissolves. It is made twice: as cut, and with every push-in left
+ * out (`still.mp4`), since a push keeps a held frame moving enough that freezedetect sees no freeze on it. Returns both
+ * files, and each recording's seconds that its shot shows before it runs out.
+ */
 function buildPicture({ format, shots, total, dir }) {
   const segments = [];
+  const stills = [];
+  /** @type {Record<string, number>} */
+  const recorded = {};
+  const checkLength = (/** @type {string} */ out, /** @type {number} */ want, /** @type {string} */ id) => {
+    const got = durationOf(out);
+    if (Math.abs(got - want) > LENGTH_SLACK) throw new Error(`[${format}] ${id}: its segment lasts ${got} s, not ${want} s`);
+  };
   shots.forEach((shot, i) => {
-    const out = join(dir, `seg-${String(i + 1).padStart(2, "0")}-${shot.id}.mp4`);
+    const name = `seg-${String(i + 1).padStart(2, "0")}-${shot.id}`;
+    const out = join(dir, `${name}.mp4`);
     const padStart = i > 0;
     const padEnd = i < shots.length - 1;
+    const want = shot.seconds + (padStart ? XFADE_SECONDS / 2 : 0) + (padEnd ? XFADE_SECONDS / 2 : 0);
     if (shot.kind === "frames") {
       ff(promoSegmentArgs({ list: shot.list, format, seconds: shot.seconds, push: shot.push ?? undefined, padStart, padEnd, out }));
+      if (shot.push) {
+        const still = join(dir, `${name}.still.mp4`);
+        ff(promoSegmentArgs({ list: shot.list, format, seconds: shot.seconds, padStart, padEnd, out: still }));
+        checkLength(still, want, `${shot.id} without its push`);
+        stills.push(still);
+      } else stills.push(out);
     } else if (shot.kind === "video") {
       const source = videoInfo(shot.file);
-      ff(promoClipArgs({ file: shot.file, format, source, seconds: shot.seconds, padStart, padEnd, out }));
+      recorded[shot.id] = Math.max(0, Math.min(shot.seconds, source.duration));
+      ff(promoClipArgs({ file: shot.file, format, source, crop: shot.crop ?? undefined, seconds: shot.seconds, padStart, padEnd, out }));
+      stills.push(out);
     } else throw new Error(`[${format}] ${shot.id}: unknown shot kind ${shot.kind}`);
-    const want = shot.seconds + (padStart ? XFADE_SECONDS / 2 : 0) + (padEnd ? XFADE_SECONDS / 2 : 0);
-    const got = durationOf(out);
-    if (Math.abs(got - want) > LENGTH_SLACK) throw new Error(`[${format}] ${shot.id}: its segment lasts ${got} s, not ${want} s`);
+    checkLength(out, want, shot.id);
     segments.push(out);
   });
+  const cuts = shots.slice(1).map((s) => s.start);
   const picture = join(dir, "picture.mp4");
-  ff(pictureArgs({ segments, cuts: shots.slice(1).map((s) => s.start), out: picture }));
+  ff(pictureArgs({ segments, cuts, out: picture }));
   const length = durationOf(picture);
   if (Math.abs(length - total) > LENGTH_SLACK) throw new Error(`[${format}] the picture lasts ${length} s, not ${total} s`);
-  return { picture, segments };
+  const still = join(dir, "still.mp4");
+  ff(pictureArgs({ segments: stills, cuts, out: still }));
+  return { picture, still, segments, recorded };
+}
+
+/**
+ * The no-slideshow gate on one format's picture (lib/freeze.mjs slideshowVerdict): freezedetect on the picture as cut
+ * and without its push-ins, the held frames the capture counted, and frame 0.
+ */
+function slideshowGate({ picture, still, shots, recorded, fps }) {
+  const pushed = gate(picture, shots);
+  const stillGate = gate(still, shots);
+  const held = heldFrames(
+    shots.map((s) => ({ id: s.id, seconds: s.seconds, kind: s.kind, filmedFrames: s.filmedFrames, recorded: recorded[s.id], placeholder: s.placeholder })),
+    fps,
+  );
+  const opening = openingReport(run("ffmpeg", openingArgs(picture)).stderr);
+  const verdict = slideshowVerdict({ pushed, still: stillGate, held, opening });
+  return { pass: verdict.pass, why: verdict.why, picture: pushed, still: stillGate, held: { ...held, line: heldLine(held) }, opening };
 }
 
 /** The gate on a file, with each shot's share and the share of the shots that are not PLACEHOLDER slates. */
@@ -127,6 +166,8 @@ export async function assemblePromo({ work, audio, out, formats, final = false }
   const manifest = JSON.parse(readFileSync(join(work, "manifest.json"), "utf8"));
   const words = JSON.parse(readFileSync(join(ROOT, "film/promo.json"), "utf8"));
   if (final && (!manifest.final || manifest.placeholders.length > 0)) throw new Error("--final assembles only a capture made with --final, which has no PLACEHOLDER slate");
+  const hasClip = Object.values(manifest.formats).some((/** @type {any} */ c) => c.shots.some((/** @type {any} */ s) => s.kind === "video"));
+  if (final && hasClip && !manifest.clipReviewed) throw new Error("--final assembles an owner recording only from a capture made with --clip-reviewed");
   const voice = readVoice(audio, words);
   const build = join(out, "build");
   rmSync(build, { recursive: true, force: true });
@@ -165,14 +206,18 @@ export async function assemblePromo({ work, audio, out, formats, final = false }
     const f = FORMATS[format];
     const dir = join(build, format);
     mkdirSync(dir, { recursive: true });
-    const { picture } = buildPicture({ format, shots: cut.shots, total: manifest.total, dir });
+    const { picture, still, recorded } = buildPicture({ format, shots: cut.shots, total: manifest.total, dir });
     // The gate reads the picture before the captions: a karaoke line filling in word by word would hide a still frame.
-    const pictureGate = gate(picture, cut.shots);
-    process.stdout.write(`[${format}] picture: ${pictureGate.line}\n`);
-    const entry = { file: null, picture: relative(out, picture), gate: { picture: pictureGate } };
+    const slideshow = slideshowGate({ picture, still, shots: cut.shots, recorded, fps: manifest.fps });
+    process.stdout.write(`[${format}] picture as cut: ${slideshow.picture.line}\n`);
+    process.stdout.write(`[${format}] picture without its push-ins: ${slideshow.still.line}\n`);
+    process.stdout.write(`[${format}] held frames: ${slideshow.held.line}\n`);
+    process.stdout.write(`[${format}] frame 0: luma spread ${slideshow.opening.range} (${slideshow.opening.pass ? "PASS" : "FAIL"}, at least ${slideshow.opening.min})\n`);
+    process.stdout.write(`[${format}] no-slideshow gate: ${slideshow.pass ? "PASS" : `FAIL: ${slideshow.why.join("; ")}`}\n`);
+    const entry = { file: null, picture: relative(out, picture), still: relative(out, still), gate: slideshow };
     report.cuts[format] = entry;
-    if (!pictureGate.pass) failed = true;
-    if (final && !pictureGate.pass) continue;
+    if (!slideshow.pass) failed = true;
+    if (final && !slideshow.pass) continue;
 
     // The caption panel runs from the first captioned shot's start to the last one's end, and fades with its dissolve.
     const captioned = cut.shots.filter((s) => s.caption);
@@ -189,7 +234,7 @@ export async function assemblePromo({ work, audio, out, formats, final = false }
     process.stdout.write(`[${format}] with captions: ${finalGate.line}\n`);
     entry.file = relative(out, file);
     entry.info = info;
-    entry.gate.final = finalGate;
+    /** @type {any} */ (entry.gate).final = finalGate;
 
     const sheet = join(out, `contact-${f.file}.png`);
     ff(contactSheetArgs({ input: posix(relative(build, file)), total: manifest.total, format, font: "fonts/GeistMono-Regular.ttf", out: posix(relative(build, sheet)) }), build);

@@ -4,14 +4,14 @@ import { expect, test } from "@playwright/test";
 import { FORMATS } from "../../film/lib/formats.mjs";
 import { KARAOKE_STYLE } from "../../film/lib/karaoke.mjs";
 import { placeholderSlateHtml, promoEndCardHtml, siteMotion } from "../../film/lib/kinetic.mjs";
-import { PROMO_DPR, PROMO_FORMATS } from "../../film/lib/promo.mjs";
+import { PROMO_DPR, PROMO_FORMATS, PROMO_SHOTS } from "../../film/lib/promo.mjs";
 import { frameMs, stepperInit } from "../../film/lib/stepper.mjs";
 
 // The promo's type cards, filmed by the stepper (film/lib/stepper.mjs) the way film/promo/capture.mjs films them: every
 // animation paused and set to the film's clock before each frame, so frame k of a card is the same on every run. This
 // lays each card out in Chromium from local files, in both cuts, and checks that the stepper holds the print-in where
 // the clock says, that each card's words have all landed once its animations end, that the end card fits the frame
-// with the mark drawn, and that a slate's content ends above the caption panel. No network.
+// with the mark drawn, and that every slate's content ends above the caption panel. No network.
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const read = (rel: string) => readFileSync(`${ROOT}${rel}`, "utf8").replace(/\r\n/g, "\n");
@@ -52,16 +52,26 @@ for (const format of PROMO_FORMATS) {
       await expect(page.locator("h1")).toHaveText(words.cards.end.signOff);
     });
 
-    test("keep a PLACEHOLDER slate's words above the caption panel", async ({ page }, info) => {
-      const file = info.outputPath("slate.html");
-      const longest = "the Decision's own page, its Balance lighting the checks in order, tipping at the market session and stamping MARKET_CLOSED (feat/ledger-decision-pages with feat/ledger-replay)";
-      writeFileSync(file, placeholderSlateHtml({ format, fontsDir, motion, title: "The recorded Thanksgiving Decision weighs", waitsFor: longest, words: words.cards.placeholder }));
-      await page.goto(pathToFileURL(file).href);
-      await page.evaluate(() => document.fonts.ready);
-      const bottom = await page.evaluate(() => document.querySelector(".placeholder")?.getBoundingClientRect().bottom ?? Infinity);
+    test("keep every PLACEHOLDER slate's words above the caption panel", async ({ page }, info) => {
+      // Each slate the plan can show, as capture.mjs makes it (the shot's title and its first hook), and the worst case:
+      // the plan's longest title over its longest hook, so a longer hook in a later PR is laid out here first.
+      const slates = PROMO_SHOTS.flatMap((s) => {
+        const hook = s.screens.find((x) => x.waitsFor);
+        return hook?.waitsFor ? [{ title: s.title, waitsFor: hook.waitsFor }] : [];
+      });
+      const longest = (list: string[]) => list.reduce((a, b) => (b.length > a.length ? b : a), "");
+      slates.push({ title: longest(PROMO_SHOTS.map((s) => s.title)), waitsFor: longest(slates.map((s) => s.waitsFor)) });
+      expect(slates.length).toBeGreaterThan(3);
       const panelTop = KARAOKE_STYLE[format as "tall" | "wide"].panelTop / (f.width / f.viewport.width);
-      expect(bottom + 16).toBeLessThanOrEqual(panelTop);
-      await expect(page.locator(".tag")).toHaveText("PLACEHOLDER");
+      for (const [i, slate] of slates.entries()) {
+        const file = info.outputPath(`slate-${i}.html`);
+        writeFileSync(file, placeholderSlateHtml({ format, fontsDir, motion, title: slate.title, waitsFor: slate.waitsFor, words: words.cards.placeholder }));
+        await page.goto(pathToFileURL(file).href);
+        await page.evaluate(() => document.fonts.ready);
+        const bottom = await page.evaluate(() => document.querySelector(".placeholder")?.getBoundingClientRect().bottom ?? Infinity);
+        expect(bottom + 16, slate.waitsFor).toBeLessThanOrEqual(panelTop);
+        await expect(page.locator(".tag")).toHaveText("PLACEHOLDER");
+      }
     });
   });
 }

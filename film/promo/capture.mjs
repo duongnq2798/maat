@@ -3,10 +3,11 @@
 // turns into the cut. Each frame of a site screen is the page as the site renders it at the film's time: the capture
 // pauses every CSS and WAAPI animation and steps its currentTime, and steps the page's JS clock with it
 // (lib/stepper.mjs). The type cards are stepped the same way. Read-only: it opens pages and screenshots them.
-// Usage: node film/promo/capture.mjs --work <dir> [--site <url>] [--formats tall,wide] [--input <dir>] [--fake-rpc weekend] [--final]
+// Usage: node film/promo/capture.mjs --work <dir> [--site <url>] [--formats tall,wide] [--input <dir>] [--fake-rpc weekend] [--final [--clip-reviewed]]
 // --fake-rpc films a local build (npx serve out) with Base answered by web/e2e/fake-live-rpc.ts and every other
 // request outside the site blocked. --final stops while any shot has no ready screen, so a posted cut never shows a
-// PLACEHOLDER slate.
+// PLACEHOLDER slate. An owner recording has no page text to read, so the never-in-frame rules cannot check it: --final
+// also stops on a shot that shows one unless --clip-reviewed says the owner has looked at every frame of it.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
@@ -22,7 +23,21 @@ import { PROMO_FRAME_CSS, textLinesInPage } from "../lib/frame.mjs";
 import { JOURNAL_RAW_URL } from "../lib/journal.mjs";
 import { cardWords, placeholderSlateHtml, promoEndCardHtml, siteMotion } from "../lib/kinetic.mjs";
 import { KARAOKE_STYLE } from "../lib/karaoke.mjs";
-import { PROMO_CLIPS, PROMO_DPR, PROMO_FORMATS, PROMO_FPS, chooseScreen, framesOf, framingProblems, promoTimeline, validatePromo } from "../lib/promo.mjs";
+import {
+  PROMO_CLIPS,
+  PROMO_DPR,
+  PROMO_FORMATS,
+  PROMO_FPS,
+  chooseScreen,
+  framesOf,
+  framingProblems,
+  legibilityProblems,
+  promoTimeline,
+  screenDpr,
+  screenScale,
+  screenViewport,
+  validatePromo,
+} from "../lib/promo.mjs";
 import { clockStep, frameMs, stepperInit } from "../lib/stepper.mjs";
 import { offlineBase } from "./offline.mjs";
 
@@ -64,14 +79,18 @@ async function pauseClock(page) {
 
 /**
  * Films an armed page frame by frame until every finite animation has ended (and no endless one is on screen), or
- * until the shot's last frame; the last frame filmed then holds the rest of the shot. Every CHECK_EVERY frames, and on
- * the last, it reads what the frame shows and stops on anything the never-in-frame rules forbid.
+ * until the shot's last frame; the last frame filmed then holds the rest of the shot. Frame k is the page `openAt` ms
+ * plus k frames into its animations, so a shot can open on a card already printing in. Every CHECK_EVERY frames, and
+ * on the last, it reads what the frame shows and stops on anything the never-in-frame rules forbid.
  */
-async function filmFrames(page, { dir, seconds, rules, where, existing }) {
+async function filmFrames(page, { dir, seconds, rules, where, existing, openAt = 0 }) {
   mkdirSync(dir, { recursive: true });
   const total = framesOf(seconds);
   await pauseClock(page);
   const held = await page.evaluate((e) => /** @type {any} */ (window).__filmStepper.arm({ existing: e }), existing);
+  // The page's JS clock opens where its animations do.
+  if (openAt > 0) await page.clock.runFor(Math.round(openAt));
+  const at = (/** @type {number} */ k) => openAt + frameMs(k, PROMO_FPS);
   const frames = [];
   const check = async (k) => {
     const found = forbiddenIn(await page.evaluate(visibleTextInPage), rules);
@@ -80,12 +99,12 @@ async function filmFrames(page, { dir, seconds, rules, where, existing }) {
   let k = 0;
   for (; k < total; k++) {
     if (k > 0) await page.clock.runFor(clockStep(k, PROMO_FPS));
-    await page.evaluate((ms) => /** @type {any} */ (window).__filmStepper.seek(ms), frameMs(k, PROMO_FPS));
+    await page.evaluate((ms) => /** @type {any} */ (window).__filmStepper.seek(ms), at(k));
     const file = `f${String(k).padStart(5, "0")}.jpg`;
     await page.screenshot({ path: join(dir, file), type: "jpeg", quality: 92, caret: "hide", animations: "allow" });
     frames.push({ file, duration: 1 / PROMO_FPS });
     if (k % CHECK_EVERY === 0) await check(k);
-    if (k > 0 && (await page.evaluate((ms) => /** @type {any} */ (window).__filmStepper.ended(ms), frameMs(k, PROMO_FPS)))) break;
+    if (k > 0 && (await page.evaluate((ms) => /** @type {any} */ (window).__filmStepper.ended(ms), at(k)))) break;
   }
   await check(k);
   const filmed = frames.length / PROMO_FPS;
@@ -131,12 +150,18 @@ async function focusPoint(page, selector, scale) {
 /** A screen's push in one format, with its focus measured on the filmed page in the format's pixels; null without one. */
 async function pushOf(page, screen, format) {
   if (!screen.push) return null;
-  const f = FORMATS[format];
   const { from, to, zoom, focus } = screen.push;
-  return { from, to, zoom: zoom[format], focus: await focusPoint(page, focus, f.width / f.viewport.width) };
+  return { from, to, zoom: zoom[format], focus: await focusPoint(page, focus, screenScale(screen, format)) };
 }
 
-export async function capturePromo({ site, work, formats, input, fakeRpc, final = false }) {
+/** Runs in the browser: each visible element matching `selector` with text, and its font size in CSS px. */
+function readSizesInPage(selector) {
+  return [...document.querySelectorAll(selector)]
+    .filter((el) => el.textContent?.trim() && el.getBoundingClientRect().width > 0)
+    .map((el) => ({ text: /** @type {string} */ (el.textContent).trim(), css: Number.parseFloat(getComputedStyle(el).fontSize) }));
+}
+
+export async function capturePromo({ site, work, formats, input, fakeRpc, final = false, clipReviewed = false }) {
   const words = JSON.parse(read("film/promo.json"));
   const problems = validatePromo(undefined, words);
   if (problems.length > 0) throw new Error(`the promo's plan:\n${problems.join("\n")}`);
@@ -148,7 +173,7 @@ export async function capturePromo({ site, work, formats, input, fakeRpc, final 
   const clips = findPromoClips(input);
   const { shots, total } = promoTimeline();
   const warnings = [];
-  const manifest = { site, fakeRpc: fakeRpc ?? null, fps: PROMO_FPS, total, final, formats: {}, placeholders: [], warnings };
+  const manifest = { site, fakeRpc: fakeRpc ?? null, fps: PROMO_FPS, total, final, clipReviewed, formats: {}, placeholders: [], warnings };
 
   const { chromium } = playwright();
   const browser = await chromium.launch();
@@ -158,19 +183,24 @@ export async function capturePromo({ site, work, formats, input, fakeRpc, final 
       const dir = join(work, format);
       rmSync(dir, { recursive: true, force: true });
       mkdirSync(dir, { recursive: true });
-      const context = await browser.newContext({
-        viewport: f.viewport,
-        deviceScaleFactor: PROMO_DPR[format],
-        colorScheme: "light",
-        reducedMotion: "no-preference",
-        locale: "en-US",
-        timezoneId: "America/New_York",
-      });
-      await context.addInitScript(stepperInit);
-      await context.clock.install({ time: Date.now() });
-      const page = await context.newPage();
-      if (fakeRpc) await offlineBase(context, page, { root: ROOT, site, scenario: fakeRpc });
-      const cardPage = await context.newPage();
+      /** @type {import("@playwright/test").BrowserContext[]} */
+      const contexts = [];
+      /** A page in a context of its own per CSS viewport and pixel ratio, so a close-up lays the site out at its size. */
+      const pages = new Map();
+      const pageAt = async (/** @type {{ width: number, height: number }} */ viewport, /** @type {number} */ dpr) => {
+        const key = `${viewport.width}x${viewport.height}@${dpr}`;
+        if (pages.has(key)) return pages.get(key);
+        const context = await browser.newContext({ viewport, deviceScaleFactor: dpr, colorScheme: "light", reducedMotion: "no-preference", locale: "en-US", timezoneId: "America/New_York" });
+        contexts.push(context);
+        await context.addInitScript(stepperInit);
+        await context.clock.install({ time: Date.now() });
+        const page = await context.newPage();
+        if (fakeRpc) await offlineBase(context, page, { root: ROOT, site, scenario: fakeRpc });
+        pages.set(key, page);
+        return page;
+      };
+      const pageFor = (screen) => pageAt(screenViewport(screen, format), screenDpr(screen, format));
+      const cardPage = await (await pageAt(f.viewport, PROMO_DPR[format])).context().newPage();
       const entries = [];
       for (const [i, shot] of shots.entries()) {
         const name = `${String(i + 1).padStart(2, "0")}-${shot.id}`;
@@ -181,7 +211,7 @@ export async function capturePromo({ site, work, formats, input, fakeRpc, final 
         const loaded = new Set();
         const { screen, skipped } = await (async () => {
           for (const s of shot.screens) {
-            if (s.kind === "page" && s.path && (await loadScreen(page, site, s, 45_000))) loaded.add(s.id);
+            if (s.kind === "page" && s.path && (await loadScreen(await pageFor(s), site, s, 45_000))) loaded.add(s.id);
           }
           return chooseScreen(shot, (s) => (s.kind === "page" ? loaded.has(s.id) : s.kind === "clip" ? Boolean(clips[s.clip]) : true));
         })();
@@ -212,25 +242,46 @@ export async function capturePromo({ site, work, formats, input, fakeRpc, final 
           const push = await pushOf(cardPage, screen, format);
           Object.assign(entry, { screen: screen.id, kind: "frames", list: filmed.list, filmedFrames: filmed.filmedFrames, push, placeholder: false });
         } else if (screen.kind === "clip") {
-          Object.assign(entry, { screen: screen.id, kind: "video", file: clips[screen.clip], placeholder: false });
+          // The never-in-frame rules read page text, and a recording has none: its frames are the owner's to check.
+          if (final && !clipReviewed) throw new Error(`--final: ${where} shows the owner recording ${screen.clip}, which the never-in-frame rules cannot read; look at every frame of it (film/input/README.md), then pass --clip-reviewed`);
+          warnings.push(`${where}: the recording ${screen.clip} is not checked by the never-in-frame rules${clipReviewed ? "; the owner passed --clip-reviewed" : ": look at its frames"}`);
+          Object.assign(entry, { screen: screen.id, kind: "video", file: clips[screen.clip], crop: screen.crop?.[format] ?? null, placeholder: false });
         } else {
+          const page = await pageFor(screen);
           await frameScreen(page, screen.frame[format]);
-          const filmed = await filmFrames(page, { dir: shotDir, seconds: shot.seconds, rules, where, existing: screen.arm ?? "restart" });
+          const scale = screenScale(screen, format);
+          // The words the shot is about must read at the size the cut is watched at, before any push makes them larger.
+          const sizes = (await page.evaluate(readSizesInPage, screen.reads)).map((x) => ({ text: x.text, px: x.css * scale }));
+          const small = legibilityProblems({ sizes, format });
+          if (small.length > 0) throw new Error(`${where}: ${small.join("; ")}. Bring the shot closer with its viewport in lib/promo.mjs`);
+          const filmed = await filmFrames(page, { dir: shotDir, seconds: shot.seconds, rules, where, existing: screen.arm ?? "restart", openAt: screen.openAt ?? 0 });
           const push = await pushOf(page, screen, format);
           // No line of the page may be cut by the frame's top or the caption panel's, at any moment of the push.
           const { lines } = await page.evaluate(textLinesInPage);
           const scrollY = await page.evaluate(() => window.scrollY);
-          const scale = f.width / f.viewport.width;
           const onFrame = lines.map((l) => ({ top: (l.top - scrollY) * scale, bottom: (l.bottom - scrollY) * scale }));
           const cut = framingProblems({ lines: onFrame, panelTop: shot.caption === false ? null : KARAOKE_STYLE[format].panelTop, push });
           if (cut.length > 0) throw new Error(`${where}: ${cut.join("; ")}. Frame the shot again in lib/promo.mjs`);
-          Object.assign(entry, { screen: screen.id, label: screen.label, kind: "frames", list: filmed.list, filmedFrames: filmed.filmedFrames, animations: filmed.animations, push, placeholder: false });
+          Object.assign(entry, {
+            screen: screen.id,
+            label: screen.label,
+            kind: "frames",
+            list: filmed.list,
+            filmedFrames: filmed.filmedFrames,
+            animations: filmed.animations,
+            viewport: screenViewport(screen, format),
+            dpr: screenDpr(screen, format),
+            openAt: screen.openAt ?? 0,
+            reads: sizes.map((x) => ({ text: x.text, px: Math.round(x.px * 10) / 10 })),
+            push,
+            placeholder: false,
+          });
           if (filmed.animations === 0) warnings.push(`${where}: no animation was on the page when the shot started, so its first frames are a still`);
         }
         entries.push(entry);
       }
       manifest.formats[format] = { shots: entries };
-      await context.close();
+      for (const context of contexts) await context.close();
     }
   } finally {
     await browser.close();
@@ -242,9 +293,17 @@ export async function capturePromo({ site, work, formats, input, fakeRpc, final 
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values } = parseArgs({
-    options: { work: { type: "string" }, site: { type: "string" }, formats: { type: "string" }, input: { type: "string" }, "fake-rpc": { type: "string" }, final: { type: "boolean" } },
+    options: {
+      work: { type: "string" },
+      site: { type: "string" },
+      formats: { type: "string" },
+      input: { type: "string" },
+      "fake-rpc": { type: "string" },
+      final: { type: "boolean" },
+      "clip-reviewed": { type: "boolean" },
+    },
   });
-  if (!values.work) throw new Error("usage: node film/promo/capture.mjs --work <dir> [--site <url>] [--formats tall,wide] [--fake-rpc weekend] [--final]");
+  if (!values.work) throw new Error("usage: node film/promo/capture.mjs --work <dir> [--site <url>] [--formats tall,wide] [--fake-rpc weekend] [--final [--clip-reviewed]]");
   const manifest = await capturePromo({
     work: resolve(values.work),
     site: (values.site ?? "https://maatonbase.xyz").replace(/\/$/, ""),
@@ -252,6 +311,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     input: resolve(values.input ?? join(ROOT, "film/input")),
     fakeRpc: values["fake-rpc"],
     final: values.final === true,
+    clipReviewed: values["clip-reviewed"] === true,
   });
   process.stdout.write(`manifest: ${join(resolve(values.work), "manifest.json")} (${manifest.total} s, placeholders: ${manifest.placeholders.map((p) => p.shot).join(", ") || "none"})\n`);
   for (const w of manifest.warnings) process.stdout.write(`warning: ${w}\n`);

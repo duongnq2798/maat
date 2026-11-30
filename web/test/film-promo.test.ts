@@ -7,7 +7,21 @@ import { API, apiKey, budgetProblem, remainingCredits, ttsCredits, ttsRequest } 
 import { forbiddenIn, forbiddenRules, rpcHosts } from "../../film/lib/forbidden.mjs";
 import { FORMATS } from "../../film/lib/formats.mjs";
 import { FRAME_CSS, PROMO_FRAME_CSS } from "../../film/lib/frame.mjs";
-import { FREEZE, MAX_FROZEN_SHARE, freezeArgs, freezeLine, freezeReport, frozenByShot, frozenSpans } from "../../film/lib/freeze.mjs";
+import {
+  FREEZE,
+  MAX_FROZEN_SHARE,
+  OPENING_MIN_RANGE,
+  freezeArgs,
+  freezeLine,
+  freezeReport,
+  frozenByShot,
+  frozenSpans,
+  heldFrames,
+  heldLine,
+  openingArgs,
+  openingReport,
+  slideshowVerdict,
+} from "../../film/lib/freeze.mjs";
 import {
   KARAOKE_STYLE,
   assColour,
@@ -28,6 +42,8 @@ import {
   BAR_SECONDS,
   CAPTION_HOLD,
   LOUDNESS,
+  MAX_PUSH,
+  MIN_READ_PX,
   MUSIC_CREDITS_PER_SECOND,
   PROMO_BPM,
   PROMO_CLIPS,
@@ -41,9 +57,11 @@ import {
   chooseScreen,
   compositionPlan,
   contactSheetArgs,
+  cropPixels,
   cutArgs,
   framesOf,
   framingProblems,
+  legibilityProblems,
   lineFit,
   loudnormArgs,
   loudnormJson,
@@ -53,6 +71,9 @@ import {
   promoSegmentArgs,
   promoTimeline,
   pushFilter,
+  screenDpr,
+  screenScale,
+  screenViewport,
   seconds,
   validatePromo,
 } from "../../film/lib/promo.mjs";
@@ -178,6 +199,68 @@ describe("the promo's plan", () => {
   });
 });
 
+describe("the size a shot is filmed at", () => {
+  const record = (PROMO_SHOTS[0] as Shot).screens.find((s) => s.id === "record") as Shot["screens"][number];
+  const source = lf("web/components/sections/OnTheRecord.tsx");
+  /** The CSS font size of the verdict's word and of its reason, as the card sets them below and from `sm`. */
+  const px = (cls: string) => Number(new RegExp(String.raw`text-\[(\d+)px\] ${cls}`).exec(source)?.[1]);
+  const smPx = Number(/font-semibold tracking-\[-0\.03em\] sm:text-\[(\d+)px\]/.exec(source)?.[1]);
+
+  it("films 16:9's Thanksgiving card at a smaller viewport of the 16:9 shape, at a pixel ratio that keeps its pixels", () => {
+    expect(screenViewport(record, "tall")).toEqual(FORMATS.tall.viewport);
+    expect(screenScale(record, "tall")).toBe(FORMATS.tall.width / FORMATS.tall.viewport.width);
+    expect(screenDpr(record, "tall")).toBe(PROMO_DPR.tall);
+    const vp = screenViewport(record, "wide");
+    expect(vp.width).toBeLessThan(FORMATS.wide.viewport.width);
+    expect(vp.height / vp.width).toBeCloseTo(FORMATS.wide.height / FORMATS.wide.width, 2);
+    // The screenshot keeps the format's twice-over pixels: viewport times pixel ratio is the format's size, twice.
+    expect(vp.width * screenDpr(record, "wide")).toBe(FORMATS.wide.width * PROMO_DPR.wide);
+    expect(screenScale(record, "wide")).toBe(FORMATS.wide.width / vp.width);
+  });
+
+  it("reads the verdict's words at the size each cut is watched at, which 16:9 at its own viewport could not", () => {
+    expect(record.reads).toContain('[data-record-verdict="refused"] .font-semibold');
+    expect(record.reads).toContain('[data-record-verdict="refused"] .font-medium');
+    const word = px("font-semibold tracking-\\[-0\\.03em\\]");
+    const reason = px("font-medium");
+    expect(word > 0 && reason > 0 && smPx > 0).toBe(true);
+    // The phone layout (9:16 is 540 CSS px across, under `sm`) and the desktop one (16:9's close-up) both read.
+    const tall = [{ text: "Refused", px: word * screenScale(record, "tall") }, { text: "Market closed", px: reason * screenScale(record, "tall") }];
+    const wide = [{ text: "Refused", px: smPx * screenScale(record, "wide") }, { text: "Market closed", px: reason * screenScale(record, "wide") }];
+    expect(legibilityProblems({ sizes: tall, format: "tall" })).toEqual([]);
+    expect(legibilityProblems({ sizes: wide, format: "wide" })).toEqual([]);
+    // At 16:9's own 1920 px viewport the reason is too small, and a push, capped at MAX_PUSH, cannot make up for it.
+    const own = reason * (FORMATS.wide.width / FORMATS.wide.viewport.width);
+    expect(own * MAX_PUSH).toBeLessThan(MIN_READ_PX.wide);
+    expect(legibilityProblems({ sizes: [{ text: "Market closed", px: own }], format: "wide" })).toEqual([
+      `"Market closed" is ${own} px tall in the frame, under the ${MIN_READ_PX.wide} px it needs to read`,
+    ]);
+    expect(legibilityProblems({ sizes: [], format: "tall" })).toEqual(["the words the shot is about (reads) are not on the page"]);
+  });
+
+  it("opens the Thanksgiving shot already printing in, inside the shot", () => {
+    expect(record.openAt).toBeGreaterThan(0);
+    expect((record.openAt ?? 0) / 1000).toBeLessThan((PROMO_SHOTS[0] as Shot).seconds);
+  });
+
+  it("names a viewport of the wrong shape, a crop on a page or outside its recording, and a page with no words to read", () => {
+    const frame = { tall: { scrollTo: "#x", top: 0 }, wide: { scrollTo: "#x", top: 0 } };
+    const bad = [
+      shot({ id: "p", screens: [{ id: "a", kind: "page", path: "/", needs: "#x", frame, viewport: { wide: { width: 1024, height: 768 } }, crop: { wide: { x: 0, y: 0, width: 1, height: 1 } }, openAt: 99_000 }] }),
+      shot({ id: "q", screens: [{ id: "b", kind: "page", path: "/", needs: "#x", frame, reads: "#x", viewport: { wide: { width: 2560, height: 1440 } } }] }),
+      shot({ id: "c", screens: [{ id: "clip", kind: "clip", clip: "c", viewport: { wide: { width: 960, height: 540 } }, crop: { tall: { x: 0.6, y: 0, width: 0.5, height: 1 } } }] }),
+    ];
+    const problems = validatePromo(bad, WORDS);
+    expect(problems).toContain("promo/p/a: a page needs the selector of the words it is about, to check they read");
+    expect(problems).toContain("promo/p/a: a wide viewport keeps the format's shape, 16:9");
+    expect(problems).toContain("promo/p/a: a page is brought closer with a viewport, not cropped");
+    expect(problems).toContain("promo/p/a: openAt is a time inside the shot, in ms");
+    expect(problems).toContain("promo/q/b: a wide viewport is at most the format's 1920 CSS px across");
+    expect(problems).toContain("promo/c/clip: a recording is brought closer with a crop, not a viewport");
+    expect(problems).toContain("promo/c/clip: a tall crop is a region inside the recording, as fractions of its width and height");
+  });
+});
+
 describe("the promo's words", () => {
   it("say Claude or Maat's agent for the AI, never Maat alone", () => {
     for (const [id, text] of Object.entries(WORDS.lines)) expect(text, id).not.toMatch(/\bMaat\b(?!'s agent)/);
@@ -239,6 +322,58 @@ describe("the no-slideshow gate", () => {
       { id: "a", start: 0, end: 7.5, frozenSeconds: 2 },
       { id: "b", start: 25, end: 30, frozenSeconds: 3.8 },
     ]);
+  });
+
+  it("counts a held frame under a push-in as still, from what the capture filmed", () => {
+    // A shot films until its animations end and holds its last frame; a push keeps freezedetect from seeing that hold.
+    const shots = [
+      { id: "card", seconds: 7.5, kind: "frames", filmedFrames: 14, placeholder: false },
+      { id: "slate", seconds: 7.5, kind: "frames", filmedFrames: 225, placeholder: true },
+      { id: "clip", seconds: 5, kind: "video", recorded: 3, placeholder: false },
+      { id: "short-hold", seconds: 5, kind: "frames", filmedFrames: 140, placeholder: false },
+      { id: "end", seconds: 5, kind: "frames", filmedFrames: 36, placeholder: false },
+    ];
+    const h = heldFrames(shots, 30);
+    expect(h.byShot.map((s) => [s.id, s.frames, s.held])).toEqual([
+      ["card", 225, 211],
+      ["slate", 225, 0],
+      ["clip", 150, 60],
+      // 10 frames is a third of a second, under freezedetect's half-second span, so it is not counted.
+      ["short-hold", 150, 0],
+      ["end", 150, 114],
+    ]);
+    expect(h).toMatchObject({ frames: 900, held: 385, share: 0.4278, limit: MAX_FROZEN_SHARE, pass: false });
+    expect(h.readyShotsOnly).toEqual({ frames: 675, held: 385, share: 0.5704 });
+    expect(heldLine(h)).toBe("385 of 900 frames held (42.8%): FAIL, the gate allows 35%");
+    // A shot whose animations run to its last frame holds nothing.
+    expect(heldFrames([{ id: "moving", seconds: 5, kind: "frames", filmedFrames: 150 }], 30)).toMatchObject({ held: 0, share: 0, pass: true });
+  });
+
+  it("reads frame 0's luma spread, so a cut never opens on a plain page", () => {
+    const args = openingArgs("picture.mp4");
+    expect(arg(args, "-vf")).toBe("signalstats,metadata=mode=print");
+    expect(arg(args, "-frames:v")).toBe("1");
+    const log = (min: number, max: number) => `[Parsed_metadata_1 @ 0x1] frame:0 pts:0\n[Parsed_metadata_1 @ 0x1] lavfi.signalstats.YMIN=${min}\n[Parsed_metadata_1 @ 0x1] lavfi.signalstats.YAVG=200.5\n[Parsed_metadata_1 @ 0x1] lavfi.signalstats.YMAX=${max}`;
+    expect(openingReport(log(16, 235))).toEqual({ ymin: 16, ymax: 235, range: 219, min: OPENING_MIN_RANGE, pass: true });
+    expect(openingReport(log(230, 235))).toMatchObject({ range: 5, pass: false });
+    expect(() => openingReport("nothing")).toThrow(/no luma/);
+  });
+
+  it("passes a cut only when the picture without its push-ins, the held frames and frame 0 all pass", () => {
+    const ok = { pass: true, line: "0.0 s of 30.0 s frozen (0.0%, 0 spans): PASS, the gate allows 35%" };
+    const frozen = { pass: false, line: "27.0 s of 30.0 s frozen (90.0%, 2 spans): FAIL, the gate allows 35%" };
+    const held = (n: number) => ({ held: n, frames: 900, share: n / 900, limit: 0.35, pass: n / 900 <= 0.35 });
+    const opening = { pass: true, range: 219, min: OPENING_MIN_RANGE };
+    expect(slideshowVerdict({ pushed: ok, still: ok, held: held(0), opening })).toEqual({ pass: true, why: [], pushed: ok.line });
+    // The pushed picture passing never passes the cut on its own.
+    const stills = slideshowVerdict({ pushed: ok, still: frozen, held: held(810), opening: { pass: false, range: 5, min: OPENING_MIN_RANGE } });
+    expect(stills.pass).toBe(false);
+    expect(stills.why).toEqual([
+      `without its push-ins the picture is ${frozen.line}`,
+      "810 of 900 frames held (90.0%): FAIL, the gate allows 35%",
+      `frame 0 is a plain page (luma spread 5, at least ${OPENING_MIN_RANGE} needed)`,
+    ]);
+    expect(slideshowVerdict({ pushed: ok, still: ok, held: held(400), opening }).pass).toBe(false);
   });
 });
 
@@ -462,6 +597,18 @@ describe("the promo's ffmpeg arguments", () => {
     expect(graph).toBe(
       "[0:v]scale=1350:1080:flags=lanczos,pad=1920:1080:285:0:color=0x0B0D12,setsar=1[base];[base]fps=30,tpad=stop_mode=clone:stop_duration=5,trim=duration=5,setpts=PTS-STARTPTS,tpad=start_mode=clone:start_duration=0.2,tpad=stop_mode=clone:stop_duration=0.2,setpts=N/(30*TB),format=yuv420p[v]",
     );
+  });
+
+  it("crop an owner recording to its region, on even pixels inside it, before fitting it to the format", () => {
+    expect(cropPixels({ x: 0.1, y: 0.2, width: 0.5, height: 0.5 }, { width: 1920, height: 1080 })).toEqual({ x: 192, y: 216, width: 960, height: 540 });
+    // Odd sizes round to even ones, and a region that would run past the edge is moved back inside.
+    expect(cropPixels({ x: 0.9, y: 0.9, width: 0.333, height: 0.333 }, { width: 1279, height: 721 })).toEqual({ x: 853, y: 481, width: 426, height: 240 });
+    const crop = { x: 0.1, y: 0.2, width: 0.5, height: 0.5 };
+    for (const format of ["tall", "wide"]) {
+      const graph = arg(promoClipArgs({ file: "clip.mp4", format, source: { width: 1920, height: 1080 }, crop, seconds: 5, padStart: false, padEnd: false, out: "s.mp4" }), "-filter_complex");
+      expect(graph.startsWith("[0:v]crop=960:540:192:216[src];[src]"), format).toBe(true);
+      expect(graph.match(/\[0:v\]/g), format).toHaveLength(1);
+    }
   });
 
   it("lay each line over the bed, which ducks under the voice and fades over the last bar", () => {
