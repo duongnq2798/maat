@@ -1219,7 +1219,7 @@ async function modeSummary(c: Ctx): Promise<number> {
   // The skeptic arm's rows and plan, only when it ran: without them every data file is what it was before the arm.
   if (skepticRows.length > 0) writeFileSync(join(c.f.dataDir, SKEPTIC_DATA_FILE), gzipSync(skepticRows.map((r) => JSON.stringify(r)).join("\n") + "\n", { level: 9 }));
   if (skepticPlan !== null) writeFileSync(join(c.f.dataDir, SKEPTIC_PLAN_FILE), skepticPlan);
-  const summary = m.summarize.summarize({ files, costs, ...(skepticRows.length > 0 ? { skeptic: skepticRows } : {}) });
+  const summary = m.summarize.summarize({ files, costs, ...(skepticRows.length > 0 ? { skeptic: skepticRows, skepticPlan: skepticPlan === null ? null : (JSON.parse(skepticPlan) as object) } : {}) });
   writeFileSync(join(c.f.dataDir, "summary.json"), m.summarize.stableStringify(summary));
   writeFileSync(join(c.f.dataDir, "MANIFEST.json"), m.summarize.stableStringify(manifest(c.f.dataDir)));
   c.out(m.summarize.headline(summary));
@@ -1323,6 +1323,14 @@ function verifySkepticRows(c: Ctx, m: ProofModules, fz: Frozen, data: { raws: re
     }
   }
   const all = [...pairs.values()];
+  // The pilot rows the full arm's plan was sized from: in the data folder they sit beside the arm's rows; for a run
+  // folder they are in the run folders beside it (the pilot's own folder among them).
+  const isPilot = (r: SkepticRow) => r.stage === "skeptic-pilot";
+  const pilotRows = !plan
+    ? undefined
+    : inRun
+      ? readdirSync(dirname(dir)).flatMap((d) => readJsonl<SkepticRow>(join(dirname(dir), d, SKEPTIC_FILE)).filter(isPilot))
+      : rows.filter(isPilot);
   const result = verifySkeptic(rows, {
     stateFor: (scene) => {
       const s = fz.states.get(scene);
@@ -1337,6 +1345,7 @@ function verifySkepticRows(c: Ctx, m: ProofModules, fz: Frozen, data: { raws: re
     source: (key) => pairs.get(key),
     candidatesFor: (runs) => candidatesFrom(all.filter((p) => runs.includes(p.scored.run))),
     ...(plan ? { plan } : {}),
+    ...(pilotRows ? { pilotRows } : {}),
     ...(preregSha256 ? { preregSha256 } : {}),
   });
   for (const x of result.mismatches) c.out(`MISMATCH ${x.key} skeptic-${x.check}: ${x.detail}`);
