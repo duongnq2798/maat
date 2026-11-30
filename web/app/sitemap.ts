@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { askConfig, askIsOpen } from "@/app/(site)/ask/config";
+import { DECISION_PAGES, decisionPath } from "@/content/decision-pages";
 import { PUBLISHED } from "@/content/gap-index";
 import { docsData } from "@/lib/docs/generated";
 import { pagesInSidebarOrder } from "@/lib/docs-source";
@@ -18,6 +19,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: base.href, lastModified: new Date(), changeFrequency: "weekly", priority: 1 },
     { url: new URL("/ledger", base).href, lastModified: new Date(), changeFrequency: "hourly", priority: 0.9 },
+    // Each recorded Decision's page: the record never changes, so each is last modified at its Decision's block time.
+    ...DECISION_PAGES.map((p) => ({
+      url: new URL(decisionPath(p.n), base).href,
+      lastModified: new Date(p.log.blockTime * 1000),
+      changeFrequency: "yearly" as const,
+      priority: 0.5,
+    })),
     // Right now on Base: a new reading on every visit.
     { url: new URL("/now", base).href, lastModified: new Date(), changeFrequency: "always", priority: 0.8 },
     // The Weekend Gap Index: it changes when an edition is read from Base again.
