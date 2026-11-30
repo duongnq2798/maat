@@ -293,13 +293,14 @@ a bigger bet. Where each piece stands:
   session is open, or Maat's live vault whether it would accept an intent, read-only and keyless, and answers with a
   typed reason. If you build agents, yours can ask Maat's calendar and live vault before it trades, today; the answer
   measures the trade against Maat's mandate, not yours.
-- **`agent-r3`, running since 28 November, with `/ask` still closed.** On 28 November the owner restarted Maat's agent
+- **`agent-r3`, running since 28 November, and `/ask` open.** On 28 November the owner restarted Maat's agent
   on `agent-r3`, the release after `agent-r2`; its first round ran at 04:05 UTC. `agent-r3` gives Claude every
   threshold the vault checks and asks it to offer only what it expects the vault to allow; the vault still checks
   everything. It also reads briefs from `MaatInbox`, the onchain inbox for briefs to the agent, as untrusted data, and
   sends Claude at most 3 a round, 20 a UTC day and 2 per sender a UTC day. Up to about 04:26 UTC on 28 November the
-  inbox had emitted no `Brief` event. `/ask` stays closed: the owner plans to open it in its own pull request after
-  running the brief evaluation and sending one team brief, to check how the agent handles briefs end to end.
+  inbox had emitted no `Brief` event. The owner then ran the brief evaluation and sent one team brief, to check how
+  the agent handles briefs end to end, and opened [`/ask`](https://maatonbase.xyz/ask) in its own pull request.
+  `/proof` counts that brief as a team brief, never as an outside one.
 - **Planned, not built.** `MandateFactory`, so any agent can deploy its own vault under its own written mandate, and an
   MCP server for the market-guard check. No dates are promised ([Roadmap](#roadmap)).
 
@@ -397,8 +398,8 @@ its own script, [`contracts/script/DeployMaatInbox.s.sol`](contracts/script/Depl
 exact match of its creation and runtime code since 03:09 UTC that day, and Basescan showed its source as verified,
 with an exact match, the same day. The owner restarted the agent on tag `agent-r3` on 28 November (first round at
 04:05 UTC), and from that release on it reads the inbox's `Brief` logs as untrusted data. Up to block 63,248,172 (about
-04:26 UTC on 28 November) the inbox had emitted no `Brief` event, so the agent had read no brief by then, and `/ask` stays closed
-until the owner opens it in its own pull request. The table
+04:26 UTC on 28 November) the inbox had emitted no `Brief` event, so the agent had read no brief by then. The owner
+opened `/ask` in its own pull request after the brief evaluation and one team brief. The table
 in [`deployments/README.md`](deployments/README.md) records each address and deploy transaction, with Basescan
 links; the docs show the same table on
 [Status and roadmap](https://maatonbase.xyz/docs/get-started/status#next-mainnet) and
@@ -611,7 +612,7 @@ website and its docs are online at [maatonbase.xyz](https://maatonbase.xyz).
 - **2026-11-27, 17:58 and 18:01.** The two early-close probes: an AAPLc buy allowed two minutes before the 13:00 ET
   close, and a GOOGLc buy refused one minute after it.
 - **2026-11-28, 04:05.** The owner restarted Maat's agent on tag `agent-r3` (`abced26`), the first release that reads
-  briefs; its first round's journal row chains onto the last `agent-r2` row. `/ask` stays closed for now.
+  briefs; its first round's journal row chains onto the last `agent-r2` row.
 
 | Component | Status | Where |
 | --- | --- | --- |
@@ -620,7 +621,7 @@ website and its docs are online at [maatonbase.xyz](https://maatonbase.xyz).
 | `MarketCalendar`: NYSE session in America/New_York, DST computed onchain, holidays and early closes | **Built and tested**. Preloaded with 12 holidays and 3 early closes up to 2027-12-24 (the NYSE calendar for 2027). **Deployed** on Base mainnet | [`contracts/src/MarketCalendar.sol`](contracts/src/MarketCalendar.sol) |
 | `AerodromeSwapAdapter`: exact-input swaps directly against Aerodrome Slipstream pools | **Built**, unit and fork tested. **Deployed** on Base mainnet | [`contracts/src/adapters/AerodromeSwapAdapter.sol`](contracts/src/adapters/AerodromeSwapAdapter.sol) |
 | `AaveV4CreditAdapter`: supply B20 collateral, borrow and repay USDC on the Aave V4 MAG7 Spoke | **Built**, unit and fork tested (full supply, borrow, repay, withdraw loop). **Deployed** on Base mainnet | [`contracts/src/adapters/AaveV4CreditAdapter.sol`](contracts/src/adapters/AaveV4CreditAdapter.sol) |
-| `MaatInbox`: public briefs to the agent, one zero-value transaction each, logged as `Brief` events; no owner, no funds | **Built**, unit-tested, with a fork test (`test_deployThenBriefWithSuffix` in [`MaatInboxFork.t.sol`](contracts/test/fork/MaatInboxFork.t.sol)) added after the recorded fork run at `4492eed`, so not among its 14. **Deployed** on Base mainnet on 2026-11-27. Since the owner restarted the agent on `agent-r3` on 2026-11-28, the agent reads the inbox's `Brief` logs as untrusted data, within the caps in [`agent/src/briefs/caps.ts`](agent/src/briefs/caps.ts); up to block 63,248,172 (about 04:26 UTC that day) the inbox had emitted no `Brief` event. `/ask` stays closed until the owner opens it in its own pull request | [`contracts/src/MaatInbox.sol`](contracts/src/MaatInbox.sol) |
+| `MaatInbox`: public briefs to the agent, one zero-value transaction each, logged as `Brief` events; no owner, no funds | **Built**, unit-tested, with a fork test (`test_deployThenBriefWithSuffix` in [`MaatInboxFork.t.sol`](contracts/test/fork/MaatInboxFork.t.sol)) added after the recorded fork run at `4492eed`, so not among its 14. **Deployed** on Base mainnet on 2026-11-27. Since the owner restarted the agent on `agent-r3` on 2026-11-28, the agent reads the inbox's `Brief` logs as untrusted data, within the caps in [`agent/src/briefs/caps.ts`](agent/src/briefs/caps.ts); up to block 63,248,172 (about 04:26 UTC that day) the inbox had emitted no `Brief` event. The owner opened `/ask` in its own pull request after the brief evaluation and one team brief | [`contracts/src/MaatInbox.sol`](contracts/src/MaatInbox.sol) |
 | Deploy script and Base mainnet configuration | **Built**; simulated on a fork (`test_deployWiresEverything`). The dry-run command against live mainnet state is in [`deployments/README.md`](deployments/README.md). The owner deployed the four Maat contracts to Base mainnet on 2026-11-24, from `main` at `66bd0d0` | [`contracts/script`](contracts/script) |
 | Agent runtime: vault reader, rule-based policy, Claude proposer, preview, guarded sender, journal, pending-tx reconcile | **Built and tested** (734 unit tests, 3 fork integration tests; the unit tests use a fake Claude client and the fork run a scripted proposer). Running in live mode on Base mainnet since 2026-11-27, on the owner's PC, with the real Claude API. It ran tag `agent-r2` (`b8c914a`) until 2026-11-28, when the owner restarted it on `agent-r3` (`abced26`); the first `agent-r3` round, at 04:05:01 UTC, wrote a journal row that carries commit `abced26` and chains onto the last `agent-r2` row. Its `Decision` events are under [Deployments and the onchain record](#deployments-and-the-onchain-record) | [`agent/`](agent) |
 | ERC-8021 Builder Code on every agent transaction | **Built and tested** (unit tests and the fork run). Registered by the owner; the calldata of the vault's first `Decision` on Base mainnet carries it | [`agent/src/exec/builderCode.ts`](agent/src/exec/builderCode.ts) |

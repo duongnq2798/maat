@@ -140,6 +140,14 @@ describe("/proof with a MaatInbox recorded", () => {
     expect(document.querySelector("[data-proof-closed]")).toBeNull();
   });
 
+  it("says in its lead that the rule was published before /ask opens, and before it opened once the switch is on", () => {
+    const { unmount } = render(<ProofApp initial={proofConfig(ROWS(true))} deps={{ client: proofChainClient(CHAIN), fetchConfig: never }} askOpen={false} />);
+    expect(document.querySelector(".lead")!.textContent).toContain("by a rule published before /ask opens.");
+    unmount();
+    render(<ProofApp initial={proofConfig(ROWS(true))} deps={{ client: proofChainClient(CHAIN), fetchConfig: never }} askOpen />);
+    expect(document.querySelector(".lead")!.textContent).toContain("by a rule published before /ask opened.");
+  });
+
   it("counts the inbox's Brief logs by the rule and fills the Verified Account column", async () => {
     render(<ProofApp initial={proofConfig(ROWS(true))} deps={{ client: proofChainClient(CHAIN), fetchConfig: never }} />);
     expect(document.querySelector('[data-proof-state="reading"]')).not.toBeNull();
