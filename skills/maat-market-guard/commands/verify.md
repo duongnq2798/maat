@@ -5,7 +5,7 @@ disable-model-invocation: true
 ---
 
 Check a `Decision` that Maat's vault recorded on Base mainnet with `verify.mjs`, the verifier this plugin ships
-(Node.js 18 or later, built-ins only). It reads the chain through a public RPC, needs no key or wallet, and never
+(Node.js 18.3 or later, built-ins only). It reads the chain through a public RPC, needs no key or wallet, and never
 sends a transaction.
 
 The user's arguments: `$ARGUMENTS`
@@ -26,10 +26,11 @@ The user's arguments: `$ARGUMENTS`
    - `0` PASS: the calldata carries a maat:v1 rationale blob, its keccak256 is the intent's `rationaleHash`, and the
      vault's `Decision` log records that same hash. With a journal, the hash-chained journal is intact and the row
      the blob's `j` names comes before the row that sent the transaction.
-   - `1` FAIL: name the check marked FAIL and quote its line.
+   - `1` FAIL: name the check marked FAIL and quote its line. If no line starts with FAIL, the script did not start,
+     as on a very old Node.js: quote the error and say it needs Node.js 18.3 or later.
    - `2` PENDING: the journal has no row for this transaction yet. Without a journal the script checks the chain only.
-   - `3`: bad arguments or a failed read. Quote the error line. If it says the Node.js version has no fetch, the user
-     needs Node.js 18 or later.
+   - `3`: bad arguments or a failed read. Quote the error line. If it says the Node.js version has no fetch or no
+     util.parseArgs, the user needs Node.js 18.3 or later.
 
 Do not read any key, `.env` file or wallet, do not retry for a different result, and do not call a PASS an audit:
 it proves what the vault recorded and that the stated reasons hash to it, not that the trade was a good one.

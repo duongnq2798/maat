@@ -199,7 +199,7 @@ node scripts/verify.mjs --help
 
 It prints one line per check (`calldata`, `blob`, `hash`, `decision`, `journal`, `anchor`), then the verdict.
 **Exit codes:** `0` PASS; `1` FAIL; `2` PENDING (the journal has no row for the transaction yet); `3` bad arguments, an
-unreadable file or a failed read. It needs Node.js 18 or later, makes only JSON-RPC reads
+unreadable file or a failed read. It needs Node.js 18.3 or later, makes only JSON-RPC reads
 (`eth_getTransactionByHash`, `eth_getTransactionReceipt` and an `eth_call` of `owner()`), retries a busy RPC 3 times
 (`--retries`) and never prints the RPC URL. Its tests run in the Maat repository, against the TypeScript verifier.
 
