@@ -1,0 +1,104 @@
+import { getAddress, type Hash } from "viem";
+import addresses from "./generated/base-addresses.json" with { type: "json" };
+import type { RecordedLog } from "@/content/facts";
+import { DECISION_ORDER, decisionPath } from "@/content/decision-numbers";
+import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
+import { decodeVaultLogs } from "@/lib/chain/events";
+import { toMainnetDecisions, type MainnetDecision, type SenderLabel } from "@/lib/chain/ledger";
+import { claudeWrote, decodeExecuteInput } from "@/lib/chain/rationale";
+
+/**
+ * One page per Decision this build records, /ledger/<n> (app/(site)/ledger/[n]/page.tsx), each with its own link
+ * preview (app/og/ledger/[n]/route.ts). Everything on a page comes from the committed record: the Decision's log, block
+ * time, gas and sender (content/recorded-decisions.ts) and its calldata (content/recorded-calldata.ts). A page never
+ * reads Base, so it says it is recorded and links the transaction on Basescan to check it there.
+ */
+export interface DecisionPage {
+  /** The page's number: the Decision's place among the recorded ones, oldest first by block, then by log index. */
+  n: number;
+  log: RecordedLog;
+  /** The Decision as /ledger's rows draw it: verdict, reason, action, token, amount and time. */
+  row: MainnetDecision;
+  /** Who sent it, as the record labels it (lib/chain/ledger.ts senderLabel). */
+  sender: SenderLabel;
+  /**
+   * Claude's sentence: the `t` of the maat:v1 blob the calldata carries, with the model the blob names as its writer.
+   * Null when the calldata carries none, or when the agent's code wrote the text (lib/chain/rationale.ts claudeWrote):
+   * a Decision the owner sent by hand has no blob, a probe's blob is written by no model (its `k` is "probe"), and a
+   * compute bill's or a brief round's text is a template, even when the blob names the model of its round.
+   */
+  claude: { text: string; model: string } | null;
+  /**
+   * A probe's note: the `t` of the maat:v1 blob whose `k` is "probe", the team's fixed-time check, in its own words
+   * ("PROBE v1, not a Claude proposal. ..."). Null for every other Decision.
+   */
+  probe: string | null;
+}
+
+const USDC = getAddress(addresses.find((a) => a.name === "USDC")!.value);
+
+/** The recorded logs in page order (content/decision-numbers.ts). */
+const ORDERED = DECISION_ORDER;
+
+function blobOf(txHash: Hash) {
+  const tx = RECORDED_CALLDATA[txHash];
+  const call = tx ? decodeExecuteInput(tx.input) : null;
+  return call?.blob.status === "v1" ? call.blob.fields : null;
+}
+
+function claudeOf(txHash: Hash): DecisionPage["claude"] {
+  const f = blobOf(txHash);
+  if (!f || f.m === undefined || !claudeWrote(f)) return null;
+  return { text: f.t, model: f.m };
+}
+
+function probeOf(txHash: Hash): DecisionPage["probe"] {
+  const f = blobOf(txHash);
+  return f?.k === "probe" ? f.t : null;
+}
+
+const ROWS = toMainnetDecisions(
+  decodeVaultLogs(ORDERED.map((l) => ({ blockNumber: l.blockNumber, logIndex: l.logIndex, transactionHash: l.transactionHash, topics: [...l.topics], data: l.data }))),
+  {
+    blockTimes: Object.fromEntries(ORDERED.map((l) => [l.blockNumber, l.blockTime])),
+    gasUsed: Object.fromEntries(ORDERED.map((l) => [l.transactionHash.toLowerCase(), l.gasUsed])),
+    decimals: {},
+    usdc: USDC,
+  },
+);
+
+/** Every page, n = 1 first. */
+export const DECISION_PAGES: readonly DecisionPage[] = ORDERED.map((log, i) => {
+  const row = ROWS.find((r) => r.txHash.toLowerCase() === log.transactionHash.toLowerCase() && r.key.endsWith(`:${log.logIndex}`));
+  if (!row) throw new Error(`content/decision-pages.ts: the recorded log ${log.transactionHash}:${log.logIndex} is no Decision`);
+  return { n: i + 1, log, row, sender: log.sender, claude: claudeOf(log.transactionHash), probe: probeOf(log.transactionHash) };
+});
+
+/** The page of Decision `n`, or undefined when the build records no such Decision. */
+export function decisionPage(n: number): DecisionPage | undefined {
+  return DECISION_PAGES[n - 1];
+}
+
+export { decisionNumber, decisionPath } from "@/content/decision-numbers";
+
+/** "BUY GOOGLc $11.50": the Decision alone, as its card draws it under the verdict's badge. */
+export const decisionLine = (p: DecisionPage) => `${p.row.action} ${p.row.symbol} ${p.row.amountLabel}`;
+
+/** "Refused: BUY GOOGLc $11.50": the page's h1 and the start of its title. */
+export const decisionHeading = (p: DecisionPage) => `${p.row.allowed ? "Allowed" : "Refused"}: ${decisionLine(p)}`;
+
+/** A page's card as its metadata names it, under /og as the other cards are (app/og/ledger/[n]/route.ts draws it). */
+export function decisionOgImage(p: DecisionPage) {
+  return {
+    url: `/og${decisionPath(p.n)}.png`,
+    type: "image/png",
+    width: 1200,
+    height: 630,
+    alt: `Maat's mark and Recorded Decision ${p.n}, ${decisionHeading(p)}, with its reason code ${p.row.reason}, its sender ${p.sender}${p.probe ? " (a fixed-time check, not a Claude proposal)" : ""}, its block and time, and its transaction hash.`,
+  };
+}
+
+/** A transaction hash in groups of four after its 0x, as the page and its card draw it so two hashes compare by group. */
+export function hashGroups(hash: string): string[] {
+  return hash.slice(2).match(/.{1,4}/g) ?? [];
+}

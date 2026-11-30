@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { decisionNumber } from "@/content/decision-numbers";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { formatInt } from "@/content/format";
 import { REASON_LABEL, REASONS, type RefusalCode } from "@/content/reasons";
@@ -7,6 +8,7 @@ import type { DecisionTrail, MainnetDecision, SenderLabel } from "@/lib/chain/le
 import { reasonDisplay } from "@/lib/chain/reason";
 import { basescanRefusalNote } from "@/lib/live/basescan";
 import { SENDER_LABELS, SenderSlot } from "./AgentTrail";
+import { OwnLink } from "./OwnLink";
 import { Shim, ShimLine } from "./Shim";
 
 /** Where the Decisions list starts on /ledger; the card's jump link points at it. */
@@ -101,19 +103,29 @@ export function LatestDecision({
         <code className="font-mono text-[11px] text-ink-2">{widest?.code ?? reason.code}</code>
         <SenderSlot label={sender} />
       </p>
-      {/* The time is one text node and the link sits at the line's end, so the link stays put when "block N" turns into
-          the block's time as Base gives it (a layout shift otherwise). The line is capped, so on a wide screen the link
-          stays near the time it belongs to. */}
+      {/* The time is one text node as wide as the longest time ("Fri 27 Nov 13:01 ET", 19 characters of a mono face),
+          and the links sit at the line's end, so the line wraps the same and the links stay put when "block N" turns
+          into the block's time as Base gives it (a layout shift otherwise). The line is capped, so on a wide screen the
+          links stay near the time they belong to. The Decision's own page (or its row) is the card's link to share. */}
       <p className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-[12px] text-ink-2" style={{ maxWidth: "36rem" }}>
-        <span>{d.timestamp !== null ? `${d.timeLabel} ET` : d.timeLabel}</span>
+        <span style={{ minWidth: "19ch" }}>{d.timestamp !== null ? `${d.timeLabel} ET` : d.timeLabel}</span>
         {template ? (
-          <span>
-            Basescan<span aria-hidden="true"> ↗</span>
+          <span className="flex gap-x-4">
+            <span>
+              Decision {formatInt(decisionNumber(d.txHash) ?? count)}
+              <span aria-hidden="true"> →</span>
+            </span>
+            <span>
+              Basescan<span aria-hidden="true"> ↗</span>
+            </span>
           </span>
         ) : (
-          <a href={basescanDecision(d.txHash)} aria-label={`${name}, transaction ${d.txHash.slice(0, 10)}… on Basescan`}>
-            Basescan<span aria-hidden="true"> ↗</span>
-          </a>
+          <span className="flex gap-x-4">
+            <OwnLink d={d} />
+            <a href={basescanDecision(d.txHash)} aria-label={`${name}, transaction ${d.txHash.slice(0, 10)}… on Basescan`}>
+              Basescan<span aria-hidden="true"> ↗</span>
+            </a>
+          </span>
         )}
       </p>
       {d.allowed || d.reason === "OK" ? null : <p className="mt-1.5 text-xs text-ink-2">{basescanRefusalNote(widest?.noteReason ?? d.reason)}</p>}
@@ -123,7 +135,8 @@ export function LatestDecision({
 
 /**
  * The card's shape while Base is read: the card's border, and a placeholder on each of its lines, spaced as the card
- * spaces them (the jump link, the source line, the Decision with its verdict, code and sender, the time, the note).
+ * spaces them (the jump link, the source line, the Decision with its verdict, code and sender, the time with the
+ * Decision's own link and Basescan's, the note).
  */
 function LatestShim() {
   return (
@@ -139,7 +152,10 @@ function LatestShim() {
         <Shim ch={13} />
         <Shim ch={6} />
       </span>
-      <ShimLine lineClass="mt-1.5 text-[12px]" width="10rem" />
+      <span className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[12px]" style={{ maxWidth: "36rem" }}>
+        <Shim ch={19} />
+        <Shim ch={24} />
+      </span>
       <ShimLine lineClass="mt-1.5 text-xs" width="85%" />
     </div>
   );

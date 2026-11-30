@@ -1,5 +1,5 @@
 import { getAddress, type Address } from "viem";
-import addresses from "@/content/generated/base-addresses.json";
+import addresses from "@/content/generated/base-addresses.json" with { type: "json" };
 
 /** contracts/script/BaseAddresses.sol names the basket NVDAC, GOOGLC, AAPLC; the site writes them NVDAc, GOOGLc, AAPLc. */
 const KNOWN: ReadonlyMap<string, string> = new Map(
