@@ -429,6 +429,12 @@ test.describe("/ask's first screen, with the switch on", () => {
           expect(top, await part.evaluate((e) => e.outerHTML.slice(0, 60))).toBeGreaterThanOrEqual(0);
           expect(bottom, await part.evaluate((e) => e.outerHTML.slice(0, 60))).toBeLessThanOrEqual(height);
         }
+        // Every Send button wears the Balance as its face, level and unlit: sending a brief weighs nothing.
+        for (const send of await sends.all()) {
+          await expect(send.locator("[data-send-face] svg")).toHaveAttribute("data-verdict", "reading");
+          await expect(send.locator('[data-send-face] .balance-tick:not([data-tick="SKIP"])')).toHaveCount(0);
+        }
+        await expect(page.getByRole("button", { name: "Send with Base Account" })).toHaveAttribute("data-send-look", wallet ? "second" : "main");
         // A disabled Send button says why, in the same screen.
         const why = page.getByText("Write a brief first.");
         await expect(why).toBeVisible();
