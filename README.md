@@ -359,13 +359,13 @@ Claude Code 2.1.328, each time from an empty Claude Code config:
 
 - **What it downloads.** A marketplace is a whole git repository, so `marketplace add` makes a shallow clone of this
   one: 1,015 files, 28.7 MB, 9.5 MB of it git data. Claude Code then copies only the plugin's folder, 10 files and
-  137 KB, into its plugin cache. Adding `--sparse .claude-plugin skills/maat-market-guard` to `marketplace add` checks
+  138 KB, into its plugin cache. Adding `--sparse .claude-plugin skills/maat-market-guard` to `marketplace add` checks
   out only those two folders: 50 files, 0.5 MB.
 - **How long it took.** On a Windows 10 PC busy with other work, five runs of the two commands took 13 to 86 seconds
   in all, with a median of 27; three runs with `--sparse` took 12 to 55 seconds. For comparison, `git clone --depth 1`
   of this repository took 4.2 seconds on the same PC that day.
 - **What it costs a session.** `claude plugin details maat@maat` estimates that the plugin adds about 270 tokens to
-  every session, its skill's and command's descriptions, and about 3,200 each time the skill runs, or 500 each time
+  every session, its skill's and command's descriptions, and about 3,200 each time the skill runs, or 540 each time
   `/maat:verify` runs.
 
 `claude plugin validate .` passes with one warning: the plugin's manifest sets no version, on purpose, so Claude Code
