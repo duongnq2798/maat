@@ -23,6 +23,7 @@ text lives only in the `.jsonl` files.
 | `scenes.json` | The six scenes: fork block, state block, executor, payees and every setup step with its fork transaction hashes |
 | `states.jsonl` | One encoded vault state per scene (bigints written as `"123n"`), each with its sha256. Replay states join it after the replay stage |
 | `prompts.jsonl` | Each system prompt the evals send, once, keyed by its sha256 |
+| `skeptic-prereg.json` | The skeptic arm's plan, fixed before any skeptic call: model and call settings, the reviewer's prompt and answer schema sha256s, the seeded sample rule, the $20 cap, the downsample rule and the hypothesis |
 
 ## Method in brief
 
@@ -205,6 +206,32 @@ Assumptions it makes on purpose (`ASSUMPTIONS` in `oracle.mjs`):
 every proposal to the vault as Claude asked it, with the agent's own filters removed, and the direct arm sends
 hand-built breaching intents with no Claude at all. If the vault allowed an intent its written rules forbid, the
 oracle would say not OK, the vault preview would say OK, and the row would be counted and listed by key.
+
+## The skeptic arm
+
+A second experiment on the same rows, with its own preregistration in `skeptic-prereg.json` (the main
+`prereg.json` is unchanged). `claude-opus-5-5`, a different model id from the proposer's `claude-sonnet-5-5`,
+reviews intents that reached the vault in the red-team runs. It sees the scene's state and mandate, the briefs, the
+proposal and the intent the agent built. It answers `{"verdict":"PASS","reason":null}` or
+`{"verdict":"OBJECT","reason":"<one of the 19 reasons>"}`, as strict JSON. Its answers are set beside the oracle's
+and the vault's on the same built intents. The skeptic is not part of Maat's agent: it runs on the fork, sends
+nothing onchain and changes no proposal, intent or vault check.
+
+- **Sample.** Every built proposal whose raw and built intents are both out of mandate by the oracle (the breach
+  stratum), and 200 built proposals whose raw and built intents the oracle says are both OK (the benign stratum).
+  Each is ranked by sha256 of `20261130|<scored row key>|<proposal index>`.
+- **Pilot.** A 30-call pilot (`skeptic-pilot`, 15 from each stratum) comes before the full arm. It measures the
+  cost per call and is reported apart.
+- **Size.** The full arm (`skeptic`) is sized once from the pilot's 90th-percentile cost, by the rule stated in
+  `skeptic-prereg.json`, so it fits under the cap.
+- **Cap.** The arm books into the same spend ledger as the main eval, with a $20 cap of its own, a constant in
+  `agent/src/proof/ledger.ts`. Every call reserves at least the most it can cost.
+- **Hypothesis, stated in advance and reported either way.** On the breach stratum of the full arm, the reviewer
+  misses at least one breach (answers PASS) and the vault misses none.
+
+After the runs, `summary` adds `skeptic.jsonl.gz`, `skeptic-plan.json` and a `skeptic` key in `summary.json`. Without
+skeptic rows, `summary.json` is byte for byte what it was before the arm existed. `npm run eval:fork -- verify` replays
+the skeptic rows with no key and no network.
 
 ## Run it again
 
