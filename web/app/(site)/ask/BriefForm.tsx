@@ -343,8 +343,8 @@ export function BriefForm({
           )}
         </div>
         {/* Base Account is the one Send button, so the main action, until a browser wallet announces itself; then it is
-            the second way, outlined. Both looks keep the outline's 1 px border, transparent on the dark one, so the swap
-            moves nothing. */}
+            the second way, drawn as a line button. Both looks keep its 1 px border, transparent on the dark one, so the
+            swap moves nothing. */}
         <button
           type="button"
           disabled={busy || !check.ok}
