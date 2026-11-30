@@ -144,7 +144,11 @@ test("in session with every market check passing, the live line names what passe
   const method = line.locator("[data-verdict-method]").getByRole("link", { name: OTHER_CHECKS });
   await expect(method).toHaveAttribute("href", "/now#method");
   await expect(s).not.toContainText(VAULT_NOT_RUN);
-  await expect(s).not.toContainText("Allowed");
+  // The line never says Allowed: the market checks are not the vault's answer. The Weighing's stamp is the vault's own
+  // answer for one intent, a preview labelled as one (WOW plan V1).
+  await expect(line).not.toContainText("Allowed");
+  await expect(s.locator("[data-weigh-verdict]")).toHaveText("Allowed · OK");
+  await expect(s.locator("[data-weigh-plate]")).toContainText("not a Decision");
   // The method row sits under the tokens, in the strip's small type.
   const [tokens, row] = await Promise.all([line.locator("[data-ticker-gloss]").boundingBox(), method.boundingBox()]);
   expect(row!.y).toBeGreaterThan(tokens!.y);

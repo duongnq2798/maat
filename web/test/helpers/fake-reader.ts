@@ -3,7 +3,8 @@ import { afterEach, beforeEach, vi } from "vitest";
 import { type Hex, MULTICALL3 } from "@/content/b20-nav";
 import { regularSession } from "@/content/calendar";
 import { FACTS } from "@/content/facts";
-import { type CallResult, decodeAggregate3, encodeAggregate3Result, word } from "@/lib/live/abi";
+import { REASONS } from "@/content/reasons";
+import { type CallResult, decodeAggregate3, encodeAggregate3Result, SELECTORS, word } from "@/lib/live/abi";
 import type { Reading } from "@/lib/live/freshness";
 import { LIVE_RPCS, type LiveReader, RpcError } from "@/lib/live/rpc";
 import { decodeSnapshot, type LiveSnapshot } from "@/lib/live/snapshot";
@@ -50,9 +51,12 @@ export function fakeReader(first: Answer) {
     if (gate) await gate.promise;
     const a = answer;
     if (a === "down") throw new RpcError(LIVE_RPCS.map((endpoint) => ({ endpoint, message: "HTTP 503" })));
-    if (!isMulticall(tx)) {
-      return { data: `0x${word(regularSession(a.timestamp).open ? 1n : 0n)}`, endpoint: LIVE_RPCS[0]! };
+    const open = regularSession(a.timestamp).open;
+    // The vault's previewIntent answers as the calendar does: OK in session, MARKET_CLOSED outside it.
+    if (tx.data.startsWith(SELECTORS.previewIntent)) {
+      return { data: `0x${word(open ? 0n : BigInt(REASONS.indexOf("MARKET_CLOSED") + 1))}`, endpoint: LIVE_RPCS[0]! };
     }
+    if (!isMulticall(tx)) return { data: `0x${word(open ? 1n : 0n)}`, endpoint: LIVE_RPCS[0]! };
     const r = results(a.timestamp, a.block);
     return { data: encodeAggregate3Result(a.edit ? a.edit(r) : r), endpoint: LIVE_RPCS[0]! };
   });
@@ -115,11 +119,13 @@ export function showTab(): void {
  */
 export function readingAt(
   timestamp: number,
-  opts: { block?: bigint; edit?: Edit; readAtMs?: number; wallAtReadSec?: number } = {},
+  opts: { block?: bigint; edit?: Edit; readAtMs?: number; wallAtReadSec?: number; preview?: LiveSnapshot["preview"] } = {},
 ): Reading {
   const r = results(timestamp, opts.block);
   const s = decodeSnapshot(opts.edit ? opts.edit(r) : r, FACTS.mandate.value.twapWindowSec);
-  const snapshot: LiveSnapshot = { ...s, endpoint: LIVE_RPCS[0]!, calendar: { source: "repo" } };
+  // The vault answers as fakeReader's does, unless the test says otherwise.
+  const preview = opts.preview === undefined ? (regularSession(timestamp).open ? "OK" : "MARKET_CLOSED") : opts.preview;
+  const snapshot: LiveSnapshot = { ...s, endpoint: LIVE_RPCS[0]!, calendar: { source: "repo" }, preview };
   const session = sessionAt(snapshot);
   const verdicts = snapshot.tokens.map((t) => judgeToken(t, { timestamp: snapshot.timestamp, session }));
   return {
