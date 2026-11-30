@@ -52,8 +52,8 @@ export function probeGlossAt(listed: readonly Pick<VaultRow, "sender">[]): "late
 }
 
 /**
- * intentText(row) with its amount on one line: at 360 px "SELL AAPLc · 0.0039 AAPLc" would otherwise leave its "AAPLc"
- * alone on the last line. The text is intentText's, so the line reads the same to a screen reader and to the tests.
+ * intentText(row) with its amount on one line: where the line wraps, "0.0039 AAPLc" or "$4.64" moves down whole, never
+ * leaving its "AAPLc" alone. The text is intentText's, so the line reads the same to a screen reader and to the tests.
  */
 function Intent({ row }: { row: VaultRow }) {
   const text = intentText(row);

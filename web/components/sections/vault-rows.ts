@@ -74,9 +74,13 @@ export function toVaultRow(d: MainnetDecision, bill: BillContext = {}, sender: S
   };
 }
 
-/** "BUY NVDAc · $5.00"; a bill by its name, "Compute bill · $1.00", never as a trade. */
+/**
+ * "BUY NVDAc · $5.00"; an amount in the stock's own units already names it, "SELL 0.0039 AAPLc", so the card's line
+ * stays one line at 320 px; a bill by its name, "Compute bill · $1.00", never as a trade.
+ */
 export function intentText(r: VaultRow): string {
-  return r.bill ? `${r.bill.name} · ${r.amountLabel}` : `${r.action} ${r.symbol} · ${r.amountLabel}`;
+  if (r.bill) return `${r.bill.name} · ${r.amountLabel}`;
+  return r.amountLabel.endsWith(` ${r.symbol}`) ? `${r.action} ${r.amountLabel}` : `${r.action} ${r.symbol} · ${r.amountLabel}`;
 }
 
 /** The plate a Decision sits on: a paid bill on the neutral one, never Allowed; a refused bill is a refusal. */

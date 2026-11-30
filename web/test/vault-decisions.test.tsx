@@ -77,7 +77,7 @@ describe("the recorded Decisions", () => {
     // agent's two allowed buys that morning, its first Decision on Thanksgiving night, then the owner's two smoke-test buys
     // (status.mdx, Next: mainnet).
     expect(ALL_ROWS.map((r) => [r.timeLabel, intentText(r), r.allowed, r.reason, r.sender])).toEqual([
-      ["Mon 30 Nov 12:44", "SELL AAPLc · 0.0039 AAPLc", true, "OK", "agent"],
+      ["Mon 30 Nov 12:44", "SELL 0.0039 AAPLc", true, "OK", "agent"],
       ["Fri 27 Nov 13:01", "BUY GOOGLc · $1.00", false, "MARKET_CLOSED", "probe"],
       ["Fri 27 Nov 12:58", "BUY AAPLc · $1.00", true, "OK", "probe"],
       ["Fri 27 Nov 10:15", "BUY AAPLc · $4.64", true, "OK", "agent"],
@@ -183,7 +183,7 @@ describe("the landing's view of the mainnet vault", () => {
     expect(card(container)).toHaveTextContent("LATEST RECORDED DECISION");
     // A SELL's amount is the stock's, in its decimals, as /ledger prints it: never raw units.
     expect(latestLine(container)).toHaveTextContent(intentText(NEWEST));
-    expect(latestLine(container)).toHaveTextContent(/^SELL AAPLc · \d+\.\d{1,4} AAPLc$/);
+    expect(latestLine(container)).toHaveTextContent(/^SELL \d+\.\d{1,4} AAPLc$/);
     expect(latestWhen(container)).toHaveTextContent(new RegExp(`^${NEWEST.timeLabel} ET · block [\\d,]+ · agent$`));
     // The verdict plate: the latest Decision's Balance, an svg, carries data-verdict too (WOW plan V1).
     expect(card(container).querySelector("[data-verdict]:not(svg)")).toHaveTextContent(`Allowed${REASON_LABEL.OK}OK`);
@@ -201,10 +201,10 @@ describe("the landing's view of the mainnet vault", () => {
     const rows = within(within(card(container)).getByRole("list", { name: "Recent decisions" })).getAllByRole("listitem");
     expect(rows.map((r) => r.querySelector("[data-sender]")?.textContent)).toEqual([" · agent", " · probe", " · probe"]);
     expect(rows.map((r) => within(r).getByRole("link").getAttribute("href"))).toEqual(RECORDED_ROWS.slice(0, 3).map((r) => basescanDecision(r.txHash)));
-    // An amount never breaks inside itself ("0.0039 / AAPLc" at 360 px): it sits whole in one unbreakable span.
-    const latestAmount = latestLine(container).querySelector(".whitespace-nowrap");
-    expect(latestAmount).toHaveTextContent(RECORDED_ROWS[0]!.amountLabel);
-    expect(latestLine(container)).toHaveTextContent(`SELL AAPLc · ${RECORDED_ROWS[0]!.amountLabel}`);
+    // A sell's amount names its stock, so the line names it once; the amount never breaks inside itself ("0.0039 /
+    // AAPLc"): it sits whole in one unbreakable span.
+    expect(latestLine(container).textContent).toBe("SELL 0.0039 AAPLc");
+    expect(latestLine(container).querySelector(".whitespace-nowrap")).toHaveTextContent(/^0\.0039 AAPLc$/);
     expect(card(container)).toHaveTextContent(`${RECORDED.length} Decisions recorded in this build. Reading the vault on Base…`);
     // The latest recorded Decision is the agent's and the two listed under it are probes, so the static card says what
     // a probe is once, under the list.
