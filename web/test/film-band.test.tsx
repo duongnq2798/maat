@@ -3,7 +3,6 @@ import { act, render, screen, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Film } from "@/components/sections/Film";
-import { POSTER_ROOT_MARGIN } from "@/components/sections/FilmPoster";
 import { FILM } from "@/content/film";
 import { BEATS, TARGET_SECONDS, timeline } from "../../film/lib/beats.mjs";
 import {
@@ -101,8 +100,8 @@ describe("the film band", () => {
       const [io] = FakeIO.all;
       expect(FakeIO.all).toHaveLength(1);
       expect(io!.targets).toEqual([video]);
-      expect(io!.options).toEqual({ rootMargin: POSTER_ROOT_MARGIN });
-      expect(POSTER_ROOT_MARGIN).toBe("100% 0px");
+      // One screen above and one below the viewport: the e2e test holds the edges, 1.25 screens out and 0.75.
+      expect(io!.options).toEqual({ rootMargin: "100% 0px" });
       io!.report(false);
       expect(video).not.toHaveAttribute("poster");
       io!.report(true);
