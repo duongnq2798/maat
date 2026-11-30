@@ -137,6 +137,10 @@ test.describe("Replay this Decision", () => {
     );
     expect(reprinted).toBe(0);
     await expect(controls).toContainText("Step 6 of 6", { timeout: 20_000 });
+    // The step that prints is in view, under the header that keeps the REPLAY plate and the controls at the top.
+    await expect(dialog.locator('[data-replay-step="basescan"]')).toBeInViewport({ ratio: 1 });
+    await expect(dialog.locator("[data-replay-plate]")).toBeInViewport({ ratio: 1 });
+    await expect(controls).toBeInViewport({ ratio: 1 });
     await expect(dialog.getByRole("link", { name: /The Decision log on Basescan/ })).toBeVisible();
     await expect(controls.getByRole("button", { name: "Step" })).toBeDisabled();
     await controls.getByRole("button", { name: "Restart" }).click();

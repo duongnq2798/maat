@@ -337,6 +337,23 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
     return () => clearTimeout(timer);
   }, [replay, playing, step, last, run]);
 
+  // The step that prints stays in view: the dialog scrolls it up under its header (title, REPLAY plate and controls,
+  // which stay at the top) when it is not wholly in view, so the Balance tips and the stamp lands where the visitor is
+  // looking, on a phone as on a laptop. Restart goes back to the top. Under reduced motion every step is there at once
+  // and nothing scrolls.
+  const head = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const d = dialog.current;
+    const li = list.current?.children[step] as HTMLElement | undefined;
+    if (!replay || still || !d || !li) return;
+    const box = d.getBoundingClientRect();
+    const under = box.top + d.clientTop + (head.current?.offsetHeight ?? 0);
+    const at = li.getBoundingClientRect();
+    if (at.top >= under && at.bottom <= box.top + d.clientTop + d.clientHeight) return;
+    d.scrollTo({ top: step === 0 ? 0 : d.scrollTop + at.top - under, behavior: "smooth" });
+  }, [replay, still, step, run]);
+
   const animations = () => dialog.current?.getAnimations?.({ subtree: true }) ?? [];
   // Pause holds only what is still running, and Play resumes only what Pause held: play() on an animation that has
   // finished rewinds it, which would print every step already shown again.
@@ -386,7 +403,13 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
       {/* The backdrop dims the page enough that the dialog reads as one surface over it. A style element of the
           replay's own chunk: the site's stylesheet, which the landing loads, gains nothing. */}
       <style>{"dialog[data-replay]::backdrop{background:rgb(11 13 18 / 0.5)}"}</style>
-      <div className="flex flex-col gap-3 border-b border-line px-5 py-4">
+      {/* The header stays at the top while the steps scroll under it, so the REPLAY plate is in every frame of the
+          replay and Pause is always in reach. */}
+      <div
+        ref={head}
+        className="flex flex-col gap-3 border-b border-line px-5 py-4"
+        style={{ position: "sticky", top: 0, zIndex: 1, background: "var(--color-bg)" }}
+      >
         <div className="flex items-center justify-between gap-4">
           <h2 id="replay-title" className="text-lg font-semibold tracking-[-0.01em] text-ink">
             Replay this Decision
@@ -451,7 +474,7 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
           </p>
         </div>
       ) : (
-        <ol key={run} data-replay-steps="" aria-label="Replay steps" className="m-0 list-none p-0">
+        <ol ref={list} key={run} data-replay-steps="" aria-label="Replay steps" className="m-0 list-none p-0">
           {REPLAY_STEPS.map((id, i) => {
             const shown = i <= step;
             const live = shown && !still;
