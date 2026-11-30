@@ -35,6 +35,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const FIX = JSON.parse(readFileSync(join(HERE, "fixtures", "fork-receipt.json"), "utf8"));
 const OWNER = "0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a";
 const OTHER = "0x00000000000000000000000000000000000000aa";
+/** web3_clientVersion of https://mainnet.base.org on 30 Nov 2026. */
+const MAINNET_CLIENT = "reth/v2.5.2-9e380dd/x86_64-unknown-linux-gnu/base/v1.5.6";
 
 /** Runs git in `dir` with a fixed identity; returns stdout. */
 function gitIn(dir, ...args) {
@@ -73,7 +75,7 @@ const floorDiv = (a, b) => (a >= 0n ? a / b : -((-a + b - 1n) / b));
  * A fake Base JSON-RPC after the stamp of FIX.sha256. Blocks come `rate` per `gap` seconds (5 per second, as on Base
  * today, by default); the receipt's block is block number `pos` of its group, so the stamped second has `rate` blocks.
  */
-function fakeChain({ stamped = FIX.sha256, receipt = FIX.receipt, block = FIX.block, chainId = "0x2105", rate = 5n, gap = 1n, pos = 2n, ahead = 10_000n } = {}) {
+function fakeChain({ stamped = FIX.sha256, receipt = FIX.receipt, block = FIX.block, chainId = "0x2105", client = MAINNET_CLIENT, rate = 5n, gap = 1n, pos = 2n, ahead = 10_000n } = {}) {
   /** @type {Array<{ method: string; params: any[] }>} */
   const calls = [];
   const K = BigInt(block.number);
@@ -89,6 +91,8 @@ function fakeChain({ stamped = FIX.sha256, receipt = FIX.receipt, block = FIX.bl
     switch (method) {
       case "eth_chainId":
         return chainId;
+      case "web3_clientVersion":
+        return client;
       case "eth_call": {
         const { to, data } = params[0];
         assert.equal(to, EAS);
@@ -114,6 +118,9 @@ function fakeChain({ stamped = FIX.sha256, receipt = FIX.receipt, block = FIX.bl
   const fetchImpl = async (_url, init) => {
     const { id, method, params } = JSON.parse(String(init?.body));
     calls.push({ method, params });
+    if (method === "web3_clientVersion" && client === null) {
+      return new Response(JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32601, message: "the method web3_clientVersion does not exist" } }), { status: 200 });
+    }
     return new Response(JSON.stringify({ jsonrpc: "2.0", id, result: answer(method, params) }), { status: 200 });
   };
   const rpc = rpcClient("http://fake.invalid", fetchImpl);
@@ -349,6 +356,19 @@ describe("checkStamp", () => {
     const r = await checkStamp({ ...base, tx: FIX.receipt.transactionHash, call: rpc, logs: rpc });
     assert.equal(r.ok, true, r.lines.join("\n"));
     assert.ok(r.lines.some((l) => l.endsWith(`to ${OTHER}`)));
+  });
+
+  it("labels a PASS from a local fork of Base as a fork's, and passes when the RPC does not name its client", async () => {
+    const anvil = fakeChain({ client: "anvil/v1.6.0" });
+    const r = await checkStamp({ ...base, tx: FIX.receipt.transactionHash, call: anvil.rpc, logs: anvil.rpc });
+    assert.equal(r.ok, true, r.lines.join("\n"));
+    assert.ok(r.lines.includes("FORK: the RPC is anvil/v1.6.0, a local node, so this check proves nothing about Base mainnet"));
+    assert.match(r.lines.at(-1), /^PASS \(FORK, not Base mainnet\): .* on the local fork at 2026-11-29T01:51:32Z$/);
+    const quiet = fakeChain({ client: null });
+    const q = await checkStamp({ ...base, tx: FIX.receipt.transactionHash, call: quiet.rpc, logs: quiet.rpc });
+    assert.equal(q.ok, true, q.lines.join("\n"));
+    assert.match(q.lines.at(-1), /^PASS: .* on Base at /);
+    assert.ok(!q.lines.some((l) => l.startsWith("FORK")));
   });
 
   it("fails when the hash has no stamp, when the RPC is not Base, or when the stamp is after --by", async () => {

@@ -38,6 +38,9 @@ export const OWNER_ACCOUNT = "maat-owner";
 
 export const REPO_SLUG = "duongnq2798/maat";
 
+/** web3_clientVersion of a local development node (base-anvil answers "anvil/v1.6.0"). */
+const LOCAL_CLIENT = /^(?:anvil|hardhat|ganache)\b/i;
+
 /** The most blocks one stamped second may span before a scan gives up (five today). */
 export const MAX_SCAN_BLOCKS = 256n;
 
@@ -321,7 +324,7 @@ export async function blocksAt(rpc, unix) {
  * mined in the stamped second and reads their Timestamped log for the hash with one eth_getLogs. PASS needs:
  * getTimestamp(hash) is not 0, a successful Base transaction holds a log from EAS of Timestamped(hash, t) with the same
  * t, t is the time of its block, and t is not after `by` when given; with `signer`, the transaction came from that
- * address.
+ * address. A PASS from a local node (anvil and the like answer chain id 8453 on a fork) is labelled FORK.
  * @param {{ hash: string; tx?: string; by?: Date; signer?: string; call: (m: string, p: unknown[]) => Promise<any>; logs: (m: string, p: unknown[]) => Promise<any> }} o
  * @returns {Promise<{ ok: boolean; lines: string[]; stamp?: { timestamp: bigint; block: bigint; tx: string; from: string } }>}
  */
@@ -332,6 +335,15 @@ export async function checkStamp({ hash, tx, by, signer, call, logs }) {
 
   const chainId = BigInt(await call("eth_chainId", []));
   if (chainId !== BigInt(BASE_CHAIN_ID)) return fail(`the RPC is chain ${chainId}, not Base (${BASE_CHAIN_ID})`);
+  // A local fork of Base answers chain id 8453 too, so its PASS is labelled as a fork's.
+  let client = "";
+  try {
+    client = String(await call("web3_clientVersion", []));
+  } catch {
+    // Not every endpoint answers web3_clientVersion; the check does not need it.
+  }
+  const fork = LOCAL_CLIENT.test(client);
+  if (fork) lines.push(`FORK: the RPC is ${client}, a local node, so this check proves nothing about Base mainnet`);
 
   const word = await call("eth_call", [{ to: EAS, data: getTimestampCalldata(hash) }, "latest"]);
   const onchain = decodeUint64(word);
@@ -376,6 +388,10 @@ export async function checkStamp({ hash, tx, by, signer, call, logs }) {
   if (by !== undefined && Number(log.timestamp) * 1000 > by.getTime()) {
     return fail(`stamped at ${isoOf(log.timestamp)}, after ${by.toISOString()}`, lines);
   }
-  lines.push(`PASS: 0x${hash} was timestamped on Base at ${isoOf(log.timestamp)}`);
+  lines.push(
+    fork
+      ? `PASS (FORK, not Base mainnet): 0x${hash} was timestamped on the local fork at ${isoOf(log.timestamp)}`
+      : `PASS: 0x${hash} was timestamped on Base at ${isoOf(log.timestamp)}`,
+  );
   return { ok: true, lines, stamp: { timestamp: log.timestamp, block, tx: String(txHash), from } };
 }
