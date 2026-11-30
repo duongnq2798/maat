@@ -114,13 +114,15 @@ function snapshotLamp(read: LedgerSnapshot | null): { state: LampState; word: st
 
 /**
  * The history line: reading, read to the head, or stopped with blocks it could not read. The first three say the same
- * thing at about the same length, so the line keeps its height while the read moves through them.
+ * thing at about the same length, so the line keeps its height while the read moves through them. Each is one text
+ * node: a line of several would move the later ones along when an earlier one changes (a layout shift), where one
+ * node only rewraps in place.
  */
 function HistoryLine({ read, floor, loading, onRetry }: { read: LedgerSnapshot | null; floor: number | null; loading: boolean; onRetry: () => void }) {
   if (!read) {
     return (
       <p className="mt-2 text-xs text-ink-2">
-        Reading the vault&apos;s history since {floor === null ? "its deploy" : `block ${formatInt(floor)}`}: checking which blocks to read…
+        {`Reading the vault's history since ${floor === null ? "its deploy" : `block ${formatInt(floor)}`}: checking which blocks to read…`}
       </p>
     );
   }
@@ -128,7 +130,7 @@ function HistoryLine({ read, floor, loading, onRetry }: { read: LedgerSnapshot |
   if (scan.done) {
     return (
       <p data-history-read="" className="mt-2 text-xs text-ink-2">
-        Read the vault&apos;s whole history, every block from block {formatInt(Number(scan.floor))} to the head.
+        {`Read the vault's whole history, every block from block ${formatInt(Number(scan.floor))} to the head.`}
       </p>
     );
   }
@@ -137,7 +139,7 @@ function HistoryLine({ read, floor, loading, onRetry }: { read: LedgerSnapshot |
     const pct = total > 0n ? Number((blocksRead(scan) * 1000n) / total) / 10 : 100;
     return (
       <p className="mt-2 text-xs text-ink-2">
-        Reading the vault&apos;s history since block {formatInt(Number(scan.floor))}: {pct.toFixed(1)}% of blocks so far.
+        {`Reading the vault's history since block ${formatInt(Number(scan.floor))}: ${pct.toFixed(1)}% of blocks so far.`}
       </p>
     );
   }

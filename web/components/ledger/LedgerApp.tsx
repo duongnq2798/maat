@@ -64,9 +64,12 @@ function Charts({ snapshot, phase, reason, onReason }: { snapshot: LedgerSnapsho
   const holdings = reading
     ? RECORDED_STOCKS.map((symbol) => ({ symbol, weightBps: null, maxWeightBps: null }))
     : (t?.tokens ?? []).map((h) => ({ symbol: h.symbol, weightBps: h.weightBps, maxWeightBps: h.maxWeightBps.ok ? h.maxWeightBps.value : null }));
+  // The per-day counts leave out a Decision whose block time is not read yet, and the first read lists the Decisions
+  // before it reads their block times: until it has, that chart holds its place rather than say "No decisions yet."
+  const daysPending = reading || (snapshot !== null && snapshot.txState === "checking" && snapshot.decisions.some((d) => d.timestamp === null));
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <DecisionsPerDayChart days={summary?.perDay ?? []} reading={reading} recorded={recorded} />
+      <DecisionsPerDayChart days={(daysPending ? RECORDED_SUMMARY : summary)?.perDay ?? []} reading={daysPending} recorded={recorded} />
       <RefusalsByReasonChart reasons={summary?.byReason ?? []} selected={reason} onSelect={onReason} reading={reading} recorded={recorded} />
       <WeightsChart holdings={holdings} targetPct={FACTS.targetWeightPct.value} reading={reading} emptyText={recorded ? NOT_READ : undefined} />
       <HealthFactorChart
