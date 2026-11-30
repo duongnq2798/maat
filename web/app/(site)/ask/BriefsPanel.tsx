@@ -169,18 +169,19 @@ export function BriefsPanel({
   const sourceFailed = journal.state === "error" || (verdicts.state === "read" && !verdicts.complete);
   return (
     <div className="flex flex-col gap-8">
-      {notice ? <CountNotice notice={notice} counts={counts} onRetry={retry} /> : <BriefCounters counts={counts} failed={read.state === "error" ? "not read" : read.state === "read" && !read.complete ? "incomplete" : false} />}
-      {read.state === "reading" ? <p className="m-0 text-[15px] text-ink-2">Reading briefs from Base…</p> : null}
+      {/* Why every counter below shows "—": said first, so a phone reads the reason before ten dashes. */}
       {read.state === "error" ? (
         <RpcErrorCard
           data-briefs-error=""
           title="The briefs could not be read from Base."
-          note="No counter has a number and no brief is shown."
+          note="No counter below has a number and no brief is shown."
           message={read.message}
           code={read.code}
           onRetry={retry}
         />
       ) : null}
+      {notice ? <CountNotice notice={notice} counts={counts} onRetry={retry} /> : <BriefCounters counts={counts} failed={read.state === "error" ? "not read" : read.state === "read" && !read.complete ? "incomplete" : false} />}
+      {read.state === "reading" ? <p className="m-0 text-[15px] text-ink-2">Reading briefs from Base…</p> : null}
       {read.state === "read" && !read.complete ? (
         <p className="m-0 flex flex-wrap items-center gap-3 text-[15px] text-refuse">
           Some blocks could not be read, so briefs may be missing.

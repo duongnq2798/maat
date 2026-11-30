@@ -80,8 +80,9 @@ export function RpcErrorCard({ title, note, message, code, onRetry, links, bare 
   }
   return (
     <div {...data} ref={focusRef} tabIndex={-1} data-rpc-error={c} className="rounded-xl border border-refuse-hatch bg-refuse-tint px-5 py-4 outline-none">
-      <p role={announce ? "alert" : undefined} className="flex items-center gap-2 text-sm font-semibold text-refuse">
-        <Lamp state="refuse" word="" />
+      {/* The lamp is one line tall, so it stays on the title's first line when a long title wraps on a phone. */}
+      <p role={announce ? "alert" : undefined} className="flex items-start gap-2 text-sm font-semibold text-refuse">
+        <Lamp state="refuse" word="" className="h-5" />
         {title}
       </p>
       <p className="mt-1 max-w-[760px] text-sm text-ink">
