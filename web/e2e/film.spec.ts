@@ -164,3 +164,49 @@ test("nothing scrolls sideways at 360 px with the band in view", async ({ page }
   expect(box.x).toBeGreaterThanOrEqual(16);
   expect(box.x + box.width).toBeLessThanOrEqual(360 - 16);
 });
+
+// 2026-11-30, "the film poster on view": the poster, 52 KB, was the one image the landing fetched on arrival. Now the
+// first screen fetches none of it; the player gets it once it is within a screen of view (FilmPoster's rootMargin), and
+// once. Until then the player is an ink box, the body text's colour, never a white one.
+for (const vp of VIEWPORTS) {
+  test(`at ${vp.width}x${vp.height} the poster waits until the player is within a screen of view, then loads once`, async ({
+    page,
+    baseURL,
+  }) => {
+    const errors = collectErrors(page);
+    const urls = requests(page);
+    const poster = `${baseURL}${FILM.poster}`;
+    await page.setViewportSize(vp);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/", { waitUntil: "networkidle" });
+    const video = page.locator("#film video");
+    await expect(video).not.toHaveAttribute("poster");
+    expect(urls).not.toContain(poster);
+    const [box, ink] = await video.evaluate((el) => [
+      getComputedStyle(el).backgroundColor,
+      getComputedStyle(document.body).color,
+    ]);
+    expect(box).toBe(ink);
+
+    /** Puts the player's top edge `screens` screens below the bottom of the screen, at once. */
+    const placeBelow = (screens: number) =>
+      video.evaluate((el, s) => {
+        const top = el.getBoundingClientRect().top + window.scrollY;
+        window.scrollTo({ top: top - (1 + s) * window.innerHeight, behavior: "instant" });
+      }, screens);
+    const twoFrames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await placeBelow(1.25);
+    await twoFrames();
+    await expect(video).not.toHaveAttribute("poster");
+    await placeBelow(0.75);
+    await expect(video).toHaveAttribute("poster", FILM.poster);
+    await expect.poll(() => urls.filter((u) => u === poster).length).toBe(1);
+    // In view, and back up and down again: never a second request.
+    await video.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await video.scrollIntoViewIfNeeded();
+    await page.waitForLoadState("networkidle");
+    expect(urls.filter((u) => u === poster)).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+}
