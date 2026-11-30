@@ -1,8 +1,12 @@
 // @vitest-environment node
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { DOCS_FACTS } from "@/content/docs-facts";
 import { FACTS } from "@/content/facts";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { parseDeployments } from "@/lib/docs/docs-data";
+import * as verify from "../../skills/maat-market-guard/scripts/verify.mjs";
+import decisionTxs from "./fixtures/decision-txs.json";
 import { enumMembers, readRepo } from "./helpers/solidity";
 
 const PAGE = "web/content/docs/guides/verify-by-hand.mdx";
@@ -148,5 +152,92 @@ describe("Verify Maat by hand: the mandate the vault returned (command 2)", () =
     expect(mandateProblems(adapter, types, deployments)).toEqual([
       "creditAdapter: command 2 prints 0x45dEA6BB00000000000000000000000000aB2C, the AaveV4CreditAdapter row holds 0x45dEA6BBeD30c120794115FeC8b01C346564aB2C",
     ]);
+  });
+});
+
+const VERIFY = "skills/maat-market-guard/scripts/verify.mjs";
+/**
+ * The commit the README and this page pin verify.mjs to in their raw.githubusercontent.com links, and git's blob id for
+ * the file at that commit (git rev-parse <commit>:skills/maat-market-guard/scripts/verify.mjs). A change to verify.mjs
+ * changes its blob id: commit it, then pin the links to that commit and its blob id here.
+ */
+const PIN = { commit: "1631baf2c8c0987ac75044abfb6bee5b51793831", blob: "b4bacc1df8f41bed8106f92b2ea00e0fcf453d91" } as const;
+/** The agent's first Decision, the refusal on Thanksgiving night, which the page and the README's first lines verify. */
+const THANKSGIVING_TX = "0xca9e2dfe58cea6dc033292a1733a64658e702c3de25627ee7af136d42a38bed6";
+const SHORT_WAY = "## The short way: one script";
+
+/** git's id for a file's bytes: sha1 of "blob <length>\0" and the bytes. */
+const gitBlob = (text: string) => {
+  const bytes = Buffer.from(text, "utf8");
+  return createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+};
+/** The commit of every raw.githubusercontent.com link to verify.mjs in `text`. */
+const pins = (text: string) =>
+  [...text.matchAll(/https:\/\/raw\.githubusercontent\.com\/duongnq2798\/maat\/([^/\s]+)\/skills\/maat-market-guard\/scripts\/verify\.mjs/g)].map((m) => m[1]);
+/** The first fenced block of `lang` in `text`, without its fences, and with its opening fence's indent removed. */
+const fence = (text: string, lang: string) => {
+  const m = new RegExp("^( *)```" + lang + "\\n([\\s\\S]*?)^\\1```$", "m").exec(text);
+  if (!m) throw new Error(`no ${lang} block`);
+  const indent = m[1]!.length;
+  return m[2]!
+    .split("\n")
+    .map((l) => l.slice(indent))
+    .join("\n");
+};
+/** Long hashes as the page shortens them: 0x and 8 hex digits, an ellipsis, the last 4; a 40-hex commit to 8 and 4. */
+const shorten = (line: string) =>
+  line
+    .replace(/0x[0-9a-f]{64}/g, (h) => `${h.slice(0, 10)}…${h.slice(-4)}`)
+    .replace(/commit ([0-9a-f]{40})/, (_, c: string) => `commit ${c.slice(0, 8)}…${c.slice(-4)}`);
+
+describe("Verify Maat by hand: the short way, verify.mjs", () => {
+  const page = readRepo(PAGE).replace(/\r\n/g, "\n");
+  const readme = readRepo("README.md").replace(/\r\n/g, "\n");
+  const short = page.slice(page.indexOf(SHORT_WAY), page.indexOf("<Callout"));
+
+  it("pins verify.mjs to a commit whose file is the one in this tree, in the README and on this page", () => {
+    // Fails when verify.mjs changes: commit it, then move PIN and the links to that commit.
+    expect(gitBlob(readRepo(VERIFY))).toBe(PIN.blob);
+    expect(pins(page)).toEqual([PIN.commit]);
+    // The README's first lines, then step 5 of its Check it yourself.
+    expect(pins(readme)).toEqual([PIN.commit, PIN.commit]);
+    expect(readme).toContain(`pins the file to commit \`${PIN.commit.slice(0, 7)}\``);
+  });
+
+  it("runs the same two commands as the README's first lines, on the agent's Thanksgiving refusal", () => {
+    const commands = fence(short, "bash");
+    expect(commands).toBe(fence(readme, "bash"));
+    expect(commands.split("\n")[1]).toBe(`node verify.mjs --tx ${THANKSGIVING_TX} --rpc https://mainnet.base.org \\`);
+  });
+
+  it("prints what verify.mjs prints for the recorded transaction, its Decision log and the vault's owner", async () => {
+    const tx = (decisionTxs.txs as Record<string, { from: string; to: string; input: string }>)[THANKSGIVING_TX]!;
+    const log = MAINNET_DECISIONS.value.find((l) => l.transactionHash === THANKSGIVING_TX)!;
+    // A JSON-RPC answer for each read verify.mjs makes, from the transaction and the log copied from Base mainnet.
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      const { id, method } = JSON.parse(String(init?.body)) as { id: number; method: string };
+      const result =
+        method === "eth_getTransactionByHash"
+          ? { hash: THANKSGIVING_TX, ...tx }
+          : method === "eth_getTransactionReceipt"
+            ? { status: "0x1", logs: [{ address: log.address, topics: log.topics, data: log.data }] }
+            : method === "eth_call"
+              ? `0x${"0".repeat(24)}${decisionTxs.owner.slice(2)}`
+              : null;
+      return Response.json({ jsonrpc: "2.0", id, result });
+    }) as typeof fetch;
+    const out: string[] = [];
+    expect(await verify.main(["--tx", THANKSGIVING_TX, "--rpc", "https://rpc.example"], { out: (s: string) => out.push(s), fetchImpl })).toBe(0);
+    const printed = fence(short, "text").trimEnd().split("\n");
+    // Without --journal it prints every line but the two the journal day file adds.
+    expect(printed.filter((l) => !/^PASS (journal|anchor) /.test(l))).toEqual(out.map(shorten));
+    const j = /, j (0x[0-9a-f]{64})$/.exec(out.find((l) => l.startsWith("PASS blob"))!)![1]!;
+    const anchor = new RegExp(
+      `^PASS anchor    j ${shorten(j)} is the hash of 2026-11-27\\.jsonl:\\d+, before 2026-11-27\\.jsonl:\\d+ \\(the sent row for tx ${shorten(THANKSGIVING_TX)}\\)$`,
+    );
+    expect(printed.find((l) => l.startsWith("PASS anchor"))).toMatch(anchor);
+    // The README's step 5 reads the same day file, so the same chain and head.
+    expect(readme).toContain(`   ${printed.find((l) => l.startsWith("PASS journal"))}\n`);
+    expect(short).toContain(`it retries a busy RPC ${verify.DEFAULT_RETRIES} times`);
   });
 });

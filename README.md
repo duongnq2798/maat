@@ -28,6 +28,19 @@ against nine rules, and records every verdict as a public `Decision` event, a re
 
 **Models will keep getting better at picking trades. Maat is built for the day one of them is confidently wrong.**
 
+The story below starts with a refusal on Base mainnet. Check it yourself in two commands, with Node.js 18 or later and
+nothing else: no clone, no npm, no key.
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/duongnq2798/maat/1631baf2c8c0987ac75044abfb6bee5b51793831/skills/maat-market-guard/scripts/verify.mjs
+node verify.mjs --tx 0xca9e2dfe58cea6dc033292a1733a64658e702c3de25627ee7af136d42a38bed6 --rpc https://mainnet.base.org \
+  --journal https://raw.githubusercontent.com/duongnq2798/maat/agent-journal/journal/2026-11-27.jsonl
+```
+
+It reads the transaction from Base, takes the blob with Claude's words out of its calldata, hashes it against the
+vault's `Decision` log and finds it in the agent's public journal: six checks, then `PASS` and exit code 0
+([what each check means](#check-it-yourself-in-60-seconds)).
+
 ## Thanksgiving night, 21:14 in New York
 
 The US stock market was shut for Thanksgiving. On Base, tokenized versions of its stocks were not: they trade every
@@ -183,8 +196,8 @@ controls the vault ([Known limitations](#known-limitations)).
 
 ## Check it yourself in 60 seconds
 
-No wallet, no key. Steps 1 and 2 take a minute; the simulator and the live page take a few more. Step 5 is the one
-that needs a clone.
+No wallet, no key, no clone. Steps 1 and 2 take a minute; the simulator and the live page take a few more. Step 5
+needs Node.js 18 or later.
 
 1. **Open [the ledger](https://maatonbase.xyz/ledger)** and find Thu 26 Nov 21:14 ET: BUY · GOOGLc · $4.68,
    Refused · Market closed (MARKET_CLOSED), its rationale marked Hash verified. Your browser read that from Base.
@@ -200,20 +213,20 @@ that needs a clone.
    your browser and judged as a buy by every vault check that does not need a vault's own address or balances, beside
    this week's `Decision` events and the agent's latest round note.
 5. **Check that the agent decided, without trusting the site.** The ledger's Hash verified mark is the site's word.
-   This runs the repository's own verifier, keyless, on the agent's first allowed buy (GOOGLc, Fri 27 Nov). It
+   [`verify.mjs`](skills/maat-market-guard/scripts/verify.mjs), one file of Node.js built-ins in the market-guard
+   skill, checks it from Base itself, keyless, here on the agent's first allowed buy (GOOGLc, Fri 27 Nov). It
    re-derives the maat:v1 blob from the transaction's calldata, with the model and the agent's commit, hashes it,
    matches the hash to the vault's `Decision` log, and finds the blob's anchor in the agent's hash-chained public
-   journal. It needs git and Node 22.9 or later, and sends nothing.
+   journal. It needs Node.js 18 or later, and sends nothing.
 
    ```bash
-   git clone --depth 1 https://github.com/duongnq2798/maat.git && cd maat
-   git fetch --depth 1 origin agent-journal && git show FETCH_HEAD:journal/2026-11-27.jsonl > 2026-11-27.jsonl
-   cd agent && npm ci
-   npm run verify -- --tx 0xff1f5a3bb87c5bb4dba236565f24e68146c3b0981d4942be965c21950b53c503 --rpc https://mainnet.base.org --journal ../2026-11-27.jsonl
+   curl -fsSLO https://raw.githubusercontent.com/duongnq2798/maat/1631baf2c8c0987ac75044abfb6bee5b51793831/skills/maat-market-guard/scripts/verify.mjs
+   node verify.mjs --tx 0xff1f5a3bb87c5bb4dba236565f24e68146c3b0981d4942be965c21950b53c503 --rpc https://mainnet.base.org --journal https://raw.githubusercontent.com/duongnq2798/maat/agent-journal/journal/2026-11-27.jsonl
    ```
 
-   In fresh clones on 2026-11-28 the last command took 5 to 14 seconds; `npm ci` was the slow part, from 1.5 minutes
-   to 12 on a busy Windows PC. It printed, with long hashes shortened here:
+   The link pins the file to commit `1631baf`, so the script you run is the one you can read in that commit. On
+   2026-11-30 the second command took 1.2 to 2.7 seconds in five runs on a Windows PC. It printed, with long hashes
+   shortened here:
 
    ```text
    intent 0xca1a95ce…7728, rationaleHash 0x95696cf5…8f87
@@ -227,8 +240,24 @@ that needs a clone.
    PASS
    ```
 
-   Exit code 0 means PASS. To check another of the agent's transactions, swap in its hash and its day's journal file;
+   Exit code 0 means PASS, 1 FAIL, and 2 PENDING: the journal has no row for the transaction yet. To check another of
+   the agent's transactions, swap in its hash and its day's journal file, named for the UTC date of its block;
    `--journal` takes several files in order, for an anchor on the day before.
+
+   `verify.mjs` is a port of the repository's own verifier,
+   [`agent/scripts/verify-decision.ts`](agent/scripts/verify-decision.ts), and
+   [a test](agent/test/skillVerify.test.ts) runs both on the same inputs and requires the same lines and exit code.
+   To run that one instead, from a clone, with git and Node 22.9 or later:
+
+   ```bash
+   git clone --depth 1 https://github.com/duongnq2798/maat.git && cd maat
+   git fetch --depth 1 origin agent-journal && git show FETCH_HEAD:journal/2026-11-27.jsonl > 2026-11-27.jsonl
+   cd agent && npm ci
+   npm run verify -- --tx 0xff1f5a3bb87c5bb4dba236565f24e68146c3b0981d4942be965c21950b53c503 --rpc https://mainnet.base.org --journal ../2026-11-27.jsonl
+   ```
+
+   In fresh clones on 2026-11-28 the last command took 5 to 14 seconds and printed the same lines; `npm ci` was the
+   slow part, from 1.5 minutes to 12 on a busy Windows PC.
 
 With 100 more seconds, watch [the film](https://maatonbase.xyz/#film): *One trade, weighed*, that Thanksgiving trade in
 1:40 (voice and music AI-generated with ElevenLabs).
@@ -1056,7 +1085,8 @@ deployments/               go-live.md, the owner's go-live runbook; README.md, t
                            Base mainnet address table
 scripts/recount.mjs        rebuilds the brief and Decision lines of /proof from Base alone, with no dependency
 skills/maat-market-guard/  the read-only guard other agents call, in BankrBot's skills format: SKILL.md (served
-                           at /skill.md), catalog.json, scripts/check.mjs and its offline selftest
+                           at /skill.md), catalog.json, scripts/check.mjs and its offline selftest, and
+                           scripts/verify.mjs, which checks a recorded Decision with no dependency
 ops/journal/               the journal publisher the owner starts beside the agent: it appends the public fields
                            of the agent's journal to the public agent-journal branch every 15 min, never by force
 film/                      the demo film: captures the live site with Playwright, burns in captions whose numbers
@@ -1114,7 +1144,7 @@ plans say how, and the docs center says what is true now.
 | [`ops/journal/README.md`](ops/journal/README.md) | The journal publisher: the fields it copies from the agent's journal to the public `agent-journal` branch, how the owner starts and stops it on Windows, what it prints, and when and why it stops |
 | [`film/README.md`](film/README.md) | The demo film: its beats, its title and end cards, the render command, where each caption number is read from, and the owner's steps (the two Basescan clips, the transactions of beats 5 to 7, the Loom upload) |
 | [`web/README.md`](web/README.md) | Website commands, numbers, deploy, and the rules for the docs pages |
-| [`skills/maat-market-guard/SKILL.md`](skills/maat-market-guard/SKILL.md) | The market-guard skill for other agents: when to call it, its commands, its JSON output and exit codes, the typed reasons, its addresses and limits |
+| [`skills/maat-market-guard/SKILL.md`](skills/maat-market-guard/SKILL.md) | The market-guard skill for other agents: when to call it, its commands, its JSON output and exit codes, the typed reasons, its addresses and limits, and `verify.mjs`, which checks a `Decision` the vault recorded |
 | [`SECURITY.md`](SECURITY.md) | How to report a security problem privately |
 
 Online: [maatonbase.xyz/docs](https://maatonbase.xyz/docs), as plain text at
