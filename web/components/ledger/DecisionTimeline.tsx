@@ -138,6 +138,9 @@ function SinceLine({ since }: { since: Since | null }) {
   );
 }
 
+/** What the reader does that ends the keeping of a linked row in view: they have taken the page over. */
+const READER_INPUT = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+
 /**
  * Where a row links for a Decision of its own: the page of a Decision this build records (/ledger/<n>), or, for one
  * read from Base after the record, the row itself, by its transaction hash in the fragment (never a query string).
@@ -285,17 +288,32 @@ export function DecisionTimeline({
 }) {
   const [verdict, setVerdict] = useState<Verdict>("all");
   // A link to a row (/ledger#0x…) lands before the rows are read from Base, so the browser finds no target: once the
-  // row is drawn, the page scrolls to it, once.
+  // row is drawn, the page scrolls to it, and keeps it there while the rows above it grow as their calldata and trail
+  // lines are read, until the reader scrolls, touches, clicks or types, or 20 s pass.
   const landed = useRef(false);
+  const stopKeeping = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (landed.current) return;
     const id = decodeURIComponent(window.location.hash.slice(1));
     if (!/^0x[0-9a-fA-F]{64}$/.test(id)) return;
-    const row = document.getElementById(id);
-    if (!row) return;
+    if (!document.getElementById(id)) return;
     landed.current = true;
-    row.scrollIntoView({ block: "start" });
+    const land = () => document.getElementById(id)?.scrollIntoView({ block: "start" });
+    land();
+    if (typeof ResizeObserver === "undefined") return;
+    const keep = new ResizeObserver(land);
+    keep.observe(document.body);
+    const stop = () => {
+      keep.disconnect();
+      clearTimeout(timer);
+      for (const e of READER_INPUT) window.removeEventListener(e, stop, true);
+      stopKeeping.current = null;
+    };
+    const timer = setTimeout(stop, 20_000);
+    for (const e of READER_INPUT) window.addEventListener(e, stop, { capture: true, passive: true });
+    stopKeeping.current = stop;
   }, [decisions]);
+  useEffect(() => () => stopKeeping.current?.(), []);
   const [shown, setShown] = useState(PAGE);
   // New rows whose print-in has ended: a filter or a tab that shows them again never prints them twice.
   const [printed, setPrinted] = useState<ReadonlySet<string>>(() => new Set());

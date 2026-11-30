@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { keccak256, type Address } from "viem";
 import { describe, expect, it, vi } from "vitest";
 import DecisionPageView, { generateMetadata, generateStaticParams } from "@/app/(site)/ledger/[n]/page";
+import { senderGloss } from "@/components/ledger/AgentTrail";
 import { DecisionTimeline } from "@/components/ledger/DecisionTimeline";
 import { DECISION_ORDER, decisionNumber } from "@/content/decision-numbers";
 import { DECISION_PAGES, decisionHeading, decisionOgImage, decisionPage, decisionPath, hashGroups } from "@/content/decision-pages";
@@ -11,7 +12,7 @@ import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { basescanDecision } from "@/lib/chain/basescan";
 import { senderLabel } from "@/lib/chain/ledger";
-import { decodeExecuteInput } from "@/lib/chain/rationale";
+import { decodeExecuteInput, PROBE_TEXT_PREFIX } from "@/lib/chain/rationale";
 import txs from "./fixtures/decision-txs.json";
 
 vi.mock("next/navigation", () => ({
@@ -85,6 +86,29 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
     expect(within(facts).getByRole("link", { name: /Basescan/ })).toHaveAttribute("href", basescanDecision(p.log.transactionHash));
     expect(container.querySelector("[data-claude-reason]")).toHaveTextContent(p.claude!.text);
     expect(screen.getByRole("link", { name: "Every Decision on the ledger" })).toHaveAttribute("href", "/ledger#decisions");
+  });
+
+  it("say what each sender label means under it, in the words /ledger's chip gives as its title", async () => {
+    for (const p of DECISION_PAGES) {
+      const { container, unmount } = await view(String(p.n));
+      expect(container.querySelector("[data-sender-gloss]")).toHaveTextContent(senderGloss(p.sender));
+      unmount();
+    }
+  });
+
+  it("show a probe's note in the calldata's own words, as the owner's fixed-time check and not a Claude proposal", async () => {
+    const probes = DECISION_PAGES.filter((p) => p.sender === "probe");
+    expect(probes.length).toBeGreaterThan(0);
+    for (const p of DECISION_PAGES) expect(p.probe !== null, `Decision ${p.n}, ${p.sender}`).toBe(p.sender === "probe");
+    for (const p of probes) {
+      expect(p.probe!.startsWith(PROBE_TEXT_PREFIX)).toBe(true);
+      const { container, unmount } = await view(String(p.n));
+      expect(screen.getByRole("heading", { level: 2, name: "Probe note, in the calldata" })).toBeInTheDocument();
+      expect(container.querySelector("[data-probe-note]")).toHaveTextContent(p.probe!);
+      expect(container).toHaveTextContent("A fixed-time check the owner scheduled, not a Claude proposal");
+      expect(container.querySelector("[data-claude-reason]")).toBeNull();
+      unmount();
+    }
   });
 
   it("say nothing in Claude's name on a Decision the owner sent by hand or a probe", async () => {

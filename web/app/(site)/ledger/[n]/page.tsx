@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { SenderChip } from "@/components/ledger/AgentTrail";
+import { SenderChip, senderGloss } from "@/components/ledger/AgentTrail";
 import { Footer } from "@/components/sections/Footer";
 import { Nav } from "@/components/sections/Nav";
 import { DECISION_PAGES, decisionHeading, decisionOgImage, decisionPage, decisionPath, hashGroups, type DecisionPage } from "@/content/decision-pages";
@@ -51,11 +51,18 @@ function Fact({ term, children }: { term: string; children: React.ReactNode }) {
   );
 }
 
-/** The hash in groups of four after a hanging 0x, the groups drawn for the eye and the whole hash read out once. */
+/**
+ * The hash in groups of four after a hanging 0x: the prefix in a column of its own, so a wrapped line starts under the
+ * first group, and at most eight groups to a line (two lines of eight where the page is wide enough). The groups are
+ * drawn for the eye and the whole hash is read out once. Inline styles: this page adds nothing to the site's stylesheet.
+ */
 function Hash({ hash }: { hash: string }) {
   return (
     <span className="font-mono text-[13px]">
-      <span aria-hidden="true">0x {hashGroups(hash).join(" ")}</span>
+      <span aria-hidden="true" data-hash-groups="" style={{ display: "inline-grid", gridTemplateColumns: "auto minmax(0, 39ch)", columnGap: "1ch" }}>
+        <span>0x</span>{" "}
+        <span>{hashGroups(hash).join(" ")}</span>
+      </span>
       <span className="sr-only">{hash}</span>
     </span>
   );
@@ -107,6 +114,9 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
               </Fact>
               <Fact term="Sent by">
                 <SenderChip label={p.sender} />
+                <span data-sender-gloss="" className="mt-1 block text-xs text-ink-2">
+                  {senderGloss(p.sender)}
+                </span>
               </Fact>
               <Fact term="Block">
                 <span className="font-mono text-[13px]">
@@ -144,6 +154,22 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
               <p className="text-xs text-ink-2">
                 Written by {claude.model} and carried in the transaction&apos;s calldata as a maat:v1 blob, whose keccak256
                 is the rationale hash the vault logged.{gloss ? ` ${gloss}` : ""}
+              </p>
+            </section>
+          ) : null}
+
+          {p.probe ? (
+            <section aria-labelledby="decision-probe" className="flex max-w-[820px] flex-col gap-4">
+              <h2 id="decision-probe" className="text-lg font-semibold tracking-[-0.01em] text-ink">
+                Probe note, in the calldata
+              </h2>
+              <blockquote data-probe-note="" className="border-l-2 border-line pl-3 font-mono text-[13px] text-ink-body">
+                {p.probe}
+              </blockquote>
+              <p className="text-xs text-ink-2">
+                A fixed-time check the owner scheduled, not a Claude proposal: no model wrote this note. It is carried in the
+                transaction&apos;s calldata as a maat:v1 blob marked as a probe (k is probe), whose keccak256 is the rationale
+                hash the vault logged.
               </p>
             </section>
           ) : null}

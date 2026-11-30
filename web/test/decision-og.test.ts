@@ -3,7 +3,7 @@ import type { SatoriNode } from "satori";
 import { describe, expect, it } from "vitest";
 import { GET, generateStaticParams } from "@/app/og/ledger/[n]/route";
 import { decisionOgSvg, pngSize } from "@/brand/render";
-import { DECISION_PAGES, decisionHeading, hashGroups } from "@/content/decision-pages";
+import { DECISION_PAGES, decisionLine, hashGroups } from "@/content/decision-pages";
 
 // The link preview of each recorded Decision's page: drawn when the site is built from the committed record, in the
 // page cards' look, and every value it shows is one that cannot go stale, the record of a past Decision.
@@ -28,7 +28,7 @@ describe("a recorded Decision's card", () => {
       for (const part of [
         `Recorded Decision ${p.n}`,
         p.row.allowed ? "ALLOWED" : `REFUSED`,
-        decisionHeading(p),
+        decisionLine(p),
         `Sender: ${p.sender}`,
         `Block ${Number(p.log.blockNumber).toLocaleString("en-US")}`,
         `${p.row.timeLabel} ET`,
@@ -37,9 +37,15 @@ describe("a recorded Decision's card", () => {
       ])
         expect(drawn, part).toContain(part);
       if (!p.row.allowed) expect(drawn).toContain(p.row.reason);
-      // Claude's sentence only where the calldata carries one.
+      // The verdict once, on the badge: the Decision's line under it does not say it again.
+      expect(drawn).not.toMatch(/(Allowed|Refused):/);
+      // Claude's sentence only where the calldata carries one; a probe says what it is, in its note's own words.
       if (p.claude) expect(drawn).toContain(p.claude.text.split(" ").slice(0, 6).join(" "));
-      else expect(drawn).not.toMatch(/Claude/);
+      else if (p.probe) {
+        expect(drawn).toContain("A probe: a fixed-time check the owner scheduled, not a Claude proposal");
+        expect(drawn).toContain(p.probe.split(" ").slice(0, 6).join(" "));
+        expect(drawn).not.toContain("Claude's reason");
+      } else expect(drawn).not.toMatch(/Claude/);
       for (const t of texts) {
         expect(t.left, t.text).toBeGreaterThanOrEqual(72);
         expect(t.right, t.text).toBeLessThanOrEqual(1200 - 72);

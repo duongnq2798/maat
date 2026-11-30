@@ -27,6 +27,11 @@ export interface DecisionPage {
    * no model (its `k` is "probe").
    */
   claude: { text: string; model: string } | null;
+  /**
+   * A probe's note: the `t` of the maat:v1 blob whose `k` is "probe", the team's fixed-time check, in its own words
+   * ("PROBE v1, not a Claude proposal. ..."). Null for every other Decision.
+   */
+  probe: string | null;
 }
 
 const USDC = getAddress(addresses.find((a) => a.name === "USDC")!.value);
@@ -34,11 +39,21 @@ const USDC = getAddress(addresses.find((a) => a.name === "USDC")!.value);
 /** The recorded logs in page order (content/decision-numbers.ts). */
 const ORDERED = DECISION_ORDER;
 
-function claudeOf(txHash: Hash): DecisionPage["claude"] {
+function blobOf(txHash: Hash) {
   const tx = RECORDED_CALLDATA[txHash];
   const call = tx ? decodeExecuteInput(tx.input) : null;
-  if (call?.blob.status !== "v1" || call.blob.fields.m === undefined) return null;
-  return { text: call.blob.fields.t, model: call.blob.fields.m };
+  return call?.blob.status === "v1" ? call.blob.fields : null;
+}
+
+function claudeOf(txHash: Hash): DecisionPage["claude"] {
+  const f = blobOf(txHash);
+  if (!f || f.m === undefined) return null;
+  return { text: f.t, model: f.m };
+}
+
+function probeOf(txHash: Hash): DecisionPage["probe"] {
+  const f = blobOf(txHash);
+  return f?.k === "probe" ? f.t : null;
 }
 
 const ROWS = toMainnetDecisions(
@@ -55,7 +70,7 @@ const ROWS = toMainnetDecisions(
 export const DECISION_PAGES: readonly DecisionPage[] = ORDERED.map((log, i) => {
   const row = ROWS.find((r) => r.txHash.toLowerCase() === log.transactionHash.toLowerCase() && r.key.endsWith(`:${log.logIndex}`));
   if (!row) throw new Error(`content/decision-pages.ts: the recorded log ${log.transactionHash}:${log.logIndex} is no Decision`);
-  return { n: i + 1, log, row, sender: log.sender, claude: claudeOf(log.transactionHash) };
+  return { n: i + 1, log, row, sender: log.sender, claude: claudeOf(log.transactionHash), probe: probeOf(log.transactionHash) };
 });
 
 /** The page of Decision `n`, or undefined when the build records no such Decision. */
@@ -65,8 +80,11 @@ export function decisionPage(n: number): DecisionPage | undefined {
 
 export { decisionNumber, decisionPath } from "@/content/decision-numbers";
 
-/** "Refused: BUY GOOGLc $11.50": the page's h1, the start of its title, and its card's line. */
-export const decisionHeading = (p: DecisionPage) => `${p.row.allowed ? "Allowed" : "Refused"}: ${p.row.action} ${p.row.symbol} ${p.row.amountLabel}`;
+/** "BUY GOOGLc $11.50": the Decision alone, as its card draws it under the verdict's badge. */
+export const decisionLine = (p: DecisionPage) => `${p.row.action} ${p.row.symbol} ${p.row.amountLabel}`;
+
+/** "Refused: BUY GOOGLc $11.50": the page's h1 and the start of its title. */
+export const decisionHeading = (p: DecisionPage) => `${p.row.allowed ? "Allowed" : "Refused"}: ${decisionLine(p)}`;
 
 /** A page's card as its metadata names it, under /og as the other cards are (app/og/ledger/[n]/route.ts draws it). */
 export function decisionOgImage(p: DecisionPage) {
@@ -75,7 +93,7 @@ export function decisionOgImage(p: DecisionPage) {
     type: "image/png",
     width: 1200,
     height: 630,
-    alt: `Maat's mark and Recorded Decision ${p.n}, ${decisionHeading(p)}, with its reason code ${p.row.reason}, its sender ${p.sender}, its block and time, and its transaction hash.`,
+    alt: `Maat's mark and Recorded Decision ${p.n}, ${decisionHeading(p)}, with its reason code ${p.row.reason}, its sender ${p.sender}${p.probe ? " (a fixed-time check, not a Claude proposal)" : ""}, its block and time, and its transaction hash.`,
   };
 }
 

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import satori, { type SatoriOptions } from "satori";
 import { ASK_INVITATION } from "../content/ask-card";
-import { decisionHeading, hashGroups, type DecisionPage } from "../content/decision-pages";
+import { decisionLine, hashGroups, type DecisionPage } from "../content/decision-pages";
 import { type CardPage, PAGE_CARDS, type PageCard } from "../content/page-cards";
 import { REASON_LABEL, type RefusalCode, reasonText } from "../content/reasons";
 import { OG_IMAGE_SIZE, type OgCard } from "../lib/docs/og";
@@ -422,8 +422,9 @@ function PageOg({ card }: { card: PageCard }) {
 /**
  * The link preview of a recorded Decision's page, /ledger/<n> (content/decision-pages.ts), in the look of the page cards:
  * the lockup and "Recorded Decision n", the verdict with its reason code, the Decision, Claude's sentence where the
- * calldata carries one, then its sender label, block and time, and its whole transaction hash in groups of four. Every
- * value is the committed record's, which never changes, and the card says it is recorded.
+ * calldata carries one (or, for a probe, its note and that it is a fixed-time check, not a Claude proposal), then its
+ * sender label, block and time, and its whole transaction hash in groups of four. Every value is the committed
+ * record's, which never changes, and the card says it is recorded. The verdict is said once, by the badge.
  */
 function DecisionOg({ page }: { page: DecisionPage }) {
   const { row, log, claude } = page;
@@ -449,11 +450,18 @@ function DecisionOg({ page }: { page: DecisionPage }) {
           <div style={{ display: "flex" }}>
             {row.allowed ? <Badge text="ALLOWED" /> : <Badge text={`REFUSED · ${REASON_LABEL[row.reason]}`} code={row.reason} fail />}
           </div>
-          <span style={{ fontSize: 60, fontWeight: 600, letterSpacing: "-0.04em", lineHeight: 1.05 }}>{decisionHeading(page)}</span>
+          <span style={{ fontSize: 60, fontWeight: 600, letterSpacing: "-0.04em", lineHeight: 1.05 }}>{decisionLine(page)}</span>
           {claude ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8, borderLeft: `3px solid ${PALETTE.line}`, paddingLeft: 18 }}>
               <span style={{ fontFamily: "Geist Mono", fontSize: 16, fontWeight: 500, color: PALETTE.ink2 }}>{`Claude's reason, in the calldata · ${claude.model}`}</span>
               <span style={{ fontSize: 24, lineHeight: 1.35, color: PALETTE.ink }}>{claude.text}</span>
+            </div>
+          ) : page.probe ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, borderLeft: `3px solid ${PALETTE.line}`, paddingLeft: 18 }}>
+              <span style={{ fontFamily: "Geist Mono", fontSize: 16, fontWeight: 500, color: PALETTE.ink2 }}>
+                A probe: a fixed-time check the owner scheduled, not a Claude proposal
+              </span>
+              <span style={{ fontFamily: "Geist Mono", fontSize: 20, lineHeight: 1.4, color: PALETTE.ink }}>{page.probe}</span>
             </div>
           ) : null}
         </div>
