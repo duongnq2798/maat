@@ -202,7 +202,6 @@ export function BriefsPanel({
               The agent&apos;s journal stops verifying at {journal.failure.file} line {journal.failure.line}, so Claude persuaded has no number.
             </p>
           ) : null}
-
           {verdicts.state === "read" && !verdicts.complete ? (
             <p className="m-0">Some of the vault&apos;s Decisions could not be read, so vault allowed and vault refused have no number.</p>
           ) : null}
