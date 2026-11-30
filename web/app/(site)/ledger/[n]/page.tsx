@@ -79,7 +79,7 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
         <article data-decision-page={p.n} className="wrap flex flex-col gap-10 py-12 md:py-20">
           <header className="flex max-w-[820px] flex-col gap-4">
             <span className="eyebrow">
-              <a href="/ledger">Mainnet ledger</a> · Recorded Decision {formatInt(p.n)} of {formatInt(DECISION_PAGES.length)}
+              <a href="/ledger">Mainnet ledger</a> · Recorded Decision{"\u00a0"}{formatInt(p.n)}{"\u00a0of\u00a0"}{formatInt(DECISION_PAGES.length)}
             </span>
             <h1 className="h2">{decisionHeading(p)}</h1>
             <p className="lead">
@@ -112,7 +112,7 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
               </Fact>
               <Fact term="Time">
                 <span className="font-mono text-[13px]">
-                  {row.timeLabel} ET · <time dateTime={time.toISOString()}>{time.toISOString().replace(".000Z", "Z")}</time>
+                  {row.timeLabel} ET · <time dateTime={time.toISOString()} className="whitespace-nowrap">{time.toISOString().replace(".000Z", "Z")}</time>
                 </span>
               </Fact>
               <Fact term="Gas used">

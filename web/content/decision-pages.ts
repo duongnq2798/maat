@@ -1,5 +1,5 @@
 import { getAddress, type Hash } from "viem";
-import addresses from "@/content/generated/base-addresses.json";
+import addresses from "./generated/base-addresses.json" with { type: "json" };
 import type { RecordedLog } from "@/content/facts";
 import { DECISION_ORDER, decisionPath } from "@/content/decision-numbers";
 import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
