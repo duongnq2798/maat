@@ -156,6 +156,9 @@ export function LedgerApp({ initial, facts = null, look }: { initial: "waiting" 
     ) : preview ? (
       <LatestDecision decision={preview.decisions[0]!} count={preview.decisions.length} status="confirming" />
     ) : null;
+  // Which Decision the card shows: a newer one than the card held is a new card, printed in where the old one was, so
+  // no line of the old card moves to make room for the new one's words (a layout shift otherwise).
+  const cardKey = phase === "error" ? RECORDED_ROWS[0]!.key : snapshot && latest ? latest.key : preview ? preview.decisions[0]!.key : null;
   // A vault read to the head with no Decision has no card; until then the card's place holds.
   const slot = phase !== "waiting" && !(snapshot && !latest && snapshot.scan.done);
 
@@ -238,7 +241,7 @@ export function LedgerApp({ initial, facts = null, look }: { initial: "waiting" 
       {slot ? (
         <LatestSlot template={RECORDED_ROWS[0]!} count={RECORDED_ROWS.length}>
           {card ? (
-            <Arrival key="card" className="grid">
+            <Arrival key={cardKey ?? "card"} className="grid">
               {card}
             </Arrival>
           ) : null}

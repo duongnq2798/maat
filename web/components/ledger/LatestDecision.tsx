@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { formatInt } from "@/content/format";
-import { REASON_LABEL, REASONS } from "@/content/reasons";
+import { REASON_LABEL, REASONS, type RefusalCode } from "@/content/reasons";
 import { basescanDecision } from "@/lib/chain/basescan";
 import type { DecisionTrail, MainnetDecision, SenderLabel } from "@/lib/chain/ledger";
 import { reasonDisplay } from "@/lib/chain/reason";
 import { basescanRefusalNote } from "@/lib/live/basescan";
-import { SENDER_LABELS, SenderChip } from "./AgentTrail";
+import { SENDER_LABELS, SenderSlot } from "./AgentTrail";
 import { Shim, ShimLine } from "./Shim";
 
 /** Where the Decisions list starts on /ledger; the card's jump link points at it. */
@@ -54,7 +54,7 @@ export function LatestDecision({
   status,
   block = null,
   template = false,
-  sender: templateSender,
+  widest,
 }: {
   decision: MainnetDecision;
   trail?: DecisionTrail;
@@ -64,11 +64,11 @@ export function LatestDecision({
   /** The head block of the read, for the "read" line. */
   block?: bigint | null;
   template?: boolean;
-  /** The template's sender label (LatestSlot draws the widest). */
-  sender?: SenderLabel;
+  /** What the template draws in place of the Decision's own reason, code, note and sender: the longest of each. */
+  widest?: Widest;
 }) {
   const reason = reasonDisplay(d.reason);
-  const sender = templateSender ?? senderOf(d, trail);
+  const sender = widest?.sender ?? senderOf(d, trail);
   const name = status === "recorded" ? "Newest recorded" : "Latest Decision";
   const all = (
     <>
@@ -96,10 +96,10 @@ export function LatestDecision({
           {d.action} · {d.symbol} · {d.amountLabel}
         </span>
         <span className={`inline-block rounded-lg px-2.5 py-1 text-xs font-semibold ${d.allowed ? "bg-accent-tint text-accent" : "bg-refuse-tint text-refuse"}`}>
-          {d.allowed ? "Allowed" : "Refused"} · {reason.label}
+          {d.allowed ? "Allowed" : "Refused"} · {widest?.label ?? reason.label}
         </span>
-        <code className="font-mono text-[11px] text-ink-2">{reason.code}</code>
-        {sender ? <SenderChip label={sender} /> : null}
+        <code className="font-mono text-[11px] text-ink-2">{widest?.code ?? reason.code}</code>
+        <SenderSlot label={sender} />
       </p>
       {/* The time is one text node and the link sits at the line's end, so the link stays put when "block N" turns into
           the block's time as Base gives it (a layout shift otherwise). The line is capped, so on a wide screen the link
@@ -116,7 +116,7 @@ export function LatestDecision({
           </a>
         )}
       </p>
-      {d.allowed || d.reason === "OK" ? null : <p className="mt-1.5 text-xs text-ink-2">{basescanRefusalNote(d.reason)}</p>}
+      {d.allowed || d.reason === "OK" ? null : <p className="mt-1.5 text-xs text-ink-2">{basescanRefusalNote(widest?.noteReason ?? d.reason)}</p>}
     </div>
   );
 }
@@ -145,14 +145,27 @@ function LatestShim() {
   );
 }
 
-/** The refusal whose badge and code take the most room, and the widest sender label: the slot holds either. */
-const WIDEST_REASON = REASONS.reduce((a, b) => (REASON_LABEL[b].length + b.length > REASON_LABEL[a].length + a.length ? b : a));
-const WIDEST_SENDER = SENDER_LABELS.reduce((a, b) => (b.length > a.length ? b : a));
+/** The longest of each part of a card that differs from one Decision to the next, for the template (LatestSlot). */
+interface Widest {
+  label: string;
+  code: string;
+  noteReason: RefusalCode;
+  sender: SenderLabel;
+}
+
+const longest = <T extends string>(items: readonly T[], size: (t: T) => number = (t) => t.length) => items.reduce((a, b) => (size(b) > size(a) ? b : a));
+const WIDEST: Widest = {
+  // The longest reason label and the longest code, each on its own: the template is never seen, so it may pair them.
+  label: longest(REASONS.map((r) => REASON_LABEL[r])),
+  code: longest(REASONS),
+  noteReason: longest(REASONS, (r) => basescanRefusalNote(r).length),
+  sender: longest(SENDER_LABELS),
+};
 
 /**
  * The card's place on /ledger, the same size from the first paint on. `template` (the newest Decision this build
- * records) is laid out under the card, invisible, never announced and never focused, as a refusal with the widest
- * badge, code and sender label, so the place is as tall as any card with every line: a newer Decision read from Base,
+ * records) is laid out under the card, invisible, never announced and never focused, as a refusal with the longest
+ * reason label, code, note and sender label, so the place is as tall as any card with every line: a newer Decision read from Base,
  * a refusal of another reason sent by another sender included, moves nothing under it. The card, or its placeholder
  * before Base answers, sits at the top of the place, as tall as its own lines.
  */
@@ -160,7 +173,7 @@ export function LatestSlot({ template, count, children }: { template: MainnetDec
   return (
     <div data-latest-slot="" className="grid">
       <div aria-hidden="true" inert style={{ gridArea: "1 / 1", visibility: "hidden" }}>
-        <LatestDecision decision={{ ...template, allowed: false, reason: WIDEST_REASON }} count={count} status="confirming" template sender={WIDEST_SENDER} />
+        <LatestDecision decision={{ ...template, allowed: false, reason: WIDEST.noteReason }} count={count} status="confirming" template widest={WIDEST} />
       </div>
       <div className="grid" style={{ gridArea: "1 / 1", alignSelf: "start" }}>
         {children ?? <LatestShim />}

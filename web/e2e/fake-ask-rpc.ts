@@ -29,6 +29,8 @@ export interface AskChain {
   decimals: Record<string, number>;
   /** Sees each receipt the page asks for, so a test can add the log its brief made. */
   onReceipt?: (hash: string) => void;
+  /** Block number → its timestamp in seconds, for the blocks the page asks for by number (the receipt's). */
+  times?: Record<string, bigint>;
 }
 
 export interface AskRpcLog {
@@ -91,6 +93,34 @@ function handle(s: AskChain, seen: AskRpcLog, method: string, params: readonly u
     case "eth_call": {
       const { to, data } = params[0] as { to: Address; data: Hex };
       return call(s, seen, to, data);
+    }
+    case "eth_getBlockByNumber": {
+      const n = String(params[0]) === "latest" ? s.head : BigInt(String(params[0]));
+      const time = s.times?.[n.toString()];
+      if (time === undefined) return null;
+      return {
+        number: toHex(n),
+        hash: blockHash(n),
+        parentHash: blockHash(n - 1n),
+        timestamp: toHex(time),
+        transactions: [],
+        uncles: [],
+        gasLimit: "0x1c9c380",
+        gasUsed: "0x0",
+        baseFeePerGas: "0x1",
+        difficulty: "0x0",
+        totalDifficulty: "0x0",
+        extraData: "0x",
+        logsBloom: BLOOM,
+        miner: zeroAddress,
+        mixHash: ZERO32,
+        nonce: "0x0000000000000000",
+        receiptsRoot: ZERO32,
+        sha3Uncles: ZERO32,
+        size: "0x0",
+        stateRoot: ZERO32,
+        transactionsRoot: ZERO32,
+      };
     }
     case "eth_getLogs": {
       const { address, fromBlock, toBlock, topics } = params[0] as { address?: string; fromBlock: Hex; toBlock: Hex; topics?: (Hex | null)[] };
