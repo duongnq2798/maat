@@ -112,11 +112,11 @@ export function recordedScenario(over: Partial<FakeScenario> = {}): FakeScenario
 /**
  * The recorded vault and one newer Decision read from Base after the record: a refusal for `reason` of a GOOGLc buy,
  * sent by the executor (with the calldata of the newest recorded executor transaction), 100 blocks under the head. For
- * a spec that a newer Decision than the record's lands on /ledger without moving anything.
+ * a spec that a newer Decision than the record's lands on /ledger without moving anything. `n` seeds its transaction
+ * hash and `block` places it, so a spec can stack several.
  */
-export function withNewerRefusal(s: FakeScenario, reason: RefusalCode): FakeScenario {
-  const block = s.head - 100n;
-  const log = decisionLog(9001, block, { reason, token: GOOGLC, amount: 4_680_000n });
+export function withNewerRefusal(s: FakeScenario, reason: RefusalCode, n = 9001, block = s.head - 100n): FakeScenario {
+  const log = decisionLog(n, block, { reason, token: GOOGLC, amount: 4_680_000n });
   const input = Object.values(txs.txs).filter((t) => t.from.toLowerCase() !== txs.owner.toLowerCase()).at(-1)!.input as Hex;
   const hash = log.transactionHash.toLowerCase();
   return {

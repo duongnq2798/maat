@@ -53,7 +53,7 @@ function DecisionVerdict({ v, decision }: { v: VerdictLine; decision: NonNullabl
         Vault&apos;s verdict: <span className={VERDICT_TONE[v.state]}>{v.text}</span>
         <span data-decision-tx={decision.txHash} className="font-mono text-[12px] text-ink-2">
           {" · "}
-          <a href={link.href} className="tap font-medium">
+          <a href={link.href} className="tap whitespace-nowrap font-medium">
             {link.text}
           </a>
           {` · block ${decision.blockNumber.toLocaleString("en-US")}`}
