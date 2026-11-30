@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { keccak256 } from "viem";
+import { keccak256, type Address } from "viem";
 import { describe, expect, it, vi } from "vitest";
 import DecisionPageView, { generateMetadata, generateStaticParams } from "@/app/(site)/ledger/[n]/page";
 import { DecisionTimeline } from "@/components/ledger/DecisionTimeline";
@@ -10,6 +10,7 @@ import { HERO_REASON_NEXT, HERO_REASON_TX, heroReason } from "@/content/hero-rea
 import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { basescanDecision } from "@/lib/chain/basescan";
+import { senderLabel } from "@/lib/chain/ledger";
 import { decodeExecuteInput } from "@/lib/chain/rationale";
 import txs from "./fixtures/decision-txs.json";
 
@@ -38,10 +39,12 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
     expect(decisionPage(DECISION_PAGES.length + 1)).toBeUndefined();
   });
 
-  it("take each sender label exactly as the record holds it", () => {
+  it("take each sender label exactly as the record holds it, which is /proof's rule applied to the committed calldata", () => {
     for (const p of DECISION_PAGES) {
       expect(p.sender).toBe(p.log.sender);
       expect(["owner, by hand", "probe", "agent"]).toContain(p.sender);
+      const tx = RECORDED_CALLDATA[p.log.transactionHash]!;
+      expect(p.sender).toBe(senderLabel(tx.from, txs.owner as Address, decodeExecuteInput(tx.input)!.blob));
     }
   });
 
