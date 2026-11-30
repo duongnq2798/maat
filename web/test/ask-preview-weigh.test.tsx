@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Address } from "viem";
 import { describe, expect, it } from "vitest";
-import { PREVIEW_IDLE, previewNotATrade, PreviewForm } from "@/app/(site)/ask/PreviewForm";
+import { NOT_A_TRADE_DOCS, PREVIEW_IDLE, previewNotATrade, PreviewForm } from "@/app/(site)/ask/PreviewForm";
 import { numberWord } from "@/content/format";
 import { FACTS } from "@/content/facts";
 import { REASONS, type ReasonCode } from "@/content/reasons";
@@ -110,7 +110,11 @@ describe("the free preview on /ask weighs the vault's answer on the Balance (M1)
     expect(figure()).toHaveAttribute("data-preview-figure", "allowed");
     expect(within(form()).getByRole("status")).toHaveTextContent(previewNotATrade("SUPPLY"));
     // The count is the facts' own, spelt out: no number typed by hand.
-    expect(previewNotATrade("SUPPLY")).toContain(`the ${numberWord(N).toLowerCase()} trade checks do not run`);
+    expect(previewNotATrade("SUPPLY")).toContain(`a trade's path through the ${numberWord(N).toLowerCase()} checks`);
+    // Never "the nine do not run": a payment or a credit action can meet some of them (PAY_EXPENSE meets SIZE_LIMIT).
+    expect(previewNotATrade("PAY_EXPENSE")).not.toMatch(/do not run|none of/);
+    const docs = within(form().querySelector<HTMLElement>("[data-preview-not-a-trade]")!).getByRole("link", { name: "See its list" });
+    expect(docs).toHaveAttribute("href", NOT_A_TRADE_DOCS);
   });
 
   it("keeps the beam level and names no verdict when the vault could not be asked", async () => {
