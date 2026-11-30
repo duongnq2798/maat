@@ -32,7 +32,7 @@ for (const [width, height] of [
         });
         await page.goto(`/ledger/${p.n}`);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(decisionHeading(p));
-        await expect(page.locator("[data-recorded]")).toContainText("This page does not read Base");
+        await expect(page.locator("[data-recorded]")).toContainText("This page reads Base only when you replay the Decision");
         await expect(page.locator("[data-sender-label]")).toHaveText(p.sender);
         await expect(page.locator("[data-sender-gloss]")).toHaveText(senderGloss(p.sender));
         await expect(page.getByText(`0x ${hashGroups(p.log.transactionHash).join(" ")}`)).toBeVisible();
