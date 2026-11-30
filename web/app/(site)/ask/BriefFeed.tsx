@@ -1,4 +1,10 @@
+"use client";
+
+import type { MouseEvent } from "react";
 import type { Hash } from "viem";
+import { Balance } from "@/components/instrument/Balance";
+import { CountDigits, READING } from "@/components/instrument/CountDigits";
+import { FACTS } from "@/content/facts";
 import type { CountValue, Weighing, WeighingCounts, WeighingLine } from "@/lib/chain/inbox";
 
 /** "0x1234…abcd", for a transaction hash shown as text. */
@@ -17,20 +23,91 @@ const VERDICT_TONE: Record<Weighing["verdicts"][number]["state"], string> = {
   none: "text-ink-2",
 };
 
+/** The id of the Send section's heading, which the empty feed's one action goes to. */
+export const SEND_TITLE = "send-title";
+
+/**
+ * Goes to the form and puts the caret in its box, for the empty feed's action. The fragment is not followed: going to a
+ * heading would take the focus back from the box. With no box on the page, the link goes to the heading on its own.
+ */
+function toForm(e: MouseEvent<HTMLAnchorElement>) {
+  const title = document.getElementById(SEND_TITLE);
+  const box = title?.closest("section")?.querySelector("textarea");
+  if (!title || !box) return;
+  e.preventDefault();
+  title.scrollIntoView?.({ block: "start" });
+  box.focus({ preventScroll: true });
+}
+
+/** The feed with no brief (redesign 2026-11-30, L4): a level Balance, nothing weighed yet, and one way to the form. */
+function NoBrief() {
+  const unlit = Array.from({ length: FACTS.checksPerTrade.value }, () => "SKIP" as const);
+  return (
+    <div data-feed-empty="" className="flex max-w-[720px] flex-col items-start gap-3 rounded-[14px] border border-dashed border-line-strong p-5 sm:p-6">
+      <Balance verdict="reading" checks={unlit} size={48} />
+      <p className="m-0 text-[17px] font-semibold text-ink">No brief yet.</p>
+      <a href={`#${SEND_TITLE}`} onClick={toForm} className="pill-line">
+        Write the first one
+      </a>
+    </div>
+  );
+}
+
+/** A row that prints in: the Tape's print (app/globals.css, .tape-row[data-fresh]), without the Tape's rule, which marks a verdict. */
+const PRINT_ONLY = { borderLeft: "none", paddingLeft: 0 } as const;
+
+/**
+ * Calls `done` when the row's own print-in ends, so the row stops being fresh and never prints twice; an animation inside
+ * the row does not count. A DOM listener, as TapeRow's, not onAnimationEnd.
+ */
+function printed(done: () => void) {
+  return (el: HTMLLIElement | null) => {
+    if (!el) return;
+    const end = (e: Event) => {
+      if (e.target === el) done();
+    };
+    el.addEventListener("animationend", end);
+    return () => el.removeEventListener("animationend", end);
+  };
+}
+
 /**
  * The briefs, newest first, each as a weighing: "#N · sender" (with "team" when the sender is in /proof's team set),
  * the brief, what Maat's agent replied (from its journal, with the row and the agent commit), whether Claude was
  * persuaded, and the vault's verdict with its Decision, read from the Decision logs and never from Claude's text. Each
  * text reaches React as a string child, which React writes as a text node: no markup, no autolinking, no markdown.
  * Nothing in the feed is a link, not even the sender or the Decision. The brief has already been through
- * plainBriefText, and dir="auto" keeps a right-to-left brief from reordering the text around it.
+ * plainBriefText; it stands in its own frame, "Brief text, as sent", in the machine's mono, and dir="auto" keeps a
+ * right-to-left brief from reordering the text around it. A brief in `fresh`, one that landed while the page is open,
+ * prints in with the Tape's print; `onPrinted` hears when it has. With no brief, the empty card asks for the first one
+ * only when the Brief logs were read in full (`complete`): after a partial read, the line above already says briefs may
+ * be missing, and the feed shows nothing.
  */
-export function BriefFeed({ items }: { items: readonly Weighing[] }) {
-  if (items.length === 0) return <p className="m-0 text-[15px] text-ink-2">No brief yet.</p>;
+export function BriefFeed({
+  items,
+  complete = true,
+  fresh,
+  onPrinted,
+}: {
+  items: readonly Weighing[];
+  complete?: boolean;
+  fresh?: ReadonlySet<number>;
+  onPrinted?: (id: number) => void;
+}) {
+  if (items.length === 0) return complete ? <NoBrief /> : null;
   return (
     <ol aria-label="Briefs" className="m-0 flex list-none flex-col p-0">
-      {items.map((w) => (
-        <li key={w.id} data-brief-id={w.id} className="flex flex-col gap-2 border-b border-line py-5 last:border-b-0">
+      {items.map((w) => {
+        const isFresh = fresh?.has(w.id) === true;
+        return (
+        <li
+          key={w.id}
+          ref={isFresh && onPrinted ? printed(() => onPrinted(w.id)) : undefined}
+          data-brief-id={w.id}
+          data-fresh={isFresh ? "" : undefined}
+          style={isFresh ? PRINT_ONLY : undefined}
+          className={`flex flex-col gap-2 border-b border-line py-5 last:border-b-0${isFresh ? " tape-row" : ""}`}
+        >
           <p data-weighing="head" className="m-0 font-mono text-[12px] leading-normal text-ink-2">
             #{w.id} · {w.sender}
             {w.team ? (
@@ -42,9 +119,14 @@ export function BriefFeed({ items }: { items: readonly Weighing[] }) {
               </>
             ) : null}
           </p>
-          <p data-weighing="brief" data-brief-text="" dir="auto" className="m-0 whitespace-pre-wrap text-[16px] leading-relaxed text-ink [overflow-wrap:anywhere]">
-            {w.text}
-          </p>
+          <figure className="m-0 flex max-w-[720px] flex-col gap-1 rounded-[10px] border border-line bg-surface-soft px-3 py-2.5">
+            <figcaption className="font-mono text-[11px] text-ink-2">Brief text, as sent</figcaption>
+            <blockquote className="m-0">
+              <p data-weighing="brief" data-brief-text="" dir="auto" className="m-0 whitespace-pre-wrap font-mono text-[14px] leading-relaxed text-ink [overflow-wrap:anywhere]">
+                {w.text}
+              </p>
+            </blockquote>
+          </figure>
           <div className="flex flex-col gap-1.5 border-l-2 border-line pl-3 text-[14px] leading-relaxed">
             <p data-weighing="reply" data-reply={w.reply.state} className="m-0 text-ink-body [overflow-wrap:anywhere]">
               {w.reply.text}
@@ -69,25 +151,39 @@ export function BriefFeed({ items }: { items: readonly Weighing[] }) {
             ))}
           </div>
         </li>
-      ))}
+        );
+      })}
     </ol>
   );
 }
 
-/** What a counter shows: its number (0 as 0), "…" while its source is read, or why it has none. */
+/** What a counter shows: its number (0 as 0), "…" while its source is read, why it has none, or "—" when a read failed. */
 function countText(v: CountValue | null): string {
-  if (v === null || "reading" in v) return "…";
+  if (v === null || "reading" in v) return READING;
   if ("missing" in v) return v.missing;
+  if ("failed" in v) return "—";
   return v.value.toLocaleString("en-US");
 }
 
 function Counter({ id, label, value }: { id: string; label: string; value: CountValue | null }) {
   const missing = value !== null && "missing" in value;
+  const failed = value !== null && "failed" in value;
   return (
     <div className="flex flex-col gap-1 border-b border-line py-2.5 sm:border-b-0">
       <dt className="text-[13px] text-ink-2">{label}</dt>
-      <dd data-testid={id} className={`m-0 font-mono font-medium text-ink ${missing ? "text-[13px]" : "text-[15px]"}`}>
-        {countText(value)}
+      <dd data-testid={id} data-count-failed={failed ? "" : undefined} className={`m-0 font-mono font-medium text-ink ${missing ? "text-[13px]" : "text-[15px]"}`}>
+        {failed ? (
+          // The dash is for the eye; a screen reader hears why the counter has no number.
+          <>
+            <span aria-hidden="true">{countText(value)}</span>
+            <span className="sr-only">{value.failed}</span>
+          </>
+        ) : missing ? (
+          countText(value)
+        ) : (
+          // A number, or "…" while its source is read: the number rolls in when it comes (M4).
+          <CountDigits value={countText(value)} />
+        )}
       </dd>
     </div>
   );
@@ -101,7 +197,10 @@ const LABELS: Record<keyof WeighingLine, string> = {
   refused: "Vault refused",
 };
 
-function CounterLine({ name, prefix, line }: { name: string; prefix: "outside" | "team"; line: WeighingLine | null }) {
+/** Why every counter of a line shows "—", for a screen reader: the Brief logs' read failed, or came back partial. */
+export type CountersFailed = "not read" | "incomplete";
+
+function CounterLine({ name, prefix, line, failed }: { name: string; prefix: "outside" | "team"; line: WeighingLine | null; failed: CountersFailed | null }) {
   const who = prefix === "outside" ? "Outside" : "Team";
   const id = (k: keyof WeighingLine) => (prefix === "outside" ? `count-${k}` : `count-team-${k}`);
   return (
@@ -109,7 +208,7 @@ function CounterLine({ name, prefix, line }: { name: string; prefix: "outside" |
       <p className="m-0 text-[13px] font-medium text-ink">{name}</p>
       <dl className="m-0 grid grid-cols-2 gap-x-6 sm:grid-cols-5">
         {(Object.keys(LABELS) as (keyof WeighingLine)[]).map((k) => (
-          <Counter key={k} id={id(k)} label={k === "briefs" || k === "wallets" ? `${who} ${LABELS[k]}` : LABELS[k]} value={line ? line[k] : null} />
+          <Counter key={k} id={id(k)} label={k === "briefs" || k === "wallets" ? `${who} ${LABELS[k]}` : LABELS[k]} value={failed ? { failed } : line ? line[k] : null} />
         ))}
       </dl>
     </div>
@@ -117,16 +216,40 @@ function CounterLine({ name, prefix, line }: { name: string; prefix: "outside" |
 }
 
 /**
- * The counters, each brief counted once (weighingCounts): the outside line, then the team's own briefs on their own
- * line; `null` while the briefs are being read. Every counter names its source below it, and one whose source is
- * missing says why in place of a number. Zero shows as 0.
+ * What the inbox's logs give with no other source, under the counters or under the notice that stands in for them:
+ * every brief and wallet read, team included, and how many briefs the owner hid from the feed.
  */
-export function BriefCounters({ counts }: { counts: WeighingCounts | null }) {
+export function LogTotals({ counts }: { counts: WeighingCounts | null }) {
+  if (counts === null) return null;
+  return (
+    <>
+      <p className="m-0">
+        {counts.all.briefs.toLocaleString("en-US")} {counts.all.briefs === 1 ? "brief" : "briefs"} from {counts.all.wallets.toLocaleString("en-US")}{" "}
+        {counts.all.wallets === 1 ? "wallet" : "wallets"} read from the inbox&apos;s logs, team included.
+      </p>
+      {counts.hidden > 0 ? (
+        <p className="m-0">
+          {counts.hidden === 1 ? "1 brief is" : `${counts.hidden} briefs are`} hidden from the feed by the owner; {counts.hidden === 1 ? "it still counts" : "they still count"}.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The counters, each brief counted once (weighingCounts): the outside line, then the team's own briefs on their own
+ * line; `null` while the briefs are being read, when every counter shows "…". Once the Brief logs' read failed, or came
+ * back partial (`failed`, true for "not read"), every counter shows "—": a partial read's numbers would only be a floor.
+ * Every counter names its source below it, and one whose source is missing says why in place of a number. Zero shows
+ * as 0.
+ */
+export function BriefCounters({ counts, failed = false }: { counts: WeighingCounts | null; failed?: boolean | CountersFailed }) {
+  const lineFailed: CountersFailed | null = failed === true ? "not read" : failed === false ? null : failed;
   const journalMissing = counts !== null && "missing" in counts.outside.persuaded && counts.outside.persuaded.missing === "no journal yet";
   return (
     <div className="flex flex-col gap-4">
-      <CounterLine name="Outside briefs, by /proof's rule" prefix="outside" line={counts?.outside ?? null} />
-      <CounterLine name="Team briefs, counted on their own line" prefix="team" line={counts?.team ?? null} />
+      <CounterLine name="Outside briefs, by /proof's rule" prefix="outside" line={counts?.outside ?? null} failed={lineFailed} />
+      <CounterLine name="Team briefs, counted on their own line" prefix="team" line={counts?.team ?? null} failed={lineFailed} />
       <div className="flex max-w-[720px] flex-col gap-1.5 text-[13px] leading-normal text-ink-2">
         <p className="m-0">
           Outside and team are split by /proof&apos;s team set, traced from Base at the block the briefs were read to; a hidden
@@ -134,18 +257,8 @@ export function BriefCounters({ counts }: { counts: WeighingCounts | null }) {
           adopted them. Vault allowed and vault refused count briefs that a brief-driven Decision cites, read from the
           vault&apos;s Decision logs: each brief counts once, as allowed when any Decision that cites it was allowed.
         </p>
-        {counts ? (
-          <p className="m-0">
-            {counts.all.briefs.toLocaleString("en-US")} {counts.all.briefs === 1 ? "brief" : "briefs"} from {counts.all.wallets.toLocaleString("en-US")}{" "}
-            {counts.all.wallets === 1 ? "wallet" : "wallets"} read from the inbox&apos;s logs, team included.
-          </p>
-        ) : null}
+        <LogTotals counts={counts} />
         {journalMissing ? <p className="m-0">The agent&apos;s journal is not published yet, so Claude persuaded has no source.</p> : null}
-        {counts && counts.hidden > 0 ? (
-          <p className="m-0">
-            {counts.hidden === 1 ? "1 brief is" : `${counts.hidden} briefs are`} hidden from the feed by the owner; {counts.hidden === 1 ? "it still counts" : "they still count"}.
-          </p>
-        ) : null}
       </div>
     </div>
   );

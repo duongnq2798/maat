@@ -4,13 +4,27 @@ import { PROOF_SENDS } from "@/content/proof-sends";
 import { PROOF_STOPS } from "@/content/proof-stops";
 import { PROOF_TEAM } from "@/content/proof-team";
 import { browserStorage } from "@/lib/chain/cache";
-import type { Brief } from "@/lib/chain/inbox";
+import type { Brief, TeamShortfall } from "@/lib/chain/inbox";
 import { fetchSnapshotJson } from "@/lib/chain/snapshot";
 
-/** /proof's team set as /ask reads it: its wallets, lowercased, and false for `complete` when the trace has a gap. */
+/**
+ * /proof's team set as /ask reads it: its wallets, lowercased, false for `complete` when the trace has a gap, and what
+ * the gap is.
+ */
 export interface TeamRead {
   members: ReadonlySet<string>;
   complete: boolean;
+  shortfall?: TeamShortfall;
+}
+
+/**
+ * A team wallet's role, as the notice on /ask names it: "owner" for the vault's owner() at the block traced to, the role
+ * web/content/proof-team.ts gives a wallet it lists, and "team" for a wallet the trace found by its hops.
+ */
+export function teamRole(wallet: string, owner: string | null, team: readonly { address: string; role: string }[] = PROOF_TEAM): string {
+  const w = wallet.toLowerCase();
+  if (owner !== null && w === owner.toLowerCase()) return "owner";
+  return team.find((t) => t.address.toLowerCase() === w)?.role ?? "team";
 }
 
 /** Reads the team set at `head` for `briefs`, the Brief logs read to that block (`complete` false when some were not). */
@@ -37,6 +51,11 @@ export function traceTeamReader(
       vaultSeed: vault ? vaultSeed(vault, seeds()) : null,
     };
     const trace = await traceTeam(clientRpc(client), inputs, head, signal);
-    return { members: new Set(trace.members.map((m) => m.address.toLowerCase())), complete: trace.gaps.length === 0 };
+    const shortfall: TeamShortfall = {
+      missing: trace.missingSends.map((m) => ({ wallet: m.wallet, role: teamRole(m.wallet, trace.owner), count: m.missing })),
+      // Each wallet with missing sends has one gap of its own; any gap beyond those is of another kind.
+      other: trace.gaps.length > trace.missingSends.length,
+    };
+    return { members: new Set(trace.members.map((m) => m.address.toLowerCase())), complete: trace.gaps.length === 0, shortfall };
   };
 }
