@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { HowWeRead } from "@/components/ledger/HowWeRead";
-import { MainnetStrip, missingBlocksText } from "@/components/ledger/StatusStrip";
+import { LedgerStrip, missingBlocksText } from "@/components/ledger/StatusStrip";
 import { memoryStorage } from "@/lib/chain/cache";
 import { loadLedger } from "@/lib/chain/load";
 import fixture from "./fixtures/decisions-snapshot.json";
@@ -19,13 +19,17 @@ const load = (snapshot?: unknown) =>
   });
 
 const strip = (s: Awaited<ReturnType<typeof load>>) =>
-  render(<MainnetStrip snapshot={s} endpoints={["https://rpc.test"]} loading={false} refreshError={null} onRetry={() => undefined} />);
+  render(<LedgerStrip facts={null} read={s} endpoints={["https://rpc.test"]} loading={false} refreshError={null} onRetry={() => undefined} />);
 
 describe("the ledger says when a read started from the committed snapshot", () => {
   it("names the snapshot's block and the blocks taken from it, and links the file", async () => {
     const { container } = strip(await load(fixture));
-    // N = 59,845,280; the logs up to N − 151 come from the file.
-    expect(container).toHaveTextContent("Logs up to block 59,845,129 are from the committed snapshot of block 59,845,280. Base gave the same hash for that block and the same logs in their transaction receipts.");
+    // N = 59,845,280; the logs up to N − 151 come from the file, and the lamp says Base matched it.
+    const line = container.querySelector("[data-snapshot-line]");
+    expect(line).toHaveAttribute("data-snapshot-line", "matched");
+    expect(line).toHaveTextContent(
+      "matched Logs up to block 59,845,129 can come from the committed snapshot of block 59,845,280, only when Base gives the same hash for that block and the same logs in their transaction receipts.",
+    );
     expect(screen.getByRole("link", { name: "committed snapshot" })).toHaveAttribute("href", "/data/decisions-snapshot.json");
   });
 

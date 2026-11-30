@@ -11,7 +11,19 @@ export interface WeightRow {
 const pctLabel = (bps: number) => `${(bps / 100).toFixed(1)}%`;
 
 /** Each stock's weight of net equity against the mandate's target weight and the token's onchain cap. */
-export function WeightsChart({ holdings, targetPct }: { holdings: readonly WeightRow[]; targetPct: number }) {
+/** `reading` is ChartFrame's: laid out under a placeholder while Base is read. */
+export function WeightsChart({
+  holdings,
+  targetPct,
+  reading,
+  emptyText = "The vault lists no stock yet.",
+}: {
+  holdings: readonly WeightRow[];
+  targetPct: number;
+  reading?: boolean;
+  /** What to say with no holdings: none listed by default; the page says so when they were not read instead. */
+  emptyText?: string;
+}) {
   const largest = Math.max(targetPct, ...holdings.flatMap((h) => [h.weightBps, h.maxWeightBps].filter((v): v is number => v !== null).map((v) => v / 100)));
   // At most three axis labels, so they never crowd on a phone.
   const reach = largest * 1.15;
@@ -25,9 +37,10 @@ export function WeightsChart({ holdings, targetPct }: { holdings: readonly Weigh
   return (
     <ChartFrame
       title="Holdings against the target"
+      reading={reading}
       note="Stock value (held and supplied) as a share of net equity, the measure the vault checks before a buy."
       isEmpty={holdings.length === 0}
-      emptyText="The vault lists no stock yet."
+      emptyText={emptyText}
       legend={
         <Legend
           items={[

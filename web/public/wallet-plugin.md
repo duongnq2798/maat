@@ -3,7 +3,7 @@ title: "Maat Plugin"
 description: "Ask Maat's vault on Base whether the NYSE session is open and whether it would accept a trade intent now, read its public inbox, and send its agent a brief: onchain reads via chain_rpc_request and one unsigned zero-value call to send_calls on Base."
 tags: [ai-agents, tokenized-stocks, market-hours]
 name: maat
-version: 0.1.0
+version: 0.1.1
 integration: semantic-base-tool
 chains: [base]
 requires:
@@ -33,7 +33,7 @@ Everything routes through Wallet MCP's own onchain tools, so no surface needs a 
 | `marketSession` (is the NYSE open, by the vault's calendar) | `chain_rpc_request` (`eth_call` → `isOpen`) | Works everywhere. |
 | `askVault` (would the vault accept this intent now) | `chain_rpc_request` (`eth_call` → `previewIntent`) | Works everywhere. A preview, never a `Decision`. |
 | `readInbox` (count and read briefs) | `chain_rpc_request` (`eth_call` → `lastId`; `eth_getLogs` for the text) | The count works everywhere. The text needs `eth_getLogs`; see [readInbox](#readinbox). |
-| `brief` (send Maat's agent a brief) | `chain_rpc_request` (simulate) → `send_calls` (write) | Works everywhere. |
+| `brief` (send Maat's agent a brief) | `chain_rpc_request` (simulate) → `send_calls` (write) | Approval mode, on every surface. A headless session stops before `send_calls`: see [brief](#brief). |
 
 `chain_rpc_request` and `send_calls` are tools of the Wallet MCP server itself, so no shell-less or chat-only fallback is needed. If `chain_rpc_request` refuses a method this file uses, say which one and stop that step; never route it through `web_request`. Operate only on `base`.
 
@@ -115,7 +115,10 @@ If the RPC refuses the range as too large, read it in smaller windows (some publ
 ### brief
 
 ```
-1. get_wallets → user, the sender.
+1. get_wallets → user, the sender, and the session's execution mode. A headless session lists only its bound agent
+   wallet and no baseAccount: there, stop before step 6 and say why. Wallet MCP's guidance is that autonomous
+   sessions stop before unverified workflows, and Wallet MCP has not verified this one. Never switch to another
+   wallet or mode to get around it; https://maatonbase.xyz/ask sends the same brief from the user's own wallet.
 2. Take the text from the user word for word. Count its UTF-8 bytes, L: it must be 1 to 280. Never shorten, extend or
    reword it on your own; if it is too long, say so and let the user cut it.
 3. Show the user the exact text and L, and say: a brief is public and stays onchain for good; Maat's agent reads it as
@@ -144,7 +147,7 @@ Mapping into `send_calls`:
 - **`chain`** — `base`.
 - **`calls[]`** — exactly one call, never batched with another: `{ to: "0x6a3D27f2d8a5BC991Bf4511aAA698A5B2DCDf12a", value: "0x0", data }`, with `data` from [brief](#brief) step 4.
 - **`value`** — always `"0x0"`. `brief` is not payable, and the inbox has no receive or fallback function, so a call with ETH reverts.
-- **`idempotencyKey`** — when the session needs one (headless sessions do), a fresh key per brief, so a retry cannot send the same brief twice.
+- **Execution mode** — approval mode only, where the user approves the exact call in Coinbase Wallet. Wallet MCP ignores `idempotencyKey` there, so none is needed. A headless session stops before this call: see [brief](#brief) step 1.
 - After submission, poll `get_request_status(requestId)` once the user says they approved. See `../references/approval-mode.md` for the approval URL flow and `../references/batch-calls.md` for batching.
 
 A smart-contract wallet may wrap the call, so the suffix can sit inside the wallet's call rather than at the end of the transaction's input. `MaatInbox` ignores calldata after the encoded text either way.
@@ -163,7 +166,7 @@ A smart-contract wallet may wrap the call, so the suffix can sit inside the wall
 4. Report the reason's name and meaning, labelled `PREVIEW · eth_call at block N · not a Decision`.
 
 **"Send Maat's agent this brief: Hold more USDC before the long weekend?"**
-1. `get_wallets` → user. The text is 39 bytes.
+1. `get_wallets` → user, in approval mode; a headless session stops before step 4. The text is 39 bytes.
 2. Show the text, its size and the step 3 lines of [brief](#brief); wait for the user's yes.
 3. Build `data` as in [Worked examples](#worked-examples); simulate it from the user → the id it would get.
 4. `send_calls(chain="base", calls=[{ to: MaatInbox, value: "0x0", data }])` → user approves → `get_request_status`.

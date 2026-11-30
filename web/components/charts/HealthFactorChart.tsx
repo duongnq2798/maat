@@ -16,12 +16,15 @@ export function HealthFactorChart({
   min,
   target,
   emptyText = "No debt, so no health factor to watch.",
+  reading,
 }: {
   hf: number | null;
   min: number;
   target: number;
   /** What to say when `hf` is null: no debt by default; the page says so when the read failed instead. */
   emptyText?: string;
+  /** ChartFrame's: laid out under a placeholder while Base is read. */
+  reading?: boolean;
 }) {
   const lo = 1;
   const hi = hf === null ? target * 1.5 : Math.max(target * 1.5, Math.min(hf * 1.1, target * 3));
@@ -32,6 +35,7 @@ export function HealthFactorChart({
   return (
     <ChartFrame
       title="Health factor"
+      reading={reading}
       note="From the credit adapter. Collateral value against debt; Aave liquidates below 1.0."
       isEmpty={hf === null}
       emptyText={emptyText}
