@@ -507,7 +507,7 @@ describe("/ask once it is open", () => {
     await waitFor(() => expect(requests.some((r) => r.method === "eth_sendTransaction")).toBe(true));
     for (const name of ["Send with Fake Wallet", "Send with Base Account"]) {
       expect(screen.getByRole("button", { name })).toBeDisabled();
-      expect(screen.getByRole("button", { name })).toHaveAccessibleDescription("Confirm the brief in Fake Wallet.");
+      expect(screen.getByRole("button", { name })).toHaveAccessibleDescription("Sign in your wallet: Confirm the brief in Fake Wallet.");
     }
     expect(document.querySelector("[data-send-why]")).toBeNull();
     release();
