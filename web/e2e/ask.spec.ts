@@ -412,6 +412,11 @@ test.describe("/ask's send phases and its receipt, with the switch on", () => {
       const heading = page.getByRole("heading", { name: "Brief #2 is on Base" });
       await expect(heading).toBeFocused({ timeout: 15_000 });
       await expect(rail).toHaveAttribute("data-send-phase", "done");
+      // The receipt comes to the top of the screen: its proof, down to the Basescan link, is in view without a scroll.
+      const receiptLink = page.getByRole("region", { name: "Brief #2 is on Base" }).getByRole("link", { name: "View the transaction on Basescan" });
+      await expect(receiptLink).toBeInViewport({ ratio: 1 });
+      await expect(heading).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: `test-results/screens/ask-send-done-viewport-${width}.png` });
       // The done phase in the page: every lamp of the rail lit, and the receipt under it.
       await rail.scrollIntoViewIfNeeded();
       await page.screenshot({ path: `test-results/screens/ask-send-done-${width}.png` });

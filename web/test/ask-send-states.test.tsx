@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { encodeAbiParameters, encodeEventTopics, getAddress, type Address, type Hash, type Hex } from "viem";
-import { describe, expect, it } from "vitest";
-import { BriefForm, PHASES } from "@/app/(site)/ask/BriefForm";
-import { baseTime, hashRows, NEXT_STEPS, readerTime } from "@/app/(site)/ask/BriefReceipt";
+import { describe, expect, it, vi } from "vitest";
+import { BriefForm, LATE_SEND, PHASES } from "@/app/(site)/ask/BriefForm";
+import { baseTime, COPY_FAILED, hashRows, NEXT_STEPS, readerTime } from "@/app/(site)/ask/BriefReceipt";
 import { DOCS_FACTS } from "@/content/docs-facts";
 import { FACTS } from "@/content/facts";
 import { basescanTx } from "@/lib/chain/basescan";
@@ -94,6 +94,15 @@ function setup(opts: Opts = {}) {
 const rail = () => screen.getByRole("list", { name: "Sending a brief" });
 const lamps = () => within(rail()).getAllByRole("listitem").map((li) => li.querySelector("[data-lamp]")!.getAttribute("data-lamp"));
 const current = () => within(rail()).getAllByRole("listitem").find((li) => li.getAttribute("aria-current") === "step")?.textContent;
+/** How each phase is drawn: the word's type, and the colour its ring takes (the item's --color-ink-3, set only on the phase in progress). */
+const looks = () =>
+  within(rail())
+    .getAllByRole("listitem")
+    .map((li) => {
+      const lamp = li.querySelector("[data-lamp]")!;
+      const type = lamp.classList.contains("text-[13px]") && lamp.classList.contains("text-ink") ? "label" : lamp.classList.contains("font-mono") ? "small" : "?";
+      return `${type}${li.style.getPropertyValue("--color-ink-3") === "var(--color-lamp-pass)" ? "+pass-ring" : ""}`;
+    });
 const status = () => screen.getByRole("status");
 const write = (text: string) => fireEvent.change(screen.getByLabelText("Your brief"), { target: { value: text } });
 const send = () => fireEvent.click(screen.getByRole("button", { name: "Send with Fake Wallet" }));
@@ -105,6 +114,9 @@ describe("the send's phases", () => {
     expect(rail()).toHaveAttribute("data-send-phase", "write");
     expect(current()).toBe("Write");
     expect(lamps()).toEqual(["skip", "reading", "reading", "reading"]);
+    // The phase in progress is the strongest mark, never the faintest: its word at the label size in ink, beside a
+    // ring in the pass colour, while the phases not reached stay unlit in the instrument's small mono.
+    expect(looks()).toEqual(["label+pass-ring", "small", "small", "small"]);
   });
 
   it("moves to the wallet, then to Base, and lights On Base only with the receipt's Brief log", async () => {
@@ -116,6 +128,7 @@ describe("the send's phases", () => {
     await waitFor(() => expect(rail()).toHaveAttribute("data-send-phase", "sign"));
     expect(current()).toBe("Sign in your wallet");
     expect(lamps()).toEqual(["pass", "skip", "reading", "reading"]);
+    expect(looks()).toEqual(["small", "label+pass-ring", "small", "small"]);
     await waitFor(() => expect(status()).toHaveTextContent("Sign in your wallet: Confirm the brief in Fake Wallet."));
 
     await act(async () => sign.open(SENT));
@@ -132,6 +145,7 @@ describe("the send's phases", () => {
     await waitFor(() => expect(rail()).toHaveAttribute("data-send-phase", "done"));
     expect(lamps()).toEqual(["pass", "pass", "pass", "pass"]);
     expect(current()).toBe("On Base");
+    expect(looks()).toEqual(["small", "small", "small", "label"]);
     expect(status()).toHaveTextContent("On Base: brief #7.");
     expect(includedCalls()).toBe(1);
   });
@@ -143,11 +157,17 @@ describe("the send's phases", () => {
     await waitFor(() => expect(status()).toHaveTextContent("Waiting for Base: Base has not included it yet. Check it on Basescan, or reload the page in a minute."));
     expect(rail()).toHaveAttribute("data-send-phase", "base");
     expect(lamps()).toEqual(["pass", "pass", "skip", "reading"]);
+    // The rail says the page stopped asking Base, so it does not claim to be waiting still.
+    expect(current()).toBe("Waiting for Base · stopped checking");
     expect(within(status()).getByRole("link", { name: "View the transaction on Basescan" })).toHaveAttribute("href", basescanTx(SENT));
     expect(document.querySelector("[data-brief-receipt]")).toBeNull();
-    // The send is over: the buttons are on again and the text is kept.
-    expect(screen.getByRole("button", { name: "Send with Fake Wallet" })).toBeEnabled();
+    // The send is over: the buttons are on again and the text is kept, and each button says what one more send does.
     expect(screen.getByLabelText("Your brief")).toHaveValue("sell it all");
+    for (const name of ["Send with Fake Wallet", "Send with Base Account"]) {
+      expect(screen.getByRole("button", { name })).toBeEnabled();
+      expect(screen.getByRole("button", { name })).toHaveAccessibleDescription(LATE_SEND);
+    }
+    expect(LATE_SEND).toBe("Base may still include the first one: sending again sends a second brief, with its own gas.");
   });
 
   it("lights the refuse lamp on the phase that failed: the wallet's when it declines", async () => {
@@ -159,6 +179,19 @@ describe("the send's phases", () => {
     await act(async () => sign.fail(Object.assign(new Error("User rejected the request."), { code: 4001 })));
     await waitFor(() => expect(status()).toHaveTextContent("You declined the request in your wallet."));
     expect(lamps()).toEqual(["pass", "refuse", "reading", "reading"]);
+    // The failure is said in the rail's words too, not only by the lamp's colour.
+    expect(current()).toBe("Sign in your wallet · declined");
+    expect(looks()).toEqual(["small", "label", "small", "small"]);
+  });
+
+  it("says a failure that is not a decline as failed", async () => {
+    const sign = gate<Hash>();
+    setup({ sign });
+    write("sell it all");
+    send();
+    await waitFor(() => expect(rail()).toHaveAttribute("data-send-phase", "sign"));
+    await act(async () => sign.fail(Object.assign(new Error("The wallet is locked."), { code: -32603 })));
+    await waitFor(() => expect(current()).toBe("Sign in your wallet · failed"));
   });
 
   it("lights the refuse lamp on Base's phase when the receipt carries no Brief", async () => {
@@ -169,6 +202,7 @@ describe("the send's phases", () => {
     await waitFor(() => expect(status()).toHaveTextContent(/emitted no Brief from the inbox, so the brief is not in the feed/));
     expect(rail()).toHaveAttribute("data-send-phase", "base");
     expect(lamps()).toEqual(["pass", "pass", "refuse", "reading"]);
+    expect(current()).toBe("Waiting for Base · failed");
     expect(document.querySelector("[data-brief-receipt]")).toBeNull();
   });
 });
@@ -180,12 +214,21 @@ describe("the receipt", () => {
   });
 
   it("shows the block, its time on Base and on the reader's clock, Basescan and what happens next, and takes the focus", async () => {
+    // jsdom has no scrollIntoView: a spy records where the receipt brings its heading.
+    const scrolled: { el: Element; opts: unknown }[] = [];
+    Element.prototype.scrollIntoView = vi.fn(function (this: Element, opts?: unknown) {
+      scrolled.push({ el: this, opts });
+    });
     const { included } = setup();
     write("sell it all");
     send();
     await act(async () => included.open());
     const receipt = await screen.findByRole("region", { name: "Brief #7 is on Base" });
-    expect(screen.getByRole("heading", { name: "Brief #7 is on Base" })).toHaveFocus();
+    const heading = screen.getByRole("heading", { name: "Brief #7 is on Base" });
+    expect(heading).toHaveFocus();
+    // The heading comes to the top of the screen, with the proof under it.
+    expect(scrolled).toEqual([{ el: heading, opts: { block: "start" } }]);
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
     expect(receipt).toHaveTextContent("Included in block 62,000,050 as brief #7. It is in the feed below.");
 
     const groups = receipt.querySelector("[data-hash-groups]")!;
@@ -200,6 +243,9 @@ describe("the receipt", () => {
     expect(receipt.querySelector("[data-receipt-local-time]")).toHaveTextContent(readerTime(BLOCK_TIME));
     expect(receipt.querySelector("[data-receipt-base-time] time")).toHaveAttribute("dateTime", "2026-11-30T04:00:06.000Z");
     expect(within(receipt).getByRole("link", { name: "View the transaction on Basescan" })).toHaveAttribute("href", basescanTx(SENT));
+    // Both small controls carry the site's 44 px tap target.
+    expect(within(receipt).getByRole("link", { name: "View the transaction on Basescan" })).toHaveClass("tap");
+    expect(within(receipt).getByRole("button", { name: "Copy hash" })).toHaveClass("tap");
 
     const next = within(receipt).getAllByRole("listitem").map((li) => li.textContent);
     expect(next).toEqual([...NEXT_STEPS]);
@@ -236,6 +282,26 @@ describe("the receipt", () => {
       expect(copied).toEqual([SENT]);
       expect(within(receipt).getByRole("button", { name: "Copied" })).toBeInTheDocument();
       expect(said).toHaveTextContent("Transaction hash copied.");
+    } finally {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
+  it("says so, to everyone, when the clipboard refuses the copy", async () => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => Promise.reject(new Error("Write permission denied.")) } });
+    try {
+      const { included } = setup();
+      write("sell it all");
+      send();
+      await act(async () => included.open());
+      const receipt = await screen.findByRole("region", { name: "Brief #7 is on Base" });
+      await act(async () => fireEvent.click(within(receipt).getByRole("button", { name: "Copy hash" })));
+      const said = receipt.querySelector("[data-hash-copied]")!;
+      expect(said).toHaveAttribute("aria-live", "polite");
+      expect(said).toHaveTextContent(COPY_FAILED);
+      expect(said).not.toHaveClass("sr-only");
+      expect(COPY_FAILED).toBe("Copy failed. Select the hash above.");
+      expect(within(receipt).getByRole("button", { name: "Copy hash" })).toBeInTheDocument();
     } finally {
       Reflect.deleteProperty(navigator, "clipboard");
     }

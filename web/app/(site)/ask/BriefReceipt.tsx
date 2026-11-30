@@ -82,22 +82,31 @@ function HashGroups({ hash }: { hash: Hash }) {
   );
 }
 
+/** What the copy says once the clipboard refused it: the hash is still on the page to select. */
+export const COPY_FAILED = "Copy failed. Select the hash above.";
+
 function CopyHash({ hash }: { hash: Hash }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"no" | "yes" | "failed">("no");
   return (
     <>
+      {/* .tap: a 44 px target around the small button, as the site's other small controls have. */}
       <button
         type="button"
         onClick={() => {
-          void navigator.clipboard?.writeText(hash).then(() => setCopied(true), () => {});
+          const write = navigator.clipboard?.writeText(hash) ?? Promise.reject(new Error("no clipboard"));
+          void write.then(
+            () => setCopied("yes"),
+            () => setCopied("failed"),
+          );
         }}
-        className="cursor-pointer rounded-md border border-line-strong bg-white px-2 py-0.5 text-xs text-ink hover:border-ink"
+        className="tap cursor-pointer rounded-md border border-line-strong bg-white px-2 py-0.5 text-xs text-ink hover:border-ink"
       >
-        {copied ? "Copied" : "Copy hash"}
+        {copied === "yes" ? "Copied" : "Copy hash"}
       </button>
-      {/* A button's new label is not read out on its own, so a screen reader hears the copy here. */}
-      <span aria-live="polite" data-hash-copied="" className="sr-only">
-        {copied ? "Transaction hash copied." : ""}
+      {/* A button's new label is not read out on its own, so a screen reader hears the copy here; a failed copy is said
+          to everyone, in the refuse colour. */}
+      <span aria-live="polite" data-hash-copied={copied} className={copied === "failed" ? "text-[13px] text-refuse" : "sr-only"}>
+        {copied === "yes" ? "Transaction hash copied." : copied === "failed" ? COPY_FAILED : ""}
       </span>
     </>
   );
@@ -117,8 +126,12 @@ export function BriefReceipt({ included, client }: { included: IncludedBrief; cl
   const [time, setTime] = useState<BlockTime>({ state: "reading" });
   const { hash, block, brief, suffix } = included;
 
+  // The heading takes the focus, and comes to the top of the screen with the proof under it: a plain focus() scrolls
+  // only until the heading shows, at the bottom edge of a phone (review of 30 Nov). The page's smooth scroll is off
+  // under reduced motion, so the jump is instant there.
   useEffect(() => {
-    heading.current?.focus();
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView?.({ block: "start" });
   }, [hash]);
 
   useEffect(() => {
@@ -162,7 +175,7 @@ export function BriefReceipt({ included, client }: { included: IncludedBrief; cl
           {when(readerTime)}
         </dd>
       </dl>
-      <a href={basescanTx(hash)} target="_blank" rel="noopener noreferrer" className="self-start font-mono text-[13px]">
+      <a href={basescanTx(hash)} target="_blank" rel="noopener noreferrer" className="tap self-start font-mono text-[13px]">
         View the transaction on Basescan
       </a>
       {suffix ? (
@@ -170,7 +183,7 @@ export function BriefReceipt({ included, client }: { included: IncludedBrief; cl
           {SUFFIX_CHECK[suffix]}
         </p>
       ) : null}
-      <h4 className="m-0 text-[13px] font-semibold text-ink">What happens next</h4>
+      <h4 className="m-0 text-[15px] font-semibold text-ink">What happens next</h4>
       <ul data-receipt-next="" className="m-0 flex max-w-[720px] list-disc flex-col gap-1.5 pl-5 text-[15px] leading-relaxed text-ink-body">
         {NEXT_STEPS.map((s) => (
           <li key={s}>{s}</li>

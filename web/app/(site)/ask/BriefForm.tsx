@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import type { Address, Hash } from "viem";
 import { Lamp, type LampState } from "@/components/instrument/Lamp";
 import { formatInt } from "@/content/format";
@@ -11,7 +11,7 @@ import { baseAccountProvider } from "@/lib/wallet/base-account";
 import { readBuilderCode, type BuilderCodeRead } from "@/lib/wallet/builder-code";
 import { watchWallets, type Eip1193Provider, type InjectedWallet } from "@/lib/wallet/eip6963";
 import { suffixIn } from "@/lib/wallet/suffix";
-import { bundleTxHash, ensureBase, requestAccount, sendBriefBaseAccount, sendBriefInjected, walletErrorText } from "@/lib/wallet/send";
+import { bundleTxHash, declinedInWallet, ensureBase, requestAccount, sendBriefBaseAccount, sendBriefInjected, walletErrorText } from "@/lib/wallet/send";
 import { BriefReceipt, type IncludedBrief } from "./BriefReceipt";
 
 /**
@@ -25,7 +25,10 @@ type Status =
   | { step: "base"; text: string; hash?: Hash }
   | { step: "late"; hash: Hash; text: string }
   | { step: "done"; included: IncludedBrief }
-  | { step: "error"; at: "write" | "sign" | "base"; text: string; hash?: Hash };
+  | { step: "error"; at: "write" | "sign" | "base"; stop: Stop; text: string; hash?: Hash };
+
+/** How a failed phase ended, in the word the rail adds to its name: the wallet's user declined, Base reverted it, or another failure. */
+type Stop = "declined" | "reverted" | "failed";
 
 /** The four phases, as the rail under the Send buttons names them. */
 export const PHASES = [
@@ -39,23 +42,41 @@ type PhaseKey = (typeof PHASES)[number]["key"];
 const phaseOf = (s: Status): PhaseKey => (s.step === "idle" ? "write" : s.step === "late" ? "base" : s.step === "error" ? s.at : s.step);
 
 /**
- * The phases as lamps: a phase passed is lit, the phase the brief is in shows the ring, and one not reached is unlit.
- * The phase that failed lights the refuse lamp. On Base lights only with the receipt.
+ * The phase in progress draws its lamp as a ring in the pass colour: the Lamp's ring (data-lamp="skip", whose border is
+ * --color-ink-3) with that token set to --color-lamp-pass for this one item, so no new CSS reaches the stylesheet. A
+ * passed phase is lit, so the ring reads as "now", never as the instrument's grey SKIP.
+ */
+const NOW_RING = { "--color-ink-3": "var(--color-lamp-pass)" } as CSSProperties;
+
+/**
+ * The phases as lamps (review of 30 Nov): a phase passed is lit; the phase the brief is in prints its word at the
+ * label size, in ink, beside a ring in the pass colour; a phase not reached is unlit, in the instrument's small mono.
+ * The phase that failed lights the refuse lamp and says how it ended ("· declined", "· reverted", "· failed"); a wait
+ * that stopped asking Base says "· stopped checking". On Base lights only with the receipt.
  */
 function PhaseRail({ status }: { status: Status }) {
   const at = PHASES.findIndex((p) => p.key === phaseOf(status));
   const lamp = (i: number): LampState =>
     i < at || status.step === "done" ? "pass" : i > at ? "reading" : status.step === "error" ? "refuse" : "skip";
+  const word = (i: number) => {
+    const name = PHASES[i]!.word;
+    if (i !== at) return name;
+    if (status.step === "error") return `${name} · ${status.stop}`;
+    return status.step === "late" ? `${name} · stopped checking` : name;
+  };
   return (
-    <ol aria-label="Sending a brief" data-send-phase={PHASES[at]!.key} className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
+    <ol aria-label="Sending a brief" data-send-phase={PHASES[at]!.key} className="m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0">
       {PHASES.map((p, i) => (
-        <li key={p.key} aria-current={i === at ? "step" : undefined}>
-          <Lamp state={lamp(i)} word={p.word} />
+        <li key={p.key} aria-current={i === at ? "step" : undefined} style={i === at && lamp(i) === "skip" ? NOW_RING : undefined}>
+          <Lamp state={lamp(i)} word={word(i)} size={i === at ? "label" : "small"} />
         </li>
       ))}
     </ol>
   );
 }
+
+/** Under the Send buttons once the page stops waiting for Base: the first brief may still be included. */
+export const LATE_SEND = "Base may still include the first one: sending again sends a second brief, with its own gas.";
 
 /** What the wallets' row says while no browser wallet has announced itself (EIP-6963). Two lines at most from 360 px. */
 export const NO_WALLET = "No browser wallet announced itself. Base Account needs no extension.";
@@ -161,7 +182,7 @@ export function BriefForm({
     const sent = text;
     const run = ++runs.current;
     if (!check.ok) {
-      setStatus({ step: "error", at: "write", text: check.problem });
+      setStatus({ step: "error", at: "write", stop: "failed", text: check.problem });
       return;
     }
     const name = via.kind === "injected" ? via.wallet.info.name : "Base Account";
@@ -186,7 +207,7 @@ export function BriefForm({
         setStatus({ step: "base", text: "Base Account took the call. Waiting for its transaction…" });
         hash = await bundleTxHash(provider, bundle.id);
         if (!hash) {
-          setStatus({ step: "error", at, text: "Base Account did not report a transaction for the call. Check it in your wallet." });
+          setStatus({ step: "error", at, stop: "failed", text: "Base Account did not report a transaction for the call. Check it in your wallet." });
           return;
         }
       }
@@ -199,13 +220,13 @@ export function BriefForm({
       }
       const block = formatInt(Number(receipt.blockNumber));
       if (receipt.status === "reverted") {
-        setStatus({ step: "error", at, hash, text: `The transaction reverted in block ${block}.` });
+        setStatus({ step: "error", at, stop: "reverted", hash, text: `The transaction reverted in block ${block}.` });
         return;
       }
       // A smart wallet's transaction can succeed while the brief's call inside it fails: only a Brief log shows it landed.
       const [briefId] = briefIdsIn(receipt.logs, inbox.inbox);
       if (briefId === undefined) {
-        setStatus({ step: "error", at, hash, text: `Included in block ${block}, but the transaction emitted no Brief from the inbox, so the brief is not in the feed.` });
+        setStatus({ step: "error", at, stop: "failed", hash, text: `Included in block ${block}, but the transaction emitted no Brief from the inbox, so the brief is not in the feed.` });
         return;
       }
       const included: IncludedBrief = { hash, block: receipt.blockNumber, brief: briefId };
@@ -218,13 +239,22 @@ export function BriefForm({
         if (runs.current === run) setStatus({ step: "done", included: { ...included, suffix: input === null ? "unread" : suffixIn(input, suffix) } });
       }
     } catch (e) {
-      setStatus({ step: "error", at, text: walletErrorText(e) });
+      setStatus({ step: "error", at, stop: declinedInWallet(e) ? "declined" : "failed", text: walletErrorText(e) });
     }
   };
 
   // Why the send buttons are off, said under them: a brief to write or shorten first. While a wallet has the brief, the
-  // status line under them says what it waits for, and the buttons point to it.
-  const why = busy || check.ok ? null : check.bytes === 0 ? "Write a brief first." : `Shorten it to ${MAX_BRIEF_BYTES} bytes first.`;
+  // status line under them says what it waits for, and the buttons point to it. Once the page stops waiting for Base,
+  // the buttons are on again, and the line says what one more send does while the first may still be included.
+  const why = busy
+    ? null
+    : !check.ok
+      ? check.bytes === 0
+        ? "Write a brief first."
+        : `Shorten it to ${MAX_BRIEF_BYTES} bytes first.`
+      : status.step === "late"
+        ? LATE_SEND
+        : null;
   const whyId = `${id}-why`;
   return (
     <div className="card flex flex-col gap-4 p-5 sm:p-6">
