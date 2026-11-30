@@ -1,11 +1,11 @@
-import { mkdirSync, writeFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { FACTS } from "../content/facts";
+import { ASK_CTA, FILM_CTA } from "../content/hero";
 import { REFRESH_MS } from "../lib/live/freshness";
 import { LIVE_RPCS } from "../lib/live/rpc";
 import { fixtureResults, routeLiveRpc, SESSION_TS, twapOf, WEEKEND_TS, withFeed } from "./fake-live-rpc";
-import { collectErrors, measureFit } from "./helpers";
+import { collectErrors, expectTapTargets, measureFit } from "./helpers";
 
 // The landing's first viewport and the hero instrument end to end (spec 2026-11-23 sections 6.2, 11 and 13), against
 // the fake RPC of e2e/fake-live-rpc.ts. Each landing test sets the browser's clock 5 s after the weekend block, so the
@@ -53,20 +53,49 @@ test("at 1440x900 the H1, the definition, the three steps, both CTAs, the live R
   for (const [name, l] of parts) expect.soft(await bottom(l), name).toBeLessThanOrEqual(900);
 });
 
-test("at 390x844 the H1, the definition, the three steps and the live verdict line are in the first screen", async ({ page }) => {
-  await liveWeekend(page, 390, 844);
-  expect(await bottom(page.getByRole("heading", { level: 1 })), "H1").toBeLessThanOrEqual(844);
-  // Spec 2026-11-27 section 1: a phone reader learns what Maat is before scrolling.
-  expect(await bottom(page.locator("#top [data-hero-definition]")), "definition").toBeLessThanOrEqual(844);
-  // Cold read of 2026-11-28, gap 1: and who it is for.
-  expect(await bottom(page.locator("#top [data-hero-audience]")), "audience").toBeLessThanOrEqual(844);
-  expect(await bottom(page.locator("#top [data-hero-steps]")), "steps").toBeLessThanOrEqual(844);
-  expect(await bottom(strip(page).locator("[data-verdict-line]")), "verdict line").toBeLessThanOrEqual(844);
-  // Amendment A10 applies only if the CTAs end below the first screen here.
-  const ctaBottoms = await Promise.all((await page.locator("[data-hero-cta]").all()).map(bottom));
-  mkdirSync("test-results/fold", { recursive: true });
-  writeFileSync("test-results/fold/cta-bottom-390.txt", `${Math.ceil(Math.max(...ctaBottoms))}\n`);
-});
+// Spec 2026-11-30 (landing "brief the agent first", redesign item H3): a phone's first screen says how to start. The
+// H1, what Maat is, who it is for and the CTA row, "Brief the agent" then the film, end inside the first screen at
+// 390x844 and at 360x780, above the live strip; so does the strip's Balance wherever this build draws one there (WOW
+// plan V1, the Weighing), so the test holds with and without it. The three steps follow the strip.
+const PHONES = [
+  { width: 390, height: 844 },
+  { width: 360, height: 780 },
+] as const;
+for (const vp of PHONES) {
+  test(`at ${vp.width}x${vp.height} the H1, the definition, the audience, the CTA row and the strip's Balance are in the first screen`, async ({
+    page,
+  }) => {
+    await liveWeekend(page, vp.width, vp.height);
+    const ctas = page.locator("#top [data-hero-cta]");
+    await expect(ctas).toHaveCount(2);
+    for (const [i, cta] of [ASK_CTA, FILM_CTA].entries()) {
+      await expect(ctas.nth(i)).toHaveAccessibleName(cta.label);
+      await expect(ctas.nth(i)).toHaveAttribute("href", cta.href);
+    }
+    const row = page.locator("#top div:has(> [data-hero-cta])");
+    const parts: [string, Locator][] = [
+      ["H1", page.getByRole("heading", { level: 1 })],
+      // Spec 2026-11-27 section 1: a phone reader learns what Maat is before scrolling.
+      ["definition", page.locator("#top [data-hero-definition]")],
+      // Cold read of 2026-11-28, gap 1: and who it is for.
+      ["audience", page.locator("#top [data-hero-audience]")],
+      ["CTA row", row],
+    ];
+    const balance = strip(page).locator("svg.balance");
+    if ((await balance.count()) > 0) parts.push(["Balance", balance]);
+    // The live verdict line stays in the first screen where it fits beside the CTAs: at 390x844, with or without V1.
+    if (vp.width === 390) parts.push(["verdict line", strip(page).locator("[data-verdict-line]")]);
+    // Soft, so a miss reports every part's bottom edge.
+    for (const [name, l] of parts) expect.soft(await bottom(l), name).toBeLessThanOrEqual(vp.height);
+    // The CTAs come before the live strip, and the steps after it.
+    expect(await bottom(row)).toBeLessThanOrEqual(await strip(page).evaluate((el) => el.getBoundingClientRect().top));
+    await expect(page.locator("#top [data-live-strip] + [data-hero-steps]")).toHaveCount(1);
+    // Each CTA, and each text link under the steps, is a whole 44 px target that no neighbour's reaches. The check
+    // scrolls each to the middle of the screen, so it runs last, without smooth scrolling.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expectTapTargets([...(await ctas.all()), ...(await page.locator("#top [data-hero-links] a").all())]);
+  });
+}
 
 /**
  * The words of an element by line: each word's top, read through a Range, grouped. Words split at ASCII whitespace
@@ -135,7 +164,8 @@ test("on a phone the ThumbBar rises once both CTAs are above the screen, and ste
   // Cold read of 2026-11-28, gap 5: the hero line's verdict words.
   await expect(bar.locator("[data-thumb-verdict]")).toHaveText("A buy right now: Refused · Market closed");
   await expect(bar).not.toContainText("Basket");
-  await expect(bar.getByRole("link", { name: "Try to make it say no" })).toHaveAttribute("href", "#try");
+  // Spec 2026-11-30 (landing "brief the agent first"): the bar links /ask, as the hero's first CTA does.
+  await expect(bar.getByRole("link", { name: "Brief the agent" })).toHaveAttribute("href", "/ask");
   await scrollTo(page, "#try");
   await expect(bar).toHaveAttribute("data-thumb-bar", "hidden");
   await expect(bar).toHaveAttribute("inert", "");

@@ -5,7 +5,7 @@ import { ASK_OPEN } from "../content/ask-open";
 import { NAV_TOKENS } from "../content/b20-nav";
 import { FACTS } from "../content/facts";
 import { MAINNET_DECISIONS } from "../content/recorded-decisions";
-import { HERO_CTAS, HERO_DEFINITION } from "../content/hero";
+import { ASK_CTA, FILM_CTA, HERO_DEFINITION } from "../content/hero";
 import agentNote from "../content/generated/agent-note.json" with { type: "json" };
 import addresses from "../content/generated/base-addresses.json" with { type: "json" };
 import deployments from "../content/generated/deployments.json" with { type: "json" };
@@ -199,11 +199,14 @@ for (const vp of VIEWPORTS) {
     expect(NEWEST.sender).toBe("probe");
     await expect(firstRowLink(page)).toHaveAttribute("href", basescanDecision(NEWEST.transactionHash));
 
-    // The primary CTA opens the film band (spec 2026-11-27 section 2), which since spec 2026-11-28 section 2 follows the
-    // vault's real answers right under the hero; never a dead link.
-    const primary = page.locator("[data-hero-cta]").first();
-    await expect(primary).toHaveText(HERO_CTAS[0].label);
-    await expect(primary).toHaveAttribute("href", "#film");
+    // Since spec 2026-11-30 (landing "brief the agent first") the primary CTA opens /ask, and the second the film band
+    // (spec 2026-11-27 section 2), which since spec 2026-11-28 section 2 follows the vault's real answers right under
+    // the hero; never a dead link.
+    const [primary, film] = await page.locator("[data-hero-cta]").all();
+    await expect(primary!).toHaveAccessibleName(ASK_CTA.label);
+    await expect(primary!).toHaveAttribute("href", "/ask");
+    await expect(film!).toHaveText(FILM_CTA.label);
+    await expect(film!).toHaveAttribute("href", "#film");
     await expect(page.locator("#top + #record + #film")).toHaveCount(1);
 
     const words = await forkWordsInFirstScreen(page);
