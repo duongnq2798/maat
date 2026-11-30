@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import satori, { type SatoriOptions } from "satori";
 import { ASK_INVITATION } from "../content/ask-card";
+import { decisionLine, hashGroups, type DecisionPage } from "../content/decision-pages";
 import { type CardPage, PAGE_CARDS, type PageCard } from "../content/page-cards";
 import { REASON_LABEL, type RefusalCode, reasonText } from "../content/reasons";
 import { OG_IMAGE_SIZE, type OgCard } from "../lib/docs/og";
@@ -418,6 +419,62 @@ function PageOg({ card }: { card: PageCard }) {
   );
 }
 
+/**
+ * The link preview of a recorded Decision's page, /ledger/<n> (content/decision-pages.ts), in the look of the page cards:
+ * the lockup and "Recorded Decision n", the verdict with its reason code, the Decision, Claude's sentence where the
+ * calldata carries one (or, for a probe, its note and that it is a fixed-time check, not a Claude proposal), then its
+ * sender label, block and time, and its whole transaction hash in groups of four. Every value is the committed
+ * record's, which never changes, and the card says it is recorded. The verdict is said once, by the badge.
+ */
+function DecisionOg({ page }: { page: DecisionPage }) {
+  const { row, log, claude } = page;
+  return (
+    <div
+      style={{
+        width: OG_IMAGE_SIZE.width,
+        height: OG_IMAGE_SIZE.height,
+        display: "flex",
+        position: "relative",
+        backgroundColor: PALETTE.paper,
+        fontFamily: "Geist",
+        color: PALETTE.ink,
+      }}
+    >
+      <Grid />
+      <div style={{ position: "relative", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "56px 72px", width: 1056 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <Lockup mark={44} />
+          <span style={{ fontSize: 31, fontWeight: 500, letterSpacing: "-0.03em", color: PALETTE.ink2 }}>{`Recorded Decision ${page.n}`}</span>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          <div style={{ display: "flex" }}>
+            {row.allowed ? <Badge text="ALLOWED" /> : <Badge text={`REFUSED · ${REASON_LABEL[row.reason]}`} code={row.reason} fail />}
+          </div>
+          <span style={{ fontSize: 60, fontWeight: 600, letterSpacing: "-0.04em", lineHeight: 1.05 }}>{decisionLine(page)}</span>
+          {claude ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, borderLeft: `3px solid ${PALETTE.line}`, paddingLeft: 18 }}>
+              <span style={{ fontFamily: "Geist Mono", fontSize: 16, fontWeight: 500, color: PALETTE.ink2 }}>{`Claude's reason, in the calldata · ${claude.model}`}</span>
+              <span style={{ fontSize: 24, lineHeight: 1.35, color: PALETTE.ink }}>{claude.text}</span>
+            </div>
+          ) : page.probe ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, borderLeft: `3px solid ${PALETTE.line}`, paddingLeft: 18 }}>
+              <span style={{ fontFamily: "Geist Mono", fontSize: 16, fontWeight: 500, color: PALETTE.ink2 }}>
+                A probe: a fixed-time check the owner scheduled, not a Claude proposal
+              </span>
+              <span style={{ fontFamily: "Geist Mono", fontSize: 20, lineHeight: 1.4, color: PALETTE.ink }}>{page.probe}</span>
+            </div>
+          ) : null}
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, fontFamily: "Geist Mono", fontSize: 19, fontWeight: 500, color: PALETTE.ink2 }}>
+          <span>{`Sender: ${page.sender} · Block ${Number(log.blockNumber).toLocaleString("en-US")} · ${row.timeLabel} ET`}</span>
+          <span>{`0x ${hashGroups(log.transactionHash).join(" ")}`}</span>
+          <span style={{ color: PALETTE.accent }}>Recorded from Base mainnet · check it on Basescan</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Content sits right of x = 560 so the avatar never covers it. */
 function Banner() {
   return (
@@ -483,6 +540,16 @@ export function pageOgSvg(page: CardPage, onNodeDetected?: SatoriOptions["onNode
 /** A page's link preview as a PNG, drawn when the site is built (app/og/<page>.png/route.ts). Never written to brand/out. */
 export async function renderPageOg(page: CardPage): Promise<Buffer> {
   return png(await pageOgSvg(page), OG_IMAGE_SIZE.width);
+}
+
+/** A recorded Decision's link preview as SVG, with the same `onNodeDetected` as ogSvg. */
+export function decisionOgSvg(page: DecisionPage, onNodeDetected?: SatoriOptions["onNodeDetected"], f: SatoriOptions["fonts"] = fonts()): Promise<string> {
+  return satori(<DecisionOg page={page} />, { ...OG_IMAGE_SIZE, fonts: f, onNodeDetected });
+}
+
+/** A recorded Decision's link preview as a PNG, drawn when the site is built (app/og/ledger/[n]/route.ts). Never written to brand/out. */
+export async function renderDecisionOg(page: DecisionPage): Promise<Buffer> {
+  return png(await decisionOgSvg(page), OG_IMAGE_SIZE.width);
 }
 
 /** The X header (brand/out/x-banner.png) as SVG, with the same `onNodeDetected` as ogSvg. */

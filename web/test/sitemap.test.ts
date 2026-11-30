@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import sitemap from "@/app/sitemap";
 import { ASK_OPEN } from "@/content/ask-open";
+import { DECISION_PAGES } from "@/content/decision-pages";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { PUBLISHED } from "@/content/gap-index";
 import { siteUrl } from "@/lib/site";
 
@@ -22,6 +24,7 @@ describe("the sitemap", () => {
     expect(entries.map((e) => e.url)).toEqual([
       base.href,
       new URL("/ledger", base).href,
+      ...DECISION_PAGES.map((p) => new URL(`/ledger/${p.n}`, base).href),
       new URL("/now", base).href,
       new URL("/gap-index", base).href,
       new URL("/proof", base).href,
@@ -55,5 +58,14 @@ describe("the sitemap", () => {
     expect(gap?.priority).toBe(0.8);
     const latest = Math.max(...PUBLISHED.map((e) => e.head.ts));
     expect(gap?.lastModified).toEqual(new Date(latest * 1000));
+  });
+
+  it("lists the page of every recorded Decision, /ledger/1 to /ledger/<count>, each last modified at its block time", () => {
+    const pages = entries.filter((e) => /^\/ledger\/\d+$/.test(new URL(e.url).pathname));
+    expect(pages.map((e) => new URL(e.url).pathname)).toEqual(MAINNET_DECISIONS.value.map((_, i) => `/ledger/${i + 1}`));
+    for (const [i, e] of pages.entries()) {
+      expect(e.changeFrequency).toBe("yearly");
+      expect(e.lastModified).toEqual(new Date(DECISION_PAGES[i]!.log.blockTime * 1000));
+    }
   });
 });

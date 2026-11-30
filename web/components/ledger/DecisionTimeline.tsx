@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Hash, Hex } from "viem";
 import { formatInt } from "@/content/format";
 import type { RefusalCode } from "@/content/reasons";
@@ -13,7 +13,10 @@ import { reasonDisplay } from "@/lib/chain/reason";
 import type { Since } from "@/lib/chain/since";
 import { Tape, TapeRow } from "@/components/instrument/Tape";
 import { ReasonTag } from "@/components/ui/ReasonTag";
-import { BlobView, BuilderCodeLine, SenderLine, UndecodedBlob, type AnchorView } from "./AgentTrail";
+import { BlobView, BuilderCodeLine, SenderChip, SenderLine, UndecodedBlob, type AnchorView } from "./AgentTrail";
+import { OwnLink } from "./OwnLink";
+import { recordedSender } from "./recorded";
+import { ShimLine } from "./Shim";
 import type { JournalView } from "./useJournal";
 
 type Verdict = "all" | "allowed" | "refused";
@@ -135,16 +138,44 @@ function SinceLine({ since }: { since: Since | null }) {
   );
 }
 
-function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key: string) => void }) {
-  const { d, trail, txState, isNew, fresh, onPrinted } = props;
+/** What the reader does that ends the keeping of a linked row in view: they have taken the page over. */
+const READER_INPUT = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+
+/** A Decision this build records, drawn while Base cannot be read: its sender as the record holds it, nothing read now. */
+function RecordedLines({ d }: { d: MainnetDecision }) {
+  const sender = recordedSender(d.txHash);
+  return sender ? (
+    <p className="flex flex-wrap items-center gap-2">
+      <SenderChip label={sender} />
+    </p>
+  ) : null;
+}
+
+/** A row's place before Base is read: the row's grid, with a placeholder where its time, its Decision and its links go. */
+function PendingRow() {
+  return (
+    <div aria-hidden="true" data-pending-row="" className="grid gap-x-6 gap-y-2 border-b border-line-soft px-5 py-4 md:grid-cols-[150px_minmax(0,1fr)_auto]">
+      <ShimLine lineClass="text-[13px]" width="8rem" />
+      <span className="flex min-w-0 flex-col gap-2">
+        <ShimLine lineClass="text-base" width="70%" />
+        <ShimLine lineClass="text-sm" width="40%" />
+      </span>
+      <ShimLine lineClass="text-[12px]" width="5rem" />
+    </div>
+  );
+}
+
+function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key: string) => void; recorded: boolean }) {
+  const { d, trail, txState, isNew, fresh, onPrinted, recorded } = props;
   const reason = reasonDisplay(d.reason);
   return (
     <TapeRow
+      id={d.txHash}
       verdict={d.allowed ? "allowed" : "refused"}
       fresh={fresh}
       onPrinted={fresh ? () => onPrinted(d.key) : undefined}
       // border-l-0: the row keeps its look inside the card, without the tape's verdict rule; TapeRow brings the print-in.
-      className="grid gap-x-6 gap-y-2 border-b border-l-0 border-line-soft px-5 py-4 md:grid-cols-[150px_minmax(0,1fr)_auto]"
+      className="grid scroll-mt-20 gap-x-6 gap-y-2 border-b border-l-0 border-line-soft px-5 py-4 md:grid-cols-[150px_minmax(0,1fr)_auto]"
     >
       <div className="flex flex-wrap content-start items-center gap-x-3 gap-y-1.5 font-mono text-[13px] text-ink-2">
         <span>
@@ -152,6 +183,7 @@ function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key
           {d.timestamp !== null ? " ET" : ""}
         </span>
         {isNew ? <NewMark /> : null}
+        {recorded ? <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-label">Recorded</span> : null}
       </div>
       <div className="flex min-w-0 flex-col gap-2">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -173,15 +205,22 @@ function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key
             {basescanRefusalNote(d.reason)}
           </p>
         )}
-        <SenderLine trail={trail} txState={txState} />
-        <Rationale {...props} />
-        {trail?.call ? <BuilderCodeLine check={trail.builderCode} /> : null}
+        {recorded ? (
+          <RecordedLines d={d} />
+        ) : (
+          <>
+            <SenderLine trail={trail} txState={txState} />
+            <Rationale {...props} />
+            {trail?.call ? <BuilderCodeLine check={trail.builderCode} /> : null}
+          </>
+        )}
       </div>
       <div className="flex flex-row flex-wrap gap-x-4 font-mono text-[12px] text-ink-2 md:flex-col md:items-end md:text-right">
         <span>{d.gasUsed === null ? "gas unknown" : `${formatInt(Number(d.gasUsed))} gas`}</span>
         <a href={basescanDecision(d.txHash)} aria-label={`Transaction ${d.txHash.slice(0, 10)}… on Basescan`} className="tap">
           Basescan<span aria-hidden="true"> ↗</span>
         </a>
+        <OwnLink d={d} />
       </div>
     </TapeRow>
   );
@@ -203,6 +242,8 @@ export function DecisionTimeline({
   scanning,
   since = null,
   confirming = null,
+  recorded = null,
+  pending = 0,
 }: {
   decisions: readonly MainnetDecision[];
   rationales: ReadonlyMap<Hex, string>;
@@ -219,8 +260,42 @@ export function DecisionTimeline({
   since?: Since | null;
   /** The committed snapshot's block while its Decisions show before Base has confirmed the file; null once Base is read. */
   confirming?: bigint | null;
+  /**
+   * The block of the newest recorded Decision while Base cannot be read and `decisions` are the ones this build
+   * records (components/ledger/recorded.ts); each row is marked as recorded. Null when they are read from Base.
+   */
+  recorded?: number | null;
+  /** Before Base is read, how many placeholder rows hold the list's place; 0 once there are Decisions to show. */
+  pending?: number;
 }) {
   const [verdict, setVerdict] = useState<Verdict>("all");
+  // A link to a row (/ledger#0x…) lands before the rows are read from Base, so the browser finds no target: once the
+  // row is drawn, the page scrolls to it, and keeps it there while the rows above it grow as their calldata and trail
+  // lines are read, until the reader scrolls, touches, clicks or types, or 20 s pass.
+  const landed = useRef(false);
+  const stopKeeping = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (landed.current) return;
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (!/^0x[0-9a-fA-F]{64}$/.test(id)) return;
+    if (!document.getElementById(id)) return;
+    landed.current = true;
+    const land = () => document.getElementById(id)?.scrollIntoView({ block: "start" });
+    land();
+    if (typeof ResizeObserver === "undefined") return;
+    const keep = new ResizeObserver(land);
+    keep.observe(document.body);
+    const stop = () => {
+      keep.disconnect();
+      clearTimeout(timer);
+      for (const e of READER_INPUT) window.removeEventListener(e, stop, true);
+      stopKeeping.current = null;
+    };
+    const timer = setTimeout(stop, 20_000);
+    for (const e of READER_INPUT) window.addEventListener(e, stop, { capture: true, passive: true });
+    stopKeeping.current = stop;
+  }, [decisions]);
+  useEffect(() => () => stopKeeping.current?.(), []);
   const [shown, setShown] = useState(PAGE);
   // New rows whose print-in has ended: a filter or a tab that shows them again never prints them twice.
   const [printed, setPrinted] = useState<ReadonlySet<string>>(() => new Set());
@@ -267,7 +342,14 @@ export function DecisionTimeline({
             From the committed snapshot of block {formatInt(Number(confirming))} · confirming on Base…
           </p>
         )}
-        {rows.length === 0 ? (
+        {recorded === null ? null : (
+          <p data-recorded="" className="border-b border-line px-5 py-3 font-mono text-xs text-ink-2">
+            Recorded with this build, the newest in block {formatInt(recorded)} · not read from Base now
+          </p>
+        )}
+        {decisions.length === 0 && pending > 0 ? (
+          Array.from({ length: pending }, (_, i) => <PendingRow key={i} />)
+        ) : rows.length === 0 ? (
           <p className="px-5 py-5 text-sm text-ink-2">{decisions.length === 0 ? "The vault has recorded no decision yet." : "No decision matches this filter."}</p>
         ) : (
           <Tape label="Mainnet decisions">
@@ -285,6 +367,7 @@ export function DecisionTimeline({
                   isNew={isNew}
                   fresh={isNew && !printed.has(d.key)}
                   onPrinted={onPrinted}
+                  recorded={recorded !== null}
                 />
               );
             })}

@@ -26,9 +26,35 @@ describe("Footer", () => {
     render(<Footer onLanding />);
     const ctas = screen.getByRole("heading", { level: 2, name: "Watch it say no." }).parentElement!.querySelectorAll("a");
     expect([...ctas].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Brief the agent→", "/ask"],
       [`Follow ${SITE.xHandle}`, SITE.xUrl],
       ["Watch the film", "#film"],
       ["Read the code ↗", SITE.repoUrl],
+    ]);
+  });
+
+  it('leads its CTAs with "Brief the agent", to /ask, everywhere but on /ask and while /ask is closed (spec 2026-11-30)', () => {
+    const band = () => screen.getByRole("heading", { level: 2, name: "Watch it say no." }).parentElement!;
+    const { unmount } = render(<Footer ask />);
+    const brief = screen.getByRole("link", { name: "Brief the agent" });
+    expect(brief).toHaveAttribute("href", "/ask");
+    // The arrow is drawn, not read: the link's name is /ask's own H1.
+    expect(brief.querySelector('[aria-hidden="true"]')).toHaveTextContent("→");
+    // One solid CTA: "Brief the agent" leads, and Follow is outlined like the rest.
+    expect([...band().querySelectorAll("a")].map((a) => a.className)).toEqual(["pill-dark", "pill-line", "pill-line", "pill-line"]);
+    // It has a row of its own: the outlined three wrap together under it, never beside it (review of PR #154).
+    const row = band().querySelector("a.pill-line")!.parentElement!;
+    expect(row.contains(brief)).toBe(false);
+    expect(row.parentElement).toBe(brief.parentElement);
+    expect(brief.parentElement!.className).toContain("flex-col");
+    unmount();
+    // /ask's own footer, or a build whose switch keeps /ask closed: no link to it, and Follow leads again.
+    render(<Footer ask={false} />);
+    expect(screen.queryByRole("link", { name: "Brief the agent" })).toBeNull();
+    expect([...band().querySelectorAll("a")].map((a) => [a.className, a.textContent])).toEqual([
+      ["pill-dark", `Follow ${SITE.xHandle}`],
+      ["pill-line", "Watch the film"],
+      ["pill-line", "Read the code ↗"],
     ]);
   });
 

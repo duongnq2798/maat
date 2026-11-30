@@ -11,10 +11,16 @@ export function RefusalsByReasonChart({
   reasons,
   selected,
   onSelect,
+  reading,
+  recorded,
 }: {
   reasons: readonly { code: RefusalCode; count: number }[];
   selected: RefusalCode | null;
   onSelect: (code: RefusalCode | null) => void;
+  /** ChartFrame's: laid out under a placeholder while Base is read. */
+  reading?: boolean;
+  /** ChartFrame's: drawn from the Decisions this build records. */
+  recorded?: boolean;
 }) {
   const total = reasons.reduce((n, r) => n + r.count, 0);
   const max = Math.max(1, ...reasons.map((r) => r.count));
@@ -23,6 +29,8 @@ export function RefusalsByReasonChart({
   return (
     <ChartFrame
       title="Refusals by reason"
+      reading={reading}
+      recorded={recorded}
       note="The reason code each refusal carries onchain. Select one to filter the timeline."
       isEmpty={reasons.length === 0}
       emptyText="No refusals yet."
