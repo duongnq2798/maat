@@ -6,6 +6,8 @@ import { HowWeRead } from "@/components/ledger/HowWeRead";
 import { LedgerApp } from "@/components/ledger/LedgerApp";
 import { RECORDED_NEWEST_BLOCK, RECORDED_ROWS } from "@/components/ledger/recorded";
 import type { LedgerState } from "@/components/ledger/useLedger";
+import { FACTS } from "@/content/facts";
+import { mandateRows } from "@/content/mandate";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { formatInt } from "@/content/format";
 import { SCAN_FLOOR_BLOCK } from "@/lib/chain/config";
@@ -352,6 +354,32 @@ describe("/ledger when Base cannot be read", () => {
     expect(decisions).toHaveTextContent(formatInt(MAINNET_DECISIONS.value.length));
     expect(decisions).toHaveTextContent("as recorded");
   });
+
+  it("announces the failure, and after Retry puts focus on the strip that follows, which says it is connecting", () => {
+    const { container, rerender } = render(<LedgerApp initial="loading" />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Base could not be read");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    hook.state = { mode: "loading-config" };
+    rerender(<LedgerApp initial="loading" />);
+    const strip = container.querySelector<HTMLElement>("[data-ledger-strip]")!;
+    expect(document.activeElement).toBe(strip);
+    expect(within(strip).getByRole("status")).toHaveTextContent("Connecting to Base…");
+    hook.state = mainnet();
+    rerender(<LedgerApp initial="loading" />);
+    expect(within(strip).getByRole("status")).toHaveTextContent("Reading Base mainnet");
+  });
+
+  it("never draws the deploy's defaults as the mandate: each value says not read, and its default says it is one", () => {
+    render(<LedgerApp initial="loading" />);
+    const table = screen.getByRole("table", { name: "The mandate onchain: not read" });
+    const defaults = mandateRows(FACTS.mandate.value);
+    const cells = within(table).getAllByRole("cell");
+    expect(cells).toHaveLength(defaults.length);
+    cells.forEach((td, i) => expect(td.textContent).toBe(`not read default ${defaults[i]!.v}`));
+    const mandate = screen.getByRole("region", { name: "Mandate" });
+    expect(within(mandate).queryByText("configured")).toBeNull();
+    expect(mandate).toHaveTextContent("Each default is from MaatConfig.sol, not read from Base now.");
+  });
 });
 
 describe("/ledger before Base answers, as the static HTML draws it", () => {
@@ -364,7 +392,8 @@ describe("/ledger before Base answers, as the static HTML draws it", () => {
     expect(container.querySelector("[data-ledger-strip]")).toHaveAttribute("data-ledger-strip", "connecting");
     expect(container.querySelector("[data-latest-placeholder]")).not.toBeNull();
     expect(container.querySelector("[data-latest-decision]")).toBeNull();
-    expect(screen.getAllByText("not read yet")).toHaveLength(4);
+    // The four tiles and each mandate value.
+    expect(screen.getAllByText("not read yet")).toHaveLength(4 + mandateRows(FACTS.mandate.value).length);
     expect(container.querySelectorAll("[data-chart-reading]")).toHaveLength(4);
     expect(container.querySelector("[data-treasury-placeholder]")).not.toBeNull();
     expect(container.querySelectorAll("[data-pending-row]")).toHaveLength(MAINNET_DECISIONS.value.length);
@@ -376,6 +405,19 @@ describe("/ledger before Base answers, as the static HTML draws it", () => {
     expect(screen.queryByText("No decisions yet.")).toBeNull();
     expect(screen.queryByText("The vault has recorded no decision yet.")).toBeNull();
     expect(container).toHaveTextContent("Shown once Base is read.");
+  });
+
+  it("holds each mandate value's place with no number in it, and never calls a default the mandate", () => {
+    render(<LedgerApp initial="loading" />);
+    const table = screen.getByRole("table", { name: "The mandate onchain" });
+    const cells = within(table).getAllByRole("cell");
+    expect(cells).toHaveLength(mandateRows(FACTS.mandate.value).length);
+    for (const td of cells) {
+      expect(td).toHaveTextContent("not read yet");
+      expect(td.textContent).not.toMatch(/\d/);
+      expect(td.querySelector("[data-shim]")?.closest('[aria-hidden="true"]')).not.toBeNull();
+    }
+    expect(within(screen.getByRole("region", { name: "Mandate" })).queryByText("configured")).toBeNull();
   });
 
   it("keeps the heading order in every state: the charts' titles sit under a Summary heading", () => {

@@ -10,6 +10,7 @@ import { onchainMandateRows } from "@/lib/chain/mandate";
 import { shortAddress } from "@/lib/chain/tokens";
 import type { Treasury } from "@/lib/chain/treasury";
 import { repoFileUrl } from "@/lib/site";
+import { Shim } from "./Shim";
 
 const KIND: Record<PendingChange["kind"], string> = { mandate: "Mandate change", token: "Token config change", payee: "Payee change" };
 const DEFAULTS = mandateRows(FACTS.mandate.value);
@@ -45,16 +46,33 @@ function AddressLink({ label, address }: { label: string; address: Address }) {
 }
 
 /**
+ * Where the rows' values come from while the treasury is not read: "configured" before the deploy, the defaults the
+ * deploy is configured with; "reading" while Base is read, a placeholder per value; "not-read" when Base could not be
+ * read, so each value says it is not read and its default stands under it, called a default. A default is never drawn
+ * as the mandate the vault enforces now (its weight caps moved from 40% to 25% on 30 Nov).
+ */
+export type MandateSource = "configured" | "reading" | "not-read";
+
+const CAPTION: Record<MandateSource, string> = {
+  configured: "The mandate as configured for the deploy",
+  reading: "The mandate onchain",
+  "not-read": "The mandate onchain: not read",
+};
+
+/**
  * The rules the vault enforces. Before the deploy: the configured defaults. After: the onchain mandate, each row flagged
  * where it differs from the default, the rule addresses, and any change waiting out the timelock.
  */
 export function MandatePanel({
   treasury,
   pending,
+  source = "configured",
   unread = null,
 }: {
   treasury: Treasury | null;
   pending: readonly PendingChange[];
+  /** What the rows show while `treasury` is null. */
+  source?: MandateSource;
   /** Said in place of "None yet." when the vault is deployed and its changes are not read (yet). */
   unread?: string | null;
 }) {
@@ -68,7 +86,7 @@ export function MandatePanel({
       <div className="card overflow-hidden">
         <table className="w-full table-fixed border-collapse text-left">
           <caption className="px-5 pt-4 pb-2 text-left text-sm font-semibold text-ink">
-            {treasury ? "The mandate onchain" : "The mandate as configured for the deploy"}
+            {treasury ? "The mandate onchain" : CAPTION[source]}
           </caption>
           <tbody>
             {rows.map((r) => {
@@ -81,14 +99,33 @@ export function MandatePanel({
                     <span className="block font-mono text-[11px] text-ink-2">{r.k}</span>
                   </th>
                   <td className="px-5 py-2.5 text-right align-top font-mono text-[13px] text-ink [overflow-wrap:anywhere]">
-                    {r.v}
-                    {treasury === null ? (
-                      <span className="ml-2 rounded bg-surface-soft px-1.5 py-0.5 text-[11px] text-ink-2">configured</span>
-                    ) : differs ? (
-                      <span className="mt-0.5 block text-[11px] text-refuse">
-                        <span className="font-semibold">changed</span> · default {def}
-                      </span>
-                    ) : null}
+                    {treasury !== null ? (
+                      <>
+                        {r.v}
+                        {differs ? (
+                          <span className="mt-0.5 block text-[11px] text-refuse">
+                            <span className="font-semibold">changed</span> · default {def}
+                          </span>
+                        ) : null}
+                      </>
+                    ) : source === "reading" ? (
+                      <>
+                        <Shim ch={Math.min(r.v.length, 12)} />
+                        <span className="sr-only">not read yet</span>
+                      </>
+                    ) : source === "not-read" ? (
+                      <>
+                        <span data-mandate-unread="" className="text-ink-2">
+                          not read
+                        </span>{" "}
+                        <span className="mt-0.5 block text-[11px] text-ink-2">default {r.v}</span>
+                      </>
+                    ) : (
+                      <>
+                        {r.v}
+                        <span className="ml-2 whitespace-nowrap rounded bg-surface-soft px-1.5 py-0.5 text-[11px] text-ink-2">configured</span>
+                      </>
+                    )}
                   </td>
                 </tr>
               );
@@ -100,6 +137,15 @@ export function MandatePanel({
             <>
               Read from mandate() at block {treasury.blockNumber.toString()}; defaults from{" "}
               <a href={repoFileUrl("contracts/script/MaatConfig.sol")}>MaatConfig.sol</a>.
+            </>
+          ) : source === "reading" ? (
+            <>
+              Reading mandate() from Base; defaults from <a href={repoFileUrl("contracts/script/MaatConfig.sol")}>MaatConfig.sol</a>.
+            </>
+          ) : source === "not-read" ? (
+            <>
+              mandate() was not read. Each default is from <a href={repoFileUrl("contracts/script/MaatConfig.sol")}>MaatConfig.sol</a>, not
+              read from Base now.
             </>
           ) : (
             <>

@@ -47,16 +47,19 @@ export function ErrorStrip({
   vault,
   recordedBlock = null,
   onRetry,
+  focusRef,
 }: {
   message: string;
   vault?: Address;
   /** The block the Decisions below were recorded at, when the page shows them in the read's place. */
   recordedBlock?: number | null;
   onRetry: () => void;
+  /** Takes focus when a Retry brings this strip back (LedgerApp), so a keyboard is not left on a button that is gone. */
+  focusRef?: (el: HTMLElement | null) => void;
 }) {
   return (
-    <div data-ledger-error="" className={`${card} border-refuse-hatch bg-refuse-tint`}>
-      <p className="flex items-center gap-2 text-sm font-semibold text-refuse">
+    <div ref={focusRef} tabIndex={-1} data-ledger-error="" className={`${card} border-refuse-hatch bg-refuse-tint outline-none`}>
+      <p role="alert" className="flex items-center gap-2 text-sm font-semibold text-refuse">
         <Lamp state="refuse" word="" />
         Base could not be read
       </p>
@@ -166,6 +169,7 @@ export function LedgerStrip({
   loading,
   refreshError,
   onRetry,
+  focusRef,
 }: {
   facts: LedgerFacts | null;
   endpoints: readonly string[];
@@ -174,6 +178,8 @@ export function LedgerStrip({
   loading: boolean;
   refreshError: string | null;
   onRetry: () => void;
+  /** Takes focus after a Retry or a "Read again", whose button the read takes away (LedgerApp). */
+  focusRef?: (el: HTMLElement | null) => void;
 }) {
   const vault = read?.vault ?? facts?.vault ?? null;
   // The build's snapshot is of the vault it records: a read of another vault (a test's) says nothing of it.
@@ -181,10 +187,11 @@ export function LedgerStrip({
   const snapshotBlock = read?.scan.fromSnapshot ? Number(read.scan.fromSnapshot.block) : ownVault ? (facts?.snapshotBlock ?? null) : null;
   const lamp = snapshotLamp(read);
   return (
-    <div data-ledger-strip={read ? "read" : "connecting"} className={`${card} border-line bg-bg`}>
+    <div ref={focusRef} tabIndex={-1} data-ledger-strip={read ? "read" : "connecting"} className={`${card} border-line bg-bg outline-none`}>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        {/* The words that change sit alone on their line, so a longer word moves nothing beside it. */}
-        <p className="flex items-center gap-2 text-sm font-medium text-ink">
+        {/* The words that change sit alone on their line, so a longer word moves nothing beside it; a screen reader
+            hears them change. */}
+        <p role="status" className="flex items-center gap-2 text-sm font-medium text-ink">
           <Lamp state={read ? "pass" : "reading"} word="" />
           {read ? "Reading Base mainnet" : "Connecting to Base…"}
         </p>
