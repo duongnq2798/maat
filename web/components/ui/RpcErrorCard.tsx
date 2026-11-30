@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Lamp } from "@/components/instrument/Lamp";
 import { plainBriefText } from "@/lib/chain/inbox";
 import { RPC_ERROR_DOCS, RPC_ERROR_HINT, rpcErrorCodeOf, type RpcErrorCode } from "@/lib/chain/rpc-error";
 
@@ -82,7 +81,9 @@ export function RpcErrorCard({ title, note, message, code, onRetry, links, bare 
     <div {...data} ref={focusRef} tabIndex={-1} data-rpc-error={c} className="rounded-xl border border-refuse-hatch bg-refuse-tint px-5 py-4 outline-none">
       {/* The lamp is one line tall, so it stays on the title's first line when a long title wraps on a phone. */}
       <p role={announce ? "alert" : undefined} className="flex items-start gap-2 text-sm font-semibold text-refuse">
-        <Lamp state="refuse" word="" className="h-5" />
+        {/* The refuse lamp of components/instrument/Lamp, drawn by the .lamp class alone: importing Lamp would make the
+            landing share one more module with /ask and /proof, and move the landing's chunks. */}
+        <span aria-hidden="true" data-lamp="refuse" className="lamp inline-flex h-5 items-center" />
         {title}
       </p>
       <p className="mt-1 max-w-[760px] text-sm text-ink">
