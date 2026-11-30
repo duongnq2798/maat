@@ -209,8 +209,8 @@ describe("landing page", () => {
     setup();
     expect(screen.getByRole("heading", { level: 2, name: "Buying is live. Paying is armed." })).toBeInTheDocument();
     expect(screen.getByText(/rebalanced past a 5% drift/)).toBeInTheDocument();
-    // README "Status": x402 was dropped for this season. On Base mainnet the vault has recorded buys only: supply and
-    // borrow ran in fork tests. Paying is armed, not "not yet": every live round queues a PAY_EXPENSE once the unpaid
+    // README "Status": x402 was dropped for this season. On Base mainnet the vault has recorded buys and one sell: supply
+    // and borrow ran in fork tests. Paying is armed, not "not yet": every live round queues a PAY_EXPENSE once the unpaid
     // Claude bill reaches the minimum, so the label stays true when the first bill lands.
     const labels = [...document.querySelectorAll("section[aria-labelledby=loop-title] ol > li > span")].map((el) => el.textContent);
     expect(labels).toEqual([
