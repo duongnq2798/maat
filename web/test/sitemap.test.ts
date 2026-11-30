@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import sitemap from "@/app/sitemap";
+import { ASK_OPEN } from "@/content/ask-open";
 import { PUBLISHED } from "@/content/gap-index";
 import { siteUrl } from "@/lib/site";
 
@@ -24,6 +25,7 @@ describe("the sitemap", () => {
       new URL("/now", base).href,
       new URL("/gap-index", base).href,
       new URL("/proof", base).href,
+      ...(ASK_OPEN ? [new URL("/ask", base).href] : []),
       new URL("/docs/overview", base).href,
     ]);
   });
@@ -33,6 +35,12 @@ describe("the sitemap", () => {
     expect(proof).toHaveLength(1);
     expect(proof[0]?.changeFrequency).toBe("daily");
     expect(proof[0]?.lastModified).toBeInstanceOf(Date);
+  });
+
+  it("lists /ask after /proof once the owner's switch opens it, and not before", () => {
+    const ask = entries.filter((e) => new URL(e.url).pathname === "/ask");
+    expect(ask).toHaveLength(ASK_OPEN ? 1 : 0);
+    if (ASK_OPEN) expect(ask[0]?.changeFrequency).toBe("daily");
   });
 
   it("lists /now once, with an absolute URL on the site's origin", () => {
