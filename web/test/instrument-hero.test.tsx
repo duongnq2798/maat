@@ -72,8 +72,9 @@ describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
     expect(links.map((a) => a.getAttribute("href"))).toEqual(["#how", "#how", "#how"]);
     for (const a of links) expect(classes(a)).toContain("min-h-11");
     // The text links end the left column.
-    expect(steps.nextElementSibling).toHaveAttribute("data-hero-links");
-    expect(steps.nextElementSibling!.nextElementSibling).toBeNull();
+    const row = steps.nextElementSibling!;
+    expect(row.querySelector('a[href="#try"]')).not.toBeNull();
+    expect(row.nextElementSibling).toBeNull();
     // The site's description stays the meta description; the hero no longer repeats it.
     expect(hero()).not.toHaveTextContent(SITE.description);
   });
@@ -104,14 +105,14 @@ describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
     // The simulator runs in the browser, not on the vault, and its link says so.
     expect(TRY_LINK).toEqual({ label: "Try to make it say no in the simulator", href: "#try", arrow: "↓" });
     render(<Hero />);
-    const row = hero().querySelector("[data-hero-links]")!;
+    const row = hero().querySelector('a[href="#try"]')!.parentElement!;
     expect([...row.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
       ["Try to make it say no in the simulator ↓", "#try"],
       ["Run the tests in 5 minutes →", SITE.quickstartUrl],
     ]);
     for (const a of row.querySelectorAll("a")) expect(classes(a)).toEqual(["tap"]);
     // 24 px between wrapped rows, so neither link's 44 px tap area reaches the other.
-    expect(classes(row)).toEqual(expect.arrayContaining(["flex", "flex-wrap", "gap-y-6"]));
+    expect(classes(row)).toEqual(expect.arrayContaining(["flex", "flex-wrap", "gap-6"]));
     expect(screen.getByRole("link", { name: TRY_LINK.label })).toHaveAttribute("href", "#try");
   });
 

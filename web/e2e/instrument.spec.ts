@@ -93,7 +93,7 @@ for (const vp of PHONES) {
     // Each CTA, and each text link under the steps, is a whole 44 px target that no neighbour's reaches. The check
     // scrolls each to the middle of the screen, so it runs last, without smooth scrolling.
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await expectTapTargets([...(await ctas.all()), ...(await page.locator("#top [data-hero-links] a").all())]);
+    await expectTapTargets([...(await ctas.all()), ...(await page.locator('#top a[href="#try"]').locator("..").locator("a").all())]);
   });
 }
 

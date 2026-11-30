@@ -21,7 +21,8 @@ const CTA_LOOK = ["pill-dark", "pill-line"] as const;
  * instead (cold read of 2026-11-28, gap 6).
  *
  * Since 2026-11-28 (landing "a calmer first screen", section 1) the spec plate closes the "On the record" block right
- * under the hero (SpecPlate), so the left column ends on the CTAs and the link to the tests, with more air between its parts.
+ * under the hero (SpecPlate), so the left column ends on its own links (the CTAs and the link to the tests then, the two
+ * text links since 2026-11-30), with more air between its parts.
  * Since 2026-11-30 (WOW plan V1) the live window opens on the Weighing, so from xl the hero's top padding is 24 px, not
  * 40, and both CTAs stay in the 1440x900 first screen.
  */
@@ -75,10 +76,10 @@ export function Hero() {
           </ol>
           {/* 24 px between the rows when they wrap, so each link keeps its whole 44 px tap area. The quickstart runs the
               tests offline, touching no chain, so the link says so, in the footer's words. */}
-          <div data-hero-links="" className="flex flex-wrap gap-x-6 gap-y-6 text-[15px] font-medium">
+          <div className="flex flex-wrap gap-6 text-[15px] font-medium">
             <a href={TRY_LINK.href} className="tap">
               {TRY_LINK.label}
-              <span aria-hidden="true"> {TRY_LINK.arrow}</span>
+              <span aria-hidden="true">{` ${TRY_LINK.arrow}`}</span>
             </a>
             <a href={SITE.quickstartUrl} className="tap">
               Run the tests in 5 minutes
