@@ -24,7 +24,7 @@ import { decisionLog, hash32 } from "../test/helpers/fake-ledger";
 import { AGENT_TEST_CODE, AGENT_TEST_SUFFIX, erc8021Suffix, executeCalldata } from "../test/helpers/maat-v1";
 import { createServer as createMcpServer } from "../../skills/maat-market-guard/scripts/mcp.mjs";
 import { installAskChain, type AskChain } from "./fake-ask-rpc";
-import { collectErrors } from "./helpers";
+import { collectErrors, measureFit } from "./helpers";
 
 const addr = (name: string) => getAddress(addresses.find((a) => a.name === name)!.value);
 const GOOGLC = addr("GOOGLC");
@@ -42,6 +42,7 @@ const SENDER = getAddress("0x00000000000000000000000000000000000a11ce");
 const INBOX = getAddress("0x00000000000000000000000000000000000b0001");
 const INBOX_TX = hash32(4242);
 const SENT: Hash = `0x${"5e".repeat(32)}`;
+const SENT_TIME = 1_796_011_206n;
 const NOTICE =
   "Nobody trades through Maat; the vault trades only its own funds. Tokenized stocks are only available in eligible jurisdictions outside of the U.S.";
 const MARKET_CLOSED = REASONS.indexOf("MARKET_CLOSED") + 1;
@@ -81,6 +82,8 @@ function chain(withInbox: boolean): AskChain {
     txs: { [hash32(1)]: { from: OWNER, to: VAULT, input: ownerInput } },
     preview: MARKET_CLOSED,
     decimals: { [GOOGLC.toLowerCase()]: 18 },
+    // The block the sent brief lands in, at 2026-11-30 04:00:06 UTC.
+    times: { [(HEAD - 5n).toString()]: SENT_TIME },
   };
   if (!withInbox) return c;
   return {
@@ -268,6 +271,16 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     await send.click();
 
     await expect(page.getByText(/^Included in block 61,818,512 as brief #2\. It is in the feed below\./)).toBeVisible({ timeout: 15_000 });
+    // The receipt: On Base lights only now, and focus moves to the receipt's heading.
+    await expect(page.locator("[data-send-phase]")).toHaveAttribute("data-send-phase", "done");
+    await expect(page.getByRole("heading", { name: "Brief #2 is on Base" })).toBeFocused();
+    const receipt = page.getByRole("region", { name: "Brief #2 is on Base" });
+    // The hash in full, in four rows of four groups.
+    await expect(receipt.locator("[data-hash-groups]")).toHaveText(`0x${"5e5e 5e5e 5e5e 5e5e".repeat(4)}`);
+    await expect(receipt.locator("[data-receipt-block]")).toHaveText("61,818,512");
+    await expect(receipt.locator("[data-receipt-base-time]")).toHaveText("2026-11-30 04:00:06 UTC");
+    await expect(receipt.getByRole("link", { name: "View the transaction on Basescan" })).toHaveAttribute("href", `https://basescan.org/tx/${SENT}`);
+    await expect(receipt.getByText("A brief is never a trade.", { exact: false })).toBeVisible();
     await expect(page.locator("[data-suffix-check]")).toHaveText("Its calldata ends with the Builder Code suffix.");
     await expect(page.locator("[data-suffix-check]")).toHaveAttribute("data-suffix-check", "end");
     const requests = await page.evaluate(() => (window as unknown as { __walletRequests: { method: string; params?: unknown }[] }).__walletRequests);
@@ -351,4 +364,139 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     await expect(page.locator("[data-brief-from-link]")).toHaveCount(0);
     await expect(box).toHaveAccessibleDescription("37 / 280 bytes");
   });
+});
+
+test.describe("/ask's first screen, with the switch on", () => {
+  test.beforeEach(async ({ page }) => {
+    await serveInbox(page, true);
+    await serveJournal(page);
+  });
+
+  /** The top and bottom of `el` in the viewport, in CSS px. */
+  const edges = async (el: ReturnType<Page["locator"]>) => {
+    const box = await el.boundingBox();
+    if (!box) throw new Error("the element has no box");
+    return { top: box.y, bottom: box.y + box.height };
+  };
+
+  // Two phones (the fold the redesign fixed), a tablet and a desktop.
+  for (const [width, height] of [
+    [390, 844],
+    [360, 780],
+    [768, 1024],
+    [1440, 900],
+  ] as const) {
+    for (const wallet of [false, true]) {
+      test(`at ${width}x${height} the H1, the brief and every Send button sit in the first screen, ${wallet ? "with a browser wallet" : "with Base Account only"}`, async ({ page }) => {
+        const errors = collectErrors(page);
+        // Every layout shift in the page's main with no input before it, from the first paint on: a wallet that announces
+        // itself and the Builder Code once read must move nothing (review of 30 Nov). The site's header is left out: its
+        // nav is every page's, and can move a sub-pixel at 1440 px as its fonts settle.
+        await page.addInitScript(() => {
+          const w = window as unknown as { layoutShift: number };
+          w.layoutShift = 0;
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean; sources: { node?: Node | null }[] }[]) {
+              const main = document.querySelector("main");
+              if (!entry.hadRecentInput && entry.sources.some((s) => s.node && main?.contains(s.node))) w.layoutShift += entry.value;
+            }
+          }).observe({ type: "layout-shift", buffered: true });
+        });
+        if (wallet) await installWallet(page);
+        await installAskChain(page, chain(true));
+        await page.setViewportSize({ width, height });
+        await page.goto("/ask");
+
+        const sends = page.getByRole("button", { name: /^Send with/ });
+        await expect(sends).toHaveCount(wallet ? 2 : 1);
+        // The page has settled: the runtime files gave the test inbox, whose brief is in the feed, and the Builder Code is read.
+        await expect(page.locator('[data-brief-id="1"]')).toBeAttached({ timeout: 15_000 });
+        await expect(page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`)).toBeAttached();
+        // Nothing has scrolled: the first screen is the page's top.
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+        // Nothing in the first screen moved while the page settled. Two frames, so the last shift is reported.
+        await page.evaluate(() => document.fonts.ready);
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        expect(await page.evaluate(() => (window as unknown as { layoutShift: number }).layoutShift)).toBe(0);
+        const parts = [page.getByRole("heading", { level: 1, name: "Brief the agent" }), page.getByLabel("Your brief"), ...(await sends.all())];
+        for (const part of parts) {
+          const { top, bottom } = await edges(part);
+          expect(top, await part.evaluate((e) => e.outerHTML.slice(0, 60))).toBeGreaterThanOrEqual(0);
+          expect(bottom, await part.evaluate((e) => e.outerHTML.slice(0, 60))).toBeLessThanOrEqual(height);
+        }
+        // A disabled Send button says why, in the same screen.
+        const why = page.getByText("Write a brief first.");
+        await expect(why).toBeVisible();
+        for (const send of await sends.all()) {
+          await expect(send).toBeDisabled();
+          await expect(send).toHaveAccessibleDescription("Write a brief first.");
+        }
+        expect((await edges(why)).bottom).toBeLessThanOrEqual(height);
+        expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+        // The lines under the form keep the page's 720 px measure: none runs the card's full width on a desktop.
+        for (const line of [page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`), page.locator("[data-ask-notice]"), page.locator("[data-ask-what]")]) {
+          expect((await line.boundingBox())!.width).toBeLessThanOrEqual(720);
+        }
+        await page.screenshot({ path: `test-results/screens/ask-fold-${width}x${height}${wallet ? "-wallet" : ""}.png` });
+        expect(errors).toEqual([]);
+      });
+    }
+  }
+});
+
+test.describe("/ask's send phases and its receipt, with the switch on", () => {
+  test.beforeEach(async ({ page }) => {
+    await serveInbox(page, true);
+    await serveJournal(page);
+  });
+
+  for (const width of [360, 390, 768, 1440]) {
+    test(`at ${width} px the rail waits for Base, then the receipt takes the focus, fits the width and says what happens next`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await installWallet(page);
+      const c = chain(true);
+      // Base does not have the receipt the first time the page asks, so the rail is seen waiting for Base.
+      const include = c.onReceipt!;
+      let asked = 0;
+      c.onReceipt = (hash) => {
+        if (hash === SENT && ++asked === 1) return;
+        include(hash);
+      };
+      await installAskChain(page, c);
+      await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
+      await page.goto("/ask");
+      await expect(page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`)).toBeAttached({ timeout: 15_000 });
+
+      const rail = page.getByRole("list", { name: "Sending a brief" });
+      await expect(rail).toHaveAttribute("data-send-phase", "write");
+      await page.getByLabel("Your brief").fill("sell it all");
+      await page.getByRole("button", { name: "Send with Fake Wallet" }).click();
+      await expect(rail).toHaveAttribute("data-send-phase", "base");
+      // The send's own status line: the free preview below the form has its own.
+      await expect(page.getByRole("region", { name: "Send a brief" }).getByRole("status")).toContainText("Fake Wallet signed it. Waiting for Base to include it…");
+      await expect(page.locator("[data-brief-receipt]")).toHaveCount(0);
+      await rail.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/screens/ask-send-base-${width}.png` });
+
+      const heading = page.getByRole("heading", { name: "Brief #2 is on Base" });
+      await expect(heading).toBeFocused({ timeout: 15_000 });
+      await expect(rail).toHaveAttribute("data-send-phase", "done");
+      // The receipt comes to the top of the screen: its proof, down to the Basescan link, is in view without a scroll.
+      const receiptLink = page.getByRole("region", { name: "Brief #2 is on Base" }).getByRole("link", { name: "View the transaction on Basescan" });
+      await expect(receiptLink).toBeInViewport({ ratio: 1 });
+      await expect(heading).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: `test-results/screens/ask-send-done-viewport-${width}.png` });
+      // The done phase in the page: every lamp of the rail lit, and the receipt under it.
+      await rail.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/screens/ask-send-done-${width}.png` });
+      const receipt = page.getByRole("region", { name: "Brief #2 is on Base" });
+      await expect(receipt.locator("[data-receipt-base-time]")).toHaveText("2026-11-30 04:00:06 UTC");
+      await expect(receipt.locator("[data-receipt-next] li")).toHaveCount(4);
+      expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+      const { violations } = await new AxeBuilder({ page }).include("[data-brief-receipt]").include("[data-send-phase]").analyze();
+      expect(violations.map((v) => v.id)).toEqual([]);
+      await receipt.screenshot({ path: `test-results/screens/ask-receipt-${width}.png` });
+      expect(errors).toEqual([]);
+    });
+  }
 });
