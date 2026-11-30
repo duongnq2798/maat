@@ -77,16 +77,16 @@ function TxLink({ hash }: { hash: Hash }) {
 
 /** One line on the Builder Code: read from the vault's first Decision, or why not, in which case the brief goes without. */
 function CodeLine({ code }: { code: BuilderCodeRead | null }) {
-  if (code === null) return <p className="m-0 text-[13px] text-ink-2">Reading the Builder Code from the vault&apos;s first Decision…</p>;
+  if (code === null) return <p className="m-0 max-w-[720px] text-[13px] text-ink-2">Reading the Builder Code from the vault&apos;s first Decision…</p>;
   if (code.state === "unavailable") {
     return (
-      <p data-builder-code="none" className="m-0 text-[13px] text-ink-2">
+      <p data-builder-code="none" className="m-0 max-w-[720px] text-[13px] text-ink-2">
         The Builder Code could not be read: {code.why}. Briefs are sent without it.
       </p>
     );
   }
   return (
-    <p data-builder-code={code.code} className="m-0 text-[13px] text-ink-2">
+    <p data-builder-code={code.code} className="m-0 max-w-[720px] text-[13px] text-ink-2">
       Builder Code <span className="font-mono text-ink">{code.code}</span>, read from the vault&apos;s first Decision. A browser wallet puts it at
       the end of the brief&apos;s calldata (ERC-8021). Base Account is asked to add it through the dataSuffix capability, and may leave it
       out. Once the brief is included, the page checks the calldata.
