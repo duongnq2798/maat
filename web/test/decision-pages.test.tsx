@@ -5,6 +5,7 @@ import DecisionPageView, { generateMetadata, generateStaticParams } from "@/app/
 import { senderGloss } from "@/components/ledger/AgentTrail";
 import { DecisionTimeline } from "@/components/ledger/DecisionTimeline";
 import { LatestDecision } from "@/components/ledger/LatestDecision";
+import { CLAUDE_WORDS, quoted } from "@/components/ui/ClaudeWords";
 import { DECISION_ORDER, decisionNumber } from "@/content/decision-numbers";
 import { DECISION_PAGES, decisionHeading, decisionOgImage, decisionPage, decisionPath, hashGroups } from "@/content/decision-pages";
 import { formatInt } from "@/content/format";
@@ -13,7 +14,7 @@ import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { basescanDecision } from "@/lib/chain/basescan";
 import { senderLabel } from "@/lib/chain/ledger";
-import { decodeExecuteInput, PROBE_TEXT_PREFIX } from "@/lib/chain/rationale";
+import { claudeWrote, decodeExecuteInput, PROBE_TEXT_PREFIX } from "@/lib/chain/rationale";
 import txs from "./fixtures/decision-txs.json";
 
 vi.mock("next/navigation", () => ({
@@ -85,7 +86,10 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
     expect(hashGroups(p.log.transactionHash).join("")).toBe(p.log.transactionHash.slice(2));
     expect(within(facts).getByText(p.log.transactionHash)).toHaveClass("sr-only");
     expect(within(facts).getByRole("link", { name: /Basescan/ })).toHaveAttribute("href", basescanDecision(p.log.transactionHash));
-    expect(container.querySelector("[data-claude-reason]")).toHaveTextContent(p.claude!.text);
+    // Claude's words, in the one look the site gives them (components/ui/ClaudeWords.tsx).
+    const quote = container.querySelector("[data-claude-reason]")!;
+    expect(quote.textContent).toBe(quoted(p.claude!.text));
+    expect(quote.className).toBe(CLAUDE_WORDS);
     expect(screen.getByRole("link", { name: "Every Decision on the ledger" })).toHaveAttribute("href", "/ledger#decisions");
   });
 
@@ -119,6 +123,15 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
       expect(screen.queryByRole("heading", { name: "Claude's reason" })).toBeNull();
       expect(within(screen.getByRole("heading", { level: 2, name: "The Decision" }).parentElement!).getByText(p.sender)).toBeInTheDocument();
       unmount();
+    }
+  });
+
+  it("quote Claude only where Claude wrote the blob's text, never a template the agent's code wrote", () => {
+    for (const p of DECISION_PAGES) {
+      const tx = RECORDED_CALLDATA[p.log.transactionHash];
+      const call = tx ? decodeExecuteInput(tx.input) : null;
+      const f = call?.blob.status === "v1" ? call.blob.fields : null;
+      expect(p.claude !== null, `Decision ${p.n}`).toBe(f !== null && claudeWrote(f));
     }
   });
 

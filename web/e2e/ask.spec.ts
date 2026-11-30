@@ -167,6 +167,11 @@ test.describe("/ask with the committed deployments table and the owner's switch 
     await form.getByRole("button", { name: "Ask the vault" }).click();
     await expect(form.locator('[data-preview-reason="MARKET_CLOSED"]')).toBeVisible();
     await expect(form.getByRole("status")).toContainText("the vault would refuse it");
+    // The answer weighs on the Balance (redesign "One balance", M1): check 4 refused it, under V1's PREVIEW plate.
+    await expect(form.locator('[data-preview-figure="refused"] .balance-tick[data-tick="FAIL"]')).toHaveCount(1);
+    await expect(form.locator('[data-preview-figure="refused"] .balance-tick[data-tick="PASS"]')).toHaveCount(3);
+    await expect(form.locator("[data-preview-verdict]")).toHaveText("Refused · MARKET_CLOSED");
+    await expect(form.locator("[data-preview-plate]")).toHaveText(/^PREVIEW · eth_call at block [\d,]+ · not a Decision$/);
     expect(seen.previews).toEqual([{ action: 1, token: GOOGLC, amount: parseUnits("2.5", 18) }]);
     expect(seen.methods).not.toContain("eth_sendTransaction");
 
@@ -243,7 +248,7 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     const first = feed.locator('[data-brief-id="1"]');
     await expect(first.locator("[data-brief-text]")).toHaveText(HOSTILE_SHOWN);
     await expect(first).toContainText("0x0000");
-    await expect(first.locator("[data-reply]")).toHaveText(`Maat's agent replied: ${REPLY}journal 2026-11-28.jsonl line 1 · no agent commit`);
+    await expect(first.locator("[data-reply]")).toHaveText(`Maat's agent replied, in Claude's words:“${REPLY}”journal 2026-11-28.jsonl line 1 · no agent commit`);
     // The row is final and not adopted, so no intent took the brief to the vault.
     await expect(first.locator("[data-verdict]")).toHaveText("Vault's verdict: none, no intent took it to the vault");
     await expect(feed.locator("a, img")).toHaveCount(0);

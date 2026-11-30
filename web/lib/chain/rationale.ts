@@ -73,6 +73,21 @@ export const MAX_BLOB_BYTES = 1024;
 export const PROBE_TEXT_PREFIX = "PROBE v1, not a Claude proposal";
 /** How the code-written text of a compute bill begins (§2.1, key `k`). */
 export const BILL_TEXT_PREFIX = "Compute bill: ";
+/**
+ * The template the agent's code writes as `t` for an intent Claude proposed as its own in a round that sent it briefs
+ * (agent/src/intent.ts ownText): Claude read the briefs, so its own rationale stays out of the calldata. A brief-driven
+ * intent's template (briefText) carries `q`, so no pattern is needed for it.
+ */
+export const OWN_TEXT_RE = /^Agent: [A-Z_]+ \d+\.\d{2} USD of \S+, its own intent in a round that read MaatInbox briefs? .+\.$/;
+
+/**
+ * Whether a blob's `t` is Claude's own sentence, the text the site quotes as Claude's words: a model wrote it (`m`), and
+ * it is neither a probe's or a bill's code-written text (`k`), nor a template the agent's code wrote for a round that
+ * sent Claude briefs (`q`, or OWN_TEXT_RE).
+ */
+export function claudeWrote(f: Pick<BlobV1, "k" | "m" | "q" | "t">): boolean {
+  return f.k === undefined && f.m !== undefined && f.q === undefined && !OWN_TEXT_RE.test(f.t);
+}
 
 /** The 16 bytes that end an ERC-8021 suffix. */
 const ERC8021_MARKER = "80218021802180218021802180218021";

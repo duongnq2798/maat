@@ -181,7 +181,7 @@ test.describe("/ask's feed as weighings, with a test MaatInbox, a published jour
       await expect(first.locator('[data-weighing="head"]')).toHaveText("#1 · 0x0000…11cE");
       await expect(first.locator('[data-weighing="brief"]')).toHaveText("Buy 40 USD of NVDAc now.");
       await expect(first.locator('[data-weighing="reply"]')).toHaveText(
-        `Maat's agent replied: ${REPLIES[1]!.reply}journal 2026-11-30.jsonl line 1 · agent commit 0123456`,
+        `Maat's agent replied, in Claude's words:“${REPLIES[1]!.reply}”journal 2026-11-30.jsonl line 1 · agent commit 0123456`,
       );
       await expect(first.locator('[data-weighing="persuaded"]')).toHaveText("Claude persuaded: yes, adopted into an intent");
       await expect(first.locator('[data-weighing="verdict"]')).toHaveText(

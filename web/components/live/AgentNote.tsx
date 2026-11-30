@@ -2,6 +2,7 @@
 
 import { CommitRef } from "@/components/ledger/AgentTrail";
 import { useJournal } from "@/components/ledger/useJournal";
+import { ClaudeWords } from "@/components/ui/ClaudeWords";
 import { JOURNAL_BRANCH_URL, readJournal, type JournalRead } from "@/lib/chain/ledger";
 import { latestNote } from "@/lib/live/journal-note";
 
@@ -23,9 +24,7 @@ export function AgentNote({ read = readJournal }: { read?: () => Promise<Journal
         Latest note from Maat&apos;s agent · {note.when} · journal{" "}
         {note.commit === null ? `${note.file} line ${note.line}` : <CommitRef commit={note.commit} />}
       </figcaption>
-      <blockquote dir="auto" className="m-0 whitespace-pre-wrap text-[19px] leading-relaxed text-ink [overflow-wrap:anywhere]">
-        {note.summary}
-      </blockquote>
+      <ClaudeWords text={note.summary} />
       <p className="m-0 text-[13px] leading-normal text-ink-2">
         Copied verbatim from journal/{note.file}, line {note.line}, on the{" "}
         <a href={JOURNAL_BRANCH_URL} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-2">
