@@ -29,7 +29,6 @@ export function Film({ film = FILM }: { film?: FilmContent }) {
           </h2>
         </div>
         <video
-          data-film-video=""
           controls
           preload="none"
           playsInline

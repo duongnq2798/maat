@@ -42,7 +42,7 @@ const GOOD = [
   '<section id="try"><div role="status" aria-live="polite" aria-atomic="true" class="s">',
   '<div data-verdict="allowed" data-reason="OK" class="v"></div></div></section>',
   '<section id="ledger"></section>',
-  '<section id="film"><video data-film-video="" controls="" preload="none" playsInline=""',
+  '<section id="film"><video controls="" preload="none" playsInline=""',
   ' src="/film/maat-film-720p.mp4" width="1280" height="720"><track kind="captions" src="/film/maat-film.en.vtt" srcLang="en"/>',
   "</video></section>",
   "</body></html>",

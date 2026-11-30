@@ -87,7 +87,7 @@ describe("the film band", () => {
 
     it("is not in the static HTML, so the first paint fetches none of it", () => {
       const html = renderToString(<Film />);
-      expect(html).toContain("data-film-video");
+      expect(html).toContain("<video");
       expect(html).not.toContain("poster");
       expect(html).not.toContain(FILM.poster);
     });
@@ -100,8 +100,8 @@ describe("the film band", () => {
       const [io] = FakeIO.all;
       expect(FakeIO.all).toHaveLength(1);
       expect(io!.targets).toEqual([video]);
-      // One screen above and one below the viewport: the e2e test holds the edges, 1.25 screens out and 0.75.
-      expect(io!.options).toEqual({ rootMargin: "100% 0px" });
+      // One screen around the viewport: the e2e test holds the edges, 1.25 screens below and 0.75.
+      expect(io!.options).toEqual({ rootMargin: "100%" });
       io!.report(false);
       expect(video).not.toHaveAttribute("poster");
       io!.report(true);
