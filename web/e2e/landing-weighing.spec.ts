@@ -1,9 +1,23 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { FACTS } from "../content/facts";
+import { REASON_LABEL } from "../content/reasons";
 import { word } from "../lib/live/abi";
+import { basescanBlock } from "../lib/live/basescan";
 import { formatBlock } from "../lib/live/format";
-import { FIXTURE_BLOCK, fixtureResults, type LiveRpc, routeLiveRpc, type Scenario, WEEKEND_TS } from "./fake-live-rpc";
-import { collectErrors } from "./helpers";
+import { PASS_LEAD } from "../lib/live/verdict";
+import {
+  FIXTURE_BLOCK,
+  fixtureResults,
+  type LiveRpc,
+  routeLiveRpc,
+  type Scenario,
+  SESSION_TS,
+  twapOf,
+  WEEKEND_TS,
+  withFeed,
+} from "./fake-live-rpc";
+import { collectErrors, expectTapTargets } from "./helpers";
 
 // The Weighing (WOW plan V1) end to end, against the fake RPC of e2e/fake-live-rpc.ts: the landing's live window
 // weighs BUY NVDAc $1 on MandateVault.previewIntent at the reading's block. Each test sets the browser's clock 5 s
@@ -128,6 +142,133 @@ test("Weigh again reads Base at the new head and weighs again from its first fra
   expect(rpc.calls()).toBe(before + 1);
   expect(errors).toEqual([]);
 });
+
+// Redesign "One balance", H2: the window keeps the room the first reading lands in. The keys sit over the line, the read
+// age keeps its row while nothing is read, and Weigh again waits as "Weighing…", so nothing on the page moves when the
+// answer lands, with motion on, while the beam swings and the block number rolls in.
+for (const [width, height] of [
+  [360, 780],
+  [390, 844],
+  [768, 1024],
+  [1024, 900],
+  [1440, 900],
+] as const) {
+  test(`at ${width}x${height} nothing on the page moves when the first reading lands (CLS 0)`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.addInitScript(() => {
+      const w = window as unknown as { __shifts: (Node | null)[][] };
+      w.__shifts = [];
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries() as unknown as { hadRecentInput: boolean; sources: { node?: Node | null }[] }[]) {
+          if (!e.hadRecentInput) w.__shifts.push(e.sources.map((s) => s.node ?? null));
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    const rpc = await weekend(page, width, height, { hold: true });
+    await expectNoVerdict(page);
+    await page.evaluate(() => document.fonts.ready);
+    const before = await page.evaluate(() => (window as unknown as { __shifts: unknown[] }).__shifts.length);
+    rpc.release();
+    await expect(caption(page)).toHaveAttribute("data-weigh", "MARKET_CLOSED");
+    await expect(strip(page)).toHaveAttribute("data-live-strip", "live");
+    // Every animation that ends has ended: the ticks, the beam and pans, the stamp and the rolled digits.
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+          .map((a) => a.finished.catch(() => undefined)),
+      ),
+    );
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    // What moved, by element. A shift of the engine card's column is left out: the vault card reads the vault on its
+    // own (its footer says so), and on this fake, which answers no log query, that read fails and its footer grows a
+    // line. A node gone by now cannot be placed: it counts unless the shift it is part of moved that column.
+    const moved = await page.evaluate((n) => {
+      const strip = document.querySelector("#top [data-live-strip]")!;
+      let column: Element = document.querySelector("#top [data-vault-card]")!;
+      while (column.parentElement !== null && !column.parentElement.contains(strip)) column = column.parentElement;
+      const name = (node: Node | null) => {
+        const el = node instanceof Element ? node : (node?.parentElement ?? null);
+        if (el === null) return "a removed node";
+        const data = [...el.attributes].filter((a) => a.name.startsWith("data-")).map((a) => `[${a.name}]`);
+        return `${el.tagName.toLowerCase()}${data.join("")} "${(el.textContent ?? "").trim().slice(0, 40)}"`;
+      };
+      return (window as unknown as { __shifts: (Node | null)[][] }).__shifts
+        .slice(n)
+        .flatMap((nodes) => {
+          const card = nodes.some((node) => node !== null && column.contains(node));
+          return nodes.filter((node) => (node === null ? !card : !column.contains(node)));
+        })
+        .map(name);
+    }, before);
+    expect(moved).toEqual([]);
+  });
+}
+
+test("the plate's block number opens that block on Basescan, a 44 px target at 390 px", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await weekend(page, 390, 844);
+  const link = caption(page).locator("[data-weigh-plate]").getByRole("link", { name: `Block ${formatBlock(FIXTURE_BLOCK)} on Basescan` });
+  await expect(link).toHaveAttribute("href", basescanBlock(FIXTURE_BLOCK));
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveText(formatBlock(FIXTURE_BLOCK));
+  await page.evaluate(() => document.fonts.ready);
+  await expectTapTargets([link]);
+});
+
+test("in session the vault can refuse past the market checks, and the caption says why in plain words", async ({ page }) => {
+  // Since the reserve's 25% caps (2026-11-30), a fork of Base in Monday's session answered BUY NVDAc $1 with
+  // CONCENTRATION, check 9, while every market check passed: the window must say so without contradicting its line.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install({ time: (SESSION_TS + 5) * 1000 });
+  let results = fixtureResults(SESSION_TS);
+  for (const symbol of FACTS.basket.value) {
+    results = withFeed(results, symbol, twapOf(results, symbol, FACTS.mandate.value.twapWindowSec), SESSION_TS - 10);
+  }
+  await routeLiveRpc(page, { results, open: true, preview: "CONCENTRATION" });
+  await page.goto("/");
+  await expect(caption(page)).toHaveAttribute("data-weigh", "CONCENTRATION");
+  await expect(caption(page).locator("[data-weigh-verdict]")).toHaveText("Refused · CONCENTRATION");
+  await expect(caption(page).locator("[data-weigh-why]")).toHaveText(REASON_LABEL.CONCENTRATION);
+  await expect(caption(page).locator("[data-weigh-opens]")).toHaveCount(0);
+  expect(await figure(page).locator("svg.balance [data-tick]").evaluateAll((ts) => ts.map((t) => t.getAttribute("data-tick")))).toEqual([
+    ...Array(8).fill("PASS"),
+    "FAIL",
+  ]);
+  // The line says the market checks pass and that the vault runs the others on a real trade: no word of it says allowed.
+  await expect(strip(page).locator(":scope > p")).toContainText(PASS_LEAD);
+  await expect(strip(page).locator(":scope > p")).not.toContainText(/Allowed/);
+});
+
+// The card weighs its latest Decision on a Balance too. Below sm (40rem) the Decision's line spans the card and the
+// Balance sits under it, beside the lines that follow; from sm it sits beside the line. Either way the line keeps its
+// one line: at 360 px a Balance beside it broke "BUY GOOGLc · $1.00" after its "·".
+for (const width of [320, 360, 1440] as const) {
+  test(`at ${width} px the card's latest Decision keeps its line whole, with its Balance ${width < 640 ? "under" : "beside"} it`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await weekend(page, width, 900);
+    const card = page.locator("#top [data-vault-card]");
+    const line = card.locator("[data-latest-line]");
+    await expect(line).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    // The line boxes the text sits on, counted by their tops.
+    const lines = await line.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    });
+    expect(lines).toBe(1);
+    const [l, b] = await Promise.all([line.boundingBox(), card.locator("svg.balance").boundingBox()]);
+    if (width < 640) {
+      expect(b!.y).toBeGreaterThanOrEqual(l!.y + l!.height);
+    } else {
+      expect(b!.x).toBeGreaterThanOrEqual(l!.x + l!.width);
+      expect(b!.y).toBeLessThan(l!.y + l!.height);
+    }
+  });
+}
 
 for (const [width, height] of [
   [390, 844],
