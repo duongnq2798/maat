@@ -21,8 +21,9 @@ export function countNotice(team: TeamSource, briefs: number): CountNoticeState 
 }
 
 /**
- * The notice's first line: how many team transactions /proof's list is missing, by role ("1 owner transaction"), or,
- * when the gap is of another kind, that the team set is not complete. Never "paused": nothing paused.
+ * The notice's first line: how many team transactions /proof's list is missing, by role ("1 owner transaction"), and
+ * whether the team set has a gap of another kind beside them, or, when every gap is of another kind, that the team set
+ * is not complete. Never "paused": nothing paused.
  */
 export function notCountedText(shortfall: TeamShortfall | undefined): string {
   const missing = shortfall?.missing ?? [];
@@ -30,7 +31,9 @@ export function notCountedText(shortfall: TeamShortfall | undefined): string {
   if (total === 0) return "Not counted yet: /proof's team set is not complete at this block";
   const roles = new Set(missing.map((m) => m.role));
   const role = roles.size === 1 ? [...roles][0]! : "team";
-  return `Not counted yet: ${total.toLocaleString("en-US")} ${role} ${total === 1 ? "transaction is" : "transactions are"} missing from /proof's list`;
+  const sends = `${total.toLocaleString("en-US")} ${role} ${total === 1 ? "transaction is" : "transactions are"} missing from /proof's list`;
+  // The missing sends are not the whole reason when another gap stands beside them, such as a deployer not known.
+  return `Not counted yet: ${sends}${shortfall?.other ? ", and its team set has another gap" : ""}`;
 }
 
 /**

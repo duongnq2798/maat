@@ -77,8 +77,12 @@ describe("the notice's words", () => {
   it("names how many team transactions /proof's list is missing, by role, and never says paused", () => {
     expect(notCountedText({ missing: [owner(1)], other: false })).toBe("Not counted yet: 1 owner transaction is missing from /proof's list");
     expect(notCountedText({ missing: [owner(3)], other: false })).toBe("Not counted yet: 3 owner transactions are missing from /proof's list");
-    expect(notCountedText({ missing: [owner(1), { wallet: "0x01", role: "agent executor", count: 1 }], other: true })).toBe(
+    expect(notCountedText({ missing: [owner(1), { wallet: "0x01", role: "agent executor", count: 1 }], other: false })).toBe(
       "Not counted yet: 2 team transactions are missing from /proof's list",
+    );
+    // A gap of another kind beside the missing sends is named too, so the sends do not read as the whole reason.
+    expect(notCountedText({ missing: [owner(1), { wallet: "0x01", role: "agent executor", count: 1 }], other: true })).toBe(
+      "Not counted yet: 2 team transactions are missing from /proof's list, and its team set has another gap",
     );
     // A gap of another kind, such as a deployer not known, has no transaction to count.
     expect(notCountedText({ missing: [], other: true })).toBe("Not counted yet: /proof's team set is not complete at this block");
@@ -176,6 +180,23 @@ describe("/ask's counters against /proof's own team trace", () => {
     down = false;
     fireEvent.click(screen.getByRole("button", { name: "Read again" }));
     await waitFor(() => expect(screen.getByTestId("count-briefs")).toHaveTextContent(/^1$/), { timeout: 10_000 });
+    expect(document.querySelectorAll("[data-count-failed]")).toHaveLength(0);
+  });
+
+  it("shows a dash in every counter, not a floor, when the Brief logs come back partial, then the numbers once read in full", async () => {
+    const c = chain();
+    // Every block with a brief fails, so the read is partial and finds none.
+    c.failLogs = [{ from: DEPLOY + 1n, to: DEPLOY + 2n, address: INBOX }];
+    panel(proofChainClient(c));
+    await waitFor(() => expect(screen.getByText("Some blocks could not be read, so briefs may be missing.")).toBeInTheDocument(), { timeout: 10_000 });
+    expect(cells()).toHaveLength(10);
+    for (const cell of cells()) {
+      expect(cell).toHaveAttribute("data-count-failed");
+      expect(cell).toHaveTextContent(/^—incomplete$/);
+    }
+    c.failLogs = [];
+    fireEvent.click(screen.getByRole("button", { name: "Read again" }));
+    await waitFor(() => expect(screen.getByTestId("count-team-briefs")).toHaveTextContent(/^1$/), { timeout: 10_000 });
     expect(document.querySelectorAll("[data-count-failed]")).toHaveLength(0);
   });
 });
