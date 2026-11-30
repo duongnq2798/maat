@@ -286,7 +286,7 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
   });
 });
 
-test.describe("/ask's first screen on a phone, with the switch on", () => {
+test.describe("/ask's first screen, with the switch on", () => {
   test.beforeEach(async ({ page }) => {
     await serveInbox(page, true);
     await serveJournal(page);
@@ -299,9 +299,12 @@ test.describe("/ask's first screen on a phone, with the switch on", () => {
     return { top: box.y, bottom: box.y + box.height };
   };
 
+  // Two phones (the fold the redesign fixed), a tablet and a desktop.
   for (const [width, height] of [
     [390, 844],
     [360, 780],
+    [768, 1024],
+    [1440, 900],
   ] as const) {
     for (const wallet of [false, true]) {
       test(`at ${width}x${height} the H1, the brief and every Send button sit in the first screen, ${wallet ? "with a browser wallet" : "with Base Account only"}`, async ({ page }) => {
