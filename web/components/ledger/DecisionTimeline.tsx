@@ -170,12 +170,17 @@ function PendingRow() {
 /** The Decision's log index in its transaction, from its key (`<txHash>:<logIndex>`, lib/chain/ledger.ts). */
 const logIndexOf = (d: MainnetDecision) => Number(d.key.slice(d.key.lastIndexOf(":") + 1));
 
-function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key: string) => void; recorded: boolean; replayOnLoad: boolean }) {
-  const { d, trail, txState, isNew, fresh, onPrinted, recorded, replayOnLoad } = props;
+/**
+ * `first`: the row is the first one drawn of its transaction. Only that row carries the transaction's hash as its id,
+ * the target of a link to it (/ledger#0x…), and only it can open the replay on load: a transaction that logged two
+ * Decisions draws two rows, and two ids or two dialogs for one link would be one too many.
+ */
+function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key: string) => void; recorded: boolean; first: boolean; replayOnLoad: boolean }) {
+  const { d, trail, txState, isNew, fresh, onPrinted, recorded, first, replayOnLoad } = props;
   const reason = reasonDisplay(d.reason);
   return (
     <TapeRow
-      id={d.txHash}
+      id={first ? d.txHash : undefined}
       verdict={d.allowed ? "allowed" : "refused"}
       fresh={fresh}
       onPrinted={fresh ? () => onPrinted(d.key) : undefined}
@@ -399,8 +404,10 @@ export function DecisionTimeline({
           <p className="px-5 py-5 text-sm text-ink-2">{decisions.length === 0 ? "The vault has recorded no decision yet." : "No decision matches this filter."}</p>
         ) : (
           <Tape label="Mainnet decisions">
-            {rows.slice(0, shown).map((d) => {
+            {rows.slice(0, shown).map((d, i, drawn) => {
               const isNew = since?.fresh.has(d.key) ?? false;
+              const tx = d.txHash.toLowerCase();
+              const first = drawn.findIndex((o) => o.txHash.toLowerCase() === tx) === i;
               return (
                 <Row
                   key={d.key}
@@ -414,7 +421,8 @@ export function DecisionTimeline({
                   fresh={isNew && !printed.has(d.key)}
                   onPrinted={onPrinted}
                   recorded={recorded !== null}
-                  replayOnLoad={replayHash === d.txHash.toLowerCase()}
+                  first={first}
+                  replayOnLoad={first && replayHash === tx}
                 />
               );
             })}
