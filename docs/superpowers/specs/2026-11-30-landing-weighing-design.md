@@ -69,12 +69,19 @@ holds the 19, and `web/test/live-weigh.test.ts` pins each.
 | `SWAP_FAILED`, `TRANSFER_FAILED` | execution, after all nine | 9 |
 | `ACTION_NOT_SUPPORTED`, `PAYEE_NOT_ALLOWED`, `CREDIT_FAILED`, `HEALTH_FACTOR_LOW`, `DERISK_WINDOW` | a payment or credit action, which runs none of the nine | 0 |
 
+> Erratum, 1 Dec 2026: a payment or credit action does not run "none of the nine". It runs a list of its own, which
+> shares some of the nine for every action but `REPAY`. These reasons light 0 ticks because the Balance draws a trade's
+> path only. `web/lib/live/action-checks-table.ts` `ACTION_CHECKS` holds which of the nine each action shares, and
+> `web/test/action-checks.test.ts` works it out again from `contracts/src`. The row above is kept as written.
+
 The rules:
 - A reason that two checks can return takes the earlier check. `BAD_PRICE` is check 5's when the feed cannot be read
   and check 7's when the pool's TWAP cannot, and the answer does not say which. Taking the earlier one means the
   Balance never lights a check the trade may not have reached.
 - `INSUFFICIENT_BALANCE` sits between checks 7 and 8, where the simulator's spec places it.
 - An action other than BUY or SELL runs none of the nine, so its ticks stay unlit whatever the vault answered.
+  Erratum, 1 Dec 2026: the ticks stay unlit because they draw a trade's path, not because such an action runs none
+  of the nine. Its own list shares some of them for every action but `REPAY`, as the erratum under the table says.
 
 The beam tips at 140 + 160 × (ticks lit) ms: 620 ms at check 4, the moment the engine card's own intro tips at.
 
