@@ -1,7 +1,7 @@
 import { type MouseEvent, type ReactNode, useEffect, useRef } from "react";
 import type { Surface } from "@/components/instrument/types";
 import { basescanBlock } from "@/lib/live/basescan";
-import type { LiveState } from "@/lib/live/freshness";
+import { type LiveState, REFRESH_MS } from "@/lib/live/freshness";
 import { formatAge, formatBlock } from "@/lib/live/format";
 import { headlineText } from "@/lib/live/verdict";
 
@@ -55,12 +55,21 @@ const LIVE_PILL: Readonly<Record<Surface, { live: string; dot: string; notLive: 
   chassis: { live: "readout-lit border border-pass-lit text-pass-lit", dot: "bg-pass-lit", notLive: "border border-lcd-2 text-lcd-2" },
 };
 
-/** LIVE for a live reading, NOT LIVE for any other reading. */
-export function LivePill({ live, palette = "faceplate" }: { live: boolean; palette?: Surface }) {
+/**
+ * Whether a live reading is fresh: Base is being read on schedule, so the LIVE dot may pulse (redesign "One balance",
+ * H4). It is not while the visitor holds the reading, nor once the reading is older than one refresh and no read is in
+ * flight; the dot then stands still and the read age beside it says how old the reading is.
+ */
+export function isFresh(state: LiveState, refreshing: boolean, hold = false): boolean {
+  return state.status === "live" && !hold && (state.ageMs < REFRESH_MS || refreshing);
+}
+
+/** LIVE for a live reading, NOT LIVE for any other reading. The LIVE dot pulses only while the reading is `fresh`. */
+export function LivePill({ live, fresh = false, palette = "faceplate" }: { live: boolean; fresh?: boolean; palette?: Surface }) {
   const p = LIVE_PILL[palette];
   return live ? (
     <span className={`${PILL} ${p.live}`}>
-      <span aria-hidden="true" className={`anim-live size-1.5 rounded-full ${p.dot}`} />
+      <span aria-hidden="true" className={`${fresh ? "anim-live " : ""}size-1.5 rounded-full ${p.dot}`} />
       LIVE
     </span>
   ) : (

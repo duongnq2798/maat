@@ -36,7 +36,7 @@ test("at 1440x900 the H1, the definition, the three steps, both CTAs, the live R
 }) => {
   await liveWeekend(page, 1440, 900);
   const s = strip(page);
-  await expect(s.locator(".readout-digits")).toHaveText("60,013,066");
+  await expect(s.locator("[data-digits].readout-figure")).toHaveText("60,013,066");
   const parts: [string, Locator][] = [
     ["H1", page.getByRole("heading", { level: 1 })],
     ["definition", page.locator("#top [data-hero-definition]")],
@@ -284,8 +284,8 @@ test("/gap-index shows the docked plate unlit, linked to /now, and reads no chai
   await expect(plate).toBeVisible();
   await expect(plate).toHaveAttribute("data-docked-plate", "unlit");
   await expect(plate).toHaveAttribute("href", "/now");
-  await expect(plate).toHaveText("Live on / and /now");
-  await expect(plate.locator("[data-lamp]")).toHaveAttribute("data-lamp", "reading");
+  await expect(plate).toHaveText("Live on / and /now→");
+  await expect(plate.locator("[data-lamp]")).toHaveCount(0);
   expect(rpc.calls()).toBe(0);
   expect(rpcRequests).toEqual([]);
   expect(errors).toEqual([]);

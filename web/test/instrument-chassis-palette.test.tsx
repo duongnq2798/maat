@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { BlockLink, LivePill, NotLiveWhy, ReadButton } from "@/components/live/LiveStatus";
+import { BlockLink, isFresh, LivePill, NotLiveWhy, ReadButton } from "@/components/live/LiveStatus";
 import { CHASSIS_TONE, TONE, VerdictLine } from "@/components/live/VerdictLine";
-import { classify } from "@/lib/live/freshness";
+import { classify, REFRESH_MS } from "@/lib/live/freshness";
 import { readingAt, SAT } from "./helpers/fake-reader";
 
 const PILL = "mr-1 inline-flex items-center gap-1.5 rounded-full px-2 align-[1px] font-mono text-[11px] font-semibold leading-4";
@@ -23,7 +23,7 @@ describe("the live pieces on the faceplate and on the chassis (spec 2026-11-23 s
   it("keeps NowBoard's faceplate classes and markup byte for byte by default", () => {
     render(
       <>
-        <LivePill live />
+        <LivePill live fresh />
         <LivePill live={false} />
         <BlockLink n={60_013_066n}>Base block 60,013,066</BlockLink>
         <ReadButton refreshing={false} onClick={() => {}} idle="Refresh" busy="Refreshing…" className="h-6 px-2.5" />
@@ -47,7 +47,7 @@ describe("the live pieces on the faceplate and on the chassis (spec 2026-11-23 s
   it("draws the chassis pill and the Retry key in lcd and pass-lit", () => {
     render(
       <>
-        <LivePill live palette="chassis" />
+        <LivePill live fresh palette="chassis" />
         <LivePill live={false} palette="chassis" />
         <ReadButton palette="chassis" refreshing onClick={() => {}} idle="Retry" busy="Retrying…" className="h-6 px-2.5" />
       </>,
@@ -59,6 +59,39 @@ describe("the live pieces on the faceplate and on the chassis (spec 2026-11-23 s
     const retry = screen.getByRole("button", { name: "Retrying…" });
     expect(retry.className).toBe(`${CHASSIS_READ_BUTTON} h-6 px-2.5`);
     expect(retry).toHaveAttribute("aria-disabled", "true");
+  });
+
+  // Redesign "One balance", H4: the dot pulses only while Base is read on schedule. Held, or older than one refresh with
+  // no read in flight, it stands still; the strip's read age says how old the reading is.
+  it("pulses the LIVE dot only while the reading is fresh, on both surfaces", () => {
+    render(
+      <>
+        <LivePill live palette="chassis" />
+        <LivePill live />
+      </>,
+    );
+    for (const live of screen.getAllByText("LIVE")) {
+      const dot = live.firstElementChild!;
+      expect(dot.className.split(" ")).not.toContain("anim-live");
+      expect(dot).not.toHaveAttribute("data-fresh");
+      expect(dot).toHaveAttribute("aria-hidden", "true");
+    }
+  });
+
+  it("calls a reading fresh while it is live, not held, and younger than one refresh or being read again", () => {
+    const at = (ageMs: number) => {
+      const s = classify(readingAt(SAT, { readAtMs: 0, wallAtReadSec: SAT + 14 }), false, ageMs, SAT + 14 + ageMs / 1000);
+      if (s.status !== "live") throw new Error(`expected a live state, not ${s.status}`);
+      return s;
+    };
+    expect(isFresh(at(0), false)).toBe(true);
+    expect(isFresh(at(REFRESH_MS - 1), false)).toBe(true);
+    expect(isFresh(at(REFRESH_MS), false)).toBe(false);
+    expect(isFresh(at(REFRESH_MS + 5_000), true)).toBe(true);
+    expect(isFresh(at(0), false, true)).toBe(false);
+    expect(isFresh(at(0), true, true)).toBe(false);
+    expect(isFresh(staleState(), true)).toBe(false);
+    expect(isFresh({ status: "reading" }, true)).toBe(false);
   });
 
   it("names a chassis block link by its label, whatever its content", () => {
