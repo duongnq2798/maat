@@ -171,14 +171,12 @@ for (const [width, height] of [
     rpc.release();
     await expect(caption(page)).toHaveAttribute("data-weigh", "MARKET_CLOSED");
     await expect(strip(page)).toHaveAttribute("data-live-strip", "live");
-    // Every animation that ends has ended: the ticks, the beam and pans, the stamp and the rolled digits. On the record's
-    // card, under the fold, waits paused at its first frame until it is seen (redesign "One balance", S2), so it is left
-    // out: nothing scrolls here.
+    // Every animation that ends has ended: the ticks, the beam and pans, the stamp and the rolled digits.
     await page.evaluate(() =>
       Promise.all(
         document
           .getAnimations()
-          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity && a.playState !== "paused")
+          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
           .map((a) => a.finished.catch(() => undefined)),
       ),
     );

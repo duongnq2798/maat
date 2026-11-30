@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import type { Address, Hex } from "viem";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { OnTheRecord, recordTabTime, recordTimeLabel, recordWhen } from "@/components/sections/OnTheRecord";
 import { SpecPlate } from "@/components/sections/SpecPlate";
 import { PROBE_GLOSS } from "@/components/sections/Vault";
@@ -319,70 +319,6 @@ describe("the On the record block", () => {
     // How it works defines "mandate" where the page first says it; this block sits above it and does not say it.
     expect(text).not.toMatch(/\bmandate\b/i);
     expect(text).not.toMatch(/\bsafe\b/i);
-  });
-});
-
-// Redesign "One balance", S2: the card's row-in played at load, about 2,200 px down a phone, and ended off screen. It
-// now plays when the card is first seen (lib/motion/once-in-view.ts), and never replays a card already on screen.
-describe("On the record rows in when it is first seen", () => {
-  type Seen = (entries: { isIntersecting: boolean; target: Element }[], io: { unobserve: (el: Element) => void }) => void;
-  let fire: Seen | undefined;
-
-  /** A browser that allows motion, an IntersectionObserver the test fires, and the first panel `top` px down a 768 px window. */
-  function browser(top: number) {
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
-    vi.stubGlobal(
-      "IntersectionObserver",
-      class {
-        constructor(cb: Seen) {
-          fire = cb;
-        }
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    );
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top, bottom: top + 600 } as DOMRect);
-  }
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-    fire = undefined;
-  });
-
-  const card = () => document.getElementById(`record-panel-${HOLIDAY.id}`)!.firstElementChild!;
-
-  it("draws the first card still in the static HTML, and leaves it still when it is on screen at hydration", () => {
-    const html = renderToString(<OnTheRecord />);
-    expect(html).not.toContain("anim-row");
-    expect(html).not.toContain("data-wait");
-    render(<OnTheRecord />);
-    expect(card().className.split(" ")).not.toContain("anim-row");
-    expect(document.querySelector("[data-wait]")).toBeNull();
-  });
-
-  it("holds a card under the fold at its first frame until it is seen, then plays it once", () => {
-    browser(2200);
-    render(<OnTheRecord />);
-    const panel = document.getElementById(`record-panel-${HOLIDAY.id}`)!;
-    expect(panel).toHaveAttribute("data-wait", "");
-    expect(panel).not.toHaveAttribute("data-seen");
-    expect(card().className.split(" ")).toContain("anim-row");
-    act(() => fire!([{ isIntersecting: true, target: panel }], { unobserve() {} }));
-    expect(panel).toHaveAttribute("data-seen", "");
-    const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
-    expect(css).toMatch(/\[data-wait\]:not\(\[data-seen\]\) > \.anim-row\s*\{\s*animation-play-state:\s*paused;\s*\}/);
-  });
-
-  it("leaves a card already on screen at hydration as it is, and rows in a moment the visitor opens", () => {
-    browser(400);
-    render(<OnTheRecord />);
-    expect(document.querySelector("[data-wait]")).toBeNull();
-    expect(card().className.split(" ")).not.toContain("anim-row");
-    fireEvent.click(screen.getByRole("tab", { name: /Before close/ }));
-    const opened = document.getElementById(`record-panel-${BEFORE.id}`)!.firstElementChild!;
-    expect(opened.className.split(" ")).toContain("anim-row");
   });
 });
 

@@ -312,13 +312,9 @@
   }
 }
 
-/* Delays come from inline style (0.12 + 0.16·i s). `both` keeps rows hidden only while the animation runs. A row that
-   waits to be seen (OnTheRecord sets data-wait, lib/motion/once-in-view.ts data-seen) holds its first frame until then. */
+/* Delays come from inline style (0.12 + 0.16·i s). `both` keeps rows hidden only while the animation runs. */
 .anim-row {
   animation: row-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-[data-wait]:not([data-seen]) > .anim-row {
-  animation-play-state: paused;
 }
 .anim-stamp {
   animation: stamp 500ms cubic-bezier(0.2, 0.7, 0.2, 1) 1.65s both;
