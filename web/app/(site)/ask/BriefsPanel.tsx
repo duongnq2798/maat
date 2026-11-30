@@ -78,6 +78,10 @@ export function BriefsPanel({
   // The file does not change while the page is open, so every read of the Brief logs starts from the same fetch. The
   // fetch starts in the effect, not during render, so neither the static prerender nor a second render fetches it.
   const committed = useRef<Promise<unknown> | null>(null);
+  // The ids of the last read, and the briefs new since it, which print into the feed (M3). The first read prints none:
+  // those briefs were there before the page opened.
+  const seen = useRef<ReadonlySet<number> | null>(null);
+  const [fresh, setFresh] = useState<ReadonlySet<number>>(new Set());
 
   useEffect(() => {
     const controller = new AbortController();
@@ -90,6 +94,22 @@ export function BriefsPanel({
     return () => controller.abort();
     // briefsSnapshot is called once, on the first run: a new function does not fetch the file again.
   }, [client, inbox, reloadKey, attempt]);
+
+  useEffect(() => {
+    if (read.state !== "read") return;
+    const ids = new Set(read.briefs.map((b) => b.id));
+    const before = seen.current;
+    seen.current = ids;
+    if (before === null) return;
+    const added = [...ids].filter((id) => !before.has(id));
+    if (added.length > 0) setFresh((f) => new Set([...f, ...added]));
+  }, [read]);
+  const printed = (id: number) =>
+    setFresh((f) => {
+      const next = new Set(f);
+      next.delete(id);
+      return next;
+    });
 
   // The verdicts and the team set, for the briefs just read, at the block they were read to.
   useEffect(() => {
@@ -170,7 +190,7 @@ export function BriefsPanel({
           {sourceFailed && read.state === "read" && read.complete ? <p className="m-0 mt-1.5">{again}</p> : null}
         </div>
       ) : null}
-      {sources ? <BriefFeed items={weighings(sources)} /> : null}
+      {sources ? <BriefFeed items={weighings(sources)} fresh={fresh} onPrinted={printed} /> : null}
     </div>
   );
 }
