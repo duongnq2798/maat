@@ -112,7 +112,7 @@ This changes one point of 2026-11-28 ("The hero's hidden fork replay must stay i
 - **The cut.** Hour 1 measured rendering the fork panel on click, alone, on a real build of `main`. It saves 943 B of
   HTML and 1,375 B of linked script, and the engine moves to a chunk the landing does not link.
 - **Before:** `main` at `167bcd2` weighs 363,146 B on CI (html 31,137, js 178,482, css 12,741, fonts 140,786).
-- **After:** this branch weighs 363,597 B in a local build (html 30,600, js 179,096, css 13,115, fonts 140,786). That
+- **After:** this branch weighs 363,597 B in a local build (html 30,588, js 179,108, css 13,115, fonts 140,786). That
   is +451 B, 403 B inside the total, so the cap does not rise. CI's number is in the PR.
 
 ## Tests

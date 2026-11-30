@@ -72,8 +72,10 @@ export function Weighing({ state, refreshing }: { state: LiveState; refreshing: 
                 {opensText(shown!.timestamp)}
               </span>
             ) : null}
+            {/* The label wraps only between its parts, never inside the block number or "not a Decision". */}
             <span data-weigh-plate="" className="sm:basis-full">
-              PREVIEW · eth_call at block {formatBlock(shown!.block)} · not a Decision
+              PREVIEW · eth_call at <span className="whitespace-nowrap">block {formatBlock(shown!.block)}</span> ·{" "}
+              <span className="whitespace-nowrap">not a Decision</span>
             </span>
           </>
         )}
