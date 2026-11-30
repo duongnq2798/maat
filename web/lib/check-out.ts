@@ -583,7 +583,8 @@ export function checkProofPage(opts: { html: string; inboxRecorded: boolean; sit
 
   const markup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
   need(markup.includes(PROOF_RULE_MARK), " does not hold the counting rule in its markup");
-  const valueOf = (key: string) => new RegExp(`data-testid="proof-${key}"[^>]*>([^<]*)<`).exec(markup)?.[1];
+  // A line's text, through the cells a count is drawn in (CountDigits: one span per character).
+  const valueOf = (key: string) => new RegExp(`data-testid="proof-${key}"[^>]*>([\\s\\S]*?)</dd>`).exec(markup)?.[1]?.replace(/<[^>]*>/g, "");
   const values = PROOF_BRIEF_LINES.map(valueOf);
   const decisions = PROOF_DECISION_LINES.map(valueOf);
   if (inboxRecorded) {

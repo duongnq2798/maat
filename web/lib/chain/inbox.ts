@@ -100,6 +100,27 @@ export function plainBriefText(text: string): string {
   return text.replace(UNSAFE, REPLACEMENT);
 }
 
+/** What a brief link's fragment starts with: /ask#brief=<the text, percent-encoded>. */
+export const BRIEF_FRAGMENT = "#brief=";
+/** The longest fragment /ask reads a brief from. A 280-byte brief, percent-encoded, is at most 840 characters. */
+const MAX_FRAGMENT = 2048;
+
+/**
+ * The brief a link to /ask carries in its fragment, as the maat plugin's MCP tool draft_brief writes it, or null. A
+ * fragment stays in the browser: no request sends it to a server. The text comes back through plainBriefText, so a
+ * link cannot put hidden or reordered text in the box.
+ */
+export function briefFromFragment(hash: string): string | null {
+  if (!hash.startsWith(BRIEF_FRAGMENT) || hash.length > MAX_FRAGMENT) return null;
+  let text: string;
+  try {
+    text = decodeURIComponent(hash.slice(BRIEF_FRAGMENT.length));
+  } catch {
+    return null;
+  }
+  return text === "" ? null : plainBriefText(text);
+}
+
 /** One Brief event. `text` is the decoded string as sent: show it only through plainBriefText, as text. */
 export interface Brief {
   id: number;
@@ -387,8 +408,24 @@ export type JournalSource =
 
 export type VerdictSource = { state: "reading" } | { state: "error"; message: string } | ({ state: "read" } & VerdictRead);
 
-/** /proof's team set, traced at the block the briefs were read to. `members` are lowercased; `complete` is false on a gap. */
-export type TeamSource = { state: "reading" } | { state: "error"; message: string } | { state: "read"; members: ReadonlySet<string>; complete: boolean };
+/**
+ * What keeps /proof's team set from being complete, as /ask names it: each team wallet with sends that neither the logs
+ * nor /proof's list (web/content/proof-sends.ts) give, with its role ("owner", "agent executor" or "team") and how many
+ * are missing, and whether any other gap stands, such as a deployer not known or a wallet delegated by EIP-7702.
+ */
+export interface TeamShortfall {
+  missing: readonly { wallet: string; role: string; count: number }[];
+  other: boolean;
+}
+
+/**
+ * /proof's team set, traced at the block the briefs were read to. `members` are lowercased; `complete` is false on a gap,
+ * and `shortfall`, when the reader gives it, says what the gap is.
+ */
+export type TeamSource =
+  | { state: "reading" }
+  | { state: "error"; message: string }
+  | { state: "read"; members: ReadonlySet<string>; complete: boolean; shortfall?: TeamShortfall };
 
 export interface WeighingSources {
   /** Every brief read, hidden ones included. */
@@ -522,8 +559,12 @@ export function weighings(s: WeighingSources): Weighing[] {
     });
 }
 
-/** A counter: its number, a read still going ("…" on the page), or why it has no number, shown in its place. */
-export type CountValue = { value: number } | { reading: true } | { missing: string };
+/**
+ * A counter: its number; a read still going ("…" on the page); why it has no number, shown in its place; or `failed`,
+ * a read that failed or came back partial ("—" on the page, with the reason under the counters and a way to read
+ * again), whose words name it for a screen reader.
+ */
+export type CountValue = { value: number } | { reading: true } | { missing: string } | { failed: string };
 
 export interface WeighingLine {
   briefs: CountValue;
@@ -549,12 +590,15 @@ export interface WeighingCounts {
 
 const n = (value: number): CountValue => ({ value });
 
-/** What a counter says in place of its source's number while that source is not there. */
+/**
+ * What a counter says in place of its source's number while that source is not there: a source not published yet says
+ * so in words; one whose read failed, or came back partial, has failed.
+ */
 function sourceGap(source: JournalSource | VerdictSource | TeamSource, words: { error: string; absent?: string }): CountValue | null {
   if (source.state === "reading") return { reading: true };
-  if (source.state === "error") return { missing: words.error };
+  if (source.state === "error") return { failed: words.error };
   if (source.state === "absent") return { missing: words.absent ?? words.error };
-  return source.complete ? null : { missing: "incomplete" };
+  return source.complete ? null : { failed: "incomplete" };
 }
 
 /**

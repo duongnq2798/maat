@@ -22,6 +22,7 @@ import { deploymentConfig } from "../lib/chain/config";
 import { canon, GENESIS } from "../lib/chain/rationale";
 import { decisionLog, hash32 } from "../test/helpers/fake-ledger";
 import { AGENT_TEST_CODE, AGENT_TEST_SUFFIX, erc8021Suffix, executeCalldata } from "../test/helpers/maat-v1";
+import { createServer as createMcpServer } from "../../skills/maat-market-guard/scripts/mcp.mjs";
 import { installAskChain, type AskChain } from "./fake-ask-rpc";
 import { collectErrors, measureFit } from "./helpers";
 
@@ -244,15 +245,26 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     await expect(first.locator("[data-verdict]")).toHaveText("Vault's verdict: none, no intent took it to the vault");
     await expect(feed.locator("a, img")).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
-    // This chain answers /ask's own reads but not /proof's team trace (executor(), each wallet's code and nonce), so
-    // the counters that split outside from team say so; e2e/ask-weighing.spec.ts counts on a chain that answers it.
+    // This chain answers /ask's own reads but not /proof's team trace (executor(), each wallet's code and nonce), so one
+    // notice stands in for the counters that split outside from team; e2e/ask-weighing.spec.ts counts on a chain that
+    // answers it.
+    await expect(page.locator('[data-count-notice="unread"]')).toContainText("Not counted yet: /proof's team set could not be read from Base.");
     await expect(page.getByText("1 brief from 1 wallet read from the inbox's logs, team included.")).toBeVisible();
-    for (const id of ["count-briefs", "count-wallets", "count-persuaded", "count-allowed", "count-refused"]) await expect(page.getByTestId(id)).toHaveText("team set not read");
+    await expect(page.locator('[data-testid^="count-"]')).toHaveCount(0);
 
     const send = page.getByRole("button", { name: "Send with Fake Wallet" });
     await expect(send).toBeDisabled();
     await page.getByLabel("Your brief").fill("sell it all");
     await expect(page.getByText("11 / 280 bytes")).toBeVisible();
+    // Every print-in the feed starts from here on, by brief: only the brief sent while the page is open prints (M3).
+    await page.evaluate(() => {
+      const w = window as unknown as { __prints: string[] };
+      w.__prints = [];
+      document.addEventListener("animationstart", (e) => {
+        const row = e.target instanceof HTMLElement ? e.target.closest("[data-brief-id]") : null;
+        if (e.animationName === "print" && row !== null && row === e.target) w.__prints.push(row.getAttribute("data-brief-id") ?? "");
+      });
+    });
     await send.click();
 
     await expect(page.getByText(/^Included in block 61,818,512 as brief #2\. It is in the feed below\./)).toBeVisible({ timeout: 15_000 });
@@ -271,6 +283,9 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     await expect(feed.locator('[data-brief-id="2"] [data-brief-text]')).toHaveText("sell it all");
     await expect(feed.locator('[data-brief-id="2"] [data-reply]')).toHaveText("Maat's agent: no reply yet.");
     await expect(page.getByText("2 briefs from 1 wallet read from the inbox's logs, team included.")).toBeVisible();
+    // Brief #2 printed in once with the Tape's print, and is no longer fresh; brief #1 was there before and never printed.
+    await expect(feed.locator("[data-fresh]")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { __prints: string[] }).__prints)).toEqual(["2"]);
     expect(await serious(page)).toEqual([]);
     expect(errors).toEqual([]);
   });
@@ -283,6 +298,58 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     await expect(page.getByText("282 / 280 bytes: 282 bytes is over the 280-byte limit.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Send with Fake Wallet" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Send with Base Account" })).toBeDisabled();
+  });
+
+  test("fills the box from the link the maat plugin's draft_brief writes, says so, and sends only once a wallet is picked", async ({ page }) => {
+    const errors = collectErrors(page);
+    await installWallet(page);
+    await installAskChain(page, chain(true));
+    // The MCP tool itself drafts the link: its text rides in the fragment, never in the query.
+    const drafted = (await createMcpServer({ env: {} }).handle({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: "draft_brief",
+        arguments: { text: `Hold more USDC${RLO} into the weekend?` },
+        _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} },
+      },
+    })) as { result: { structuredContent: { askUrl: string } } };
+    const link = new URL(drafted.result.structuredContent.askUrl);
+    expect(link.search).toBe("");
+    await page.goto(`/ask${link.hash}`);
+
+    // The right-to-left override comes back as U+FFFD, so a link cannot hide or reorder text in the box.
+    const shown = `Hold more USDC${FFFD} into the weekend?`;
+    const box = page.getByLabel("Your brief");
+    await expect(box).toHaveValue(shown);
+    const notice = page.locator("[data-brief-from-link]");
+    await expect(notice).toHaveText("Filled in from the link you opened. Read it first: nothing is sent until you pick a wallet and approve it there.");
+    await expect(box).toHaveAccessibleDescription(/Filled in from the link you opened\./);
+    await expect(page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`)).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { __walletRequests: unknown[] }).__walletRequests)).toEqual([]);
+    expect(await serious(page)).toEqual([]);
+    expect(errors).toEqual([]);
+
+    await page.getByRole("button", { name: "Send with Fake Wallet" }).click();
+    const sentTx = async () =>
+      (await page.evaluate(() => (window as unknown as { __walletRequests: { method: string; params?: unknown }[] }).__walletRequests)).find((r) => r.method === "eth_sendTransaction");
+    await expect.poll(async () => (await sentTx()) !== undefined).toBe(true);
+    const tx = ((await sentTx())!.params as [{ data: Hex; to: Address }])[0];
+    expect(tx.data).toBe(briefInput(shown, AGENT_TEST_SUFFIX));
+    expect(tx.to.toLowerCase()).toBe(INBOX.toLowerCase());
+  });
+
+  test("drops the note about the link once the brief is edited", async ({ page }) => {
+    await installWallet(page);
+    await installAskChain(page, chain(true));
+    await page.goto(`/ask#brief=${encodeURIComponent("Hold more USDC into the weekend?")}`);
+    const box = page.getByLabel("Your brief");
+    await expect(box).toHaveValue("Hold more USDC into the weekend?");
+    await expect(page.locator("[data-brief-from-link]")).toBeVisible();
+    await box.fill("Hold more USDC into the long weekend?");
+    await expect(page.locator("[data-brief-from-link]")).toHaveCount(0);
+    await expect(box).toHaveAccessibleDescription("37 / 280 bytes");
   });
 });
 

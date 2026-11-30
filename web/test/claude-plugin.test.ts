@@ -52,14 +52,29 @@ describe("the Claude Code plugin marketplace", () => {
     expect(plugin.repository).toBe("https://github.com/duongnq2798/maat");
   });
 
-  it("keeps the plugin to the skill's folder: the skill, its scripts, one command and the site's icon", () => {
+  it("keeps the plugin to the skill's folder: the skill, its scripts, one command, one MCP server and the site's icon", () => {
     expect(readdirSync(join(REPO_ROOT, DIR)).sort()).toEqual(
-      [".claude-plugin", "SKILL.md", "catalog.json", "commands", "logo.svg", "scripts"].sort(),
+      [".claude-plugin", ".mcp.json", "SKILL.md", "catalog.json", "commands", "logo.svg", "scripts"].sort(),
     );
     expect(readdirSync(join(REPO_ROOT, DIR, ".claude-plugin")).sort()).toEqual(["icon.png", "plugin.json"]);
     expect(readdirSync(join(REPO_ROOT, DIR, "commands"))).toEqual(["verify.md"]);
     const icon = readFileSync(join(REPO_ROOT, DIR, ".claude-plugin/icon.png"));
     expect(icon.equals(readFileSync(join(REPO_ROOT, "web/brand/out/icon-512.png")))).toBe(true);
+  });
+});
+
+describe("the plugin's MCP server", () => {
+  it("is declared in .mcp.json at the plugin's root, which Claude Code reads by default, and runs the folder's mcp.mjs with node", () => {
+    expect(json(`${DIR}/.mcp.json`)).toEqual({ mcpServers: { maat: { command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/scripts/mcp.mjs"] } } });
+    expect(readdirSync(join(REPO_ROOT, DIR, "scripts"))).toContain("mcp.mjs");
+    expect(plugin).not.toHaveProperty("mcpServers");
+  });
+
+  it("is named, with its four tools, in the README and the docs", () => {
+    for (const text of [readme, docsPage]) {
+      for (const tool of ["ask_vault", "market_session", "read_decision", "draft_brief"]) expect(text).toContain(`\`${tool}\``);
+      expect(text).toContain("skills/maat-market-guard/scripts/mcp.mjs");
+    }
   });
 });
 

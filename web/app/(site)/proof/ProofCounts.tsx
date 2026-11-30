@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CountDigits, READING } from "@/components/instrument/CountDigits";
 import {
   emptyCount,
   formatCount,
@@ -15,6 +16,8 @@ import {
 import type { TeamTrace } from "./team";
 
 const MONO = "font-mono text-[13px] text-ink [overflow-wrap:anywhere]";
+/** What CountDigits draws: a count, with its thousands commas, or the "…" it shows while the briefs are read. */
+const ROLLS = /^(?:[\d,]+|…)$/;
 
 function Table({ label, head, rows, kind }: { label: string; head: readonly string[]; rows: readonly (readonly ReactNode[])[]; kind: string }) {
   return (
@@ -95,7 +98,7 @@ export function ProofCounts({
   const c = count ?? emptyCount();
   const reading = state === "reading" || count === null;
   const lines = proofLines(c, verified, decisions);
-  const shown = (l: ProofLine) => (reading ? "…" : valueText(l, state));
+  const shown = (l: ProofLine) => (reading ? READING : valueText(l, state));
   const counted = state === "counted" && count !== null;
   return (
     <div className="flex flex-col gap-8">
@@ -104,7 +107,8 @@ export function ProofCounts({
           <div key={l.key} className="flex flex-col gap-1 border-b border-line py-2.5">
             <dt className="text-[13px] text-ink-2">{l.label}</dt>
             <dd data-testid={`proof-${l.key}`} className="m-0 font-mono text-[20px] font-medium text-ink">
-              {shown(l)}
+              {/* A number, or "…" while the briefs are read, rolls in when it comes (M4); words stay plain text. */}
+              {ROLLS.test(shown(l)) ? <CountDigits value={shown(l)} /> : shown(l)}
             </dd>
             {!reading && l.split ? (
               <dd data-testid={`proof-${l.key}-split`} className="m-0 text-[13px] text-ink-2">

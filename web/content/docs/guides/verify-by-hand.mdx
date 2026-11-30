@@ -18,6 +18,8 @@ sources:
   - agent/scripts/first-decision.ts
   - agent/scripts/verify-decision.ts
   - skills/maat-market-guard/scripts/verify.mjs
+  - skills/maat-market-guard/scripts/mcp.mjs
+  - skills/maat-market-guard/.mcp.json
   - skills/maat-market-guard/commands/verify.md
   - .claude-plugin/marketplace.json
   - agent/src/intent.ts
@@ -80,7 +82,20 @@ claude plugin install maat@maat
 
 Then type `/maat:verify` in a session to check the Thanksgiving refusal above with its journal, or `/maat:verify <tx hash> <journal file or URL>` for another transaction; the journal is optional. Claude runs the plugin's own copy of `verify.mjs` with `--tx`, `--rpc https://mainnet.base.org` and, when there is a journal, `--journal`, shows the lines unchanged and says what the exit code means. The command sets no `allowed-tools`, so your permission rules decide whether Claude asks before it runs `node`, and it runs only when you type it.
 
-Measured on 2026-11-30 with Claude Code 2.1.328, each time from an empty Claude Code config: `marketplace add` makes a shallow clone of the whole repository, 1,015 files and 28.7 MB, of which 9.5 MB is git data, and `install` copies only the plugin's folder, 10 files and 138 KB, into Claude Code's plugin cache. With `--sparse .claude-plugin skills/maat-market-guard` added to `marketplace add`, the clone checks out only those two folders, 50 files and 0.5 MB. On a Windows 10 PC busy with other work, five runs of the two commands took 13 to 86 seconds in all, with a median of 27, and three runs with `--sparse` took 12 to 55 seconds; `git clone --depth 1` of the repository took 4.2 seconds there the same day. `verify.mjs` run from the installed copy printed the lines above and exited with code `0`.
+Measured on 2026-11-30 with Claude Code 2.1.328, each time from an empty Claude Code config: `marketplace add` makes a shallow clone of the whole repository, 1,015 files and 28.7 MB, of which 9.5 MB is git data, and `install` copies only the plugin's folder into Claude Code's plugin cache: 10 files and 138 KB, and 12 files and 164 KB once the MCP server below was in it. With `--sparse .claude-plugin skills/maat-market-guard` added to `marketplace add`, the clone checks out only those two folders, 50 files and 0.5 MB. On a Windows 10 PC busy with other work, five runs of the two commands took 13 to 86 seconds in all, with a median of 27, and three runs with `--sparse` took 12 to 55 seconds; `git clone --depth 1` of the repository took 4.2 seconds there the same day. `verify.mjs` run from the installed copy printed the lines above and exited with code `0`.
+
+### In Claude Code: four MCP tools
+
+The plugin also declares an MCP server in [`.mcp.json`](https://github.com/duongnq2798/maat/blob/main/skills/maat-market-guard/.mcp.json): [`skills/maat-market-guard/scripts/mcp.mjs`](https://github.com/duongnq2798/maat/blob/main/skills/maat-market-guard/scripts/mcp.mjs), MCP over stdio written by hand on Node.js built-ins, with no SDK, no npm install and no hosting. Claude Code starts it with the plugin. It holds no key, never signs and sends nothing; its reads go to `https://mainnet.base.org`, or to `MAAT_GUARD_RPC_URL` when you set it, and to the https journal files you give `read_decision`.
+
+| Tool | What it answers | How |
+| --- | --- | --- |
+| `ask_vault` | Would the vault accept this intent now? | `previewIntent` by `eth_call` from the executor at one block, labelled `PREVIEW · eth_call at block N · not a Decision` |
+| `market_session` | Is the NYSE session open, and when is the next 09:30 open? | `isOpen`, `localTime`, `isHoliday`, `earlyCloseMin` and `etOffsetSeconds` on the calendar the mandate names, at one block |
+| `read_decision` | What does this `Decision` commit to? | The plugin's `verify.mjs` with `--tx`, and `--journal` for each https URL you give |
+| `draft_brief` | The brief, ready for your own wallet | The unsigned `brief(text)` call to `MaatInbox`, value 0, with the Builder Code suffix, and an `/ask#brief=...` link |
+
+The link carries the text in its fragment, which the browser never sends to a server. [`/ask`](/ask) puts it in its box to read and edit, any hidden code point shown as U+FFFD, and sends nothing until you pick a wallet and approve there. The server serves MCP 2026-07-28 and the `initialize` handshake of 2025-11-25 back to 2024-11-05; on 2026-11-30 Claude Code 2.1.328 opened it with `server/discover`, then listed the four tools with `tools/list`. `web/test/maat-mcp.test.ts` runs it as a child process against a fake Base on a loopback port.
 
 <Callout type="note" title="What was run">
 

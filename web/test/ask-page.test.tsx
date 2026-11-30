@@ -340,6 +340,29 @@ describe("/ask once it is open", () => {
     },
   });
 
+  it("fills the box from a link's #brief= fragment, says so, and sends nothing until a wallet is picked", async () => {
+    // Built from code points, so this file holds no invisible character: U+202E reverses the text that follows it.
+    const rlo = String.fromCodePoint(0x202e);
+    window.history.replaceState(null, "", `/ask#brief=${encodeURIComponent(`Hold more USDC${rlo} before the weekend?`)}`);
+    try {
+      const { requests } = setup();
+      await waitFor(() => expect(box().value).toBe(`Hold more USDC${String.fromCodePoint(0xfffd)} before the weekend?`));
+      expect(document.querySelector("[data-brief-from-link]")).toHaveTextContent(
+        "Filled in from the link you opened. Read it first: nothing is sent until you pick a wallet and approve it there.",
+      );
+      expect(requests).toEqual([]);
+      // The count is one text node, so when the link fills the box it changes in place. Split into nodes, " / 280 bytes"
+      // moved right as the count went from 0 to two digits: a layout shift that no input caused (Chromium, 1440 x 900).
+      const count = document.querySelector("[data-brief-bytes]")!;
+      expect([...count.childNodes].map((n) => n.nodeType)).toEqual([Node.TEXT_NODE]);
+      expect(count).toHaveTextContent(`${new TextEncoder().encode(box().value).length} / ${MAX_BRIEF_BYTES} bytes`);
+      write("Hold more USDC before the weekend?");
+      expect(document.querySelector("[data-brief-from-link]")).toBeNull();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("reads the Builder Code, shows the feed as text, and sends a brief whose calldata ends with the suffix", async () => {
     const { requests } = setup();
     expect(screen.queryByText("The inbox is not open yet.")).toBeNull();
