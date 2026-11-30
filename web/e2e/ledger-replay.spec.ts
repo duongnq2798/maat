@@ -75,7 +75,7 @@ test.describe("Replay this Decision", () => {
     await expect(dialog.locator("[data-replay-plate]")).toHaveText(REPLAY_PLATE);
     const steps = dialog.locator("[data-replay-step]");
     await expect(steps).toHaveCount(STEP_COUNT);
-    for (let i = 0; i < STEP_COUNT; i++) await expect(steps.nth(i)).toBeVisible();
+    for (let i = 0; i < STEP_COUNT; i++) await expect(steps.nth(i)).toHaveAttribute("data-shown", "");
     await expect(dialog.getByRole("group", { name: "Replay controls" })).toHaveCount(0);
     expect(methods).toContain("eth_getTransactionByHash");
     expect(methods).toContain("eth_getTransactionReceipt");
@@ -117,8 +117,10 @@ test.describe("Replay this Decision", () => {
     const dialog = page.getByRole("dialog", { name: "Replay this Decision" });
     const controls = dialog.getByRole("group", { name: "Replay controls" });
     await expect(controls).toContainText("Step 1 of 6");
-    await expect(dialog.locator('[data-replay-step="input"]')).toBeVisible();
-    await expect(dialog.locator('[data-replay-step="basescan"]')).toBeHidden();
+    await expect(dialog.locator('[data-replay-step="input"]')).toHaveAttribute("data-shown", "");
+    // A step not yet shown keeps its title and its place; its body, the link to Basescan included, is not shown yet.
+    await expect(dialog.locator('[data-replay-step="basescan"]')).not.toHaveAttribute("data-shown", "");
+    await expect(dialog.getByRole("link", { name: /The Decision log on Basescan/ })).toBeHidden();
     await controls.getByRole("button", { name: "Pause" }).click();
     const paused = await controls.textContent();
     await page.waitForTimeout(3_500);
@@ -127,7 +129,7 @@ test.describe("Replay this Decision", () => {
     await expect(controls).not.toHaveText(paused!);
     await controls.getByRole("button", { name: "Play" }).click();
     await expect(controls).toContainText("Step 6 of 6", { timeout: 20_000 });
-    await expect(dialog.locator('[data-replay-step="basescan"]')).toBeVisible();
+    await expect(dialog.getByRole("link", { name: /The Decision log on Basescan/ })).toBeVisible();
     await expect(controls.getByRole("button", { name: "Step" })).toBeDisabled();
     await controls.getByRole("button", { name: "Restart" }).click();
     await expect(controls).toContainText("Step 1 of 6");

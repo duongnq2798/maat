@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { Hash } from "viem";
 import { Balance } from "@/components/instrument/Balance";
 import { CHECK_LABELS } from "@/content/engine";
@@ -371,7 +372,9 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
     setPlaying(true);
   };
 
-  return (
+  // A child of <body>, not of the button's row: a row's column sets mono type and right alignment, which a dialog
+  // inside it would inherit.
+  return createPortal(
     <dialog
       ref={dialog}
       aria-labelledby="replay-title"
@@ -497,6 +500,7 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
           })}
         </ol>
       )}
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
