@@ -16,6 +16,7 @@ import { TreasuryLoop } from "@/components/sections/TreasuryLoop";
 import { TryIt } from "@/components/sections/TryIt";
 import { VaultDecisionsProvider } from "@/components/sections/VaultDecisions";
 import { ASK_OPEN } from "@/content/ask-open";
+import { THUMB_TRY } from "@/content/hero";
 
 // The landing reads Base twice, each once for the whole page. LiveSnapshotProvider reads the market (spec 2026-11-23
 // section 3.8): the strip, its Pause key and the ThumbBar's lamp read it. VaultDecisionsProvider reads the mainnet
@@ -49,8 +50,8 @@ export default function Page() {
           <BuiltOn />
         </main>
         <Footer onLanding />
-        {/* The bar links /ask, as the hero's first CTA does, unless the owner's switch keeps /ask closed. */}
-        <ThumbBar {...(ASK_OPEN ? {} : { href: "#try", label: "Try to make it say no" })} />
+        {/* The bar links /ask, as the hero's first CTA does, unless the owner's switch keeps /ask closed: then the simulator. */}
+        <ThumbBar {...(ASK_OPEN ? {} : THUMB_TRY)} />
       </VaultDecisionsProvider>
     </LiveSnapshotProvider>
   );

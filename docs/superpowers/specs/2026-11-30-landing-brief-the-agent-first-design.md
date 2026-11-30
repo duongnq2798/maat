@@ -44,14 +44,17 @@ never covers the simulator or the footer's own CTAs (section 11 item 12), and sh
 
 ### 3. The footer band, "Watch it say no."
 
-"Brief the agent →" (`/ask`) leads its CTAs, solid; "Follow @maatonbase", "Watch the film" and "Read the code ↗" follow,
-outlined. `/ask`'s own footer leaves the link out, and Follow leads there as before.
+"Brief the agent →" (`/ask`) leads its CTAs, solid, on a row of its own; "Follow @maatonbase", "Watch the film" and
+"Read the code ↗" follow on the next, outlined, so the band keeps one shape at every width (four centred pills in one
+row wrapped 3-1 at 768, leaving "Read the code" alone). `/ask`'s own footer leaves the link out, and Follow leads there
+as before.
 
 ### 4. The owner's switch
 
 `content/ask-open.ts` is the owner's switch. While it keeps `/ask` closed the nav links neither `/ask` nor `/proof`, and
-none of the above links `/ask` either: the hero's one CTA is the film, the ThumbBar links `#try` as "Try to make it say
-no", and the footer band drops the link.
+none of the above links `/ask` either: the hero's one CTA is the film, the ThumbBar links `#try` as "Try the simulator"
+(`THUMB_TRY` in `content/hero.ts`, the hero's simulator link in words short enough for the bar), and the footer band
+drops the link.
 
 ## The first screen
 

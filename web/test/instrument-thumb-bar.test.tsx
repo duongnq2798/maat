@@ -7,6 +7,7 @@ import Page from "@/app/(site)/page";
 import { ThumbBar, thumbLamp, thumbShown, thumbWord } from "@/components/instrument/ThumbBar";
 import { LiveSnapshotProvider } from "@/components/live/LiveSnapshotProvider";
 import { LiveStrip } from "@/components/live/LiveStrip";
+import { THUMB_TRY, TRY_LINK } from "@/content/hero";
 import { classify } from "@/lib/live/freshness";
 import type { LiveReader } from "@/lib/live/rpc";
 import { type Answer, advance, fakeReader, FRI, installLiveClocks, readingAt, SAT } from "./helpers/fake-reader";
@@ -171,18 +172,19 @@ describe("the ThumbBar (spec 2026-11-23 sections 6.2 and 11 item 12)", () => {
   });
 
   it("links what the page passes: the simulator, on a landing whose switch keeps /ask closed", async () => {
-    const ui = await mount({ timestamp: SAT }, SAT + 14, true, <ThumbBar href="#try" label="Try to make it say no" />);
+    const ui = await mount({ timestamp: SAT }, SAT + 14, true, <ThumbBar {...THUMB_TRY} />);
     scrollPast(ui);
     const link = ui.bar()!.querySelector("a")!;
     expect(link).toHaveAttribute("href", "#try");
-    expect(link.textContent).toBe("Try to make it say no");
+    // The hero's simulator link, in words short enough for the bar, that still say it is the simulator, not the vault.
+    expect(THUMB_TRY.href).toBe(TRY_LINK.href);
+    expect(TRY_LINK.label).toMatch(/simulator/);
+    expect(link.textContent).toBe("Try the simulator");
   });
 
   it("is mounted by the landing with its own /ask link while the owner's switch has /ask open, else the simulator's", () => {
     // The landing passes no props while /ask is open, so the defaults above hold.
-    expect(readFileSync("app/(site)/page.tsx", "utf8")).toContain(
-      '<ThumbBar {...(ASK_OPEN ? {} : { href: "#try", label: "Try to make it say no" })} />',
-    );
+    expect(readFileSync("app/(site)/page.tsx", "utf8")).toContain("<ThumbBar {...(ASK_OPEN ? {} : THUMB_TRY)} />");
   });
 
   it("never shows for CTAs below the viewport, which the page has not reached yet", async () => {

@@ -61,3 +61,9 @@ export function heroCtas(askOpen: boolean = ASK_OPEN): readonly HeroCta[] {
  * in the browser, not the vault, so the link says where it goes.
  */
 export const TRY_LINK: HeroCta = { label: "Try to make it say no in the simulator", href: "#try", arrow: "↓" };
+
+/**
+ * The ThumbBar's link while the owner's switch keeps /ask closed: the simulator, in words short enough for the bar at
+ * 320 px that still say it is the simulator, not the vault (review of PR #154).
+ */
+export const THUMB_TRY: { label: string; href: string } = { label: "Try the simulator", href: TRY_LINK.href };

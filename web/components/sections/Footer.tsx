@@ -32,7 +32,9 @@ function lead(deployments: readonly Deployment[]): string {
  * the heading, "Watch the film" opens the landing's film band (spec 2026-11-27 section 2): in the page on the landing
  * (`onLanding`), and on the landing from every other page the footer closes. Since spec 2026-11-30 (landing "brief the
  * agent first") "Brief the agent" leads the CTAs and opens /ask, on every page but /ask itself (`ask` false) and only
- * while the owner's switch has /ask open, as the nav links it; "Follow" is then outlined like the rest.
+ * while the owner's switch has /ask open, as the nav links it; "Follow" is then outlined like the rest. The lead CTA has
+ * a row of its own above the outlined three, so the band reads the same at every width (review of PR #154: four centred
+ * pills wrapped 3-1 at 768, leaving "Read the code" alone).
  */
 export function Footer({
   deployments = docsData.deployments,
@@ -52,23 +54,25 @@ export function Footer({
             Watch it <span className="text-accent">say no.</span>
           </h2>
           <p className="lead max-w-[34em]">{lead(deployments)}</p>
-          <div className="flex flex-wrap justify-center gap-3">
+          <div className="flex flex-col items-center gap-3">
             {ask ? (
               <a className="pill-dark" href="/ask">
                 Brief the agent
                 <span aria-hidden="true">→</span>
               </a>
             ) : null}
-            <a className={ask ? "pill-line" : "pill-dark"} href={SITE.xUrl}>
-              Follow {SITE.xHandle}
-            </a>
-            <a className="pill-line" href={onLanding ? "#film" : "/#film"}>
-              Watch the film
-            </a>
-            <a className="pill-line" href={SITE.repoUrl}>
-              Read the code
-              <span aria-hidden="true"> ↗</span>
-            </a>
+            <div className="flex flex-wrap justify-center gap-3">
+              <a className={ask ? "pill-line" : "pill-dark"} href={SITE.xUrl}>
+                Follow {SITE.xHandle}
+              </a>
+              <a className="pill-line" href={onLanding ? "#film" : "/#film"}>
+                Watch the film
+              </a>
+              <a className="pill-line" href={SITE.repoUrl}>
+                Read the code
+                <span aria-hidden="true"> ↗</span>
+              </a>
+            </div>
           </div>
         </div>
         <div className="flex flex-col gap-4 border-t border-line pt-6 text-[13px] text-ink-2">

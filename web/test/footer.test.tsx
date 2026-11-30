@@ -42,6 +42,11 @@ describe("Footer", () => {
     expect(brief.querySelector('[aria-hidden="true"]')).toHaveTextContent("→");
     // One solid CTA: "Brief the agent" leads, and Follow is outlined like the rest.
     expect([...band().querySelectorAll("a")].map((a) => a.className)).toEqual(["pill-dark", "pill-line", "pill-line", "pill-line"]);
+    // It has a row of its own: the outlined three wrap together under it, never beside it (review of PR #154).
+    const row = band().querySelector("a.pill-line")!.parentElement!;
+    expect(row.contains(brief)).toBe(false);
+    expect(row.parentElement).toBe(brief.parentElement);
+    expect(brief.parentElement!.className).toContain("flex-col");
     unmount();
     // /ask's own footer, or a build whose switch keeps /ask closed: no link to it, and Follow leads again.
     render(<Footer ask={false} />);
