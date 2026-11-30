@@ -4,7 +4,11 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import LedgerPage from "@/app/(site)/ledger/page";
 import { HowWeRead } from "@/components/ledger/HowWeRead";
 import { LedgerApp } from "@/components/ledger/LedgerApp";
+import { RECORDED_NEWEST_BLOCK, RECORDED_ROWS } from "@/components/ledger/recorded";
 import type { LedgerState } from "@/components/ledger/useLedger";
+import { FACTS } from "@/content/facts";
+import { mandateRows } from "@/content/mandate";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { formatInt } from "@/content/format";
 import { SCAN_FLOOR_BLOCK } from "@/lib/chain/config";
 import { loadLedger, type LedgerSnapshot } from "@/lib/chain/load";
@@ -113,6 +117,10 @@ beforeEach(() => {
   hook.retry.mockReset();
 });
 
+/** The level of every heading in document order, so a test can say none skips a level on the way down. */
+const headingLevels = (root: HTMLElement) => [...root.querySelectorAll("h1, h2, h3, h4, h5, h6")].map((h) => Number(h.tagName[1]));
+const skipsALevel = (levels: number[]) => levels.some((l, i) => i > 0 && l > levels[i - 1]! + 1);
+
 const mainnet = (): LedgerState => ({
   mode: "mainnet",
   snapshot,
@@ -185,8 +193,9 @@ describe("/ledger reading mainnet", () => {
   });
 
   it("names the block it read and links the vault on Basescan", () => {
-    render(<LedgerApp initial="loading" />);
-    expect(screen.getByText(/Reading Base mainnet/)).toHaveTextContent(`block ${formatInt(Number(HEAD))}`);
+    const { container } = render(<LedgerApp initial="loading" />);
+    expect(screen.getByText("Reading Base mainnet")).toBeInTheDocument();
+    expect(container.querySelector("[data-strip-head]")).toHaveTextContent(`Head block ${formatInt(Number(HEAD))}`);
     expect(screen.getByRole("link", { name: /vault on Basescan/ })).toHaveAttribute("href", `https://basescan.org/address/${FAKE_VAULT}`);
   });
 
@@ -301,13 +310,126 @@ describe("/ledger reading mainnet", () => {
 });
 
 describe("/ledger when Base cannot be read", () => {
-  it("shows the error, a retry and the vault's events on Basescan", () => {
+  beforeEach(() => {
     hook.state = { mode: "error", message: `${FAKE_VAULT} has no contract on Base mainnet.`, vault: FAKE_VAULT };
+  });
+
+  it("shows the error, a retry and the vault's events on Basescan", () => {
     render(<LedgerApp initial="loading" />);
+    expect(screen.getByText("Base could not be read")).toBeInTheDocument();
     expect(screen.getByText(`${FAKE_VAULT} has no contract on Base mainnet.`)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(hook.retry).toHaveBeenCalledOnce();
     expect(screen.getByRole("link", { name: /events on Basescan/ })).toHaveAttribute("href", `https://basescan.org/address/${FAKE_VAULT}#events`);
+  });
+
+  it("shows the Decisions this build records, each marked as recorded, and never as read now", () => {
+    const { container } = render(<LedgerApp initial="loading" />);
+    const newest = formatInt(Math.max(...MAINNET_DECISIONS.value.map((l) => Number(l.blockNumber))));
+    expect(formatInt(RECORDED_NEWEST_BLOCK)).toBe(newest);
+    expect(container.querySelector("[data-ledger-error]")).toHaveTextContent(
+      `Below are the Decisions this build recorded, up to block ${newest}, each marked as recorded. Retry reads Base again.`,
+    );
+    const items = within(screen.getByRole("list", { name: "Mainnet decisions" })).getAllByRole("listitem");
+    expect(items).toHaveLength(MAINNET_DECISIONS.value.length);
+    for (const item of items) expect(within(item).getByText("Recorded")).toBeInTheDocument();
+    expect(container.querySelector("[data-recorded]")).toHaveTextContent(`Recorded with this build, the newest in block ${newest} · not read from Base now`);
+    // Newest first, each linking its own transaction, with the sender the record holds.
+    const newestFirst = [...MAINNET_DECISIONS.value].reverse();
+    items.forEach((item, i) =>
+      expect(within(item).getByRole("link", { name: /Basescan/ })).toHaveAttribute("href", `https://basescan.org/tx/${newestFirst[i]!.transactionHash}#eventlog`),
+    );
+    expect(items.map((item) => item.querySelector("[data-sender-label]")?.getAttribute("data-sender-label"))).toEqual(newestFirst.map((l) => l.sender));
+    const card = container.querySelector<HTMLElement>("[data-latest-decision]")!;
+    expect(card).toHaveAttribute("data-latest-decision", "recorded");
+    expect(card).toHaveTextContent("Newest recorded");
+    expect(card).toHaveTextContent("As recorded, not read from Base now");
+    expect(card).toHaveTextContent(`${RECORDED_ROWS[0]!.action} · ${RECORDED_ROWS[0]!.symbol} · ${RECORDED_ROWS[0]!.amountLabel}`);
+    // Nothing claims a read of Base: no reading line, no calldata, no balances.
+    expect(screen.queryByText(/Reading Base mainnet/)).toBeNull();
+    expect(screen.queryByText("Reading the calldata…")).toBeNull();
+    expect(screen.queryByRole("table", { name: "Treasury" })).toBeNull();
+    expect(screen.getByText("Net equity").parentElement).toHaveTextContent("not read");
+    const decisions = screen.getByText("Decisions", { selector: "dt" }).parentElement!;
+    expect(decisions).toHaveTextContent(formatInt(MAINNET_DECISIONS.value.length));
+    expect(decisions).toHaveTextContent("as recorded");
+  });
+
+  it("announces the failure, and after Retry puts focus on the strip that follows, which says it is connecting", () => {
+    const { container, rerender } = render(<LedgerApp initial="loading" />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Base could not be read");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    hook.state = { mode: "loading-config" };
+    rerender(<LedgerApp initial="loading" />);
+    const strip = container.querySelector<HTMLElement>("[data-ledger-strip]")!;
+    expect(document.activeElement).toBe(strip);
+    expect(within(strip).getByRole("status")).toHaveTextContent("Connecting to Base…");
+    hook.state = mainnet();
+    rerender(<LedgerApp initial="loading" />);
+    expect(within(strip).getByRole("status")).toHaveTextContent("Reading Base mainnet");
+  });
+
+  it("never draws the deploy's defaults as the mandate: each value says not read, and its default says it is one", () => {
+    render(<LedgerApp initial="loading" />);
+    const table = screen.getByRole("table", { name: "The mandate onchain: not read" });
+    const defaults = mandateRows(FACTS.mandate.value);
+    const cells = within(table).getAllByRole("cell");
+    expect(cells).toHaveLength(defaults.length);
+    cells.forEach((td, i) => expect(td.textContent).toBe(`not read default ${defaults[i]!.v}`));
+    const mandate = screen.getByRole("region", { name: "Mandate" });
+    expect(within(mandate).queryByText("configured")).toBeNull();
+    expect(mandate).toHaveTextContent("Each default is from MaatConfig.sol, not read from Base now.");
+  });
+});
+
+describe("/ledger before Base answers, as the static HTML draws it", () => {
+  beforeEach(() => {
+    hook.state = { mode: "loading-config" };
+  });
+
+  it("draws every block in its final place, each value a placeholder, and claims no read", () => {
+    const { container } = render(<LedgerApp initial="loading" />);
+    expect(container.querySelector("[data-ledger-strip]")).toHaveAttribute("data-ledger-strip", "connecting");
+    expect(container.querySelector("[data-latest-placeholder]")).not.toBeNull();
+    expect(container.querySelector("[data-latest-decision]")).toBeNull();
+    // The four tiles and each mandate value.
+    expect(screen.getAllByText("not read yet")).toHaveLength(4 + mandateRows(FACTS.mandate.value).length);
+    expect(container.querySelectorAll("[data-chart-reading]")).toHaveLength(4);
+    expect(container.querySelector("[data-treasury-placeholder]")).not.toBeNull();
+    expect(container.querySelectorAll("[data-pending-row]")).toHaveLength(MAINNET_DECISIONS.value.length);
+    // Placeholders are no text: nothing they draw is read out, and no number is claimed.
+    for (const el of container.querySelectorAll("[data-shim], [data-latest-placeholder], [data-pending-row], [data-treasury-placeholder]")) {
+      expect(el.closest('[aria-hidden="true"]')).not.toBeNull();
+    }
+    expect(screen.queryByText(/Reading Base mainnet/)).toBeNull();
+    expect(screen.queryByText("No decisions yet.")).toBeNull();
+    expect(screen.queryByText("The vault has recorded no decision yet.")).toBeNull();
+    expect(container).toHaveTextContent("Shown once Base is read.");
+  });
+
+  it("holds each mandate value's place with no number in it, and never calls a default the mandate", () => {
+    render(<LedgerApp initial="loading" />);
+    const table = screen.getByRole("table", { name: "The mandate onchain" });
+    const cells = within(table).getAllByRole("cell");
+    expect(cells).toHaveLength(mandateRows(FACTS.mandate.value).length);
+    for (const td of cells) {
+      expect(td).toHaveTextContent("not read yet");
+      expect(td.textContent).not.toMatch(/\d/);
+      expect(td.querySelector("[data-shim]")?.closest('[aria-hidden="true"]')).not.toBeNull();
+    }
+    expect(within(screen.getByRole("region", { name: "Mandate" })).queryByText("configured")).toBeNull();
+  });
+
+  it("keeps the heading order in every state: the charts' titles sit under a Summary heading", () => {
+    for (const s of [{ mode: "loading-config" }, mainnet(), { mode: "error", message: "down" }, { mode: "waiting" }] as LedgerState[]) {
+      hook.state = s;
+      const { container, unmount } = render(<LedgerApp initial={s.mode === "waiting" ? "waiting" : "loading"} />);
+      const levels = headingLevels(container);
+      expect(levels.slice(0, 2)).toEqual([1, 2]);
+      expect(skipsALevel(levels)).toBe(false);
+      expect(screen.getByRole("heading", { level: 2, name: "Summary" })).toBeInTheDocument();
+      unmount();
+    }
   });
 });
 
@@ -363,6 +485,7 @@ describe("/ledger's latest Decision, near the top", () => {
     const card = container.querySelector<HTMLElement>("[data-latest-decision]")!;
     expect(card).toHaveAttribute("data-latest-decision", "read");
     expect(card).toHaveTextContent("Latest Decision");
+    expect(card).toHaveTextContent(`Read from Base at block ${formatInt(Number(HEAD))}`);
     expect(card).toHaveTextContent("BUY · NVDAc · $90.00");
     expect(card).toHaveTextContent("Refused · Over the size limit");
     expect(within(card).getByRole("link", { name: /Basescan/ })).toHaveAttribute("href", `https://basescan.org/tx/${hash32(3)}#eventlog`);
@@ -380,7 +503,26 @@ describe("/ledger's latest Decision, near the top", () => {
     hook.state = { ...mainnet(), loading: true, snapshot: { ...snapshot, scan: { ...snapshot.scan, done: false } } } as LedgerState;
     const { container } = render(<LedgerApp initial="loading" />);
     expect(container.querySelector("[data-latest-decision]")).toHaveAttribute("data-latest-decision", "reading");
-    expect(container.querySelector("[data-latest-decision]")).toHaveTextContent("Latest Decision · reading newer blocks…");
+    expect(container.querySelector("[data-latest-decision]")).toHaveTextContent("Read from Base, reading newer blocks…");
+  });
+
+  it("holds the per-day chart's place, and never says no decisions, while the first read has not read the block times", () => {
+    // The first read lists the Decisions before it reads their block times (lib/chain/load.ts), and the per-day counts
+    // leave out a Decision with no block time.
+    const timeless = snapshot.decisions.map((d) => ({ ...d, timestamp: null, timeLabel: `block ${d.blockNumber}`, etDay: null }));
+    const partial = { ...snapshot, decisions: timeless, txState: "checking" as const, summary: { ...snapshot.summary, perDay: [] } };
+    hook.state = { ...mainnet(), loading: true, snapshot: partial } as LedgerState;
+    const { container, unmount } = render(<LedgerApp initial="loading" />);
+    const chart = () => screen.getByRole("heading", { name: "Decisions per day" }).closest("figure")!;
+    expect(chart().querySelector("[data-chart-reading]")).not.toBeNull();
+    expect(chart()).not.toHaveTextContent("No decisions yet.");
+    // The card's link sits at the end of its line, so the time turning from "block N" into a clock moves nothing.
+    expect(container.querySelector("[data-latest-decision]")).toHaveTextContent(`block ${timeless[0]!.blockNumber}`);
+    unmount();
+
+    hook.state = mainnet();
+    render(<LedgerApp initial="loading" />);
+    expect(chart().querySelector("[data-chart-reading]")).toBeNull();
   });
 
   it("shows the committed snapshot's Decisions at once, labelled as confirming, while Base is read", () => {
@@ -389,10 +531,10 @@ describe("/ledger's latest Decision, near the top", () => {
     expect(screen.getByText("Connecting to Base…")).toBeInTheDocument();
     const card = container.querySelector<HTMLElement>("[data-latest-decision]")!;
     expect(card).toHaveAttribute("data-latest-decision", "confirming");
-    expect(card).toHaveTextContent("Latest Decision · from the committed snapshot, confirming on Base…");
+    expect(card).toHaveTextContent("Committed snapshot, confirming on Base…");
     expect(card).toHaveTextContent("BUY · NVDAc · $90.00");
     const list = container.querySelector<HTMLElement>("#decisions")!;
-    expect(within(list).getByRole("heading", { name: "Decisions" })).toBeInTheDocument();
+    expect(within(list).getByRole("heading", { name: "Decisions and rounds" })).toBeInTheDocument();
     expect(list.querySelector("[data-confirming]")).toHaveTextContent(`From the committed snapshot of block ${formatInt(Number(HEAD - 5n))} · confirming on Base…`);
     const items = within(within(list).getByRole("list", { name: "Mainnet decisions" })).getAllByRole("listitem");
     expect(items).toHaveLength(3);
