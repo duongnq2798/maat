@@ -3,6 +3,7 @@ import { keccak256, toBytes, type Hex } from "viem";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import LedgerPage from "@/app/(site)/ledger/page";
 import { HowWeRead } from "@/components/ledger/HowWeRead";
+import { REVERT_WHY } from "@/components/ledger/LatestDecision";
 import { LedgerApp } from "@/components/ledger/LedgerApp";
 import { RECORDED_NEWEST_BLOCK, RECORDED_ROWS } from "@/components/ledger/recorded";
 import type { LedgerState } from "@/components/ledger/useLedger";
@@ -12,6 +13,7 @@ import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { formatInt } from "@/content/format";
 import { SCAN_FLOOR_BLOCK } from "@/lib/chain/config";
 import { loadLedger, type LedgerSnapshot } from "@/lib/chain/load";
+import { basescanRefusalNote } from "@/lib/live/basescan";
 import type { Treasury } from "@/lib/chain/treasury";
 import { decisionLog, FAKE_USDC, FAKE_VAULT, fakeLedgerClient, hash32, memoryStorage, NVDAC } from "./helpers/fake-ledger";
 
@@ -489,7 +491,14 @@ describe("/ledger's latest Decision, near the top", () => {
     expect(card).toHaveTextContent("BUY · NVDAc · $90.00");
     expect(card).toHaveTextContent("Refused · Over the size limit");
     expect(within(card).getByRole("link", { name: /Basescan/ })).toHaveAttribute("href", `https://basescan.org/tx/${hash32(3)}#eventlog`);
-    expect(card).toHaveTextContent("Basescan shows Success: the vault logs a refusal (allowed=false, reason 11 = SIZE_LIMIT) instead of reverting.");
+    // One line says why: the Basescan line every refusal carries, then why the vault does not revert (X4). Never a second note.
+    const note = card.querySelector<HTMLElement>("[data-latest-basescan-note]")!;
+    expect(note.textContent).toBe(
+      "Basescan shows Success: the vault logs a refusal (allowed=false, reason 11 = SIZE_LIMIT) instead of reverting. A revert would leave no Decision log.",
+    );
+    expect(note.textContent).toBe(`${basescanRefusalNote("SIZE_LIMIT")} ${REVERT_WHY}`);
+    expect(card.querySelectorAll("[data-latest-basescan-note]")).toHaveLength(1);
+    expect(card.textContent!.split("Basescan shows Success")).toHaveLength(2);
     const jump = within(card).getByRole("link", { name: /All 3 Decisions/ });
     expect(jump).toHaveAttribute("href", "#decisions");
     const list = container.querySelector("#decisions")!;
