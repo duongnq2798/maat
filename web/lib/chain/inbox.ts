@@ -1,4 +1,5 @@
 import { decodeEventLog, encodeFunctionData, getAddress, isAddress, isHash, type AbiEvent, type Address, type Hash, type Hex } from "viem";
+import type { ActionName } from "@/content/decisions";
 import addresses from "@/content/generated/base-addresses.json";
 import { reasonText, type ReasonCode } from "@/content/reasons";
 import type { Deployment } from "@/lib/docs/docs-data";
@@ -325,6 +326,8 @@ export interface BriefVerdict {
   logIndex: number;
   allowed: boolean;
   reason: ReasonCode;
+  /** The intent's action, from the Decision log: only a BUY or a SELL runs the nine checks. */
+  action: ActionName;
   /** The brief ids the blob's q cites, ascending. */
   q: readonly number[];
 }
@@ -338,7 +341,7 @@ export function briefVerdicts(decisions: readonly MainnetDecision[], trails: Rea
     const blob = trail?.call?.blob;
     if (trail?.label !== "brief-driven" || trail.blobHashOk !== true || blob?.status !== "v1" || !blob.fields.q) continue;
     const logIndex = Number(d.key.slice(d.key.lastIndexOf(":") + 1));
-    const v: BriefVerdict = { txHash: d.txHash, blockNumber: d.blockNumber, logIndex, allowed: d.allowed, reason: d.reason, q: blob.fields.q };
+    const v: BriefVerdict = { txHash: d.txHash, blockNumber: d.blockNumber, logIndex, allowed: d.allowed, reason: d.reason, action: d.action, q: blob.fields.q };
     for (const id of blob.fields.q) out.set(id, [...(out.get(id) ?? []), v]);
   }
   return out;
@@ -442,7 +445,8 @@ export interface VerdictLine {
   state: "allowed" | "refused" | "none";
   /** "Refused · Market closed (MARKET_CLOSED)", "Allowed · All checks passed (OK)", or why there is none. */
   text: string;
-  decision: { txHash: Hash; blockNumber: bigint } | null;
+  /** The Decision that cites the brief, with what the Balance draws it from: its reason and its action. */
+  decision: { txHash: Hash; blockNumber: bigint; reason: ReasonCode; action: ActionName } | null;
 }
 
 /** One brief of the feed as a weighing. Every text is plain text, shown as a string child, never as a link or markup. */
@@ -521,7 +525,7 @@ function verdictsOf(id: number, verdicts: VerdictSource, answer: BriefAnswer | u
     return found.map((v) => ({
       state: v.allowed ? "allowed" : "refused",
       text: `${v.allowed ? "Allowed" : "Refused"} · ${reasonText(v.reason)}`,
-      decision: { txHash: v.txHash, blockNumber: v.blockNumber },
+      decision: { txHash: v.txHash, blockNumber: v.blockNumber, reason: v.reason, action: v.action },
     }));
   }
   const text =

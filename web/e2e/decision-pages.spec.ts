@@ -5,6 +5,7 @@ import { DECISION_PAGES, decisionHeading, hashGroups } from "../content/decision
 import { installFakeChain } from "./fake-rpc";
 import { collectErrors, measureFit } from "./helpers";
 import { recordedScenario, withNewerRefusal } from "./recorded-chain";
+import type { FakeScenario } from "./fake-rpc";
 
 // The page of each recorded Decision, /ledger/<n>: static HTML from the committed record, which reads nothing from Base
 // and loads nothing from outside the site. Checked at a phone's width, a tablet's and a laptop's, for a Decision of each
@@ -100,3 +101,37 @@ for (const [width, height] of [
     }
   });
 }
+
+/** `count` newer refusals on top of the record, one block apart under the head, each with a transaction of its own. */
+function withNewerRefusals(s: FakeScenario, count: number): FakeScenario {
+  let out = s;
+  for (let i = 0; i < count; i++) out = withNewerRefusal(out, "MARKET_CLOSED", 9001 + i, s.head - 100n - BigInt(i));
+  return out;
+}
+
+// A link to a row with more than a page of newer Decisions above it (the ledger draws 25 rows at first), as the feed on
+// /ask can give one: the page draws the rows down to it and lands on it (review of #171).
+test.describe("/ledger#0x… past the first page", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("a link to the oldest recorded Decision, under 30 newer ones, draws the rows down to it and lands on it", async ({ page }) => {
+    await page.route("https://raw.githubusercontent.com/**", (route) =>
+      route.fulfill({
+        status: 200,
+        headers: { "access-control-allow-origin": "*" },
+        contentType: "application/json",
+        body: JSON.stringify({ days: [], head: `0x${"0".repeat(64)}`, rows: 0, v: 1 }),
+      }),
+    );
+    const scenario = withNewerRefusals(recordedScenario(), 30);
+    const target = DECISION_PAGES[0]!;
+    await installFakeChain(page, scenario);
+    const errors = collectErrors(page);
+    await page.goto(`/ledger#${target.row.txHash}`);
+    const row = page.locator(`[id="${target.row.txHash}"]`);
+    await expect(row).toBeAttached({ timeout: 30_000 });
+    await expect(row).toBeInViewport({ timeout: 10_000 });
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+  });
+});
