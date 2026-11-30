@@ -105,7 +105,7 @@ export function RealVault({
   return (
     <div data-real-vault={view.state} className="border-t border-line px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="font-mono text-[11px] text-ink-2">THE REAL VAULT · BASE MAINNET</span>
+        <span className="font-mono text-[11px] text-ink-2">The real vault · Base mainnet</span>
         <button
           type="button"
           onClick={run}

@@ -69,7 +69,6 @@ export function HowItWorks() {
       <div className="wrap flex flex-col gap-14 py-20 md:py-32">
         <SectionHeading
           id="how-title"
-          eyebrow="How it works"
           title="Claude proposes. The vault decides."
           lead="Claude never holds the keys to the rules. It writes intents. The vault checks them against the mandate (the vault's public rule set), which Claude cannot change, then emits a Decision either way."
         />

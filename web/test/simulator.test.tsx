@@ -389,7 +389,7 @@ describe("Simulator: asking the real vault", () => {
   it("offers it as free and walletless, below the simulated verdict and outside its live region", () => {
     setup();
     expect(state()).toBe("idle");
-    expect(panel()).toHaveTextContent("THE REAL VAULT · BASE MAINNET");
+    expect(panel()).toHaveTextContent("The real vault · Base mainnet");
     expect(panel()).toHaveTextContent(
       "Sends BUY NVDAc · $20 to the deployed vault as previewIntent, a free eth_call at the latest block. No wallet: nothing is signed or sent.",
     );
