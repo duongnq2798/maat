@@ -17,7 +17,8 @@ export const FILM = {
   video: "/film/maat-film-720p.mp4",
   /**
    * A frame of the Thanksgiving refusal, 1280x720 WebP: the 9:16 cut's tx card, its heading and its verdict large and
-   * clear of the player's controls, with no burned-in caption.
+   * clear of the player's controls, with no burned-in caption. The player gets it once it is within a screen of view
+   * (components/sections/FilmPoster.tsx), never in the static HTML.
    */
   poster: "/film/maat-film-poster.webp",
   /**

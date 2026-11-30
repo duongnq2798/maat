@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, render, screen, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Film } from "@/components/sections/Film";
+import { POSTER_ROOT_MARGIN } from "@/components/sections/FilmPoster";
 import { FILM } from "@/content/film";
 import { BEATS, TARGET_SECONDS, timeline } from "../../film/lib/beats.mjs";
 import {
@@ -49,10 +51,78 @@ describe("the film band", () => {
     expect(video).toHaveAttribute("playsinline");
     expect(video).not.toHaveAttribute("autoplay");
     expect(video).toHaveAttribute("src", "/film/maat-film-720p.mp4");
-    expect(video).toHaveAttribute("poster", "/film/maat-film-poster.webp");
     expect([video.getAttribute("width"), video.getAttribute("height")]).toEqual(["1280", "720"]);
     // No embed and no image: the poster is the video's own attribute, so the landing still uses no raster image.
     expect(band().querySelectorAll("iframe, embed, object, img")).toHaveLength(0);
+  });
+
+  // 2026-11-30, "the film poster on view": the poster loads once the player is within a screen of view.
+  describe("the poster", () => {
+    /** An IntersectionObserver the test drives: it records what it watches and reports what the test says. */
+    class FakeIO {
+      static all: FakeIO[] = [];
+      targets: Element[] = [];
+      disconnected = false;
+      constructor(
+        private readonly cb: IntersectionObserverCallback,
+        readonly options?: IntersectionObserverInit,
+      ) {
+        FakeIO.all.push(this);
+      }
+      observe(el: Element) {
+        this.targets.push(el);
+      }
+      unobserve() {}
+      disconnect() {
+        this.disconnected = true;
+      }
+      report(isIntersecting: boolean) {
+        const entries = this.targets.map((target) => ({ target, isIntersecting }) as IntersectionObserverEntry);
+        act(() => this.cb(entries, this as unknown as IntersectionObserver));
+      }
+    }
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      FakeIO.all = [];
+    });
+
+    it("is not in the static HTML, so the first paint fetches none of it", () => {
+      const html = renderToString(<Film />);
+      expect(html).toContain("data-film-video");
+      expect(html).not.toContain("poster");
+      expect(html).not.toContain(FILM.poster);
+    });
+
+    it("is set once the player comes within a screen of view, and the observer stops there", () => {
+      vi.stubGlobal("IntersectionObserver", FakeIO);
+      const { unmount } = render(<Film />);
+      const video = band().querySelector("video")!;
+      expect(video).not.toHaveAttribute("poster");
+      const [io] = FakeIO.all;
+      expect(FakeIO.all).toHaveLength(1);
+      expect(io!.targets).toEqual([video]);
+      expect(io!.options).toEqual({ rootMargin: POSTER_ROOT_MARGIN });
+      expect(POSTER_ROOT_MARGIN).toBe("100% 0px");
+      io!.report(false);
+      expect(video).not.toHaveAttribute("poster");
+      io!.report(true);
+      expect(video).toHaveAttribute("poster", FILM.poster);
+      expect(io!.disconnected).toBe(true);
+      unmount();
+    });
+
+    it("stops watching when the band unmounts before it comes near", () => {
+      vi.stubGlobal("IntersectionObserver", FakeIO);
+      const { unmount } = render(<Film />);
+      unmount();
+      expect(FakeIO.all[0]!.disconnected).toBe(true);
+    });
+
+    it("is set at once where IntersectionObserver is missing", () => {
+      vi.stubGlobal("IntersectionObserver", undefined);
+      render(<Film />);
+      expect(band().querySelector("video")).toHaveAttribute("poster", FILM.poster);
+    });
   });
 
   it("captions the sound in one WebVTT track and carries the burned-in captions in another, both off by default", () => {
