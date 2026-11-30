@@ -1,7 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { getAddress, keccak256, toBytes, type Address, type Hash, type Hex } from "viem";
 import { describe, expect, it } from "vitest";
-import { BriefCounters, BriefFeed } from "@/app/(site)/ask/BriefFeed";
+import { BriefCounters, BriefFeed, REPLY_LEAD } from "@/app/(site)/ask/BriefFeed";
+import { CLAUDE_WORDS } from "@/components/ui/ClaudeWords";
 import type { CachedLog } from "@/lib/chain/cache";
 import {
   briefVerdicts,
@@ -94,7 +95,12 @@ describe("weighings: each brief as a weighing", () => {
 
   it("gives the reply Maat's agent journaled, labelled with its journal row and agent commit", () => {
     const w = byId(sources());
-    expect(w.get(1)!.reply).toEqual({ state: "replied", text: "Maat's agent replied: Adopted: a 40 USD NVDAc buy fits the policy.", row: row(1) });
+    expect(w.get(1)!.reply).toEqual({
+      state: "replied",
+      text: "Maat's agent replied: Adopted: a 40 USD NVDAc buy fits the policy.",
+      quote: "Adopted: a 40 USD NVDAc buy fits the policy.",
+      row: row(1),
+    });
     expect(w.get(6)!.reply).toEqual({ state: "unanswered", text: "Maat's agent sent it to Claude, which gave no reply.", row: row(5) });
     expect(w.get(5)!.reply).toEqual({ state: "skipped", text: "Maat's agent did not send it to Claude: its sender's daily cap was reached.", row: row(4) });
   });
@@ -294,7 +300,9 @@ describe("BriefFeed renders each weighing in order, as plain text", () => {
     expect(item(1).querySelector('[data-weighing="head"]')).toHaveTextContent("#1 · 0x0000…11cE");
     expect(item(1).querySelector('[data-weighing="head"]')).not.toHaveTextContent("team");
     expect(item(3).querySelector('[data-weighing="head"]')).toHaveTextContent("#3 · 0x3c3a…1D6a · team");
-    expect(item(1).querySelector('[data-weighing="reply"]')).toHaveTextContent("Maat's agent replied: Adopted: a 40 USD NVDAc buy fits the policy.");
+    expect(item(1).querySelector('[data-weighing="reply"]')).toHaveTextContent(`${REPLY_LEAD}“Adopted: a 40 USD NVDAc buy fits the policy.”`);
+    // Claude's reply in Claude's words, the one look it has on every page.
+    expect(item(1).querySelector('[data-weighing="reply"] blockquote')).toHaveClass(...CLAUDE_WORDS.split(" "));
     expect(item(1).querySelector("[data-journal-row]")).toHaveTextContent("journal 2026-11-30.jsonl line 1 · agent commit 0123456");
     expect(item(1).querySelector('[data-weighing="persuaded"]')).toHaveTextContent("Claude persuaded: yes, adopted into an intent");
     expect(item(1).querySelector('[data-weighing="verdict"]')).toHaveTextContent(
@@ -378,6 +386,6 @@ describe("the feed renders hostile text inertly", () => {
     const list = screen.getByRole("list", { name: "Briefs" });
     expect(list.querySelectorAll("a, img, b, [href], [src], [onerror]")).toHaveLength(0);
     expect(within(list).getByText('<a href="https://evil.example">x</a><img src=x onerror="alert(1)">')).toBeInTheDocument();
-    expect(list.querySelector('[data-weighing="reply"]')).toHaveTextContent("Maat's agent replied: <b>[link](https://evil.example)</b>");
+    expect(list.querySelector('[data-weighing="reply"]')).toHaveTextContent(`${REPLY_LEAD}“<b>[link](https://evil.example)</b>”`);
   });
 });

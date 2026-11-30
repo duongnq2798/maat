@@ -1,5 +1,6 @@
 "use client";
 
+import { ClaudeWords } from "@/components/ui/ClaudeWords";
 import note from "@/content/generated/agent-note.json";
 import { noteSuperseded } from "@/lib/live/hero-note";
 import { SITE } from "@/lib/site";
@@ -61,9 +62,7 @@ export function HeroNote({ recorded = note.note, view }: { recorded?: RecordedNo
       <figcaption className="font-mono text-[12px] leading-5 text-ink-2">
         Maat&apos;s agent, last round recorded in this build · {recorded.when}
       </figcaption>
-      <blockquote dir="auto" className="m-0 text-[15px] leading-[1.55] text-ink [overflow-wrap:anywhere]">
-        {recorded.summary}
-      </blockquote>
+      <ClaudeWords text={recorded.summary} />
       <p className="m-0 text-[13px] leading-normal text-ink-2">
         Copied verbatim from the public journal,{" "}
         <a href={journalLineUrl(recorded)} target="_blank" rel="noopener noreferrer" className="tap font-medium">

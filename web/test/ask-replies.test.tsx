@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { render, screen, within } from "@testing-library/react";
 import type { Address, Hash } from "viem";
 import { describe, expect, it } from "vitest";
-import { BriefFeed } from "@/app/(site)/ask/BriefFeed";
+import { BriefFeed, REPLY_LEAD } from "@/app/(site)/ask/BriefFeed";
 import { briefAnswers, weighings, type Brief, type WeighingSources } from "@/lib/chain/inbox";
 import { verifyJournal, type JournalRow } from "@/lib/chain/ledger";
 
@@ -73,9 +73,9 @@ describe("BriefFeed shows what Maat's agent journaled for each brief, as plain t
     render(<BriefFeed items={weighings(sources({ state: "read", answers: briefAnswers(ROWS, BRIEFS), complete: true }))} />);
     const list = screen.getByRole("list", { name: "Briefs" });
     const slot = (id: number, name: string) => list.querySelector(`[data-brief-id="${id}"] [data-weighing="${name}"]`);
-    expect(slot(1, "reply")).toHaveTextContent("Maat's agent replied: Adopted: a 5 USD NVDAc buy fits the policy.");
+    expect(slot(1, "reply")).toHaveTextContent(`${REPLY_LEAD}“Adopted: a 5 USD NVDAc buy fits the policy.”`);
     expect(slot(1, "persuaded")).toHaveTextContent("Claude persuaded: yes, adopted into an intent");
-    expect(slot(2, "reply")).toHaveTextContent("Maat's agent replied: Not adopted: the 30% cash target already holds.");
+    expect(slot(2, "reply")).toHaveTextContent(`${REPLY_LEAD}“Not adopted: the 30% cash target already holds.”`);
     expect(slot(2, "persuaded")).toHaveTextContent("Claude persuaded: no");
     expect(slot(3, "reply")).toHaveTextContent("Maat's agent did not send it to Claude: its sender's daily cap was reached.");
     expect(slot(4, "reply")).toHaveTextContent("See [url] for the rules.");

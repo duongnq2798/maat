@@ -2,6 +2,7 @@
 
 import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { SourcePlate } from "@/components/instrument/SourcePlate";
+import { ClaudeWords } from "@/components/ui/ClaudeWords";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { isoOfDay, localTime } from "@/content/calendar";
 import { clockLabel, dayLabel, formatInt } from "@/content/format";
@@ -177,7 +178,7 @@ function Moment({ moment, rowIn }: { moment: RecordMoment; rowIn: boolean }) {
         <DayBar moment={moment} />
         {moment.quote === undefined ? null : (
           <figure className="m-0 flex flex-col gap-2">
-            <blockquote className="m-0 border-l-2 border-accent pl-4 text-[15px] italic leading-[1.55] text-ink">“{moment.quote}”</blockquote>
+            <ClaudeWords text={moment.quote} />
             <figcaption className="text-[12px] text-label">Claude&apos;s words, carried in the transaction</figcaption>
           </figure>
         )}

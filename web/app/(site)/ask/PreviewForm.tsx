@@ -1,11 +1,15 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { getAddress, isAddress, type Address } from "viem";
-import { ReasonTag } from "@/components/ui/ReasonTag";
+import { Balance } from "@/components/instrument/Balance";
 import { ACTIONS, type ActionName } from "@/content/decisions";
-import { formatInt } from "@/content/format";
+import { FACTS } from "@/content/facts";
+import { numberWord } from "@/content/format";
 import type { ReasonCode } from "@/content/reasons";
+import { basescanBlock } from "@/lib/live/basescan";
+import { formatBlock } from "@/lib/live/format";
+import { tipAtMs, weighMarks } from "@/lib/live/weigh";
 import type { LedgerClient } from "@/lib/chain/load";
 import { errorText } from "@/lib/chain/load";
 import { amountUnit, parseAmount, previewIntent, previewTokens, tokenDecimals, vaultPayees } from "@/lib/chain/preview";
@@ -15,8 +19,29 @@ import { shortAddress } from "@/lib/chain/tokens";
 type Answer =
   | { state: "idle" }
   | { state: "asking" }
-  | { state: "answer"; reason: ReasonCode; blockNumber: bigint; asked: string }
+  | { state: "answer"; reason: ReasonCode; blockNumber: bigint; asked: string; action: ActionName; run: number }
   | { state: "error"; message: string };
+
+/** Nine unlit ticks and a level beam: the Balance before the vault has answered, or when it did not. */
+const UNLIT = weighMarks("OK", false);
+
+/** What the Balance means, said once before the first answer, so the drawing that follows reads without a legend. */
+export const PREVIEW_IDLE = "The vault's answer weighs here: a tick lights for each check it passes, and the beam tips at the one that refuses.";
+
+/**
+ * Why no tick lights for an action other than BUY or SELL: the ticks draw a trade's path through the nine checks
+ * (lib/live/weigh.ts weighMarks). The vault checks a payment or a credit action by its own list, which can share some
+ * of the nine (PAY_EXPENSE meets SIZE_LIMIT, SUPPLY checks 1-3, BORROW checks 4-6: MandateVault._checkExpense and
+ * _checkCredit), so the line never says the nine do not run. The docs' table of those lists is NOT_A_TRADE_DOCS.
+ */
+export const previewNotATrade = (action: ActionName) =>
+  `${action} is not a trade, so no tick lights: the Balance draws a trade's path through the ${numberWord(FACTS.checksPerTrade.value).toLowerCase()} checks, and the vault checks ${action} by its own list.`;
+
+/** Where the docs list what the vault checks for each action that is not a trade (concepts/nine-checks.mdx, Other actions). */
+export const NOT_A_TRADE_DOCS = "/docs/concepts/nine-checks#other-actions";
+
+/** The Balance's size on /ask, in px: larger than the landing's 64, since here it is the card's one drawing. */
+const SIZE = 96;
 
 const FIELD = "min-h-10 w-full min-w-0 rounded-[10px] border border-line-strong bg-white px-3 font-mono text-sm text-ink";
 
@@ -31,6 +56,7 @@ export function PreviewForm({ vault, client }: { vault: Address | null; client: 
   const [payee, setPayee] = useState("");
   const [payeeNote, setPayeeNote] = useState<string | null>(null);
   const payeesRead = useRef(false);
+  const runs = useRef(0);
   const unit = amountUnit(action);
   const symbol = tokens.find((t) => t.address === token)?.symbol ?? token;
   const expense = action === "PAY_EXPENSE";
@@ -69,7 +95,7 @@ export function PreviewForm({ vault, client }: { vault: Address | null; client: 
       }
       const r = await previewIntent(client, vault, { action, token, amount: units, payee: payeeAddress });
       const asked = `${action} ${symbol}, ${amount.trim()} ${unit === "usdc" ? "USDC" : symbol}${payeeAddress ? ` to ${shortAddress(payeeAddress)}` : ""}`;
-      setAnswer({ state: "answer", reason: r.reason, blockNumber: r.blockNumber, asked });
+      setAnswer({ state: "answer", reason: r.reason, blockNumber: r.blockNumber, asked, action, run: ++runs.current });
     } catch (err) {
       setAnswer({ state: "error", message: `The vault could not be asked: ${errorText(err)}` });
     }
@@ -133,24 +159,90 @@ export function PreviewForm({ vault, client }: { vault: Address | null; client: 
         </button>
         <span className="text-[13px] text-ink-2">Free: an eth_call from your browser. Nothing is signed or sent.</span>
       </div>
-      <div role="status" aria-live="polite" className="min-h-6">
-        {answer.state === "asking" ? <p className="m-0 text-[15px] text-ink-2">Asking the vault on Base…</p> : null}
-        {answer.state === "error" ? <p className="m-0 text-[15px] text-refuse">{answer.message}</p> : null}
-        {answer.state === "answer" ? <PreviewAnswer {...answer} /> : null}
-      </div>
+      <PreviewWeighing answer={answer} />
     </form>
   );
 }
 
-function PreviewAnswer({ reason, blockNumber, asked }: { reason: ReasonCode; blockNumber: bigint; asked: string }) {
+/**
+ * The vault's answer drawn as the Balance, as the landing's Weighing draws its own (redesign "One balance", M1): the
+ * ticks of the checks the intent passed light 01 to k, the beam tips at the check that refused it, then the stamp prints
+ * the verdict, on the one CSS schedule the `weighing` class starts (app/globals.css), keyed by the answer so each new one
+ * replays. Under it the plate says what it is, in V1's words: PREVIEW · eth_call at block N · not a Decision, the block
+ * on Basescan. Before an answer, while the vault is asked, and when it could not be, the beam is level and every tick
+ * unlit, and the words beside it never name a verdict. The figure is aria-hidden; the status line says it all in words.
+ * Below sm the words go under the Balance, so they keep the card's width; from sm they sit beside it. The base style is
+ * the final frame, so reduced motion shows the answer at once.
+ */
+function PreviewWeighing({ answer }: { answer: Answer }) {
+  const shown = answer.state === "answer" ? answer : null;
+  const marks = shown === null ? UNLIT : weighMarks(shown.reason, isTrade(shown.action));
+  const tip = { "--tip-at": `${tipAtMs(marks)}ms` } as CSSProperties;
+  return (
+    <div className="flex flex-col gap-4 sm:flex-row">
+      <div
+        key={shown === null ? "level" : shown.run}
+        aria-hidden="true"
+        data-preview-figure={shown === null ? "level" : shown.reason === "OK" ? "allowed" : "refused"}
+        style={shown === null ? undefined : tip}
+        className={shown === null ? "flex shrink-0 self-start" : "weighing flex shrink-0 self-start"}
+      >
+        <Balance verdict={shown === null ? "reading" : shown.reason === "OK" ? "allowed" : "refused"} checks={marks} size={SIZE} />
+      </div>
+      <div role="status" aria-live="polite" className="flex min-w-0 flex-1 flex-col" style={{ minHeight: `${SIZE}px` }}>
+        {answer.state === "idle" ? <p className="m-0 text-[15px] text-ink-2">{PREVIEW_IDLE}</p> : null}
+        {answer.state === "asking" ? <p className="m-0 text-[15px] text-ink-2">Asking the vault on Base…</p> : null}
+        {answer.state === "error" ? <p className="m-0 text-[15px] text-refuse">{answer.message}</p> : null}
+        {shown !== null ? <PreviewAnswer key={shown.run} {...shown} tip={tip} /> : null}
+      </div>
+    </div>
+  );
+}
+
+const isTrade = (action: ActionName) => action === "BUY" || action === "SELL";
+
+function PreviewAnswer({ reason, blockNumber, asked, action, tip }: { reason: ReasonCode; blockNumber: bigint; asked: string; action: ActionName; tip: CSSProperties }) {
   const d = reasonDisplay(reason);
+  const allowed = reason === "OK";
   return (
     <div data-preview-reason={reason} className="flex flex-col gap-2">
-      <p className="m-0 text-[15px] text-ink-2">
-        {asked}, at block {formatInt(Number(blockNumber))}: the vault {reason === "OK" ? "would allow it" : "would refuse it"}.
+      <p className="m-0 text-balance text-[15px] text-ink-2">
+        {asked}: the vault {allowed ? "would allow it" : "would refuse it"}.
       </p>
-      <ReasonTag code={reason} tone={reason === "OK" ? "neutral" : "refuse"} layout="inline" className="text-[17px] font-semibold" />
-      <p className="m-0 text-[15px] leading-relaxed text-ink-body">{d.meaning}</p>
+      {/* The stamp, as the landing's: it prints once the beam has swung (app/globals.css, .weigh-stamp). */}
+      <span
+        data-preview-verdict={allowed ? "allowed" : "refused"}
+        style={{ ...tip, borderColor: "currentColor" }}
+        className={`weigh-stamp self-start rounded-md border px-1.5 text-[12px] font-semibold leading-4 ${allowed ? "text-accent" : "text-refuse"}`}
+      >
+        {allowed ? "Allowed" : "Refused"} · {reason}
+      </span>
+      <p className="m-0 text-[15px] leading-relaxed text-ink-body">
+        {allowed ? null : <span className="font-semibold text-ink">{d.label}. </span>}
+        {d.meaning}
+      </p>
+      {isTrade(action) ? null : (
+        <p data-preview-not-a-trade="" className="m-0 text-[13px] text-ink-2">
+          {previewNotATrade(action)}{" "}
+          <a href={NOT_A_TRADE_DOCS} className="tap whitespace-nowrap">
+            See its list
+          </a>
+        </p>
+      )}
+      {/* V1's plate, word for word (components/live/Weighing.tsx): the block is the eth_call's, on Basescan. */}
+      <p data-preview-plate="" className="m-0 font-mono text-[11px] leading-4 text-ink-2">
+        PREVIEW · eth_call at block{" "}
+        <a
+          href={basescanBlock(blockNumber)}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Block ${formatBlock(blockNumber)} on Basescan`}
+          className="tap whitespace-nowrap"
+        >
+          {formatBlock(blockNumber)}
+        </a>{" "}
+        <span className="whitespace-nowrap">· not a Decision</span>
+      </p>
     </div>
   );
 }

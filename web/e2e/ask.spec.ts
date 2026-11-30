@@ -126,6 +126,21 @@ async function installWallet(page: Page) {
   );
 }
 
+/**
+ * An EIP-6963 wallet named `name` that announces itself only after `afterMs`, and does not answer the page's
+ * requestProvider: as a real extension can, once the page has painted. It never sends anything.
+ */
+async function installLateWallet(page: Page, name: string, afterMs: number) {
+  await page.addInitScript(
+    ({ name, afterMs }) => {
+      const provider = { request: async () => Promise.reject(Object.assign(new Error("not in this test"), { code: 4200 })) };
+      const info = { uuid: "e2e-late-wallet", name, icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E", rdns: "test.late.wallet" };
+      setTimeout(() => window.dispatchEvent(new CustomEvent("eip6963:announceProvider", { detail: Object.freeze({ info, provider }) })), afterMs);
+    },
+    { name, afterMs },
+  );
+}
+
 async function serious(page: Page): Promise<string[]> {
   const { violations } = await new AxeBuilder({ page }).analyze();
   return violations
@@ -167,6 +182,11 @@ test.describe("/ask with the committed deployments table and the owner's switch 
     await form.getByRole("button", { name: "Ask the vault" }).click();
     await expect(form.locator('[data-preview-reason="MARKET_CLOSED"]')).toBeVisible();
     await expect(form.getByRole("status")).toContainText("the vault would refuse it");
+    // The answer weighs on the Balance (redesign "One balance", M1): check 4 refused it, under V1's PREVIEW plate.
+    await expect(form.locator('[data-preview-figure="refused"] .balance-tick[data-tick="FAIL"]')).toHaveCount(1);
+    await expect(form.locator('[data-preview-figure="refused"] .balance-tick[data-tick="PASS"]')).toHaveCount(3);
+    await expect(form.locator("[data-preview-verdict]")).toHaveText("Refused · MARKET_CLOSED");
+    await expect(form.locator("[data-preview-plate]")).toHaveText(/^PREVIEW · eth_call at block [\d,]+ · not a Decision$/);
     expect(seen.previews).toEqual([{ action: 1, token: GOOGLC, amount: parseUnits("2.5", 18) }]);
     expect(seen.methods).not.toContain("eth_sendTransaction");
 
@@ -243,7 +263,7 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     const first = feed.locator('[data-brief-id="1"]');
     await expect(first.locator("[data-brief-text]")).toHaveText(HOSTILE_SHOWN);
     await expect(first).toContainText("0x0000");
-    await expect(first.locator("[data-reply]")).toHaveText(`Maat's agent replied: ${REPLY}journal 2026-11-28.jsonl line 1 · no agent commit`);
+    await expect(first.locator("[data-reply]")).toHaveText(`Maat's agent replied, in Claude's words:“${REPLY}”journal 2026-11-28.jsonl line 1 · no agent commit`);
     // The row is final and not adopted, so no intent took the brief to the vault.
     await expect(first.locator("[data-verdict]")).toHaveText("Vault's verdict: none, no intent took it to the vault");
     await expect(feed.locator("a, img")).toHaveCount(0);
@@ -424,6 +444,12 @@ test.describe("/ask's first screen, with the switch on", () => {
           expect(top, await part.evaluate((e) => e.outerHTML.slice(0, 60))).toBeGreaterThanOrEqual(0);
           expect(bottom, await part.evaluate((e) => e.outerHTML.slice(0, 60))).toBeLessThanOrEqual(height);
         }
+        // Every Send button wears the Balance as its face, level and unlit: sending a brief weighs nothing.
+        for (const send of await sends.all()) {
+          await expect(send.locator("[data-send-face] svg")).toHaveAttribute("data-verdict", "reading");
+          await expect(send.locator('[data-send-face] .balance-tick:not([data-tick="SKIP"])')).toHaveCount(0);
+        }
+        await expect(page.getByRole("button", { name: "Send with Base Account" })).toHaveAttribute("data-send-look", wallet ? "second" : "main");
         // A disabled Send button says why, in the same screen.
         const why = page.getByText("Write a brief first.");
         await expect(why).toBeVisible();
@@ -441,6 +467,52 @@ test.describe("/ask's first screen, with the switch on", () => {
         expect(errors).toEqual([]);
       });
     }
+  }
+});
+
+test.describe("/ask's Send buttons keep one line, with the switch on", () => {
+  test.beforeEach(async ({ page }) => {
+    await serveInbox(page, true);
+    await serveJournal(page);
+  });
+
+  // The longest name of the common wallets, announced after the first paint, at the phone widths (review of #170: at
+  // 360 px "Send with Coinbase Wallet" took two lines, and the row under it moved).
+  for (const [width, height] of [
+    [320, 640],
+    [360, 780],
+    [390, 844],
+  ] as const) {
+    test(`at ${width}x${height} a wallet that announces itself late as Coinbase Wallet moves nothing, and every Send label keeps one line`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.addInitScript(() => {
+        const w = window as unknown as { layoutShift: number };
+        w.layoutShift = 0;
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean; sources: { node?: Node | null }[] }[]) {
+            const main = document.querySelector("main");
+            if (!entry.hadRecentInput && entry.sources.some((s) => s.node && main?.contains(s.node))) w.layoutShift += entry.value;
+          }
+        }).observe({ type: "layout-shift", buffered: true });
+      });
+      await installLateWallet(page, "Coinbase Wallet", 1_500);
+      await installAskChain(page, chain(true));
+      await page.setViewportSize({ width, height });
+      await page.goto("/ask");
+      await expect(page.locator("[data-no-wallet]")).toBeVisible();
+      await expect(page.locator('[data-brief-id="1"]')).toBeAttached({ timeout: 15_000 });
+      await expect(page.getByRole("button", { name: "Send with Coinbase Wallet" })).toBeVisible({ timeout: 10_000 });
+      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      expect(await page.evaluate(() => (window as unknown as { layoutShift: number }).layoutShift)).toBe(0);
+      for (const name of ["Send with Coinbase Wallet", "Send with Base Account"]) {
+        const label = page.getByRole("button", { name }).locator("[data-send-face] + span");
+        const fit = await label.evaluate((e) => ({ lines: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), cut: e.scrollWidth > e.clientWidth }));
+        expect(fit, name).toEqual({ lines: 1, cut: false });
+      }
+      expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+      expect(errors).toEqual([]);
+    });
   }
 });
 
