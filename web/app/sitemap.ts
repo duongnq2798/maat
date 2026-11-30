@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
+import { askConfig, askIsOpen } from "@/app/(site)/ask/config";
 import { PUBLISHED } from "@/content/gap-index";
+import { docsData } from "@/lib/docs/generated";
 import { pagesInSidebarOrder } from "@/lib/docs-source";
 import { siteUrl } from "@/lib/site";
 
@@ -27,6 +29,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     // The counting rule and the outside briefs, counted from the inbox's logs on every visit.
     { url: new URL("/proof", base).href, lastModified: new Date(), changeFrequency: "daily", priority: 0.7 },
+    // /ask, listed once it is open (the owner's switch, content/ask-open.ts, with the inbox recorded): its feed reads the inbox's logs on every visit.
+    ...(askIsOpen(askConfig(docsData.deployments))
+      ? [{ url: new URL("/ask", base).href, lastModified: new Date(), changeFrequency: "daily" as const, priority: 0.7 }]
+      : []),
     ...docs,
   ];
 }

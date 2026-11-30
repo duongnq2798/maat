@@ -129,20 +129,32 @@ async function serious(page: Page): Promise<string[]> {
     .map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`);
 }
 
-test.describe("/ask with the committed deployments table and the owner's switch off", () => {
-  test("says the inbox is not open, offers no send, and asks the real vault for free", async ({ page }) => {
+test.describe("/ask with the committed deployments table and the owner's switch on", () => {
+  test("is open: offers the send, reads the recorded inbox's feed, can be indexed, and asks the real vault for free", async ({ page }) => {
+    expect(ASK_OPEN).toBe(true);
     const errors = collectErrors(page);
     await installWallet(page);
-    const seen = await installAskChain(page, chain(false));
+    await serveJournal(page);
+    // The inbox deployments/README.md records, with no Brief log on this fake chain: the feed reads it and finds none.
+    const recorded = getAddress(deployments.find((r) => r.contract === "MaatInbox")!.address);
+    const base = chain(false);
+    const seen = await installAskChain(page, {
+      ...base,
+      inbox: recorded,
+      inboxLogs: [],
+      receipts: { ...base.receipts, [deployments.find((r) => r.contract === "MaatInbox")!.tx.toLowerCase()]: { block: HEAD - 2000n } },
+    });
     await page.goto("/ask");
 
     await expect(page.getByRole("heading", { level: 1, name: "Brief the agent" })).toBeVisible();
     await expect(page.getByRole("note")).toHaveText(NOTICE);
-    await expect(page.locator('[data-ask-state="not-open"]')).toContainText("The inbox is not open yet.");
-    await expect(page.getByRole("button", { name: /^Send with/ })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Briefs" })).toHaveCount(0);
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
-    expect(await (await page.request.get("/data/ask.json")).json()).toEqual({ open: ASK_OPEN });
+    await expect(page.locator('[data-ask-state="not-open"]')).toHaveCount(0);
+    await expect(page.getByLabel("Your brief")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send with Fake Wallet" })).toBeDisabled();
+    await expect(page.getByRole("heading", { name: "Briefs" })).toBeVisible();
+    await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+    expect(await (await page.request.get("/data/ask.json")).json()).toEqual({ open: true });
+    await expect.poll(() => seen.logRequests.some((r) => r.address.toLowerCase() === recorded.toLowerCase())).toBe(true);
 
     const form = page.getByRole("form", { name: "Ask the real vault" });
     await form.getByLabel("Action").selectOption("SELL");

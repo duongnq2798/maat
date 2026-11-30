@@ -541,7 +541,7 @@ test(`at 390 px the Menu lists ${MENU_NAMES.slice(0, -1).join(", ")} and Docs, a
   await routeLiveRpc(page, "weekend");
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Main" });
-  // The bar's links are display: none up to 720 px, and the menu's while it is closed.
+  // The bar's links are display: none below 800 px, and the menu's while it is closed.
   await expect(nav.getByRole("link", { name: "Gap Index" })).toBeHidden();
   const pages = nav.getByRole("list", { name: "Pages" });
   await expect(pages).toBeHidden();
