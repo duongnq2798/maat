@@ -40,8 +40,18 @@ const shifts = (page: Page) => page.evaluate(() => (window as unknown as { shift
 test.describe("/ledger's first paint is its final layout", () => {
   test.beforeEach(async ({ page }) => {
     await watchShifts(page);
-    // The agent journal on GitHub: none published, so no spec waits on the network.
-    await page.route("https://raw.githubusercontent.com/**", (route) => route.fulfill({ status: 404, body: "404: Not Found" }));
+    // The agent journal on GitHub: an index with no day in it, so no spec waits on the network and no fetch fails (a 404
+    // is a console error, which the spec counts).
+    await page.route("https://raw.githubusercontent.com/**", (route) =>
+      route.request().url().endsWith("/index.json")
+        ? route.fulfill({
+            status: 200,
+            headers: { "access-control-allow-origin": "*" },
+            contentType: "application/json",
+            body: JSON.stringify({ days: [], head: `0x${"0".repeat(64)}`, rows: 0, v: 1 }),
+          })
+        : route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "404: Not Found" }),
+    );
     await installFakeChain(page, recordedScenario({ delayMs: 250 }));
   });
 

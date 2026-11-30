@@ -464,6 +464,25 @@ describe("/ledger's latest Decision, near the top", () => {
     expect(container.querySelector("[data-latest-decision]")).toHaveTextContent("Read from Base, reading newer blocks…");
   });
 
+  it("holds the per-day chart's place, and never says no decisions, while the first read has not read the block times", () => {
+    // The first read lists the Decisions before it reads their block times (lib/chain/load.ts), and the per-day counts
+    // leave out a Decision with no block time.
+    const timeless = snapshot.decisions.map((d) => ({ ...d, timestamp: null, timeLabel: `block ${d.blockNumber}`, etDay: null }));
+    const partial = { ...snapshot, decisions: timeless, txState: "checking" as const, summary: { ...snapshot.summary, perDay: [] } };
+    hook.state = { ...mainnet(), loading: true, snapshot: partial } as LedgerState;
+    const { container, unmount } = render(<LedgerApp initial="loading" />);
+    const chart = () => screen.getByRole("heading", { name: "Decisions per day" }).closest("figure")!;
+    expect(chart().querySelector("[data-chart-reading]")).not.toBeNull();
+    expect(chart()).not.toHaveTextContent("No decisions yet.");
+    // The card's link sits at the end of its line, so the time turning from "block N" into a clock moves nothing.
+    expect(container.querySelector("[data-latest-decision]")).toHaveTextContent(`block ${timeless[0]!.blockNumber}`);
+    unmount();
+
+    hook.state = mainnet();
+    render(<LedgerApp initial="loading" />);
+    expect(chart().querySelector("[data-chart-reading]")).toBeNull();
+  });
+
   it("shows the committed snapshot's Decisions at once, labelled as confirming, while Base is read", () => {
     hook.state = { mode: "loading-config", preview: { block: HEAD - 5n, decisions: [...snapshot.decisions] } };
     const { container } = render(<LedgerApp initial="loading" />);

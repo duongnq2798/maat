@@ -94,11 +94,10 @@ export function LatestDecision({
         <code className="font-mono text-[11px] text-ink-2">{reason.code}</code>
         {sender ? <SenderChip label={sender} /> : null}
       </p>
-      <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[12px] text-ink-2">
-        <span>
-          {d.timeLabel}
-          {d.timestamp !== null ? " ET" : ""}
-        </span>
+      {/* The time is one text node and the link sits at the line's end, so the link stays put when "block N" turns into
+          the block's time as Base gives it (a layout shift otherwise). */}
+      <p className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-[12px] text-ink-2">
+        <span>{d.timestamp !== null ? `${d.timeLabel} ET` : d.timeLabel}</span>
         {template ? (
           <span>
             Basescan<span aria-hidden="true"> ↗</span>
