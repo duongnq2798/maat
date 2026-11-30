@@ -73,7 +73,7 @@ describe("web/public/wallet-plugin.md: the Wallet MCP plugin spec", () => {
       description: expect.any(String),
       tags: ["ai-agents", "tokenized-stocks", "market-hours"],
       name: "maat",
-      version: "0.1.0",
+      version: "0.1.1",
       integration: "semantic-base-tool",
       chains: ["base"],
       requires: { shell: "none", allowlist: [], externalMcp: null, cliPackage: null },
@@ -104,6 +104,22 @@ describe("web/public/wallet-plugin.md: the Wallet MCP plugin spec", () => {
     const prompts = under(md, "## Example Prompts").split("\n").filter((l) => /^\*\*".+"\*\*$/.test(l));
     expect(prompts.length).toBeGreaterThanOrEqual(2);
     expect(prompts.length).toBeLessThanOrEqual(4);
+  });
+
+  it("sends a brief in approval mode only, and stops a headless session before send_calls", () => {
+    // Wallet MCP has two execution modes (docs.cdp.coinbase.com, Wallet MCP, read 2026-11-30): approval mode, where the
+    // user approves each call, and a headless agent-wallet mode, whose get_wallets lists only the bound agent wallet.
+    // Its guidance: autonomous sessions stop before unverified workflows, and a plugin does not make itself autonomous.
+    const recipe = under(md, "### brief");
+    expect(recipe).toMatch(/A headless session lists only its bound agent\s+wallet and no baseAccount: there, stop before step 6/);
+    expect(recipe).toMatch(/Never switch to another\s+wallet or mode/);
+    expect(recipe).toMatch(/^6\. send_calls\(/m);
+    const submission = under(md, "## Submission");
+    expect(submission).toContain("- **Execution mode** — approval mode only");
+    expect(submission).toContain("A headless session stops before this call");
+    expect(tableRows(under(md, "## Surface Routing")).find((r) => r[0]!.startsWith("`brief`"))?.[2]).toMatch(/^Approval mode, on every surface\. A headless session stops before `send_calls`/);
+    // The file never tells a headless session to send: no idempotency key to supply for a brief.
+    expect(md).not.toMatch(/headless sessions do/);
   });
 
   it("resolves every in-file anchor to a heading", () => {

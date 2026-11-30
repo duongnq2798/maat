@@ -3,8 +3,10 @@ import { encodeAbiParameters, encodeEventTopics, keccak256, toBytes, toHex, type
 import { describe, expect, it } from "vitest";
 import type { CachedLog } from "@/lib/chain/cache";
 import {
+  BRIEF_FRAGMENT,
   briefBytes,
   briefCalldata,
+  briefFromFragment,
   briefIdsIn,
   checkBrief,
   inboxAbi,
@@ -161,6 +163,27 @@ describe("plainBriefText", () => {
   it("keeps every other character, markup and URLs included, as text", () => {
     const text = '<img src=x onerror="alert(1)"> **bold** [x](https://evil.example) مرحبا 😀';
     expect(plainBriefText(text)).toBe(text);
+  });
+});
+
+describe("briefFromFragment: the brief a link to /ask carries, #brief=<percent-encoded text>", () => {
+  it("decodes the text the maat plugin's draft_brief puts in the fragment", () => {
+    for (const text of ["Hold more USDC before the long weekend?", "日本株も見て 😀", "a + b = c & d", "x".repeat(MAX_BRIEF_BYTES)]) {
+      expect(briefFromFragment(`${BRIEF_FRAGMENT}${encodeURIComponent(text)}`)).toBe(text);
+    }
+  });
+
+  it("gives hidden and reordering code points back as U+FFFD, so a link cannot hide text in the box", () => {
+    expect(briefFromFragment(`${BRIEF_FRAGMENT}${encodeURIComponent(`buy${U(0x202e)}sell${U(0xe0041)}`)}`)).toBe(`buy${FFFD}sell${FFFD}`);
+  });
+
+  it("reads nothing from another fragment, an empty one, a malformed one or one longer than a brief can need", () => {
+    expect(briefFromFragment("")).toBeNull();
+    expect(briefFromFragment("#feed")).toBeNull();
+    expect(briefFromFragment("#brief=")).toBeNull();
+    expect(briefFromFragment("#brief=%E0%A4%A")).toBeNull();
+    expect(briefFromFragment(`#brief=${"%41".repeat(700)}`)).toBeNull();
+    expect(briefFromFragment(`#brief=${"%41".repeat(600)}`)).toBe("A".repeat(600));
   });
 });
 

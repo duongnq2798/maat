@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { ASK_INVITATION } from "@/content/ask-card";
+import { MAX_BRIEF_BYTES } from "@/lib/chain/inbox";
 import type { JournalRead } from "@/lib/chain/ledger";
 import type { LedgerClient } from "@/lib/chain/load";
 import { createLedgerClient } from "@/lib/chain/rpc";
@@ -11,9 +12,12 @@ import { askIsOpen, fetchAskConfig, sameAskConfig, type AskConfig } from "./conf
 import { PreviewForm } from "./PreviewForm";
 import type { TeamReader } from "./team-set";
 
-/** The notice the inbox spec (§4) gives /ask, word for word. */
+/** The notice the inbox spec (§4) gives /ask, word for word. It stands directly under the form. */
 export const ASK_NOTICE =
   "Nobody trades through Maat; the vault trades only its own funds. Tokenized stocks are only available in eligible jurisdictions outside of the U.S.";
+
+/** What a brief is, under the form and its notice: the lead above keeps to the invitation, so the form fits a phone's first screen. */
+export const BRIEF_WHAT = `A brief is a short public message to Maat's agent, 1 to ${MAX_BRIEF_BYTES} bytes, sent from your wallet as one zero-value transaction on Base: you pay only its gas. The agent reads it as untrusted data. Claude may be persuaded; the vault checks every intent against its mandate.`;
 
 export interface AskDeps extends BriefFormDeps {
   client?: LedgerClient;
@@ -95,32 +99,29 @@ export function AskApp({ initial, deps = {} }: { initial: AskConfig; deps?: AskD
 
   const open = askIsOpen(config);
   return (
-    <div className="wrap flex flex-col gap-14 py-12 md:py-20">
+    <div className="wrap flex flex-col gap-10 pt-8 pb-12 md:gap-14 md:py-20">
+      {/* The lead is the invitation alone, so the brief and its Send button sit in a phone's first screen (390x844 and
+          360x780, e2e/ask.spec.ts); what a brief is, and the notice, follow the form. */}
       <header className="flex max-w-[820px] flex-col gap-4">
         <span className="eyebrow">Base mainnet</span>
         <h1 className="h2">Brief the agent</h1>
-        <p className="lead">
-          {ASK_INVITATION} A brief is a short public message to Maat&apos;s agent, sent from your wallet as one zero-value
-          transaction on Base: you pay only its gas. Claude may be persuaded; the vault checks every intent against its
-          mandate.
-        </p>
-        <p data-ask-notice="" role="note" className="m-0 border-l-2 border-ink pl-4 text-[15px] font-medium leading-relaxed text-ink">
-          {ASK_NOTICE}
-        </p>
+        <p className="lead">{ASK_INVITATION}</p>
       </header>
 
       {open ? null : <NotOpen recorded={config.inbox !== null} />}
 
-      <Section
-        id="send-title"
-        title="Send a brief"
-        lead="1 to 280 bytes of text. A brief is public and stays onchain for good, so put nothing private in it. The agent reads it as untrusted data."
-      >
+      <Section id="send-title" title="Send a brief" lead="Public and onchain for good, so put nothing private in it.">
         {open ? (
           <BriefForm inbox={config.inbox} vault={config.vault} deployTx={config.deployTx} client={client} onIncluded={() => setReloadKey((n) => n + 1)} deps={deps} />
         ) : (
           <p className="m-0 text-[15px] text-ink-2">The form appears here once /ask opens.</p>
         )}
+        <p data-ask-notice="" role="note" className="m-0 max-w-[720px] border-l-2 border-ink pl-4 text-[15px] font-medium leading-relaxed text-ink">
+          {ASK_NOTICE}
+        </p>
+        <p data-ask-what="" className="m-0 max-w-[720px] text-[15px] leading-relaxed text-ink-body">
+          {BRIEF_WHAT}
+        </p>
       </Section>
 
       <Section
