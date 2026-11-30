@@ -4,7 +4,7 @@ import type { Address, Hash, Hex } from "viem";
  * The sender and calldata of each Decision this build records (content/recorded-decisions.ts), by transaction hash,
  * oldest first: what /ledger/<n> decodes Claude's sentence from, when the calldata carries one. Copied from Base mainnet
  * with eth_getTransactionByHash on https://mainnet.base.org, the first seven on 2026-11-28 UTC and the eighth on
- * 2026-12-01 UTC, as test/fixtures/decision-txs.json holds them; test/decision-pages.test.ts holds each to that file and
+ * 2026-11-30 UTC, as test/fixtures/decision-txs.json holds them; test/decision-pages.test.ts holds each to that file and
  * the blob in each to the rationaleHash its Decision logged, so no sentence here can differ from the one on Base.
  */
 export const RECORDED_CALLDATA: Readonly<Record<Hash, { from: Address; input: Hex }>> = {
