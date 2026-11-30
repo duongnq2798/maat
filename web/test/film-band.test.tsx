@@ -118,10 +118,12 @@ describe("the film band", () => {
       expect(FakeIO.all[0]!.disconnected).toBe(true);
     });
 
-    it("is set at once where IntersectionObserver is missing", () => {
+    it("leaves the player as it is where IntersectionObserver is missing, as in jsdom, and throws nothing", () => {
       vi.stubGlobal("IntersectionObserver", undefined);
       render(<Film />);
-      expect(band().querySelector("video")).toHaveAttribute("poster", FILM.poster);
+      const video = band().querySelector("video")!;
+      expect(video).not.toHaveAttribute("poster");
+      expect(video).toHaveAttribute("controls");
     });
   });
 
