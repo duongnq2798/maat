@@ -25,6 +25,7 @@ import {
   shipsPublicly,
 } from "../lib/check-out";
 import { ASK_OPEN } from "../content/ask-open";
+import { DECISION_ORDER, decisionPath } from "../content/decision-numbers";
 import { MAINNET_DECISIONS } from "../content/recorded-decisions";
 import agentNote from "../content/generated/agent-note.json";
 import { CARD_PAGES } from "../content/page-cards";
@@ -67,6 +68,10 @@ const REQUIRED = [
   "reasons.json",
   "wallet-plugin.md",
 ];
+
+// Each recorded Decision's page and its link preview, /ledger/<n> and /og/ledger/<n>.png (content/decision-numbers.ts).
+const DECISION_PATHS = DECISION_ORDER.map((_, i) => decisionPath(i + 1));
+REQUIRED.push(...DECISION_PATHS.flatMap((path) => [`${path.slice(1)}.html`, `og${path}.png`]));
 
 const problems = REQUIRED.filter((f) => !existsSync(join(OUT, f))).map((f) => `missing out/${f}`);
 const read = (file: string) => readFileSync(join(OUT, file), "utf8");
@@ -124,7 +129,7 @@ if (existsSync(join(OUT, "proof.html")) && existsSync(join(OUT, "sitemap.xml")))
 
 // The pages with a link preview of their own, out/og/<page>.png (content/ask-card.ts, content/page-cards.ts): each page's
 // og:image and twitter:image name its card, a 1200x630 PNG, and not the landing's image.
-for (const page of ["/ask", ...CARD_PAGES]) {
+for (const page of ["/ask", ...CARD_PAGES, ...DECISION_PATHS]) {
   const html = `${page.slice(1)}.html`;
   if (existsSync(join(OUT, html))) {
     problems.push(...checkOgImage(read(html), page, `out/${html}`, (path) => (isFile(join(OUT, path)) ? readFileSync(join(OUT, path)) : undefined)));
@@ -217,5 +222,5 @@ if (problems.length > 0) {
   console.error(problems.map((p) => `✗ ${p}`).join("\n"));
   process.exit(1);
 }
-console.log(`out/ is ready to deploy (landing, /now, /gap-index, /ledger, /proof, the link previews of those four and /ask, and ${docsFiles.length} docs ${docsFiles.length === 1 ? "page" : "pages"} checked)`);
+console.log(`out/ is ready to deploy (landing, /now, /gap-index, /ledger, /proof, the link previews of those four and /ask, each recorded Decision's page and link preview, and ${docsFiles.length} docs ${docsFiles.length === 1 ? "page" : "pages"} checked)`);
 console.log(`search index: ${searchGzipped} bytes gzipped, budget ${SEARCH_INDEX_GZIP_BUDGET}`);

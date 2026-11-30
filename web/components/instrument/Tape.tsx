@@ -28,6 +28,8 @@ export interface TapeRowProps {
   onPrinted?: () => void;
   children: ReactNode;
   className?: string;
+  /** The row's id, so a link can point at it (/ledger#0x…, a Decision's transaction hash). */
+  id?: string;
 }
 
 /**
@@ -46,9 +48,10 @@ function printedRef(onPrinted: () => void) {
 }
 
 /** One printed row. Its words carry the verdict; data-verdict only sets the colour of its rule. */
-export function TapeRow({ verdict, fresh = false, onPrinted, children, className }: TapeRowProps) {
+export function TapeRow({ verdict, fresh = false, onPrinted, children, className, id }: TapeRowProps) {
   return (
     <li
+      id={id}
       ref={onPrinted ? printedRef(onPrinted) : undefined}
       data-tape-row=""
       data-verdict={verdict}

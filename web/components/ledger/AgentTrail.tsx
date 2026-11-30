@@ -29,6 +29,9 @@ const LABEL: Record<SenderLabel, { className: string; title: string }> = {
 /** Every sender label, so a place that must hold any of them can be sized for the widest (LatestDecision's slot). */
 export const SENDER_LABELS = Object.keys(LABEL) as SenderLabel[];
 
+/** What a sender label means, in one sentence: the chip's title on /ledger, and the line under it on a Decision's page. */
+export const senderGloss = (label: SenderLabel) => LABEL[label].title;
+
 const WIDEST_LABEL = SENDER_LABELS.reduce((a, b) => (b.length > a.length ? b : a));
 
 /**
