@@ -1,3 +1,4 @@
+import { ASK_OPEN } from "./ask-open";
 import { FACTS } from "./facts";
 import { FILM } from "./film";
 
@@ -38,10 +39,31 @@ export const HERO_STEPS: readonly string[] = [
 export interface HeroCta {
   label: string;
   href: string;
+  /** Drawn after the label, aria-hidden, so the link's name is its label: → opens a page, ↓ a section below. */
+  arrow?: "→" | "↓";
 }
 
-/** The hero's two CTAs, in order: the film band (components/sections/Film.tsx), then the simulator. */
-export const HERO_CTAS: readonly [HeroCta, HeroCta] = [
-  { label: `Watch the film (${FILM.length})`, href: "#film" },
-  { label: "Try to make it say no", href: "#try" },
-];
+/**
+ * The hero's CTAs, in order (redesign "One balance", item H3, approved on 2026-11-30): "Brief the agent", the page that
+ * sends Maat's agent a brief on Base, then the film band (components/sections/Film.tsx). /ask's own H1 is "Brief the
+ * agent", so the link names the page it opens. While the owner's switch (content/ask-open.ts) keeps /ask closed, the nav
+ * does not link it, and neither does the hero: the film is its one CTA.
+ */
+export const ASK_CTA: HeroCta = { label: "Brief the agent", href: "/ask", arrow: "→" };
+export const FILM_CTA: HeroCta = { label: `Watch the film (${FILM.length})`, href: "#film" };
+
+export function heroCtas(askOpen: boolean = ASK_OPEN): readonly HeroCta[] {
+  return askOpen ? [ASK_CTA, FILM_CTA] : [FILM_CTA];
+}
+
+/**
+ * The simulator (`#try`): a CTA until H3, a text link under the strip since. It runs a simulation of the default mandate
+ * in the browser, not the vault, so the link says where it goes.
+ */
+export const TRY_LINK: HeroCta = { label: "Try to make it say no in the simulator", href: "#try", arrow: "↓" };
+
+/**
+ * The ThumbBar's link while the owner's switch keeps /ask closed: the simulator, in words short enough for the bar at
+ * 320 px that still say it is the simulator, not the vault (review of PR #154).
+ */
+export const THUMB_TRY: { label: string; href: string } = { label: "Try the simulator", href: TRY_LINK.href };
