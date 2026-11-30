@@ -765,11 +765,12 @@
    the figure, starts the whole schedule: each tick lights on the rows' cadence above, the beam tips at --tip-at (the
    failing check's tick, lib/live/weigh.ts tipAtMs), and the plate stamps once the beam has swung. A film capture can
    pause every animation and step its currentTime.
-   The figure and its caption share the window's first row, and the reading spans the window under them, so the
-   Balance never moves when a reading lands: the reading grows down into the room the reserve leaves under it. Where
-   the window is wide enough for the bezel keys beside the Balance (from sm to the hero's two columns at 62.5rem, and
-   from xl), the keys sit under the caption, beside the figure, and the reading follows them; elsewhere the keys close
-   the window under the reading. The Balance is 64 px everywhere. */
+   The figure and its caption share the window's first row; the bezel keys come next and the reading last, in DOM
+   order, so neither the Balance nor the keys move when a reading lands: the reading grows down into the room the
+   reserve leaves under it. Where the window is wide enough for the keys beside the Balance (from sm to the hero's two
+   columns at 62.5rem, and from xl), they sit under the caption, beside the figure; elsewhere they span the window,
+   with the read age on a row of its own, one line tall even while it is empty, so the reading starts at the same y in
+   every state (redesign "One balance", H2). The Balance is 64 px everywhere. */
 @layer components {
   .weigh-grid {
     display: grid;
@@ -793,6 +794,10 @@
     width: 64px;
     height: 64px;
   }
+  .weigh-grid [data-read-age] {
+    flex-basis: 100%;
+    min-height: 1lh;
+  }
   @media (min-width: 40rem) {
     .weigh-grid {
       column-gap: 16px;
@@ -807,10 +812,9 @@
     }
     .weigh-grid > [data-readout-keys] {
       grid-column: 2;
-      grid-row: 2;
     }
-    .weigh-grid > p {
-      grid-row: 3;
+    .weigh-grid [data-read-age] {
+      flex-basis: auto;
     }
   }
   .weigh-stamp {

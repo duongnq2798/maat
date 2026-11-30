@@ -49,18 +49,19 @@ afterEach(() => {
 });
 
 describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; spec 2026-11-27 section 1)", () => {
-  it("keeps the strip's DOM: the Weighing's figure and caption, announcer, one <p> of two block rows led by the labelled verdict, the bezel keys, then the noscript", async () => {
+  it("keeps the strip's DOM: the Weighing's figure and caption, announcer, the bezel keys, one <p> of two block rows led by the labelled verdict, then the noscript", async () => {
     await mount({ timestamp: SAT }, SAT + 14);
     const s = strip();
     expect(s).toHaveAttribute("data-readout");
     expect(s).toHaveAttribute("data-live-strip", "live");
     expect(s).toHaveAttribute("tabindex", "-1");
-    expect([...s.children].map((c) => c.tagName)).toEqual(["DIV", "DIV", "SPAN", "P", "DIV", "NOSCRIPT"]);
+    // Redesign H2: the keys come before the line, as the screen shows them, so a line that grows never moves them.
+    expect([...s.children].map((c) => c.tagName)).toEqual(["DIV", "DIV", "SPAN", "DIV", "P", "NOSCRIPT"]);
     // WOW plan V1: the Weighing comes first, its figure hidden from screen readers and its caption in words.
     expect(s.children[0]).toHaveAttribute("data-weigh-figure");
     expect(s.children[0]).toHaveAttribute("aria-hidden", "true");
     expect(s.children[1]).toHaveAttribute("data-weigh", "MARKET_CLOSED");
-    expect(s.children[4]).toHaveAttribute("data-readout-keys");
+    expect(s.children[3]).toHaveAttribute("data-readout-keys");
     expect(rows()).toHaveLength(2);
     for (const row of rows()) expect(row.className.split(" ")).toContain("block");
     // The labelled verdict leads (culture plan Q5), then the block it was read at, its time and the way to /now.
@@ -129,13 +130,19 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
     expect(rows()[0]).toHaveTextContent("Right now, a buy would be:");
   });
 
-  it("shows unlit ghost segments, and no lamp or key but Pause, while the first read is in flight", async () => {
+  it("shows unlit ghost segments, no lamp, Pause, and Weighing… waiting, while the first read is in flight", async () => {
     await mount({ timestamp: SAT }, SAT + 14, { hold: true });
     expect(strip()).toHaveAttribute("data-live-strip", "reading");
     expect(strip().querySelector("[data-ghost]")).toHaveAttribute("data-ghost", "88,888,888");
     expect(rows()[0]).toHaveTextContent("Reading Base mainnet…");
-    expect(strip().querySelector("[data-digits], [data-lamp], [data-read-age], [data-refresh-key]")).toBeNull();
+    expect(strip().querySelector("[data-digits], [data-lamp]")).toBeNull();
     expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+    // Redesign H2: the keys keep their places when the answer lands. The first read weighs too, so its key waits, and
+    // the read age keeps its row, empty until a reading is shown.
+    const key = screen.getByRole("button", { name: "Weighing…" });
+    expect(key).toHaveAttribute("data-refresh-key");
+    expect(key).toHaveAttribute("aria-disabled", "true");
+    expect(strip().querySelector("[data-read-age]")).toBeEmptyDOMElement();
   });
 
   it("keeps Pause in the error state, next to the line's Retry, with no Weigh again", async () => {
@@ -143,7 +150,8 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
     expect(strip()).toHaveAttribute("data-live-strip", "error");
     expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
-    expect(strip().querySelector("[data-refresh-key], [data-read-age]")).toBeNull();
+    expect(strip().querySelector("[data-refresh-key]")).toBeNull();
+    expect(strip().querySelector("[data-read-age]")).toBeEmptyDOMElement();
   });
 
   it("writes the read age and the RPC host on the bezel, says paused while paused, and Weigh again reads at once", async () => {

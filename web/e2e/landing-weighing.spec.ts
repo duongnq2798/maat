@@ -1,9 +1,23 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { FACTS } from "../content/facts";
+import { REASON_LABEL } from "../content/reasons";
 import { word } from "../lib/live/abi";
+import { basescanBlock } from "../lib/live/basescan";
 import { formatBlock } from "../lib/live/format";
-import { FIXTURE_BLOCK, fixtureResults, type LiveRpc, routeLiveRpc, type Scenario, WEEKEND_TS } from "./fake-live-rpc";
-import { collectErrors } from "./helpers";
+import { PASS_LEAD } from "../lib/live/verdict";
+import {
+  FIXTURE_BLOCK,
+  fixtureResults,
+  type LiveRpc,
+  routeLiveRpc,
+  type Scenario,
+  SESSION_TS,
+  twapOf,
+  WEEKEND_TS,
+  withFeed,
+} from "./fake-live-rpc";
+import { collectErrors, expectTapTargets } from "./helpers";
 
 // The Weighing (WOW plan V1) end to end, against the fake RPC of e2e/fake-live-rpc.ts: the landing's live window
 // weighs BUY NVDAc $1 on MandateVault.previewIntent at the reading's block. Each test sets the browser's clock 5 s
@@ -127,6 +141,83 @@ test("Weigh again reads Base at the new head and weighs again from its first fra
   await expect(figure(page)).not.toHaveAttribute("data-was");
   expect(rpc.calls()).toBe(before + 1);
   expect(errors).toEqual([]);
+});
+
+// Redesign "One balance", H2: the window keeps the room the first reading lands in. The keys sit over the line, the read
+// age keeps its row while nothing is read, and Weigh again waits as "Weighing…", so nothing on the page moves when the
+// answer lands, with motion on, while the beam swings and the block number rolls in.
+for (const [width, height] of [
+  [360, 780],
+  [390, 844],
+  [768, 1024],
+  [1440, 900],
+] as const) {
+  test(`at ${width}x${height} nothing on the page moves when the first reading lands (CLS 0)`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.addInitScript(() => {
+      const w = window as unknown as { __shifts: number[] };
+      w.__shifts = [];
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
+          if (!e.hadRecentInput) w.__shifts.push(e.value);
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    const rpc = await weekend(page, width, height, { hold: true });
+    await expectNoVerdict(page);
+    await page.evaluate(() => document.fonts.ready);
+    const before = await page.evaluate(() => (window as unknown as { __shifts: number[] }).__shifts.length);
+    rpc.release();
+    await expect(caption(page)).toHaveAttribute("data-weigh", "MARKET_CLOSED");
+    await expect(strip(page)).toHaveAttribute("data-live-strip", "live");
+    // Every animation that ends has ended: the ticks, the beam and pans, the stamp and the rolled digits.
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+          .map((a) => a.finished.catch(() => undefined)),
+      ),
+    );
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    expect(await page.evaluate((n) => (window as unknown as { __shifts: number[] }).__shifts.slice(n), before)).toEqual([]);
+  });
+}
+
+test("the plate's block number opens that block on Basescan, a 44 px target at 390 px", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await weekend(page, 390, 844);
+  const link = caption(page).locator("[data-weigh-plate]").getByRole("link", { name: `Block ${formatBlock(FIXTURE_BLOCK)} on Basescan` });
+  await expect(link).toHaveAttribute("href", basescanBlock(FIXTURE_BLOCK));
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveText(formatBlock(FIXTURE_BLOCK));
+  await page.evaluate(() => document.fonts.ready);
+  await expectTapTargets([link]);
+});
+
+test("in session the vault can refuse past the market checks, and the caption says why in plain words", async ({ page }) => {
+  // Since the reserve's 25% caps (2026-11-30), a fork of Base in Monday's session answered BUY NVDAc $1 with
+  // CONCENTRATION, check 9, while every market check passed: the window must say so without contradicting its line.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install({ time: (SESSION_TS + 5) * 1000 });
+  let results = fixtureResults(SESSION_TS);
+  for (const symbol of FACTS.basket.value) {
+    results = withFeed(results, symbol, twapOf(results, symbol, FACTS.mandate.value.twapWindowSec), SESSION_TS - 10);
+  }
+  await routeLiveRpc(page, { results, open: true, preview: "CONCENTRATION" });
+  await page.goto("/");
+  await expect(caption(page)).toHaveAttribute("data-weigh", "CONCENTRATION");
+  await expect(caption(page).locator("[data-weigh-verdict]")).toHaveText("Refused · CONCENTRATION");
+  await expect(caption(page).locator("[data-weigh-why]")).toHaveText(REASON_LABEL.CONCENTRATION);
+  await expect(caption(page).locator("[data-weigh-opens]")).toHaveCount(0);
+  expect(await figure(page).locator("svg.balance [data-tick]").evaluateAll((ts) => ts.map((t) => t.getAttribute("data-tick")))).toEqual([
+    ...Array(8).fill("PASS"),
+    "FAIL",
+  ]);
+  // The line says the market checks pass and that the vault runs the others on a real trade: no word of it says allowed.
+  await expect(strip(page).locator(":scope > p")).toContainText(PASS_LEAD);
+  await expect(strip(page).locator(":scope > p")).not.toContainText(/Allowed/);
 });
 
 // The card weighs its latest Decision on a Balance too. Below sm (40rem) the Decision's line spans the card and the

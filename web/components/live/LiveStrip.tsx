@@ -50,9 +50,11 @@ const GHOST_BLOCK = "88,888,888";
  * hero's top padding gives back 16 px from xl (components/sections/Hero.tsx).
  *
  * The line and its keys always sit together, never with a blank band between them (judge rehearsal m5). The Weighing
- * comes first and the line under it, so the Balance never moves when a reading lands; the room a shorter frame leaves
- * is at the bottom of the window. Where the window is wide enough, the keys sit beside the Balance, under its caption,
- * and the line right under them; elsewhere they close the window, right under the line (app/globals.css, .weigh-grid).
+ * comes first, then the keys, then the line, so neither the Balance nor the keys move when a reading lands; the room a
+ * shorter frame leaves is at the bottom of the window. Where the window is wide enough, the keys sit beside the
+ * Balance, under its caption; elsewhere they span the window under the Weighing, the read age on a row of its own that
+ * is kept while nothing is read, so the line under them never moves either (redesign "One balance", H2: CLS 0;
+ * app/globals.css, .weigh-grid).
  *
  * Each value is a min-height, never a fixed height: a frame taller than its reserve, on a platform or a width no test
  * measures, grows the window and moves what is under it down instead of running over it.
@@ -186,34 +188,37 @@ interface KeysProps {
 }
 
 /**
- * The bezel keys, outside the <p> (spec 6.1, amendment A7) and right under it: the scan line, then the read age and the RPC host once
- * a reading is shown, then Pause in every state, and Weigh again once a reading is shown. Weigh again reads Base at
- * the new head at once: the market line and the vault's preview, which the Weighing draws again from its first frame
- * (WOW plan V1).
+ * The bezel keys, outside the <p> (spec 6.1, amendment A7) and right over it, under the Weighing: the scan line, then
+ * the read age and the RPC host once a reading is shown (its place kept until then), then Pause in every state, and
+ * Weigh again in every state but a failed read. Weigh again reads Base at the new head at once: the market line and
+ * the vault's preview, which the Weighing draws again from its first frame (WOW plan V1). While that read, or the
+ * page's first, is in flight it says "Weighing…" and waits, so the keys keep their places when the answer lands.
  */
 function Keys({ state, refreshing, hold, onRefresh, scanLine }: KeysProps) {
   const shown = state.status === "reading" || state.status === "error" ? null : state;
   return (
     <ReadoutKeys>
       <span ref={scanLine} aria-hidden="true" data-scan="" className="readout-scan" />
-      {shown === null ? null : (
-        <span data-read-age="">
-          {hold ? "paused" : `read ${formatAge(shown.ageMs / 1000)} ago`} · {new URL(shown.reading.snapshot.endpoint).host}
-        </span>
-      )}
+      <span data-read-age="">
+        {shown === null ? null : (
+          <>
+            {hold ? "paused" : `read ${formatAge(shown.ageMs / 1000)} ago`} · {new URL(shown.reading.snapshot.endpoint).host}
+          </>
+        )}
+      </span>
       <span className="ml-auto flex items-center gap-2">
         <HoldKey />
-        {shown === null ? null : (
+        {state.status === "error" ? null : (
           <button
             type="button"
             data-refresh-key=""
-            aria-disabled={refreshing || undefined}
+            aria-disabled={refreshing || shown === null || undefined}
             onClick={() => {
-              if (!refreshing) onRefresh();
+              if (!refreshing && shown !== null) onRefresh();
             }}
             className={KEY_CLASS}
           >
-            {refreshing ? "Weighing…" : "Weigh again"}
+            {refreshing || shown === null ? "Weighing…" : "Weigh again"}
           </button>
         )}
       </span>
@@ -239,8 +244,8 @@ function Strip({ live }: { live: LiveSnapshotValue }) {
     >
       <Weighing state={state} refreshing={refreshing} />
       <LiveAnnouncer state={state} sentence={buySentence} />
-      <Body state={state} refreshing={refreshing} onRetry={onRetry} />
       <Keys state={state} refreshing={refreshing} hold={hold} onRefresh={refresh} scanLine={scanLine} />
+      <Body state={state} refreshing={refreshing} onRetry={onRetry} />
       <noscript>
         <p className="m-0">
           The live line needs JavaScript.{" "}
