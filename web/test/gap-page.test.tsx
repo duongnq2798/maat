@@ -11,10 +11,10 @@ import { WindowTable } from "@/components/gap/WindowTable";
 import { NAV_TOKENS } from "@/content/b20-nav";
 import { FACTS } from "@/content/facts";
 import { formatInt } from "@/content/format";
-import { etDateTime, formatHours, gapBps, gapSide, PUBLISHED, signedBps, TAB_ORDER } from "@/content/gap-index";
+import { etDateTime, formatHours, gapBps, gapSide, LEAD_GAP, NOT_A_TRADE_IDEA, PUBLISHED, signedBps, TAB_ORDER } from "@/content/gap-index";
 import edition0 from "@/content/gap-index/edition-0.json";
 import { EDITIONS, editionWindows } from "@/content/gap-index/editions";
-import { pageOgImage } from "@/content/page-cards";
+import { gapIndexOgImage } from "@/lib/card/gap-og";
 import { ANSWER_UPDATED_TOPIC, SWAP_TOPIC } from "@/lib/gap/decode";
 import { LOOKBACK_SEC } from "@/lib/gap/measure";
 import { GAP_RPC, GAP_RPC_FIRST_BLOCK, GAP_RPC_FIRST_BLOCK_TS, SPAN } from "@/lib/gap/rpc";
@@ -127,7 +127,8 @@ describe("the /gap-index page", () => {
     expect(description.length).toBeLessThanOrEqual(160);
     neverSafe(description);
     expect(metadata.alternates?.canonical).toBe("/gap-index");
-    const image = pageOgImage("/gap-index");
+    // Its own card, drawn from the gap the page opens on, with alt text that says what it shows (test/gap-og.test.ts).
+    const image = gapIndexOgImage();
     const og = metadata.openGraph as { url?: string; title?: string; description?: string; images?: unknown };
     expect(og.url).toBe("/gap-index");
     expect(og.title).toBe("Weekend Gap Index · Maat");
@@ -137,6 +138,56 @@ describe("the /gap-index page", () => {
     expect(twitter.card).toBe("summary_large_image");
     expect(twitter.title).toBe("Weekend Gap Index · Maat");
     expect(twitter.images).toEqual([image]);
+  });
+
+  it("opens on the edition's largest gap, drawn as its window's chart, above the list of what the index measures", () => {
+    const c = setup();
+    const lead = LEAD_GAP!;
+    const g = lead.row.largestGap;
+    const figure = c.querySelector<HTMLElement>("figure[data-lead-gap]")!;
+    expect(figure).not.toBeNull();
+    // Under the h1, before the lead's list and before the first edition.
+    const h1 = c.querySelector("h1")!;
+    // The list of what the index measures, which the lead ends by introducing.
+    const list = c.querySelector("main p.lead")!.nextElementSibling!;
+    expect(list.tagName).toBe("UL");
+    const firstEdition = c.querySelector("section[data-edition]")!;
+    expect(h1.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(figure.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(figure.compareDocumentPosition(firstEdition) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The gap with its side, time and prices, as its window's chart has them; the edition's number and title (its dates)
+    // end the caption, the figure's last line, so however its free text wraps it moves nothing in the figure.
+    const edition = figure.querySelector("[data-lead-edition]")!;
+    expect(edition.textContent).toBe(`Edition ${lead.edition.edition} · ${lead.edition.title}`);
+    expect(edition.parentElement!.tagName).toBe("FIGCAPTION");
+    const chart = section(lead.window.id).querySelector<HTMLElement>(`[data-gap-chart="${lead.row.symbol}"]`)!;
+    for (const sel of ["[data-gap-value]", "[data-gap-prices]"]) {
+      expect(figure.querySelector(sel)!.textContent).toBe(chart.querySelector(sel)!.textContent);
+    }
+    expect(figure.querySelector("[data-gap-value]")!.textContent).toBe(gapBps(g));
+    expect(figure.querySelector("[data-gap-value]")).toHaveClass(GAP_TONE[gapSide(g)]);
+    expect(figure).toHaveTextContent(`${lead.row.symbol} pool ${gapSide(g)} the held answer · ${etDateTime(g.ts)}`);
+    // The time is one unbroken run with its dot, so the dot never ends a line on its own.
+    const time = [...figure.querySelectorAll("span.whitespace-nowrap")].find((el) => el.textContent!.includes(etDateTime(g.ts)))!;
+    expect(time.textContent!.replace(/\s+/g, " ").trim()).toBe(`· ${etDateTime(g.ts)}`);
+    // The same plot: the same paths, under its own gradient.
+    const plot = figure.querySelector("svg[role=img]")!;
+    const own = chart.querySelector("svg[role=img]")!;
+    expect(plot.getAttribute("aria-label")).toBe(own.getAttribute("aria-label"));
+    for (const series of ["fill", "feed", "held", "pool"]) {
+      expect(plot.querySelector(`[data-series="${series}"]`)?.getAttribute("d"), series).toBe(own.querySelector(`[data-series="${series}"]`)?.getAttribute("d"));
+    }
+    expect(plot.querySelector("linearGradient")!.id).not.toBe(own.querySelector("linearGradient")!.id);
+    expect(figure.querySelector("[data-window-ends]")!.textContent).toBe(`${lead.window.closeLabel}${lead.window.openLabel}`);
+    // Its caption: the required line first, then why it leads and what it compares, then the edition, last.
+    const caption = figure.querySelector("figcaption")!;
+    expect(caption.textContent!.startsWith(NOT_A_TRADE_IDEA)).toBe(true);
+    expect(figure.lastElementChild!.lastElementChild).toBe(edition);
+    expect(caption).toHaveTextContent(`No token in any window of edition ${lead.edition.edition} had a larger one.`);
+    expect(caption).toHaveTextContent(TWAP_SENTENCE);
+    const link = within(caption).getByRole("link", { name: `${lead.row.symbol} in its window, with its blocks` });
+    expect(link).toHaveAttribute("href", `#gap-panel-${lead.window.id}-${lead.row.symbol}`);
+    expect(document.getElementById(link.getAttribute("href")!.slice(1))).toBe(chart.parentElement);
   });
 
   it("shows the editions latest first, each with all of its windows", () => {
@@ -349,6 +400,11 @@ describe("the /gap-index page", () => {
       const nvda = w.tokens.find((t) => t.symbol === "NVDAc")!;
       expect(s.textContent).toContain(`${formatHours(nvda.freeze!.hours)} held without an update`);
     }
+    // Every id once, the lead figure's gradient and every panel's included, and the lead figure's link has its target.
+    const ids = [...doc.querySelectorAll("[id]")].map((el) => el.id);
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+    const lead = doc.querySelector("figure[data-lead-gap] figcaption a")!.getAttribute("href")!;
+    expect(doc.getElementById(lead.slice(1))?.hasAttribute("data-panel")).toBe(true);
     neverSafe(html);
     neverSafe(setup().textContent ?? "");
   });
@@ -562,10 +618,12 @@ describe("TokenTabs", () => {
     expect([...preview!.children].map((s) => [s.tagName, s.textContent])).toEqual(tabs.map((t) => ["SPAN", t.label]));
     expect(preview!.querySelectorAll("button, a, [tabindex]")).toHaveLength(0);
     expect(rest).toHaveLength(tabs.length);
-    for (const p of rest) {
+    rest.forEach((p, i) => {
       expect(p).toHaveAttribute("data-panel");
-      for (const a of ["role", "id", "aria-labelledby", "hidden", "tabindex"]) expect(p).not.toHaveAttribute(a);
-    }
+      // Its id only, so a link to it has its target in the static HTML; the tab roles come when the tabs mount.
+      expect(p).toHaveAttribute("id", `gap-panel-2026-11-13-${tabs[i]!.id}`);
+      for (const a of ["role", "aria-labelledby", "hidden", "tabindex"]) expect(p).not.toHaveAttribute(a);
+    });
   });
 
   it("keeps one tree through hydration: the same wrapper, panel and heading nodes, the tablist in the preview's slot", async () => {
@@ -615,6 +673,96 @@ describe("TokenTabs", () => {
       if (i === 0) expect(panel).not.toHaveAttribute("hidden");
       else expect(panel).toHaveAttribute("hidden");
     });
+  });
+
+  it("opens the tab a link names, on load and when the hash changes, and scrolls to the window's section", () => {
+    const scrolled: Element[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      window.history.replaceState(null, "", "#gap-panel-2026-11-13-GOOGLc");
+      render(
+        <section data-window="2026-11-13">
+          {ui}
+        </section>,
+      );
+      const all = screen.getAllByRole("tab");
+      expect(all[1]).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByRole("tabpanel")).toHaveTextContent("GOOGLc chart");
+      expect(scrolled.at(-1)?.tagName).toBe("SECTION");
+      // On load the page keeps focus where it is; a click on a link moves it to the tab it opens.
+      expect(document.activeElement).not.toBe(all[1]);
+      act(() => {
+        window.history.replaceState(null, "", "#gap-panel-2026-11-13-AAPLc");
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      });
+      expect(all[2]).toHaveAttribute("aria-selected", "true");
+      expect(document.activeElement).toBe(all[2]);
+      expect(scrolled).toHaveLength(2);
+      // A hash that names no panel of this window changes nothing.
+      act(() => {
+        window.history.replaceState(null, "", "#gap-panel-2026-11-20-NVDAc");
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      });
+      expect(all[2]).toHaveAttribute("aria-selected", "true");
+      expect(scrolled).toHaveLength(2);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  });
+
+  it("opens the tab a link names again on a second click, when the hash has not changed since the first", () => {
+    const scrolled: Element[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      window.history.replaceState(null, "", "#gap-panel-2026-11-13-GOOGLc");
+      render(
+        <>
+          <a href="#gap-panel-2026-11-13-GOOGLc">GOOGLc in its window</a>
+          <a href="#gap-panel-2026-11-13-AAPLc">AAPLc in its window</a>
+          <section data-window="2026-11-13">{ui}</section>
+        </>,
+      );
+      const all = screen.getAllByRole("tab");
+      expect(all[1]).toHaveAttribute("aria-selected", "true");
+      // The reader picks another tab: the address still names GOOGLc's panel.
+      fireEvent.click(all[0]!);
+      expect(all[0]).toHaveAttribute("aria-selected", "true");
+      const link = screen.getByRole("link", { name: "GOOGLc in its window" });
+      const click = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+      act(() => {
+        link.dispatchEvent(click);
+      });
+      expect(all[1]).toHaveAttribute("aria-selected", "true");
+      expect(document.activeElement).toBe(all[1]);
+      expect(scrolled.at(-1)?.tagName).toBe("SECTION");
+      // The browser's own jump, to a panel that was hidden at the click, is left out.
+      expect(click.defaultPrevented).toBe(true);
+      // A link to another panel changes the hash: its hashchange opens the tab, and the click is left to the browser.
+      const other = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+      act(() => {
+        screen.getByRole("link", { name: "AAPLc in its window" }).dispatchEvent(other);
+      });
+      expect(other.defaultPrevented).toBe(false);
+      // A click with a modifier, to open the link elsewhere, is left to the browser too.
+      window.history.replaceState(null, "", "#gap-panel-2026-11-13-GOOGLc");
+      fireEvent.click(all[0]!);
+      const modified = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ctrlKey: true });
+      act(() => {
+        link.dispatchEvent(modified);
+      });
+      expect(modified.defaultPrevented).toBe(false);
+      expect(all[0]).toHaveAttribute("aria-selected", "true");
+    } finally {
+      Element.prototype.scrollIntoView = original;
+      window.history.replaceState(null, "", window.location.pathname);
+    }
   });
 
   it("moves and selects with ArrowRight, ArrowLeft, Home and End, and selects on click", () => {
