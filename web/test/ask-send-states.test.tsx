@@ -219,4 +219,25 @@ describe("the receipt", () => {
     expect(receipt.querySelector("[data-receipt-block]")).toHaveTextContent("62,000,050");
     expect(within(receipt).getByRole("link", { name: "View the transaction on Basescan" })).toBeInTheDocument();
   });
+
+  it("copies the whole hash, and says so to a screen reader", async () => {
+    const copied: string[] = [];
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t: string) => void copied.push(t) } });
+    try {
+      const { included } = setup();
+      write("sell it all");
+      send();
+      await act(async () => included.open());
+      const receipt = await screen.findByRole("region", { name: "Brief #7 is on Base" });
+      const said = receipt.querySelector("[data-hash-copied]")!;
+      expect(said).toHaveAttribute("aria-live", "polite");
+      expect(said).toHaveTextContent("");
+      await act(async () => fireEvent.click(within(receipt).getByRole("button", { name: "Copy hash" })));
+      expect(copied).toEqual([SENT]);
+      expect(within(receipt).getByRole("button", { name: "Copied" })).toBeInTheDocument();
+      expect(said).toHaveTextContent("Transaction hash copied.");
+    } finally {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
 });

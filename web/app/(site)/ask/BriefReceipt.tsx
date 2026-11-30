@@ -37,7 +37,7 @@ export interface IncludedBrief {
 export const NEXT_STEPS: readonly string[] = [
   `Maat's agent reads new briefs when a round starts: every ${FACTS.loopMinutes.value} minutes while the US market is open, every ${DOCS_FACTS.offSessionMinutes.value} minutes outside it. It reads only blocks Base marks safe, so a brief can wait for the next round.`,
   "Daily caps can keep a brief from Claude. The feed then names the cap.",
-  "The agent's reply goes in its public journal, and shows under this brief in the feed once that journal is published.",
+  "The agent's reply goes in its public journal, and shows under this brief in the feed once that journal row is published.",
   "A brief is never a trade. Claude may cite it in an intent, and the vault checks that intent against its mandate like any other.",
 ];
 
@@ -85,15 +85,21 @@ function HashGroups({ hash }: { hash: Hash }) {
 function CopyHash({ hash }: { hash: Hash }) {
   const [copied, setCopied] = useState(false);
   return (
-    <button
-      type="button"
-      onClick={() => {
-        void navigator.clipboard?.writeText(hash).then(() => setCopied(true), () => {});
-      }}
-      className="cursor-pointer rounded-md border border-line-strong bg-white px-2 py-0.5 text-xs text-ink hover:border-ink"
-    >
-      {copied ? "Copied" : "Copy hash"}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          void navigator.clipboard?.writeText(hash).then(() => setCopied(true), () => {});
+        }}
+        className="cursor-pointer rounded-md border border-line-strong bg-white px-2 py-0.5 text-xs text-ink hover:border-ink"
+      >
+        {copied ? "Copied" : "Copy hash"}
+      </button>
+      {/* A button's new label is not read out on its own, so a screen reader hears the copy here. */}
+      <span aria-live="polite" data-hash-copied="" className="sr-only">
+        {copied ? "Transaction hash copied." : ""}
+      </span>
+    </>
   );
 }
 
