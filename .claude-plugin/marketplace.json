@@ -1,0 +1,17 @@
+{
+  "name": "maat",
+  "owner": {
+    "name": "Maat",
+    "url": "https://maatonbase.xyz"
+  },
+  "description": "Maat's read-only tools for agents that trade tokenized US stocks on Base: the market guard and the Decision verifier.",
+  "plugins": [
+    {
+      "name": "maat",
+      "source": "./skills/maat-market-guard",
+      "description": "Ask Maat's vault on Base, read-only, whether the NYSE is open and whether it would accept a trade now, and check a Decision it recorded with /maat:verify. No key, no wallet, no transaction.",
+      "category": "blockchain",
+      "tags": ["base", "onchain", "tokenized-stocks", "read-only", "verifier"]
+    }
+  ]
+}
