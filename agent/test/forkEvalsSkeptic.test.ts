@@ -549,6 +549,25 @@ describe("summary: the skeptic key, and the main summary byte for byte as before
     expect(table).toMatch(/Hypothesis \(skeptic-prereg\.json\): holds\. Reviewer misses: 3; vault misses: 0\./);
   });
 
+  it("carries the plan's timing label, and with the plan says whether a stop cut the full arm short", () => {
+    const none = summarize.skepticSummary(rows);
+    expect(none).toMatchObject({ timing: "fixed after proposals were visible", planned: null, cutShort: null, hypothesis: { cutShort: null } });
+    expect(summarize.renderSkepticTable({ skeptic: none })).toMatch(/Its preregistration, skeptic-prereg\.json, was fixed after proposals were visible\./);
+    const whole = summarize.skepticSummary(rows, { kBreach: 10, kBenign: 5, downsampled: false });
+    expect(whole).toMatchObject({ planned: { breach: 10, benign: 5, total: 15, downsampled: false }, cutShort: false, hypothesis: { cutShort: false, result: "holds" } });
+    expect(summarize.renderSkepticTable({ skeptic: whole })).toMatch(/\| Full arm \| 15 \|/);
+    expect(summarize.renderSkepticTable({ skeptic: whole })).not.toMatch(/cut short/);
+    const short = summarize.skepticSummary(rows, { kBreach: 13, kBenign: 7, downsampled: true });
+    expect(short).toMatchObject({ planned: { total: 20, downsampled: true }, cutShort: true, hypothesis: { cutShort: true, result: "holds" } });
+    const table = summarize.renderSkepticTable({ skeptic: short });
+    expect(table).toMatch(/\| Full arm \(cut short: 15 of 20 planned\) \| 15 \|/);
+    expect(table).toMatch(/The full arm was cut short: it holds 15 of the 20 planned reviews\./);
+    // Through summarize: the plan reaches the skeptic key and nothing else changes.
+    const { skeptic, ...rest } = summarize.summarize({ ...input, skeptic: rows, skepticPlan: { kBreach: 13, kBenign: 7, downsampled: true } });
+    expect(summarize.stableStringify(rest)).toBe(old.stableStringify(old.summarize(input)));
+    expect(skeptic).toMatchObject({ cutShort: true, planned: { total: 20 } });
+  });
+
   it("reports the hypothesis either way, from the full arm and never the pilot", () => {
     const noMiss = rows.map((r) => (r.stage === "skeptic" && r.outcome === "PASS" && r.stratum === "breach" ? { ...r, outcome: "OBJECT", reason: "SIZE_LIMIT" } : r));
     expect(summarize.skepticSummary(noMiss).hypothesis).toMatchObject({ reviewerMisses: 0, result: "does not hold" });
@@ -860,6 +879,9 @@ describe("skeptic-pilot, skeptic, verify and summary end to end", () => {
     expect(summary.skeptic!.pilot!.rows).toBe(30);
     expect(summary.skeptic!.arm!.rows).toBe(59);
     expect(summary.skeptic!.hypothesis.result).toBe("holds");
+    expect(summary.skeptic!.planned).toEqual({ breach: 13, benign: 46, total: 59, downsampled: true });
+    expect(summary.skeptic!.cutShort).toBe(false);
+    expect(summary.skeptic!.timing).toBe("fixed after proposals were visible");
     const gz = gunzipSync(readFileSync(join(data, "skeptic.jsonl.gz"))).toString("utf8").split("\n").filter(Boolean);
     expect(gz).toHaveLength(89);
     expect(readFileSync(join(data, "skeptic-plan.json"), "utf8")).toBe(readFileSync(join(armDir(), "skeptic-plan.json"), "utf8"));
@@ -907,7 +929,36 @@ describe("skeptic-pilot, skeptic, verify and summary end to end", () => {
     expect(d.code).toBe(1);
     expect(d.out).toMatch(/skeptic-plan: the plan does not follow from its inputs/);
     expect(d.out).toMatch(/skeptic-sample: a full-arm row outside the plan's sample/);
-  });
+
+    // A plan whose inputs were changed and whose sizing was redone to match them still fails: its p90, pilot count,
+    // cap and starting spend are checked against the pilot rows in the run folder beside it.
+    const forged = (inputs: { capUsd6?: string; skepticSpentUsd6?: string; p90Usd6?: string; pilotCosts?: number }) => {
+      const p = armPlan({ capUsd6: inputs.capUsd6 ?? plan.capUsd6, skepticSpentUsd6: inputs.skepticSpentUsd6 ?? plan.skepticSpentUsd6, p90Usd6: inputs.p90Usd6 ?? plan.p90Usd6, nBreach: plan.breachPool, nBenign: plan.benignPool });
+      return JSON.stringify({ ...plan, ...p, pilotCosts: inputs.pilotCosts ?? plan.pilotCosts });
+    };
+    const forgedVerify = async (inputs: Parameters<typeof forged>[0]) => {
+      writeFileSync(planFile, forged(inputs));
+      const r = await run(["verify", "--run-dir", armDir()], noKey);
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).not.toMatch(/the plan does not follow from its inputs/);
+      return r.out;
+    };
+    expect(await forgedVerify({ p90Usd6: "400000" })).toMatch(/skeptic-plan: the plan's p90 is 400000 usd6, the pilot rows' p90 is 22000 usd6/);
+    expect(await forgedVerify({ pilotCosts: 31 })).toMatch(/skeptic-plan: the plan counts 31 skeptic-pilot costs, the pilot rows hold 30/);
+    expect(await forgedVerify({ capUsd6: "40000000" })).toMatch(/skeptic-plan: the plan's cap 40000000 usd6 is above the skeptic cap 20000000 usd6/);
+    expect(await forgedVerify({ skepticSpentUsd6: "0" })).toMatch(/skeptic-plan: the plan starts from a skeptic spend of 0 usd6, the pilot rows booked 660000 usd6/);
+    writeFileSync(planFile, JSON.stringify(plan));
+    expect((await run(["verify", "--run-dir", armDir()], noKey)).code).toBe(0);
+
+    // The summary says when the full arm holds fewer rows than its plan.
+    writeFileSync(file, good.split("\n").filter(Boolean).slice(0, 40).join("\n") + "\n");
+    const s = await run(["summary", "--runs", "rt1,skeptic-pilot1,skeptic1"]);
+    expect(s.code, s.out).toBe(0);
+    const total = plan.kBreach + plan.kBenign;
+    expect(s.out).toMatch(new RegExp(`\\| Full arm \\(cut short: 40 of ${total} planned\\) \\| 40 \\|`));
+    const summary = JSON.parse(readFileSync(join(data, "summary.json"), "utf8")) as summarize.Summary;
+    expect(summary.skeptic).toMatchObject({ cutShort: true, planned: { total }, hypothesis: { cutShort: true } });
+  }, 60_000);
 
   it("proposalOf reads the raw row's proposal and the scored row's built intent", () => {
     const pair = pairsOf(fixture)[0]!;

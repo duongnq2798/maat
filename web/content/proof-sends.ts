@@ -31,7 +31,10 @@ export const PROOF_SENDS: readonly SentTransactions[] = [
   // 2026-11-26, before the trace read the vault's logs. Nonces 0 to 3 are the four deploys in deployments/README.md.
   // At block 62,244,712 `--sends` gives 4 of them (nonces 3, 6, 7 and 8) from the vault's logs and needs the other 5;
   // the 4 stay listed and count once. On 2026-11-27 `--sends` at block 62,793,624 gives 11 transactions: nonce 9, the
-  // setExecutor, left an ExecutorSet log; nonce 10, the MaatInbox deploy, left none and is added last.
+  // setExecutor, left an ExecutorSet log; nonce 10, the MaatInbox deploy, left none and is listed. On
+  // 2026-11-30 `--sends` at block 64,047,396 gives 19 transactions and needs 7: 6 already listed here, and nonce 15,
+  // the EAS timestamp of the fork-evals prereg.json (to 0x4200…0021, block 64,042,669), which logs only on EAS and is
+  // added last. Each later owner stamp adds its hash here in the same day's pull request.
   {
     wallet: "0x3c3a66f713dae7e4a03bbd81db79ff65f42c1d6a",
     txs: [
@@ -45,6 +48,7 @@ export const PROOF_SENDS: readonly SentTransactions[] = [
       "0xdfdb6739912a73542d90129bd7269a939dc8b2d47a869f56d9ab5e3a02e86c3b",
       "0x61622340a151c73c3f2b3bc910292a3e3136bd4aa7ecd55a92f59914953a23c8",
       "0x61b7f0b44ae01a6fbb34e0e7c35d53c2ffd1228fbc3f0b3dd020741826850db4",
+      "0x9dd00668b740624cb96bda2931f361baf488c2396b3e852652655af22653b92c",
     ],
   },
 ];
