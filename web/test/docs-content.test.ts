@@ -432,8 +432,8 @@ describe("the launch list: once deployments/README.md records Maat's Base mainne
 
 /** The repository's owner on GitHub, read from SITE.repoUrl. */
 const REPO_OWNER = new URL(SITE.repoUrl).pathname.split("/")[1] ?? "";
-/** The outside repositories the docs and READMEs cite, each checked to resolve on 2026-11-28. */
-const CITED_REPOS = new Set(["base/base-anvil", "Cyfrin/aderyn", "ethereum/solidity"]);
+/** The outside repositories the docs and READMEs cite, each checked to resolve on 2026-11-28 (coinbase/agents on 2026-11-30). */
+const CITED_REPOS = new Set(["base/base-anvil", "coinbase/agents", "Cyfrin/aderyn", "ethereum/solidity"]);
 
 describe("GitHub links in the docs and the READMEs", () => {
   it("reads the owner from SITE.repoUrl", () => {
