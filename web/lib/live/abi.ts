@@ -14,6 +14,7 @@ export const SELECTORS = {
   latestRoundData: "0xfeaf968c",
   observe: "0x883bdbfd",
   isOpen: "0x3fef6f98",
+  previewIntent: "0x0ee774db",
 } as const satisfies Record<string, Hex>;
 
 export interface Call3 {
