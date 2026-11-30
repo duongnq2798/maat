@@ -1,11 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { getAddress, type Hash, type Hex } from "viem";
 import { DECISION_PAGES } from "../content/decision-pages";
+import type { RefusalCode } from "../content/reasons";
 import addresses from "../content/generated/base-addresses.json" with { type: "json" };
 import { basescanDecision } from "../lib/chain/basescan";
 import { decodeExecuteInput } from "../lib/chain/rationale";
 import { REPLAY_PLATE } from "../lib/chain/replay";
+import { NOT_A_TRADE_DOCS, NOT_A_TRADE_LINK } from "../lib/live/action-checks";
 import { decisionLog } from "../test/helpers/fake-ledger";
 import { installFakeChain, type FakeScenario } from "./fake-rpc";
 import { collectErrors, measureFit } from "./helpers";
@@ -41,19 +43,45 @@ function tamperedScenario(): FakeScenario {
 
 /**
  * The recorded vault and one live Decision read from Base after the record (e2e/recorded-chain.ts withNewerRefusal),
- * whose logged rationaleHash is the keccak256 of the blob its calldata carries, as the agent's are.
+ * whose logged rationaleHash is the keccak256 of the blob its calldata carries, as the agent's are. `reason` and
+ * `action` are what its log says.
  */
-function liveScenario(): { scenario: FakeScenario; hash: Hash } {
-  const s = withNewerRefusal(recordedScenario(), "CONCENTRATION");
+function liveScenario(reason: RefusalCode = "CONCENTRATION", action: "BUY" | "WITHDRAW_COLLATERAL" = "BUY"): { scenario: FakeScenario; hash: Hash } {
+  const s = withNewerRefusal(recordedScenario(), reason);
   const live = s.logs.at(-1)!;
   const input = s.txs![live.transactionHash.toLowerCase()]!.input;
   const log = decisionLog(9001, BigInt(live.blockNumber), {
-    reason: "CONCENTRATION",
+    action,
+    reason,
     token: getAddress(addresses.find((a) => a.name === "GOOGLC")!.value),
     amount: 4_680_000n,
     rationaleHash: decodeExecuteInput(input)!.blobHash!,
   });
   return { scenario: { ...s, logs: [...s.logs.slice(0, -1), log] }, hash: live.transactionHash };
+}
+
+/** The live Decision's transaction with a second Decision logged after the first, as a batch of two intents would log. */
+function twoDecisionsScenario(): { scenario: FakeScenario; hash: Hash } {
+  const { scenario, hash } = liveScenario();
+  const first = scenario.logs.at(-1)!;
+  const second = { ...decisionLog(9002, BigInt(first.blockNumber), { reason: "SIZE_LIMIT" }), transactionHash: first.transactionHash, logIndex: first.logIndex + 1 };
+  return { scenario: { ...scenario, logs: [...scenario.logs, second] }, hash };
+}
+
+/**
+ * How far the dialog scrolls sideways, how far the checks line runs past its own box, and which of the line's parts end
+ * past its right edge: 0, 0 and none when every part fits.
+ */
+function checksFit(dialog: Locator) {
+  return dialog.evaluate((d) => {
+    const line = d.querySelector<HTMLElement>("[data-replay-checks]")!;
+    const right = line.getBoundingClientRect().right;
+    return {
+      dialog: d.scrollWidth - d.clientWidth,
+      line: line.scrollWidth - line.clientWidth,
+      past: [...line.querySelectorAll<HTMLElement>(":scope > span > span")].filter((p) => p.getBoundingClientRect().right > right + 0.5).map((p) => p.textContent),
+    };
+  });
 }
 
 test.describe("Replay this Decision", () => {
@@ -167,6 +195,79 @@ test.describe("Replay this Decision", () => {
     // The row's own button opens it again.
     await page.locator(`[data-replay-open="${hash}"]`).click();
     await expect(dialog).toBeVisible();
+  });
+
+  test("a transaction that logged two Decisions opens one replay from its link, and its hash names one row", async ({ page }) => {
+    await quietJournal(page);
+    const { scenario, hash } = twoDecisionsScenario();
+    await installFakeChain(page, scenario);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const errors = collectErrors(page);
+    await page.goto(`/ledger#${hash}`);
+    const dialog = page.getByRole("dialog", { name: "Replay this Decision" });
+    await expect(dialog).toBeVisible({ timeout: 30_000 });
+    // Both rows are drawn, each with its own replay button; the link's target and its replay are the first row's alone.
+    await expect(page.locator(`[data-replay-open="${hash}"]`)).toHaveCount(2);
+    await page.waitForTimeout(1_000);
+    await expect(dialog).toHaveCount(1);
+    await expect(page.locator(`[id="${hash}"]`)).toHaveCount(1);
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("an owner's Decision with no blob keys each empty part of its input as an outline, with no bar", async ({ page }) => {
+    const owner = DECISION_PAGES.find((p) => p.claude === null && p.probe === null)!;
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await installFakeChain(page, recordedScenario());
+    await page.goto(`/ledger/${owner.n}`);
+    await page.getByRole("button", { name: "Replay this Decision" }).click();
+    const dialog = page.getByRole("dialog", { name: "Replay this Decision" });
+    await expect(dialog.locator('[data-input-key="blob"]')).toContainText("no blob · 0 B");
+    await expect(dialog.locator('[data-input-key="blob"]')).toHaveAttribute("data-empty", "");
+    await expect(dialog.locator('[data-input-part="blob"]')).toHaveCount(0);
+    // Each key is filled exactly when its part has a segment in the bar, and an empty outline when it has none.
+    for (const part of ["intent", "blob", "suffix"]) {
+      const key = dialog.locator(`[data-input-key="${part}"]`);
+      const segment = (await dialog.locator(`[data-input-part="${part}"]`).count()) === 1;
+      expect((await key.getAttribute("data-empty")) === null, part).toBe(segment);
+      const fill = await key.locator("span").first().evaluate((s) => getComputedStyle(s).backgroundColor);
+      expect(fill === "rgba(0, 0, 0, 0)", part).toBe(!segment);
+    }
+  });
+
+  test.describe("at 320 px", () => {
+    test.use({ viewport: { width: 320, height: 640 } });
+
+    for (const { action, reason, line } of [
+      {
+        action: "WITHDRAW_COLLATERAL" as const,
+        reason: "HEALTH_FACTOR_LOW" as const,
+        line: "WITHDRAW_COLLATERAL is not a trade, so no tick lights · the vault checks it by its own list, which shares 01-03 with a trade, and 04-06 while debt is open · refused: Health factor too low",
+      },
+      { action: "BUY" as const, reason: "INSUFFICIENT_BALANCE" as const, line: "01-07 passed · 08-09 not reached · refused outside the checks: Not enough funds" },
+    ]) {
+      test(`a ${action} refused with ${reason} says which checks it ran, and its line stays inside the dialog`, async ({ page }) => {
+        await quietJournal(page);
+        const { scenario, hash } = liveScenario(reason, action);
+        await installFakeChain(page, scenario);
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        const errors = collectErrors(page);
+        await page.goto(`/ledger#${hash}`);
+        const dialog = page.getByRole("dialog", { name: "Replay this Decision" });
+        await expect(dialog).toBeVisible({ timeout: 30_000 });
+        await expect(dialog.locator("[data-replay-checks]")).toHaveText(line);
+        await expect(dialog.locator("[data-replay-stamp]")).toHaveText(`Refused · ${reason}`);
+        const docs = dialog.locator('[data-replay-step="checks"]').getByRole("link", { name: NOT_A_TRADE_LINK });
+        if (action === "BUY") await expect(docs).toHaveCount(0);
+        else await expect(docs).toHaveAttribute("href", NOT_A_TRADE_DOCS);
+        expect(await checksFit(dialog)).toEqual({ dialog: 0, line: 0, past: [] });
+        expect(await measureFit(page)).toEqual({ overflow: 0, clipped: [] });
+        const { violations } = await new AxeBuilder({ page }).include("dialog").analyze();
+        expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+        expect(errors).toEqual([]);
+      });
+    }
   });
 
   test("when Base does not answer, it says so, and Retry reads again", async ({ page }) => {

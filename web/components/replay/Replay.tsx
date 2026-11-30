@@ -14,7 +14,8 @@ import { deploymentConfig } from "@/lib/chain/config";
 import { checksLine, groupsOf, readReplay, REPLAY_PLATE, REPLAY_STEPS, type Replay as ReplayData, type ReplayClient, type ReplayStep } from "@/lib/chain/replay";
 import { createLedgerClient } from "@/lib/chain/rpc";
 import { rpcFailure, type RpcFailure } from "@/lib/chain/rpc-error";
-import { tipAtMs } from "@/lib/live/weigh";
+import { NOT_A_TRADE_DOCS, NOT_A_TRADE_LINK } from "@/lib/live/action-checks";
+import { isTrade, tipAtMs } from "@/lib/live/weigh";
 
 // "Replay this Decision" (redesign "One Balance", X1; WOW plan V2), in its own chunk: ReplayButton imports this file only
 // when a visitor asks for a replay, so /ledger, /ledger/<n> and the landing load none of it before then. The folder sits
@@ -113,9 +114,20 @@ function InputStep({ r }: { r: ReplayData }) {
               ))}
           </div>
           <ul className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-ink-2">
+            {/* A part of 0 bytes has no segment in the bar above, so its key is an empty outline, never a filled swatch. */}
             {parts.map((p) => (
-              <li key={p.key} className="flex items-center gap-1.5">
-                <span aria-hidden="true" className="rounded-md" style={{ display: "inline-block", width: 10, height: 10, background: p.colour }} />
+              <li key={p.key} data-input-key={p.key} data-empty={p.bytes > 0 ? undefined : ""} className="flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="rounded-md"
+                  style={{
+                    display: "inline-block",
+                    width: 10,
+                    height: 10,
+                    background: p.bytes > 0 ? p.colour : "transparent",
+                    boxShadow: p.bytes > 0 ? undefined : `inset 0 0 0 1px ${p.colour}`,
+                  }}
+                />
                 {p.label} · {formatInt(p.bytes)} B
               </li>
             ))}
@@ -209,23 +221,36 @@ function HashStep({ r }: { r: ReplayData }) {
   );
 }
 
-/** Step 4: the Balance weighs the Decision again, on V1's schedule: ticks light, the beam tips at the failing check. */
+/**
+ * Step 4: the Balance weighs the Decision again, on V1's schedule: ticks light, the beam tips at the failing check. A
+ * payment or a credit action lights no tick, and the line says which of the nine its own list shares, with /ask's
+ * link to the docs' list of each.
+ */
 function ChecksStep({ r, play }: { r: ReplayData; play: boolean }) {
-  const refused = !r.decision!.allowed;
+  const d = r.decision!;
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
       <div aria-hidden="true" className={play ? "weighing" : undefined} style={{ "--tip-at": `${tipAtMs(r.marks)}ms` } as CSSProperties}>
-        <Balance verdict={refused ? "refused" : "allowed"} checks={r.marks} size={88} />
+        <Balance verdict={d.allowed ? "allowed" : "refused"} checks={r.marks} size={88} />
       </div>
-      <p data-replay-checks="" className="min-w-0 font-mono text-[12px] text-ink-body" style={{ flex: "1 1 14rem" }}>
-        {/* Each part wraps only between parts, never inside a run such as 05-09. */}
-        {checksLine(r).map((part, i) => (
-          <span key={part}>
-            {i > 0 ? " · " : null}
-            <span className="whitespace-nowrap">{part}</span>
-          </span>
-        ))}
-      </p>
+      <div className="flex min-w-0 flex-col gap-2" style={{ flex: "1 1 14rem" }}>
+        <p data-replay-checks="" className="font-mono text-[12px] text-ink-body">
+          {/* Each part is an inline block: the line breaks between parts first, so a run such as 05-09 and its words
+              stay together, and a part wider than the line (a WITHDRAW_COLLATERAL's at 320 px) wraps inside itself
+              instead of running past the dialog's edge. */}
+          {checksLine(r).map((part, i) => (
+            <span key={part}>
+              {i > 0 ? " · " : null}
+              <span className="inline-block">{part}</span>
+            </span>
+          ))}
+        </p>
+        {isTrade(d.action) ? null : (
+          <a href={NOT_A_TRADE_DOCS} className="tap self-start text-sm font-medium">
+            {NOT_A_TRADE_LINK}
+          </a>
+        )}
+      </div>
     </div>
   );
 }

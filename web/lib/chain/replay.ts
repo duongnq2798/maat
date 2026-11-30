@@ -2,7 +2,8 @@ import { getAddress, type Address, type Hash, type Hex } from "viem";
 import { CHECK_LABELS, type CheckMark } from "@/content/engine";
 import { numberWord } from "@/content/format";
 import { REASON_LABEL, type ReasonCode } from "@/content/reasons";
-import { weighMarks } from "@/lib/live/weigh";
+import { ACTION_CHECKS, byOwnList, notATrade, type OtherAction } from "@/lib/live/action-checks";
+import { isTrade, weighMarks } from "@/lib/live/weigh";
 import type { CachedLog } from "./cache";
 import { decodeVaultLogs, type DecisionEvent } from "./events";
 import { decodeExecuteInput, EXECUTE_BYTES, type ExecuteCall } from "./rationale";
@@ -58,9 +59,6 @@ export interface Replay {
   /** The nine ticks, as the vault's checks met this Decision (lib/live/weigh.ts weighMarks). */
   marks: CheckMark[];
 }
-
-/** An action that runs the nine checks: a trade. Payments and credit actions run none of them. */
-export const isTrade = (action: string) => action === "BUY" || action === "SELL";
 
 /** The blob's length in bytes, from what decodeExecuteInput found between the intent and the suffix. */
 function blobBytes(call: ExecuteCall): number {
@@ -145,15 +143,37 @@ export function groupsOf(hash: string): string[] {
   return hash.slice(2).match(/.{1,4}/g) ?? [];
 }
 
+/** "08 Size limits" for one check, "01-03" for a run, "01-02 and 04-06" for two: checks of the nine, by number. */
+export function checkList(checks: readonly number[]): string {
+  const [only] = checks;
+  if (checks.length === 1 && only !== undefined) return `${checkRun(only, only)} ${CHECK_LABELS[only - 1]}`;
+  const runs: [number, number][] = [];
+  for (const n of checks) {
+    const last = runs.at(-1);
+    if (last && n === last[1] + 1) last[1] = n;
+    else runs.push([n, n]);
+  }
+  const words = runs.map(([from, to]) => checkRun(from, to));
+  return words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : (words[0] ?? "");
+}
+
 /**
- * The ticks in words, one part each: "01-03 passed", "04 Market session failed", "05-09 not reached". An action other
- * than a trade runs none of the checks. A trade the vault refused outside the checks says so after the checks it ran or
- * did not reach, so a trade refused before its first check never reads as one that runs none of them.
+ * The ticks in words, one part each: "01-03 passed", "04 Market session failed", "05-09 not reached". A trade the vault
+ * refused outside the checks says so after the checks it ran or did not reach, so a trade refused before its first
+ * check never reads as one that runs none of them. An action other than a trade lights no tick, and its parts say
+ * which of the nine its own list shares with a trade (lib/live/action-checks.ts ACTION_CHECKS), then its verdict.
  */
 export function checksLine(r: Pick<Replay, "decision" | "marks">): string[] {
   const n = r.marks.length;
   const d = r.decision!;
-  if (!isTrade(d.action)) return [`A ${d.action} runs none of the ${numberWord(n).toLowerCase()} checks.`];
+  if (!isTrade(d.action)) {
+    const { always, withDebt } = ACTION_CHECKS[d.action as OtherAction];
+    const shares =
+      always.length === 0
+        ? `which shares none of the ${numberWord(n).toLowerCase()}`
+        : `which shares ${checkList(always)} with a trade${withDebt ? `, and ${checkList(withDebt)} while debt is open` : ""}`;
+    return [notATrade(d.action), `${byOwnList("it")}, ${shares}`, d.reason === "OK" ? REASON_LABEL.OK.toLowerCase() : `refused: ${REASON_LABEL[d.reason]}`];
+  }
   const passed = r.marks.filter((m) => m === "PASS").length;
   const fail = r.marks.indexOf("FAIL");
   const parts: string[] = [];

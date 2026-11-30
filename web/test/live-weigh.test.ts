@@ -23,7 +23,9 @@ const AT_CHECK: Partial<Record<RefusalCode, (typeof CHECK_LABELS)[number]>> = {
 const AFTER: Partial<Record<RefusalCode, number>> = {
   // Before check 1.
   VAULT_PAUSED: 0,
-  // Payment and credit actions run none of the nine.
+  // Only a payment or a credit action returns these, and a trade never meets them, so the Balance (a trade's path) passes
+  // none of the nine before them. Those actions run their own lists, which can share some of the nine
+  // (lib/live/action-checks.ts ACTION_CHECKS).
   ACTION_NOT_SUPPORTED: 0,
   PAYEE_NOT_ALLOWED: 0,
   CREDIT_FAILED: 0,
