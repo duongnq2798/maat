@@ -22,6 +22,7 @@ import { deploymentConfig } from "../lib/chain/config";
 import { canon, GENESIS } from "../lib/chain/rationale";
 import { decisionLog, hash32 } from "../test/helpers/fake-ledger";
 import { AGENT_TEST_CODE, AGENT_TEST_SUFFIX, erc8021Suffix, executeCalldata } from "../test/helpers/maat-v1";
+import { createServer as createMcpServer } from "../../skills/maat-market-guard/scripts/mcp.mjs";
 import { installAskChain, type AskChain } from "./fake-ask-rpc";
 import { collectErrors } from "./helpers";
 
@@ -283,5 +284,57 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     await expect(page.getByText("282 / 280 bytes: 282 bytes is over the 280-byte limit.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Send with Fake Wallet" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Send with Base Account" })).toBeDisabled();
+  });
+
+  test("fills the box from the link the maat plugin's draft_brief writes, says so, and sends only once a wallet is picked", async ({ page }) => {
+    const errors = collectErrors(page);
+    await installWallet(page);
+    await installAskChain(page, chain(true));
+    // The MCP tool itself drafts the link: its text rides in the fragment, never in the query.
+    const drafted = (await createMcpServer({ env: {} }).handle({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: "draft_brief",
+        arguments: { text: `Hold more USDC${RLO} into the weekend?` },
+        _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} },
+      },
+    })) as { result: { structuredContent: { askUrl: string } } };
+    const link = new URL(drafted.result.structuredContent.askUrl);
+    expect(link.search).toBe("");
+    await page.goto(`/ask${link.hash}`);
+
+    // The right-to-left override comes back as U+FFFD, so a link cannot hide or reorder text in the box.
+    const shown = `Hold more USDC${FFFD} into the weekend?`;
+    const box = page.getByLabel("Your brief");
+    await expect(box).toHaveValue(shown);
+    const notice = page.locator("[data-brief-from-link]");
+    await expect(notice).toHaveText("Filled in from the link you opened. Read it first: nothing is sent until you pick a wallet and approve it there.");
+    await expect(box).toHaveAccessibleDescription(/Filled in from the link you opened\./);
+    await expect(page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`)).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { __walletRequests: unknown[] }).__walletRequests)).toEqual([]);
+    expect(await serious(page)).toEqual([]);
+    expect(errors).toEqual([]);
+
+    await page.getByRole("button", { name: "Send with Fake Wallet" }).click();
+    const sentTx = async () =>
+      (await page.evaluate(() => (window as unknown as { __walletRequests: { method: string; params?: unknown }[] }).__walletRequests)).find((r) => r.method === "eth_sendTransaction");
+    await expect.poll(async () => (await sentTx()) !== undefined).toBe(true);
+    const tx = ((await sentTx())!.params as [{ data: Hex; to: Address }])[0];
+    expect(tx.data).toBe(briefInput(shown, AGENT_TEST_SUFFIX));
+    expect(tx.to.toLowerCase()).toBe(INBOX.toLowerCase());
+  });
+
+  test("drops the note about the link once the brief is edited", async ({ page }) => {
+    await installWallet(page);
+    await installAskChain(page, chain(true));
+    await page.goto(`/ask#brief=${encodeURIComponent("Hold more USDC into the weekend?")}`);
+    const box = page.getByLabel("Your brief");
+    await expect(box).toHaveValue("Hold more USDC into the weekend?");
+    await expect(page.locator("[data-brief-from-link]")).toBeVisible();
+    await box.fill("Hold more USDC into the long weekend?");
+    await expect(page.locator("[data-brief-from-link]")).toHaveCount(0);
+    await expect(box).toHaveAccessibleDescription("37 / 280 bytes");
   });
 });

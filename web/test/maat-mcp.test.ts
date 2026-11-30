@@ -344,7 +344,7 @@ describe("the four tools, on a fake Base", () => {
   });
 
   it("draft_brief returns the site's calldata, value 0 to MaatInbox, and an /ask link with the text in its fragment", async () => {
-    const texts = ["Hold more USDC before the long weekend?", "日本株も見て 🚀", "x".repeat(MAX_BRIEF_BYTES), "two\nlines", "a‮b"];
+    const texts = ["Hold more USDC before the long weekend?", "日本株も見て 🚀", "x".repeat(MAX_BRIEF_BYTES), "two\nlines", `a${String.fromCodePoint(0x202e)}b`];
     const { responses } = await session([...texts.map((text, i) => call(i, "draft_brief", { text })), call(10, "draft_brief", { text: "x".repeat(MAX_BRIEF_BYTES + 1) }), call(11, "draft_brief", { text: "" })]);
     const inbox = inboxDeployment(docsData.deployments);
     texts.forEach((text, i) => {

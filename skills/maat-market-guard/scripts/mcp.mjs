@@ -80,7 +80,7 @@ const word = (n) => BigInt(n).toString(16).padStart(64, "0");
 const UNSAFE = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
 
 /** `text` with each lone surrogate as U+FFFD, the code point TextEncoder writes for it, so the link and the bytes agree. */
-const wellFormed = (text) => text.replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "�");
+const wellFormed = (text) => text.replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "\ufffd");
 
 /** The ERC-8021 schema-0 suffix of one Builder Code: its bytes, their count, schema id 0x00, then the 16-byte marker. */
 export function erc8021Suffix(code) {
@@ -337,6 +337,8 @@ const isId = (v) => typeof v === "string" || (typeof v === "number" && Number.is
 /**
  * One server: handle(message) resolves to the response to write, or null for a notification. `env` gives the RPC URL
  * ($MAAT_GUARD_RPC_URL); `fetchImpl` and `wait` replace fetch and the retry wait (for tests).
+ *
+ * @param {{ env?: Record<string, string | undefined>, fetchImpl?: typeof fetch, wait?: (ms: number) => Promise<void> }} [options]
  */
 export function createServer({ env = process.env, fetchImpl, wait } = {}) {
   const rpcUrl = env[RPC_ENV] || DEFAULT_RPC;
