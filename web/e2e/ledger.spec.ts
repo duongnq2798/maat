@@ -180,7 +180,8 @@ test.describe("/ledger reading a fake Base mainnet", () => {
     await page.goto("/ledger");
     const decisions = page.getByRole("list", { name: "Mainnet decisions" }).getByRole("listitem");
     await expect(decisions).toHaveCount(3);
-    await expect(page.getByText(/Reading Base mainnet/)).toContainText(`block ${Number(HEAD).toLocaleString("en-US")}`);
+    await expect(page.getByText("Reading Base mainnet")).toBeVisible();
+    await expect(page.locator("[data-strip-head]")).toContainText(`Head block ${Number(HEAD).toLocaleString("en-US")}`);
     await expect(decisions.first().getByRole("link", { name: /Basescan/ })).toHaveAttribute("href", `https://basescan.org/tx/${hash32(3)}#eventlog`);
     await expect(page.getByText("Hash verified", { exact: true })).toBeVisible();
     await expect(page.getByText("Hash mismatch", { exact: true })).toBeVisible();

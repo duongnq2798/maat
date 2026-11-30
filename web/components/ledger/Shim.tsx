@@ -3,18 +3,17 @@
 import { type ReactNode, useState } from "react";
 
 /**
- * A placeholder for a value Base has not given yet, `ch` mono characters wide, so it takes the width of the value it
- * stands for: a block number is 10 ("64,047,396"), a clock 11 ("10:31:05 ET"). It is aria-hidden, so it is no text and
- * never reads as a number. It pulses only while motion is allowed: the reduced-motion rule in app/globals.css stops it.
+ * A placeholder for a value Base has not given yet, in the font of the value it stands for: `ch` no-break spaces in
+ * `font` ("digits" for a number Digits draws, "font-mono" for a clock), so it is exactly as wide as the value and its
+ * line exactly as tall; a block number is 10 ("64,047,396"), a clock 11 ("10:31:05 ET"). A bar over it pulses where
+ * motion is allowed (the reduced-motion rule in app/globals.css stops it). It is aria-hidden: no text, never a number.
  */
-export function Shim({ ch, className }: { ch: number; className?: string }) {
+export function Shim({ ch, font = "font-mono" }: { ch: number; font?: "digits" | "font-mono" }) {
   return (
-    <span
-      aria-hidden="true"
-      data-shim=""
-      className={`inline-block h-3 animate-pulse rounded bg-grid align-middle font-mono ${className ?? ""}`}
-      style={{ width: `${ch}ch` }}
-    />
+    <span aria-hidden="true" data-shim="" className={`relative ${font}`}>
+      {"\u00a0".repeat(ch)}
+      <span className="absolute inset-x-0 top-1/2 h-3 -translate-y-1/2 animate-pulse rounded bg-grid" />
+    </span>
   );
 }
 

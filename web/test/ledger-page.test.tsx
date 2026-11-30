@@ -191,8 +191,9 @@ describe("/ledger reading mainnet", () => {
   });
 
   it("names the block it read and links the vault on Basescan", () => {
-    render(<LedgerApp initial="loading" />);
-    expect(screen.getByText(/Reading Base mainnet/)).toHaveTextContent(`block ${formatInt(Number(HEAD))}`);
+    const { container } = render(<LedgerApp initial="loading" />);
+    expect(screen.getByText("Reading Base mainnet")).toBeInTheDocument();
+    expect(container.querySelector("[data-strip-head]")).toHaveTextContent(`Head block ${formatInt(Number(HEAD))}`);
     expect(screen.getByRole("link", { name: /vault on Basescan/ })).toHaveAttribute("href", `https://basescan.org/address/${FAKE_VAULT}`);
   });
 

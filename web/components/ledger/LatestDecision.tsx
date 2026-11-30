@@ -118,15 +118,14 @@ export function LatestDecision({
 function LatestShim() {
   return (
     <div aria-hidden="true" data-latest-placeholder="" className="flex flex-col gap-1.5 rounded-xl border border-line bg-bg px-5 py-4">
-      <span className="flex items-center justify-between">
-        <Shim ch={15} />
+      <span className="flex items-center justify-between text-sm">
         <Shim ch={14} />
+        <Shim ch={12} />
       </span>
       <ShimLine lineClass="text-xs" width="16rem" />
-      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Shim ch={18} className="h-4" />
-        <Shim ch={16} className="h-5" />
-        <Shim ch={10} />
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-base">
+        <Shim ch={16} />
+        <Shim ch={14} />
       </span>
       <ShimLine lineClass="text-[12px]" width="10rem" />
     </div>

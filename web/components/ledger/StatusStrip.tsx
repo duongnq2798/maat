@@ -181,11 +181,10 @@ export function LedgerStrip({
   return (
     <div data-ledger-strip={read ? "read" : "connecting"} className={`${card} border-line bg-bg`}>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <p className="flex flex-wrap items-center gap-x-2 text-sm text-ink">
+        {/* The words that change sit alone on their line, so a longer word moves nothing beside it. */}
+        <p className="flex items-center gap-2 text-sm font-medium text-ink">
           <Lamp state={read ? "pass" : "reading"} word="" />
-          {read ? "Reading Base mainnet" : "Connecting to Base…"}{" "}
-          <span>· block {read ? <Digits value={formatInt(Number(read.scan.head))} /> : <Shim ch={10} />}</span>{" "}
-          <span className="text-ink-2">· read at {read ? <span className="font-mono">{etClock(read.updatedAt)}</span> : <Shim ch={11} />}</span>
+          {read ? "Reading Base mainnet" : "Connecting to Base…"}
         </p>
         {vault ? (
           <a href={basescanAddress(vault)} className="tap text-sm font-medium">
@@ -193,6 +192,10 @@ export function LedgerStrip({
           </a>
         ) : null}
       </div>
+      <p data-strip-head="" className="mt-1 text-sm text-ink-2">
+        Head block {read ? <Digits value={formatInt(Number(read.scan.head))} /> : <Shim ch={10} font="digits" />} · read at{" "}
+        {read ? <span className="font-mono">{etClock(read.updatedAt)}</span> : <Shim ch={11} />}
+      </p>
       {vault ? (
         <p className="mt-1 font-mono text-xs text-ink-2 [overflow-wrap:anywhere]">
           Vault {shortAddress(vault)} · via {endpoints.map(hostOf).join(", then ")}

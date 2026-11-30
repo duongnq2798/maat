@@ -2,7 +2,7 @@ import { Digits } from "@/components/instrument/Digits";
 import { formatInt } from "@/content/format";
 import { formatUsd6, type Summary } from "@/lib/chain/ledger";
 import type { Treasury } from "@/lib/chain/treasury";
-import { ShimLine } from "./Shim";
+import { Shim, ShimLine } from "./Shim";
 
 /**
  * What a tile's value is: a number read from Base, which rolls (Digits) when a refresh changes it; a word when there is
@@ -16,7 +16,7 @@ function Tile({ label, value, sub }: { label: string; value: Value; sub: string 
       <dt className="text-xs text-ink-2">{label}</dt>
       {value === null ? (
         <dd className="text-2xl font-semibold">
-          <ShimLine lineClass="text-2xl" width="6rem" />
+          <Shim ch={6} font="digits" />
           <span className="sr-only">not read yet</span>
         </dd>
       ) : "digits" in value ? (
