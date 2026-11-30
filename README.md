@@ -373,6 +373,23 @@ names each install after the commit of the plugin's folder and `claude plugin up
 it. `/maat:verify` sets no `allowed-tools`, so your own permission rules decide whether Claude asks before it runs
 `node`.
 
+### Use it from Coinbase Wallet MCP
+
+[`web/public/wallet-plugin.md`](web/public/wallet-plugin.md), served at
+[maatonbase.xyz/wallet-plugin.md](https://maatonbase.xyz/wallet-plugin.md), is a plugin file in the format of the
+[Wallet MCP plugins](https://github.com/coinbase/agents/blob/89ce2d871354b94ff3c38eed089d4e94f49f5837/skills/wallet-mcp/references/plugin-spec.md)
+in `coinbase/agents`, on the pattern of its YO plugin: onchain reads through `chain_rpc_request`, and one unsigned call
+through `send_calls`. It works with Coinbase Wallet MCP. An agent that has Wallet MCP connected can ask the vault's
+calendar whether the session is open, ask the vault's `previewIntent` whether it would accept an intent, labelled
+`PREVIEW · eth_call at block N · not a Decision`, count the inbox's briefs, and send Maat's agent a brief: a 280-byte
+message your wallet signs; zero value; Maat holds none of your funds. The agent builds `brief(text)` with the Builder
+Code suffix, and you approve it in your own wallet. The file is not in Wallet MCP's own plugin list, so paste its URL
+into the chat.
+
+[`wallet-plugin.test.ts`](web/test/wallet-plugin.test.ts) holds its addresses, selectors and worked calldata to viem,
+and `npm run wallet-plugin:fork` in `web/` sends its worked brief on a local base-anvil fork of Base mainnet and checks
+that `MaatInbox` emits `Brief` with the exact text. It has not yet run in a live Wallet MCP session.
+
 ## Tested, in numbers
 
 A test count is worth only as much as the log behind it, so each CI figure here links the job that printed it, and
