@@ -118,3 +118,44 @@ export function decisionsSentence(d: Decisions): string {
 export function rowsInTabOrder(w: CompleteWindow): CompleteWindow["tokens"] {
   return TAB_ORDER.flatMap((s) => w.tokens.filter((t) => t.symbol === s));
 }
+
+type GapRow = CompleteWindow["tokens"][number];
+
+/** An edition's largest gap: the window and the token row that hold it, and how many gaps the edition measured. */
+export interface LargestGap {
+  edition: EditionFile;
+  window: CompleteWindow;
+  row: GapRow & { largestGap: NonNullable<GapRow["largestGap"]> };
+  /** The token rows of the edition's complete windows that have a largest gap. */
+  measured: number;
+}
+
+/**
+ * The largest gap of the latest published edition that measured one: the largest |pool − held| ÷ held over its complete
+ * windows and their tokens, read in the page's order (the windows as the file lists them, each one's tokens in tab
+ * order), so the first wins a tie. Null when no published edition measured a gap. /gap-index opens on it, and its link
+ * preview draws it (lib/card/gap-og.ts).
+ */
+export function largestGap(editions: readonly EditionFile[]): LargestGap | null {
+  for (const edition of [...editions].sort((a, b) => b.edition - a.edition)) {
+    let best: LargestGap | null = null;
+    let measured = 0;
+    for (const w of edition.windows) {
+      if (w.status !== "complete") continue;
+      for (const row of rowsInTabOrder(w)) {
+        const g = row.largestGap;
+        if (!g) continue;
+        measured++;
+        if (!best || g.bps > best.row.largestGap.bps) best = { edition, window: w, row: { ...row, largestGap: g }, measured: 0 };
+      }
+    }
+    if (best) return { ...best, measured };
+  }
+  return null;
+}
+
+/** The gap /gap-index opens on, and its link preview draws. */
+export const LEAD_GAP = largestGap(PUBLISHED);
+
+/** The line every gap Maat shows on its own carries, on the page as on its link preview (voice.md's required lines). */
+export const NOT_A_TRADE_IDEA = "A gap is not a trade idea.";

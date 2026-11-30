@@ -37,10 +37,12 @@ test("the landing's small links are 44 px targets, its strip has no blank band, 
   await expect(strip).toHaveAttribute("data-live-strip", "live");
   await page.evaluate(() => document.fonts.ready);
 
-  // m5: the line's last row, its link to /now, sits close to the bezel's read age, whatever room the reserve leaves.
-  const last = (await strip.getByRole("link", { name: /^All \d+ tokenized stocks/ }).boundingBox())!;
-  const age = (await strip.locator("[data-read-age]").boundingBox())!;
-  expect(age.y - (last.y + last.height)).toBeLessThan(48);
+  // m5: the line and its keys sit together, whatever room the reserve leaves. Since redesign H2 the keys come first,
+  // right over the line, so a reading that grows the line never moves them; the room left is under the line.
+  const keys = (await strip.locator("[data-readout-keys]").boundingBox())!;
+  const line = (await strip.locator(":scope > p").boundingBox())!;
+  expect(line.y - (keys.y + keys.height)).toBeGreaterThanOrEqual(0);
+  expect(line.y - (keys.y + keys.height)).toBeLessThan(16);
   await strip.screenshot({ path: "test-results/screens/phone-strip-390.png" });
 
   await expectTapTargets([
