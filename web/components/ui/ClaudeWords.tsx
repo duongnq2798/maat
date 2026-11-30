@@ -13,9 +13,10 @@ export const CLAUDE_WORDS = "m-0 border-l-2 border-accent pl-4 text-[17px] leadi
 /** The text between curly quotes, as ClaudeWords shows it. */
 export const quoted = (text: string) => `“${text}”`;
 
-export function ClaudeWords({ text }: { text: string }) {
+/** `data` is the caller's data-* attributes, for its tests: never content. */
+export function ClaudeWords({ text, ...data }: { text: string } & { [attr: `data-${string}`]: string }) {
   return (
-    <blockquote dir="auto" className={CLAUDE_WORDS}>
+    <blockquote dir="auto" className={CLAUDE_WORDS} {...data}>
       {quoted(text)}
     </blockquote>
   );
