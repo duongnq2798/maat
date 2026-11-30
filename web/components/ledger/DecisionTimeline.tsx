@@ -318,21 +318,32 @@ export function DecisionTimeline({
   );
   // A link to a row past the rows drawn (/ledger#0x… for a Decision with a page or more of newer ones above it, as the
   // feed on /ask links one) draws the rows down to it, and clears a filter that hides it, so the page lands on the row
-  // it names and opens its replay (review of #171). Once: the reader's own filters and pages are theirs after that.
-  const reached = useRef(false);
+  // it names and opens its replay (review of #171). It keeps doing so as Base's answers push the row down, until the
+  // reader takes the page over: from then on the filters and the pages are the reader's.
+  const readerTook = useRef(false);
   useEffect(() => {
-    if (reached.current) return;
+    const took = () => {
+      readerTook.current = true;
+      for (const e of READER_INPUT) window.removeEventListener(e, took, true);
+    };
+    for (const e of READER_INPUT) window.addEventListener(e, took, { capture: true, passive: true });
+    return () => {
+      for (const e of READER_INPUT) window.removeEventListener(e, took, true);
+    };
+  }, []);
+  useEffect(() => {
+    if (readerTook.current) return;
     const id = decodeURIComponent(window.location.hash.slice(1)).toLowerCase();
     if (!/^0x[0-9a-f]{64}$/.test(id)) return;
-    if (!decisions.some((d) => d.txHash.toLowerCase() === id)) return;
-    reached.current = true;
+    const all = decisions.findIndex((d) => d.txHash.toLowerCase() === id);
+    if (all < 0) return;
     const at = rows.findIndex((d) => d.txHash.toLowerCase() === id);
     if (at < 0) {
       setVerdict("all");
       onReason(null);
-      const all = decisions.findIndex((d) => d.txHash.toLowerCase() === id);
-      if (all >= shown) setShown(Math.ceil((all + 1) / PAGE) * PAGE);
-    } else if (at >= shown) setShown(Math.ceil((at + 1) / PAGE) * PAGE);
+    }
+    const need = Math.ceil(((at < 0 ? all : at) + 1) / PAGE) * PAGE;
+    if (need > shown) setShown(need);
   }, [decisions, rows, shown, onReason]);
   // The replay opens once: when its row is first drawn. A filter that draws the row again does not open it again.
   useEffect(() => {
