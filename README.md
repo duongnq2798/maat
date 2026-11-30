@@ -28,11 +28,11 @@ against nine rules, and records every verdict as a public `Decision` event, a re
 
 **Models will keep getting better at picking trades. Maat is built for the day one of them is confidently wrong.**
 
-The story below starts with a refusal on Base mainnet. Check it yourself in two commands, with Node.js 18 or later and
-nothing else: no clone, no npm, no key.
+The story below starts with a refusal on Base mainnet. Check it yourself in two commands in bash (Git Bash on
+Windows), with curl and Node.js 18.3 or later: no clone, no npm, no key.
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/duongnq2798/maat/1631baf2c8c0987ac75044abfb6bee5b51793831/skills/maat-market-guard/scripts/verify.mjs
+curl -fsSLO https://raw.githubusercontent.com/duongnq2798/maat/169744a6f8261c3b92de6e4e0e16d9c01b1263e3/skills/maat-market-guard/scripts/verify.mjs
 node verify.mjs --tx 0xca9e2dfe58cea6dc033292a1733a64658e702c3de25627ee7af136d42a38bed6 --rpc https://mainnet.base.org \
   --journal https://raw.githubusercontent.com/duongnq2798/maat/agent-journal/journal/2026-11-27.jsonl
 ```
@@ -197,7 +197,7 @@ controls the vault ([Known limitations](#known-limitations)).
 ## Check it yourself in 60 seconds
 
 No wallet, no key, no clone. Steps 1 and 2 take a minute; the simulator and the live page take a few more. Step 5
-needs Node.js 18 or later.
+needs Node.js 18.3 or later.
 
 1. **Open [the ledger](https://maatonbase.xyz/ledger)** and find Thu 26 Nov 21:14 ET: BUY · GOOGLc · $4.68,
    Refused · Market closed (MARKET_CLOSED), its rationale marked Hash verified. Your browser read that from Base.
@@ -217,16 +217,16 @@ needs Node.js 18 or later.
    skill, checks it from Base itself, keyless, here on the agent's first allowed buy (GOOGLc, Fri 27 Nov). It
    re-derives the maat:v1 blob from the transaction's calldata, with the model and the agent's commit, hashes it,
    matches the hash to the vault's `Decision` log, and finds the blob's anchor in the agent's hash-chained public
-   journal. It needs Node.js 18 or later, and sends nothing.
+   journal. It needs Node.js 18.3 or later, and sends nothing.
 
    ```bash
-   curl -fsSLO https://raw.githubusercontent.com/duongnq2798/maat/1631baf2c8c0987ac75044abfb6bee5b51793831/skills/maat-market-guard/scripts/verify.mjs
+   curl -fsSLO https://raw.githubusercontent.com/duongnq2798/maat/169744a6f8261c3b92de6e4e0e16d9c01b1263e3/skills/maat-market-guard/scripts/verify.mjs
    node verify.mjs --tx 0xff1f5a3bb87c5bb4dba236565f24e68146c3b0981d4942be965c21950b53c503 --rpc https://mainnet.base.org --journal https://raw.githubusercontent.com/duongnq2798/maat/agent-journal/journal/2026-11-27.jsonl
    ```
 
-   The link pins the file to commit `1631baf`, so the script you run is the one you can read in that commit. On
-   2026-11-30 the second command took 1.2 to 2.7 seconds in five runs on a Windows PC. It printed, with long hashes
-   shortened here:
+   The link pins the file to commit `169744a`, so the script you run is the one you can read in that commit. On
+   2026-11-30 the second command took 1.7 to 2.1 seconds in five runs on a Windows PC busy with other work. It
+   printed, with long hashes shortened here:
 
    ```text
    intent 0xca1a95ce…7728, rationaleHash 0x95696cf5…8f87
