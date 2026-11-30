@@ -1006,6 +1006,26 @@
     "RpcSender": 128,
     "forwards to, data, zero value and the gas limit": 129
   },
+  "agent/test/skillVerify.test.ts": {
+    "verify.mjs, the zero-dependency port of verify-decision.ts": 122,
+    "imports Node built-ins only and names no AI tool, so it runs alone after a curl": 123,
+    "carries ops/journal/lib/keccak.mjs verbatim, from its round constants to its end": 133,
+    "hashes as viem's keccak256 and checksums as getAddress": 140,
+    "gives the agent's report for the fixture input against the fixture journal": 151,
+    "gives the agent's report on tampered bytes, journals and anchors": 156,
+    "gives the agent's report on a local journal, its summaries and replies sanitized as the projection does": 183,
+    "gives the agent's report on a missing, invalid or foreign blob, and on a call that is not execute": 197,
+    "gives the agent's report with a Decision hash, a sender and a vault": 214,
+    "verify.mjs on the command line": 228,
+    "prints the agent's lines for the fixture files, exit 0, and exits 1 and 2 where it does": 299,
+    "exits 3 where the agent does, on bad arguments and unreadable files": 313,
+    "says which Node.js it needs when this one has no fetch, and still checks an input offline": 338,
+    "reads the tx, its receipt's Decision and owner() over JSON-RPC, as the agent reads them over viem": 350,
+    "reads a journal day file over https, naming it by its file name": 371,
+    "retries a busy RPC --retries times, then gives up with exit 3, never printing the URL": 382,
+    "SKILL.md on verify.mjs": 403,
+    "runs the script on the agent's Thanksgiving refusal, with the retries and exit codes the script has": 407
+  },
   "agent/test/state.test.ts": {
     "readVaultState": 6,
     "reads the standard scene": 7,

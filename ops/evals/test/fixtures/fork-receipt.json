@@ -1,0 +1,45 @@
+{
+  "note": "EAS.timestamp(sha256 of README.md at 8a21cee6) sent from the owner address on a local base-anvil v1.5.1 fork of Base mainnet (port 8575), impersonated. A fork transaction, never sent to Base.",
+  "file": "README.md",
+  "commit": "8a21cee6bb40f9a8977885873522baef34fcb2c9",
+  "sha256": "bdc8ce85f5354169decc012f94d75b9a04db8cb97ca27fd92cdebe2fec1e5682",
+  "receipt": {
+    "type": "0x2",
+    "status": "0x1",
+    "cumulativeGasUsed": "0xc692",
+    "logs": [
+      {
+        "address": "0x4200000000000000000000000000000000000021",
+        "topics": [
+          "0x5aafceeb1c7ad58e4a84898bdee37c02c0fc46e7d24e6b60e8209449f183459f",
+          "0xbdc8ce85f5354169decc012f94d75b9a04db8cb97ca27fd92cdebe2fec1e5682",
+          "0x000000000000000000000000000000000000000000000000000000006b0b8524"
+        ],
+        "data": "0x",
+        "blockHash": "0xc333e5aa700775d8fe807a20d7dec75f78c2af5a8b7f0c0e77e77e5e0a184dd2",
+        "blockNumber": "0x3caf883",
+        "blockTimestamp": "0x6b0b8524",
+        "transactionHash": "0xcf5225fed793b5becb88c5be8fea1393981441525060c7cf3dc523c50132ec72",
+        "transactionIndex": "0x0",
+        "logIndex": "0x0",
+        "removed": false
+      }
+    ],
+    "logsBloom": "0x00000000000000000000000000000000000000000000000000000200000000000000000200000000000000200000800000000000000000000040000020000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000000000000000002000000000000000001000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000",
+    "transactionHash": "0xcf5225fed793b5becb88c5be8fea1393981441525060c7cf3dc523c50132ec72",
+    "transactionIndex": "0x0",
+    "blockHash": "0xc333e5aa700775d8fe807a20d7dec75f78c2af5a8b7f0c0e77e77e5e0a184dd2",
+    "blockNumber": "0x3caf883",
+    "gasUsed": "0xc692",
+    "effectiveGasPrice": "0x43a3e9",
+    "blobGasPrice": "0x1",
+    "from": "0x3c3a66f713dae7e4a03bbd81db79ff65f42c1d6a",
+    "to": "0x4200000000000000000000000000000000000021",
+    "contractAddress": null
+  },
+  "block": {
+    "number": "0x3caf883",
+    "timestamp": "0x6b0b8524",
+    "hash": "0xc333e5aa700775d8fe807a20d7dec75f78c2af5a8b7f0c0e77e77e5e0a184dd2"
+  }
+}
