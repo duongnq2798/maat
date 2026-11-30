@@ -197,7 +197,8 @@ export type ReasonAt = { readonly check: number } | { readonly after: number };
  * - It comes from execution, after all nine passed (SWAP_FAILED, and TRANSFER_FAILED when a trade's approve fails):
  *   after 9.
  * - Only a payment or a credit action can return it (ACTION_NOT_SUPPORTED, PAYEE_NOT_ALLOWED, CREDIT_FAILED,
- *   HEALTH_FACTOR_LOW, DERISK_WINDOW): those actions run none of the nine, so after 0.
+ *   HEALTH_FACTOR_LOW, DERISK_WINDOW): a trade never meets it, and the Balance draws only a trade's path, so after 0.
+ *   Those actions run their own lists, which can share some of the nine (docs/concepts/nine-checks, Other actions).
  */
 export const REASON_AT: Readonly<Record<RefusalCode, ReasonAt>> = {
   VAULT_PAUSED: { after: 0 },

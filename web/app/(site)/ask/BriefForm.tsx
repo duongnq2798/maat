@@ -84,38 +84,64 @@ export const LATE_SEND = "Base may still include the first one: sending again se
 export const NO_WALLET = "No browser wallet announced itself. Base Account needs no extension.";
 
 /**
- * The height of a Send button on .pill-dark (app/globals.css): 14 px of padding above and below its 17 px label at the
- * page's 1.5, so the wallets' row is as tall with its note as with a wallet's button.
+ * The Send label's size: the lead's 17 px from a 386 px viewport up, down to 14 px at 320, so every Send label the
+ * common wallets give ("Send with Coinbase Wallet" is the longest) keeps one line from 320 px up (review of #170: at
+ * 17 px it took two lines below 390). Inline, as the padding, so no new rule reaches the stylesheet the landing shares.
  */
-const PILL_HEIGHT = "53.5px";
+const SEND_FONT = "clamp(14px, 4.4vw, 17px)";
+
+/** The Send buttons' side padding: .pill-dark's 22 px from a 440 px viewport up, 16 px at 320. */
+const SEND_PAD = "clamp(16px, 5vw, 22px)";
+
+/**
+ * The height of a Send button on .pill-dark (app/globals.css): 14 px of padding above and below the taller of its
+ * 24 px face and its label's line at the page's 1.5, so the wallets' row is as tall with its note as with a wallet's
+ * button. The label never wraps (a name too long for the line ends in an ellipsis), so this holds for any wallet.
+ */
+const PILL_HEIGHT = `calc(28px + max(24px, 1.5 * ${SEND_FONT}))`;
 
 /**
  * The Send buttons' look (premium-product-ui 2.2: the signature action looks like the product's main object): the full
- * column, up to 28rem, with a label at the lead's 17 px, the label centred after its face. The width cap is inline, so no
- * new rule reaches the stylesheet the landing shares.
+ * column, up to 28rem, the label centred after its face. The width cap, the size and the padding are inline, so no new
+ * rule reaches the stylesheet the landing shares.
  */
-const SEND = "w-full cursor-pointer justify-center text-[17px] disabled:cursor-not-allowed disabled:opacity-50";
-const SEND_WIDTH = { maxWidth: "28rem" } as const;
+const SEND = "w-full cursor-pointer justify-center disabled:cursor-not-allowed disabled:opacity-50";
+const SEND_STYLE = { maxWidth: "28rem", fontSize: SEND_FONT, paddingInline: SEND_PAD } as const;
 
 /** Nine unlit ticks: the Balance before anything is weighed. */
 const UNWEIGHED = weighMarks("OK", false);
+
+/**
+ * On a dark Send button under the pointer, which .pill-dark:hover turns accent, the face is drawn in one light tone, so
+ * its feather, the mark's blue, does not sink into the accent (review of #170). Inline, as the rest of the face.
+ */
+const FACE_ON_ACCENT = { filter: "brightness(0) invert(1)" } as const;
 
 /**
  * The face every Send button wears (redesign "One balance", the signature): the Balance, level, with every tick unlit,
  * because sending a brief weighs nothing. The vault weighs only an intent, and only once Claude adopts the brief into
  * one; the feed then draws that Decision's weighing on the brief. So the face never lights a tick or tips the beam,
  * whatever the phase: the rail under the buttons follows the chain. On the dark button it is drawn in the Readout's
- * inverse tone. aria-hidden, as every Balance: the button's name is its label.
+ * inverse tone, and in one light tone while that button is hovered (`onAccent`). aria-hidden, as every Balance: the
+ * button's name is its label.
  */
-export function SendFace({ tone }: { tone: "ink" | "inverse" }) {
+export function SendFace({ tone, onAccent = false }: { tone: "ink" | "inverse"; onAccent?: boolean }) {
   return (
-    <span data-send-face="" className="flex shrink-0">
+    <span data-send-face={onAccent ? "on-accent" : ""} className="flex shrink-0" style={onAccent ? FACE_ON_ACCENT : undefined}>
       <Balance verdict="reading" checks={UNWEIGHED} size={24} tone={tone} />
     </span>
   );
 }
 
+/** A Send button's label: one line, an ellipsis for a name too long for it; the button's name keeps the whole text. */
+function SendLabel({ text }: { text: string }) {
+  return <span className="min-w-0 truncate">{text}</span>;
+}
+
 type Via = { kind: "injected"; wallet: InjectedWallet } | { kind: "base-account" };
+
+/** The hover key of the Base Account button: no EIP-6963 uuid can take it, since those are UUIDs. */
+const BASE_ACCOUNT_KEY = "base-account";
 
 export interface BriefFormDeps {
   /** The wallets to offer; by default the EIP-6963 announcements on window. */
@@ -184,6 +210,8 @@ export function BriefForm({
   // True while the box holds, unedited, the brief a link's fragment carried.
   const [fromLink, setFromLink] = useState(false);
   const [wallets, setWallets] = useState<InjectedWallet[]>([]);
+  // The Send button under the pointer (a wallet's uuid, or BASE_ACCOUNT_KEY), so a dark one's face reads on its hover.
+  const [hot, setHot] = useState<string | null>(null);
   const [code, setCode] = useState<BuilderCodeRead | null>(null);
   const [status, setStatus] = useState<Status>({ step: "idle" });
   const codeRead = useRef<Promise<BuilderCodeRead> | null>(null);
@@ -321,7 +349,7 @@ export function BriefForm({
       <div className="flex flex-col items-start gap-2">
         {/* The browser wallets' row, or the line that says none announced itself, at a pill's height either way, so
             nothing under it moves when a wallet announces itself after the first paint (CLS 0, review of 30 Nov). */}
-        <div className="flex w-full flex-wrap items-center gap-2" style={{ ...SEND_WIDTH, minHeight: PILL_HEIGHT }}>
+        <div className="flex w-full flex-wrap items-center gap-2" style={{ maxWidth: SEND_STYLE.maxWidth, minHeight: PILL_HEIGHT }}>
           {wallets.length > 0 ? (
             wallets.map((w) => (
               <button
@@ -330,10 +358,13 @@ export function BriefForm({
                 disabled={busy || !check.ok}
                 aria-describedby={why ? whyId : busy ? `${id}-status` : undefined}
                 onClick={() => void send({ kind: "injected", wallet: w })}
+                onPointerEnter={() => setHot(w.info.uuid)}
+                onPointerLeave={() => setHot(null)}
+                style={SEND_STYLE}
                 className={`pill-dark border-0 ${SEND}`}
               >
-                <SendFace tone="inverse" />
-                Send with {w.info.name}
+                <SendFace tone="inverse" onAccent={hot === w.info.uuid && !(busy || !check.ok)} />
+                <SendLabel text={`Send with ${w.info.name}`} />
               </button>
             ))
           ) : (
@@ -351,11 +382,13 @@ export function BriefForm({
           aria-describedby={why ? whyId : busy ? `${id}-status` : undefined}
           onClick={() => void send({ kind: "base-account" })}
           data-send-look={wallets.length > 0 ? "second" : "main"}
-          style={wallets.length > 0 ? SEND_WIDTH : { ...SEND_WIDTH, borderColor: "transparent" }}
+          onPointerEnter={() => setHot(BASE_ACCOUNT_KEY)}
+          onPointerLeave={() => setHot(null)}
+          style={wallets.length > 0 ? SEND_STYLE : { ...SEND_STYLE, borderColor: "transparent" }}
           className={wallets.length > 0 ? `pill-line bg-white ${SEND}` : `pill-dark border ${SEND}`}
         >
-          <SendFace tone={wallets.length > 0 ? "ink" : "inverse"} />
-          Send with Base Account
+          <SendFace tone={wallets.length > 0 ? "ink" : "inverse"} onAccent={wallets.length === 0 && hot === BASE_ACCOUNT_KEY && !(busy || !check.ok)} />
+          <SendLabel text="Send with Base Account" />
         </button>
       </div>
       <div className="flex flex-col gap-1.5">
