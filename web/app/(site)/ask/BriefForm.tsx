@@ -167,31 +167,35 @@ export function BriefForm({
     }
   };
 
+  // Why the send buttons are off, said under them: a brief to write or shorten first. While a wallet has the brief, the
+  // status line under them says what it waits for, and the buttons point to it.
+  const why = busy || check.ok ? null : check.bytes === 0 ? "Write a brief first." : `Shorten it to ${MAX_BRIEF_BYTES} bytes first.`;
+  const whyId = `${id}-why`;
   return (
-    <div className="card flex flex-col gap-5 p-5 sm:p-6">
+    <div className="card flex flex-col gap-4 p-5 sm:p-6">
       <label htmlFor={`${id}-text`} className="flex flex-col gap-1.5">
         <span className="font-mono text-[11px] text-ink-2">Your brief</span>
         <textarea
           id={`${id}-text`}
-          rows={4}
+          rows={3}
           value={text}
           readOnly={busy}
           onChange={(e) => setText(e.target.value)}
           aria-describedby={`${id}-bytes`}
-          className="min-h-28 w-full min-w-0 resize-y rounded-[10px] border border-line-strong bg-white p-3 text-[15px] leading-relaxed text-ink"
+          className="w-full min-w-0 resize-y rounded-[10px] border border-line-strong bg-white p-3 text-[15px] leading-relaxed text-ink"
           placeholder="Sell all the NVDAc now, before the close."
         />
       </label>
       <p id={`${id}-bytes`} data-brief-bytes={check.bytes} className={`m-0 font-mono text-[12px] ${check.ok || check.bytes === 0 ? "text-ink-2" : "text-refuse"}`}>
         {check.bytes} / {MAX_BRIEF_BYTES} bytes{check.ok || check.bytes === 0 ? "" : `: ${check.problem}`}
       </p>
-      <CodeLine code={code} />
       <div className="flex flex-wrap gap-2">
         {wallets.map((w) => (
           <button
             key={w.info.uuid}
             type="button"
             disabled={busy || !check.ok}
+            aria-describedby={why ? whyId : busy ? `${id}-status` : undefined}
             onClick={() => void send({ kind: "injected", wallet: w })}
             className="pill-dark cursor-pointer border-0 disabled:cursor-not-allowed disabled:opacity-50"
           >
@@ -201,39 +205,48 @@ export function BriefForm({
         <button
           type="button"
           disabled={busy || !check.ok}
+          aria-describedby={why ? whyId : busy ? `${id}-status` : undefined}
           onClick={() => void send({ kind: "base-account" })}
           className="pill-line cursor-pointer bg-white disabled:cursor-not-allowed disabled:opacity-50"
         >
           Send with Base Account
         </button>
       </div>
-      {wallets.length === 0 ? (
-        <p className="m-0 text-[13px] text-ink-2">No browser wallet announced itself on this page. Base Account works without an extension.</p>
-      ) : null}
-      <div role="status" aria-live="polite" className="min-h-6">
-        {status.step === "working" ? <p className="m-0 text-[15px] text-ink-2">{status.text}</p> : null}
-        {status.step === "error" ? (
-          <p className="m-0 text-[15px] text-refuse [overflow-wrap:anywhere]">
-            {status.text}
-            {status.hash ? (
-              <>
-                {" "}
-                <TxLink hash={status.hash} />
-              </>
-            ) : null}
+      <div className="flex flex-col gap-1.5">
+        {why ? (
+          <p id={whyId} data-send-why="" className="m-0 text-[13px] text-ink-2">
+            {why}
           </p>
         ) : null}
-        {status.step === "sent" || status.step === "done" ? (
-          <p data-sent-tx={status.hash} className="m-0 text-[15px] text-ink [overflow-wrap:anywhere]">
-            {status.text} <TxLink hash={status.hash} />
-          </p>
-        ) : null}
-        {status.step === "done" && status.suffix ? (
-          <p data-suffix-check={status.suffix} className="m-0 mt-1 text-[13px] text-ink-2">
-            {SUFFIX_CHECK[status.suffix]}
-          </p>
+        <div id={`${id}-status`} role="status" aria-live="polite">
+          {status.step === "working" ? <p className="m-0 text-[15px] text-ink-2">{status.text}</p> : null}
+          {status.step === "error" ? (
+            <p className="m-0 text-[15px] text-refuse [overflow-wrap:anywhere]">
+              {status.text}
+              {status.hash ? (
+                <>
+                  {" "}
+                  <TxLink hash={status.hash} />
+                </>
+              ) : null}
+            </p>
+          ) : null}
+          {status.step === "sent" || status.step === "done" ? (
+            <p data-sent-tx={status.hash} className="m-0 text-[15px] text-ink [overflow-wrap:anywhere]">
+              {status.text} <TxLink hash={status.hash} />
+            </p>
+          ) : null}
+          {status.step === "done" && status.suffix ? (
+            <p data-suffix-check={status.suffix} className="m-0 mt-1 text-[13px] text-ink-2">
+              {SUFFIX_CHECK[status.suffix]}
+            </p>
+          ) : null}
+        </div>
+        {wallets.length === 0 ? (
+          <p className="m-0 text-[13px] text-ink-2">No browser wallet announced itself on this page. Base Account works without an extension.</p>
         ) : null}
       </div>
+      <CodeLine code={code} />
     </div>
   );
 }

@@ -23,7 +23,7 @@ import { canon, GENESIS } from "../lib/chain/rationale";
 import { decisionLog, hash32 } from "../test/helpers/fake-ledger";
 import { AGENT_TEST_CODE, AGENT_TEST_SUFFIX, erc8021Suffix, executeCalldata } from "../test/helpers/maat-v1";
 import { installAskChain, type AskChain } from "./fake-ask-rpc";
-import { collectErrors } from "./helpers";
+import { collectErrors, measureFit } from "./helpers";
 
 const addr = (name: string) => getAddress(addresses.find((a) => a.name === name)!.value);
 const GOOGLC = addr("GOOGLC");
@@ -284,4 +284,58 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     await expect(page.getByRole("button", { name: "Send with Fake Wallet" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Send with Base Account" })).toBeDisabled();
   });
+});
+
+test.describe("/ask's first screen on a phone, with the switch on", () => {
+  test.beforeEach(async ({ page }) => {
+    await serveInbox(page, true);
+    await serveJournal(page);
+  });
+
+  /** The top and bottom of `el` in the viewport, in CSS px. */
+  const edges = async (el: ReturnType<Page["locator"]>) => {
+    const box = await el.boundingBox();
+    if (!box) throw new Error("the element has no box");
+    return { top: box.y, bottom: box.y + box.height };
+  };
+
+  for (const [width, height] of [
+    [390, 844],
+    [360, 780],
+  ] as const) {
+    for (const wallet of [false, true]) {
+      test(`at ${width}x${height} the H1, the brief and every Send button sit in the first screen, ${wallet ? "with a browser wallet" : "with Base Account only"}`, async ({ page }) => {
+        const errors = collectErrors(page);
+        if (wallet) await installWallet(page);
+        await installAskChain(page, chain(true));
+        await page.setViewportSize({ width, height });
+        await page.goto("/ask");
+
+        const sends = page.getByRole("button", { name: /^Send with/ });
+        await expect(sends).toHaveCount(wallet ? 2 : 1);
+        // The page has settled: the runtime files gave the test inbox, whose brief is in the feed, and the Builder Code is read.
+        await expect(page.locator('[data-brief-id="1"]')).toBeAttached({ timeout: 15_000 });
+        await expect(page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`)).toBeAttached();
+        // Nothing has scrolled: the first screen is the page's top.
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+        const parts = [page.getByRole("heading", { level: 1, name: "Brief the agent" }), page.getByLabel("Your brief"), ...(await sends.all())];
+        for (const part of parts) {
+          const { top, bottom } = await edges(part);
+          expect(top, await part.evaluate((e) => e.outerHTML.slice(0, 60))).toBeGreaterThanOrEqual(0);
+          expect(bottom, await part.evaluate((e) => e.outerHTML.slice(0, 60))).toBeLessThanOrEqual(height);
+        }
+        // A disabled Send button says why, in the same screen.
+        const why = page.getByText("Write a brief first.");
+        await expect(why).toBeVisible();
+        for (const send of await sends.all()) {
+          await expect(send).toBeDisabled();
+          await expect(send).toHaveAccessibleDescription("Write a brief first.");
+        }
+        expect((await edges(why)).bottom).toBeLessThanOrEqual(height);
+        expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+        await page.screenshot({ path: `test-results/screens/ask-fold-${width}x${height}${wallet ? "-wallet" : ""}.png` });
+        expect(errors).toEqual([]);
+      });
+    }
+  }
 });
