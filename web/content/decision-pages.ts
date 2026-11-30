@@ -82,8 +82,12 @@ export function decisionPage(n: number): DecisionPage | undefined {
 
 export { decisionNumber, decisionPath } from "@/content/decision-numbers";
 
-/** "BUY GOOGLc $11.50": the Decision alone, as its card draws it under the verdict's badge. */
-export const decisionLine = (p: DecisionPage) => `${p.row.action} ${p.row.symbol} ${p.row.amountLabel}`;
+/**
+ * "BUY GOOGLc $11.50": the Decision alone, as its card draws it under the verdict's badge. An amount in the stock's own
+ * units already names it, so a sell reads "SELL 0.0039 AAPLc", as the landing's card line does (intentText).
+ */
+export const decisionLine = ({ row }: DecisionPage) =>
+  row.amountLabel.endsWith(` ${row.symbol}`) ? `${row.action} ${row.amountLabel}` : `${row.action} ${row.symbol} ${row.amountLabel}`;
 
 /** "Refused: BUY GOOGLc $11.50": the page's h1 and the start of its title. */
 export const decisionHeading = (p: DecisionPage) => `${p.row.allowed ? "Allowed" : "Refused"}: ${decisionLine(p)}`;

@@ -42,6 +42,19 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
     expect(decisionPage(DECISION_PAGES.length + 1)).toBeUndefined();
   });
 
+  it("head each page with its Decision, naming a sell's stock once, in the amount the stock's decimals give", () => {
+    expect(DECISION_PAGES.map(decisionHeading)).toEqual([
+      "Refused: BUY NVDAc $5.00",
+      "Allowed: BUY NVDAc $5.00",
+      "Refused: BUY GOOGLc $4.68",
+      "Allowed: BUY GOOGLc $4.64",
+      "Allowed: BUY AAPLc $4.64",
+      "Allowed: BUY AAPLc $1.00",
+      "Refused: BUY GOOGLc $1.00",
+      "Allowed: SELL 0.0039 AAPLc",
+    ]);
+  });
+
   it("take each sender label exactly as the record holds it, which is /proof's rule applied to the committed calldata", () => {
     for (const p of DECISION_PAGES) {
       expect(p.sender).toBe(p.log.sender);
