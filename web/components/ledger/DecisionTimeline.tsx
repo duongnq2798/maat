@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Hash, Hex } from "viem";
 import { formatInt } from "@/content/format";
 import type { RefusalCode } from "@/content/reasons";
@@ -14,6 +14,7 @@ import type { Since } from "@/lib/chain/since";
 import { Tape, TapeRow } from "@/components/instrument/Tape";
 import { ReasonTag } from "@/components/ui/ReasonTag";
 import { BlobView, BuilderCodeLine, SenderChip, SenderLine, UndecodedBlob, type AnchorView } from "./AgentTrail";
+import { OwnLink } from "./OwnLink";
 import { recordedSender } from "./recorded";
 import { ShimLine } from "./Shim";
 import type { JournalView } from "./useJournal";
@@ -137,6 +138,9 @@ function SinceLine({ since }: { since: Since | null }) {
   );
 }
 
+/** What the reader does that ends the keeping of a linked row in view: they have taken the page over. */
+const READER_INPUT = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+
 /** A Decision this build records, drawn while Base cannot be read: its sender as the record holds it, nothing read now. */
 function RecordedLines({ d }: { d: MainnetDecision }) {
   const sender = recordedSender(d.txHash);
@@ -166,11 +170,12 @@ function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key
   const reason = reasonDisplay(d.reason);
   return (
     <TapeRow
+      id={d.txHash}
       verdict={d.allowed ? "allowed" : "refused"}
       fresh={fresh}
       onPrinted={fresh ? () => onPrinted(d.key) : undefined}
       // border-l-0: the row keeps its look inside the card, without the tape's verdict rule; TapeRow brings the print-in.
-      className="grid gap-x-6 gap-y-2 border-b border-l-0 border-line-soft px-5 py-4 md:grid-cols-[150px_minmax(0,1fr)_auto]"
+      className="grid scroll-mt-20 gap-x-6 gap-y-2 border-b border-l-0 border-line-soft px-5 py-4 md:grid-cols-[150px_minmax(0,1fr)_auto]"
     >
       <div className="flex flex-wrap content-start items-center gap-x-3 gap-y-1.5 font-mono text-[13px] text-ink-2">
         <span>
@@ -215,6 +220,7 @@ function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key
         <a href={basescanDecision(d.txHash)} aria-label={`Transaction ${d.txHash.slice(0, 10)}… on Basescan`} className="tap">
           Basescan<span aria-hidden="true"> ↗</span>
         </a>
+        <OwnLink d={d} />
       </div>
     </TapeRow>
   );
@@ -263,6 +269,33 @@ export function DecisionTimeline({
   pending?: number;
 }) {
   const [verdict, setVerdict] = useState<Verdict>("all");
+  // A link to a row (/ledger#0x…) lands before the rows are read from Base, so the browser finds no target: once the
+  // row is drawn, the page scrolls to it, and keeps it there while the rows above it grow as their calldata and trail
+  // lines are read, until the reader scrolls, touches, clicks or types, or 20 s pass.
+  const landed = useRef(false);
+  const stopKeeping = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (landed.current) return;
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (!/^0x[0-9a-fA-F]{64}$/.test(id)) return;
+    if (!document.getElementById(id)) return;
+    landed.current = true;
+    const land = () => document.getElementById(id)?.scrollIntoView({ block: "start" });
+    land();
+    if (typeof ResizeObserver === "undefined") return;
+    const keep = new ResizeObserver(land);
+    keep.observe(document.body);
+    const stop = () => {
+      keep.disconnect();
+      clearTimeout(timer);
+      for (const e of READER_INPUT) window.removeEventListener(e, stop, true);
+      stopKeeping.current = null;
+    };
+    const timer = setTimeout(stop, 20_000);
+    for (const e of READER_INPUT) window.addEventListener(e, stop, { capture: true, passive: true });
+    stopKeeping.current = stop;
+  }, [decisions]);
+  useEffect(() => () => stopKeeping.current?.(), []);
   const [shown, setShown] = useState(PAGE);
   // New rows whose print-in has ended: a filter or a tab that shows them again never prints them twice.
   const [printed, setPrinted] = useState<ReadonlySet<string>>(() => new Set());
