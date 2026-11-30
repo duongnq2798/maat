@@ -11,12 +11,14 @@ test.beforeEach(async ({ page }) => {
 
 /**
  * The hero's engine card opens on the mainnet vault; the scripted fork run, with its moment toggle and its verdict
- * window, is the "Before mainnet (fork test)" tab (spec 2026-11-27 section 3).
+ * window, is the "Before mainnet (fork test)" tab (spec 2026-11-27 section 3). Since WOW plan V1 the run renders when
+ * its tab is chosen, from a chunk of its own, so this waits for its verdict window.
  */
 async function openForkReplay(page: Page) {
   const tab = page.locator("#top").getByRole("tab", { name: "Before mainnet (fork test)" });
   await tab.click();
   await expect(tab).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#engine-panel-fork").getByRole("status")).toBeVisible();
 }
 
 // 1024: the narrowest width that keeps the hero in two columns, so the engine card shares its row.
@@ -263,6 +265,12 @@ test("reduced motion shows the final state at once", async ({ page }) => {
 // once. Its default state holds the vault card's recorded Decisions and the simulator's allowed verdict on accent
 // (verdict), the problem cards (refuse) with their fork badges, the simulator's badges and the Refusals groups; the
 // hero's fork replay adds its refused verdict on ink and its fork badge, and "Show all 19" the nineteen codes.
+//
+// The fork replay is scanned on a fresh load of the page. Since WOW plan V1 its panel mounts from a chunk on click.
+// Once it has mounted, Playwright's Firefox crashes its content process when axe-core runs a rule outside #top in
+// that document: before, after or even once the panel is gone again. Chromium and WebKit do not. Measured on
+// 2026-11-30: the mounted panel leaves no timer, observer or DOM change running, and a reload clears it. So the three
+// scans, and what they must find, are unchanged; only the replay gets its own document.
 test("the landing has no serious or critical axe violations", async ({ page }) => {
   // Reduced motion shows the hero's intro in its final state at once, so axe never measures a row mid-fade.
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -271,11 +279,13 @@ test("the landing has no serious or critical axe violations", async ({ page }) =
   // Hydrated: Post on X carries the absolute share link only once the simulator has read the page's address.
   await expect(page.locator("#try").getByRole("link", { name: "Post on X" })).toHaveAttribute("href", /&url=/);
   const { violations } = await new AxeBuilder({ page }).analyze();
-  await openForkReplay(page);
-  const replay = await new AxeBuilder({ page }).include("#top").analyze();
   await page.locator("#reasons").getByRole("button", { name: "Show all 19" }).click();
   await expect(page.locator('#reasons li[data-code="MARKET_CLOSED"]')).toBeVisible();
   const refusals = await new AxeBuilder({ page }).include("#reasons").analyze();
+  await page.reload({ waitUntil: "networkidle" });
+  await page.evaluate(() => document.fonts.ready);
+  await openForkReplay(page);
+  const replay = await new AxeBuilder({ page }).include("#top").analyze();
   const blocking = [...violations, ...replay.violations, ...refusals.violations]
     .filter((v) => v.impact === "serious" || v.impact === "critical")
     .map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target.join(" ")).slice(0, 5) }));
