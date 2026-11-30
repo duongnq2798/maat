@@ -235,7 +235,7 @@ export function ProofApp({ initial, deps = {}, askOpen = ASK_OPEN }: { initial: 
         <h1 className="h2">Proof</h1>
         <p className="lead">
           How many wallets outside the team have briefed Maat&apos;s agent, counted from the MaatInbox contract&apos;s public
-          logs by a rule published before /ask opens. A script in the repository rebuilds every number from Base logs, with
+          logs by a rule published before /ask {askOpen ? "opened" : "opens"}. A script in the repository rebuilds every number from Base logs, with
           no dependency.
         </p>
       </header>

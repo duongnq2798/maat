@@ -346,8 +346,8 @@ describe("whether the live /ask takes briefs", () => {
     }
   });
 
-  it("reads the same switch the site serves: web/content/ask-open.ts, closed today", () => {
-    expect(lf("web/content/ask-open.ts")).toMatch(/export const ASK_OPEN: boolean = false;/);
+  it("reads the same switch the site serves: web/content/ask-open.ts, on since the owner opened /ask", () => {
+    expect(lf("web/content/ask-open.ts")).toMatch(/export const ASK_OPEN: boolean = true;/);
   });
 });
 
