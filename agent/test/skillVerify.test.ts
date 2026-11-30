@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -339,12 +340,28 @@ describe("verify.mjs on the command line", () => {
     vi.stubGlobal("fetch", undefined);
     try {
       const old = await runPort(["--tx", TX, "--rpc", URL_WITH_KEY]);
-      expect(old).toEqual({ code: 3, out: [], err: [`verify.mjs: Node.js ${process.versions.node} has no fetch: run verify.mjs with Node.js 18 or later`] });
+      expect(old).toEqual({ code: 3, out: [], err: [`verify.mjs: Node.js ${process.versions.node} has no fetch: run verify.mjs with Node.js 18.3 or later`] });
       expect((await runPort(["--input", INPUT, "--journal", JOURNAL_URL])).code).toBe(3);
       expect((await runPort(["--input", INPUT_FILE, "--journal", JOURNAL_FILE])).code).toBe(0);
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("says which Node.js it needs when this one has no util.parseArgs (before 18.3), instead of failing to load", () => {
+    // A named import of parseArgs is a SyntaxError on a Node.js without it, before any line runs, and exits 1, the
+    // code for FAIL. So util is imported whole and the script checks for parseArgs itself.
+    const src = readFileSync(SCRIPT, "utf8");
+    expect(src).not.toMatch(/import\s*\{[^}]*\bparseArgs\b[^}]*\}\s*from/);
+    expect(src).toContain('import * as util from "node:util";');
+    // This Node.js has parseArgs, so a preload takes it away, as on Node.js 16.14 or 17.
+    const noParseArgs = `data:text/javascript,${encodeURIComponent('import util from "node:util"; import m from "node:module"; util.parseArgs = undefined; m.syncBuiltinESMExports();')}`;
+    const r = spawnSync(process.execPath, ["--import", noParseArgs, SCRIPT, "--input", INPUT_FILE], { encoding: "utf8" });
+    expect({ code: r.status, out: r.stdout, err: r.stderr.trim() }).toEqual({
+      code: 3,
+      out: "",
+      err: `verify.mjs: Node.js ${process.versions.node} has no util.parseArgs: run verify.mjs with Node.js 18.3 or later`,
+    });
   });
 
   it("reads the tx, its receipt's Decision and owner() over JSON-RPC, as the agent reads them over viem", async () => {
