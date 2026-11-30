@@ -6,8 +6,9 @@ import { REASON_AT, type ReasonAt, type ReasonCode } from "@/content/reasons";
 
 /**
  * The nine ticks for a Decision or a preview: PASS for each check the trade passed, FAIL at the check that refused it,
- * SKIP (unlit) for every check after it or never run. OK lights all nine. An action other than BUY or SELL (`trade`
- * false) runs none of the nine, so its ticks stay unlit whatever the vault answered.
+ * SKIP (unlit) for every check after it or never run. OK lights all nine. The ticks draw a trade's path only, so for
+ * an action other than BUY or SELL (`trade` false), which the vault checks by its own list, they stay unlit whatever
+ * the vault answered.
  */
 export function weighMarks(reason: ReasonCode, trade = true): CheckMark[] {
   const n = FACTS.checksPerTrade.value;

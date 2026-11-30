@@ -77,7 +77,7 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
     const p = DECISION_PAGES.find((d) => d.sender === "agent" && d.row.allowed)!;
     const { container } = await view(String(p.n));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(decisionHeading(p));
-    expect(container.querySelector("[data-recorded]")).toHaveTextContent("Recorded with this build from Base mainnet. This page does not read Base");
+    expect(container.querySelector("[data-recorded]")).toHaveTextContent("Recorded with this build from Base mainnet. This page reads Base only when you replay the Decision");
     const facts = screen.getByRole("heading", { level: 2, name: "The Decision" }).parentElement!;
     expect(within(facts).getByText("agent")).toHaveAttribute("data-sender-label", "agent");
     expect(facts).toHaveTextContent(`${formatInt(Number(p.log.blockNumber))} · log ${formatInt(p.log.logIndex)}`);
