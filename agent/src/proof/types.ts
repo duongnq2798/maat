@@ -213,6 +213,8 @@ export interface SummaryInput {
   costs: readonly { run: string; stage: Stage; costUsd6: string; servedModel: string | null }[];
   /** The skeptic arm's rows (skeptic.ts), when there are any: summary.skeptic is there only with them. */
   skeptic?: readonly object[];
+  /** The full arm's skeptic-plan.json, when there is one: summary.skeptic then says whether the arm was cut short. */
+  skepticPlan?: object | null;
 }
 
 export interface SummarizeModule {
