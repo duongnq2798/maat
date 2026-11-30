@@ -13,7 +13,7 @@ import { HERO_REASON_NEXT, HERO_REASON_TX, heroReason } from "@/content/hero-rea
 import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { basescanDecision } from "@/lib/chain/basescan";
-import { senderLabel } from "@/lib/chain/ledger";
+import { decisionIntent, senderLabel } from "@/lib/chain/ledger";
 import { claudeWrote, decodeExecuteInput, PROBE_TEXT_PREFIX } from "@/lib/chain/rationale";
 import txs from "./fixtures/decision-txs.json";
 
@@ -210,5 +210,15 @@ describe("/ledger's latest card", () => {
     expect(screen.getByRole("link", { name: /Link to this Decision/ })).toHaveAttribute("href", `#${live.txHash}`);
     expect(screen.queryByRole("link", { name: /its own page/ })).toBeNull();
     for (const a of screen.getAllByRole("link")) expect(a.getAttribute("href")).not.toContain("?");
+  });
+
+  it("names a Decision's token once, as its timeline row and every other surface do", () => {
+    expect(DECISION_PAGES.some((p) => p.row.action === "SELL")).toBe(true);
+    for (const p of DECISION_PAGES) {
+      const { container, unmount } = render(<LatestDecision decision={p.row} count={DECISION_PAGES.length} status="recorded" />);
+      expect(container).toHaveTextContent(decisionIntent(p.row));
+      if (p.row.amountLabel.endsWith(` ${p.row.symbol}`)) expect(container.textContent).not.toContain(`${p.row.symbol} · ${p.row.amountLabel}`);
+      unmount();
+    }
   });
 });
