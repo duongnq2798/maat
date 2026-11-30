@@ -193,10 +193,10 @@ const LABELS: Record<keyof WeighingLine, string> = {
   refused: "Vault refused",
 };
 
-/** A counter while its line has no counts: "…" while the briefs are read, "—" once their read failed. */
-const NOT_READ: CountValue = { failed: "not read" };
+/** Why every counter of a line shows "—", for a screen reader: the Brief logs' read failed, or came back partial. */
+export type CountersFailed = "not read" | "incomplete";
 
-function CounterLine({ name, prefix, line, failed }: { name: string; prefix: "outside" | "team"; line: WeighingLine | null; failed: boolean }) {
+function CounterLine({ name, prefix, line, failed }: { name: string; prefix: "outside" | "team"; line: WeighingLine | null; failed: CountersFailed | null }) {
   const who = prefix === "outside" ? "Outside" : "Team";
   const id = (k: keyof WeighingLine) => (prefix === "outside" ? `count-${k}` : `count-team-${k}`);
   return (
@@ -204,7 +204,7 @@ function CounterLine({ name, prefix, line, failed }: { name: string; prefix: "ou
       <p className="m-0 text-[13px] font-medium text-ink">{name}</p>
       <dl className="m-0 grid grid-cols-2 gap-x-6 sm:grid-cols-5">
         {(Object.keys(LABELS) as (keyof WeighingLine)[]).map((k) => (
-          <Counter key={k} id={id(k)} label={k === "briefs" || k === "wallets" ? `${who} ${LABELS[k]}` : LABELS[k]} value={line ? line[k] : failed ? NOT_READ : null} />
+          <Counter key={k} id={id(k)} label={k === "briefs" || k === "wallets" ? `${who} ${LABELS[k]}` : LABELS[k]} value={failed ? { failed } : line ? line[k] : null} />
         ))}
       </dl>
     </div>
@@ -234,16 +234,18 @@ export function LogTotals({ counts }: { counts: WeighingCounts | null }) {
 
 /**
  * The counters, each brief counted once (weighingCounts): the outside line, then the team's own briefs on their own
- * line; `null` while the briefs are being read, when every counter shows "…", or once their read failed (`failed`),
- * when every counter shows "—". Every counter names its source below it, and one whose source is missing says why in
- * place of a number. Zero shows as 0.
+ * line; `null` while the briefs are being read, when every counter shows "…". Once the Brief logs' read failed, or came
+ * back partial (`failed`, true for "not read"), every counter shows "—": a partial read's numbers would only be a floor.
+ * Every counter names its source below it, and one whose source is missing says why in place of a number. Zero shows
+ * as 0.
  */
-export function BriefCounters({ counts, failed = false }: { counts: WeighingCounts | null; failed?: boolean }) {
+export function BriefCounters({ counts, failed = false }: { counts: WeighingCounts | null; failed?: boolean | CountersFailed }) {
+  const lineFailed: CountersFailed | null = failed === true ? "not read" : failed === false ? null : failed;
   const journalMissing = counts !== null && "missing" in counts.outside.persuaded && counts.outside.persuaded.missing === "no journal yet";
   return (
     <div className="flex flex-col gap-4">
-      <CounterLine name="Outside briefs, by /proof's rule" prefix="outside" line={counts?.outside ?? null} failed={failed} />
-      <CounterLine name="Team briefs, counted on their own line" prefix="team" line={counts?.team ?? null} failed={failed} />
+      <CounterLine name="Outside briefs, by /proof's rule" prefix="outside" line={counts?.outside ?? null} failed={lineFailed} />
+      <CounterLine name="Team briefs, counted on their own line" prefix="team" line={counts?.team ?? null} failed={lineFailed} />
       <div className="flex max-w-[720px] flex-col gap-1.5 text-[13px] leading-normal text-ink-2">
         <p className="m-0">
           Outside and team are split by /proof&apos;s team set, traced from Base at the block the briefs were read to; a hidden

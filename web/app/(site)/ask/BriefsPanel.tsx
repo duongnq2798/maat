@@ -161,7 +161,7 @@ export function BriefsPanel({
   const sourceFailed = journal.state === "error" || verdictsFailed;
   return (
     <div className="flex flex-col gap-8">
-      {notice ? <CountNotice notice={notice} counts={counts} onRetry={retry} /> : <BriefCounters counts={counts} failed={read.state === "error"} />}
+      {notice ? <CountNotice notice={notice} counts={counts} onRetry={retry} /> : <BriefCounters counts={counts} failed={read.state === "error" ? "not read" : read.state === "read" && !read.complete ? "incomplete" : false} />}
       {read.state === "reading" ? <p className="m-0 text-[15px] text-ink-2">Reading briefs from Base…</p> : null}
       {read.state === "error" || (read.state === "read" && !read.complete) ? (
         <p className="m-0 flex flex-wrap items-center gap-3 text-[15px] text-refuse">
