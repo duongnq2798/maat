@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DECODE_WIDTHS, MAX_BYTES, sheetPng, writeBanner, type BannerFiles } from "../lib/banner/export";
 import { captureLive, gitStampCheck } from "../lib/banner/live";
-import { bannerModel, SLUGS, type Captures, type Slug } from "../lib/banner/model";
+import { bannerModel, RE_RENDER, SLUGS, type Captures, type Slug } from "../lib/banner/model";
 import { REPO_ROOT, stampTable } from "../lib/banner/sources";
 
 const USAGE = "usage: npm run banner -- <slug|all> [--variant ink] [--out DIR] [--captures FILE]\n       npm run banner -- capture --out FILE";
@@ -41,15 +41,45 @@ function args(argv: string[]) {
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+/**
+ * How each banner pairs with its post text (growth review): what the image cannot carry, which the text must. Notes
+ * for the owner, printed in the folder's README; they change no post draft.
+ */
+const PAIRING: Readonly<Record<Slug, string>> = {
+  "thanksgiving-receipt":
+    "The 1080x1350 page quotes Claude's rationale; the 1600x900 page has no room for it. Either way, the text must say Claude sent the buy on purpose, expecting a no, so the refusal would be on record.",
+  "verify-mjs":
+    "The only media of its post: a terminal recording goes in a reply. The QR opens Basescan; the text's link should be the step the QR cannot give, maatonbase.xyz/docs/guides/verify-by-hand.",
+  "what-maat-is": "The 1500x500 file is the X header (X takes no alt text for a header). The pin goes to one banner only.",
+  "ask-open":
+    "It shows AAPLc, so any text with it ends with the footer. On Telegram, send the 1080x1350 .jpg (or the 1600 file with HD on). Never attach it under other people's posts.",
+  "prereg-stamp":
+    "It shows the commit and the stamp, not the first paid call: PROPOSAL post 10's sentence needs State B, which needs a committed results file first. Its text needs one link a phone can tap.",
+  "success-and-refused": "The image states the paradox; the text should open with the why, which the image cannot show.",
+  recount:
+    "Take the block and every number in the text from recount.facts.json of the same render, and use recount.mjs's own sender words (owner by hand, not operator).",
+};
+
 function readme(results: BannerFiles[], c: Captures, sheets: string[]): string {
   const lines = [
     "# Post banners",
     "",
-    `Rendered by \`npm run banner\` (web/scripts/banner.ts) from reads made at ${c.at}, Base head block ${c.reads.head}. This folder is git-ignored.`,
+    `Rendered by \`npm run banner\` (web/scripts/banner.ts) from reads made at ${c.at}, Base head block ${c.reads.head.toLocaleString("en-US")}. This folder is git-ignored.`,
     "Every value on an image is listed in its facts file with the committed file or keyless read it comes from; the",
     "build stops with no output when a live read disagrees with the repository.",
     "",
-    "Re-render (in web/): `npm run banner -- all --variant ink --out <this folder>`.",
+    "Re-render (in web/): `npm run banner -- all --variant ink --out <this folder>`; one banner: its name for `all`.",
+    "",
+    "## Upload",
+    "",
+    "- Upload the 1080x1350 `-png8.png` file (fallback: the 1080x1350 `.jpg`). On a phone it shows about 1.5 times larger than",
+    "  the 16:9 file, and X's square crops (quote thumbnails, the Media grid) keep its headline and QR. Keep the 1600x900",
+    "  files for a quote's media slot and desktop-first use.",
+    "- One image per post, never in a multi-image post (X crops each tile to a square).",
+    "- Post from desktop web. After posting, open the image: its pbs.twimg.com URL should read `format=png`. If it reads",
+    "  `jpg`, delete the post and post the `.jpg` file instead.",
+    "- Paste the page's own alt text (`<file>.alt.txt`): each page has its own, since a page may drop a row.",
+    "- Never post a render older than the day for a banner marked \"re-render at post time\".",
     "",
     "The -ink files are the dark variant built from the Signal tokens (ink as the ground): the owner's call, never the only output.",
     "",
@@ -60,7 +90,21 @@ function readme(results: BannerFiles[], c: Captures, sheets: string[]): string {
     "",
   ];
   for (const r of results) {
-    lines.push(`## ${r.slug}`, "", `- Post: ${r.postId}`, `- QR opens: ${r.qr ?? "no QR"}`, `- Alt text (\`${r.altFile}\`, ${r.alt.length} characters):`, "", `  > ${r.alt}`, "", `- Facts and sources: \`${r.factsFile}\``, "");
+    const reRender = RE_RENDER.has(r.slug as Slug);
+    lines.push(
+      `## ${r.slug}`,
+      "",
+      `- Post: ${r.postId}`,
+      `- Read at ${c.at}, Base head block ${c.reads.head.toLocaleString("en-US")}${reRender ? ". **Re-render at post time**: its counts and block move with Base." : "."}`,
+      `- QR opens: ${r.qr ?? "no QR"}`,
+      `- Pairing: ${PAIRING[r.slug as Slug]}`,
+      `- Facts and sources: \`${r.factsFile}\``,
+      "",
+    );
+    for (const p of r.pages) {
+      if (p.alt === null) lines.push(`Alt text for \`${p.master}\`: none (X takes no alt text for a header).`, "");
+      else lines.push(`Alt text for \`${p.master}\` (\`${p.altFile}\`, ${p.alt.length} characters):`, "", `> ${p.alt}`, "");
+    }
     lines.push("| File | Size | Drop | Bytes (PNG / PNG8 / JPEG) | PNG8 vs master | QR decode |", "|---|---|---|---|---|---|");
     for (const p of r.pages) {
       const qr = p.decodes.length === 0 ? "no QR" : p.decodes.map((d) => `${d.file === p.master ? d.width : d.file.endsWith(".jpg") ? "jpg" : "png8"} ${d.ok ? "ok" : d.text === null ? "not found" : "WRONG"}`).join(", ");

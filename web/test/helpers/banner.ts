@@ -16,12 +16,13 @@ function strings(v: unknown, out: string[]): void {
 }
 
 /**
- * Every text the model gives a page to draw: the claim, the rail, the artifact, the QR caption and the footer. Not the
- * facts' and quotes' `source` notes, which say where a value is from and are never drawn.
+ * Every text the model gives a page or its alt text: the claim, the checks' caption, the rail and the week's pattern,
+ * the artifact, the QR caption, the footer and its path. Not the facts' and quotes' `source` notes, which say where a
+ * value is from and are never drawn.
  */
 export function modelTexts(m: BannerModel): string[] {
   const out: string[] = [];
-  strings([m.headline, m.promise, m.chips, m.proofLine, m.footer, m.rail, m.artifact, m.qr?.caption ?? ""], out);
+  strings([m.headline, m.promise, m.chips, m.checks?.caption ?? [], m.proofLine, m.footer, m.footerPath ?? "", m.pattern ?? "", m.rail, m.artifact, m.qr?.caption ?? ""], out);
   return out.filter((s) => s !== "");
 }
 

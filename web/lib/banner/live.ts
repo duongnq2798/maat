@@ -25,8 +25,11 @@ const EAS_ABI = [
 
 const git = (...args: string[]) => execFileSync("git", ["-C", REPO_ROOT, ...args], { encoding: "utf8", maxBuffer: 1 << 26 });
 
+/** A keyless RPC under load can take minutes for recount.mjs's full log scan from the deploy block. */
+const RUN_TIMEOUT_MS = 360_000;
+
 function run(script: string, args: string[]): { stdout: string; exit: number } {
-  const r = spawnSync(process.execPath, [join(REPO_ROOT, script), ...args], { cwd: REPO_ROOT, encoding: "utf8", timeout: 120_000 });
+  const r = spawnSync(process.execPath, [join(REPO_ROOT, script), ...args], { cwd: REPO_ROOT, encoding: "utf8", timeout: RUN_TIMEOUT_MS });
   if (r.error) throw r.error;
   return { stdout: r.stdout, exit: r.status ?? -1 };
 }

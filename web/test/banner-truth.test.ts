@@ -1,13 +1,14 @@
 // @vitest-environment node
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import deployments from "@/content/generated/deployments.json";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { ALT_LIMIT, altText } from "@/lib/banner/alt";
-import { CHIPS, DOMAIN, FOOTERS, LABEL, NAMES, PROMISES, QUOTES, TEMPLATES, type Quote } from "@/lib/banner/copy";
-import { bannerModel, briefShown, gapLabel, POST_ID, SLUGS, type BannerModel, type Captures, type Slug } from "@/lib/banner/model";
+import { CHECK_LABELS } from "@/content/engine";
+import { CHIPS, DOMAIN, FOOTER_PATHS, FOOTERS, LABEL, NAMES, PROMISES, QUOTES, TEMPLATES, type Quote } from "@/lib/banner/copy";
+import { bannerModel, briefShown, dropsOf, gapLabel, POST_ID, RE_RENDER, SLUGS, type BannerModel, type Captures, type Slug } from "@/lib/banner/model";
 import { addressPayload, txPayload } from "@/lib/banner/qr";
 import { filmExpect, journalDay, journalRow, preregDigest, REPO_ROOT, shortenVerifyLine, stampTable, verifyTranscript } from "@/lib/banner/sources";
 import { SIGNAL, SIGNAL_TOKEN } from "@/lib/banner/tokens";
@@ -120,12 +121,16 @@ describe("each banner's facts are the values their sources give", () => {
     expect(m.artifact.kind === "receipt" && m.artifact.tx.full).toBe(hash);
   });
 
-  it("B2 and B7 mark the hero on a week of the vault's recorded Decisions and NYSE sessions", () => {
+  it("B1, B2 and B7 mark the hero on a week of Maat's agent's recorded Decisions and NYSE sessions", () => {
     for (const m of [model("thanksgiving-receipt"), model("success-and-refused"), model("what-maat-is")]) {
       const r = m.rail;
       if (r.kind !== "week") throw new Error(`${m.slug} has no week rail`);
-      const inWeek = MAINNET_DECISIONS.value.filter((l) => l.blockTime >= r.from && l.blockTime < r.to);
+      // The week draws the hero's sender only: the agent's three, not the owner's or the probe's (truth review).
+      const inWeek = MAINNET_DECISIONS.value.filter((l) => l.blockTime >= r.from && l.blockTime < r.to && l.sender === thanksgiving().log.sender);
       expect(r.ticks.map((t) => t.at)).toEqual(inWeek.map((l) => l.blockTime));
+      expect(r.ticks).toHaveLength(3);
+      expect(r.label).toBe("MAAT'S AGENT · NOV 2026");
+      expect(r.title).toBe("DECISIONS BY MAAT'S AGENT ON BASE · WEEK OF 23 NOV 2026");
       expect(r.ticks.filter((t) => t.hero).map((t) => t.at)).toEqual([thanksgiving().log.blockTime]);
       expect(r.days.map((d) => d.label)).toEqual(["MON 23 NOV", "TUE 24 NOV", "WED 25 NOV", "THU 26 NOV", "FRI 27 NOV", "SAT 28 NOV", "SUN 29 NOV"]);
       // Thanksgiving: no session; the Friday after closes at 13:00 New York time.
@@ -133,6 +138,19 @@ describe("each banner's facts are the values their sources give", () => {
       expect(r.bands.map((b) => `${wall(b.from, "America/New_York").hm}-${wall(b.to, "America/New_York").hm}`)).toEqual(["09:30-16:00", "09:30-16:00", "09:30-16:00", "09:30-13:00"]);
       expect(r.caption).toBe("THANKSGIVING · NYSE CLOSED");
     }
+  });
+
+  it("B1 states the week's pattern from the ticks and the session bands, never by hand", () => {
+    const m = model("what-maat-is");
+    const r = m.rail;
+    if (r.kind !== "week") throw new Error("B1 has no week rail");
+    const inside = (at: number) => r.bands.some((b) => at >= b.from && at < b.to);
+    const allowed = r.ticks.filter((t) => t.allowed);
+    const refused = r.ticks.filter((t) => !t.allowed);
+    // Every allowed Decision of the agent that week fell inside an NYSE session; its one refusal fell outside them.
+    expect(allowed.every((t) => inside(t.at))).toBe(true);
+    expect(refused.some((t) => inside(t.at))).toBe(false);
+    expect(m.pattern).toBe(`That week, the Decisions by Maat's agent: ${allowed.length} allowed, all inside NYSE sessions; ${refused.length} refused, outside NYSE sessions.`);
   });
 
   it("B3 prints verify.mjs's own lines, its exit and the journal's anchor and sent rows", () => {
@@ -190,7 +208,10 @@ describe("each banner's facts are the values their sources give", () => {
     expect(b.text.endsWith(m.artifact.brief.text.replace(/^…/, ""))).toBe(true);
     expect(m.artifact.brief.clipped).toBe(true);
     expect(m.artifact.reply.text).toBe(row.reply);
-    expect(m.artifact.header).toBe("MAATINBOX · BRIEF #1 · TEAM");
+    expect(m.artifact.header).toBe("MAATINBOX BRIEF #1 · TEAM · OWNER WALLET");
+    // The brief's own words say it came from the owner's wallet: the header says so where the cut sentence did.
+    expect(b.text.toLowerCase()).toContain("owner wallet");
+    expect(m.footerPath).toBe("/ask");
     expect(fact(m, "brief.block").display).toBe(int(b.blockNumber));
     expect(fact(m, "reply.gap").display).toBe(gapLabel(Math.floor(Date.parse(String(row.ts)) / 1000) - b.blockTime));
     expect(m.rail.caption).toBe(`OUTSIDE BRIEFS 0 · TEAM BRIEFS 1 · BLOCK ${int(c.recount.toBlock)}`);
@@ -205,7 +226,13 @@ describe("each banner's facts are the values their sources give", () => {
     expect(all.slice(start, start + 10)).toEqual(m.artifact.lines);
     expect(m.artifact.lines[0]).toMatch(/^Owner by hand Decisions: /);
     expect(m.artifact.lines[9]).toMatch(/^Bounty claimants: /);
-    expect(m.headline).toBe(`Recounted from Base at block ${int(c.recount.toBlock)}.`);
+    expect(m.headline).toBe(QUOTES.everyAnswer.text);
+    expect(m.promise).toBe(`Recounted from Base at block ${int(c.recount.toBlock)}.`);
+    expect(m.proofLine).toBe(`node recount.mjs --to-block ${c.recount.toBlock} → exit ${c.recount.exit}`);
+    expect(m.chips).toEqual([...CHIPS.recount]);
+    expect(m.footerPath).toBe("/proof");
+    // NO KEY is what the file is: it reads no environment and sends or signs nothing.
+    expect(repo("scripts/recount.mjs")).not.toMatch(/process\.env|eth_sendRawTransaction|privateKey|signTransaction/);
   });
 
   it("B7 prints the receipt's status beside the Decision log's allowed field", () => {
@@ -214,6 +241,15 @@ describe("each banner's facts are the values their sources give", () => {
     expect(m.artifact.left).toEqual({ label: LABEL.txReceipt, status: "status 1", word: "Success" });
     expect(m.artifact.right.field).toBe("allowed = false");
     expect(m.artifact.right.verdict.word).toBe("Refused");
+    expect(m.chips).toEqual([]);
+  });
+
+  it("B2 and B7 rule the nine checks as CheckTicks draws them: 1-3 passed, 4 failed, 5-9 not reached", () => {
+    for (const m of [model("thanksgiving-receipt"), model("success-and-refused")]) {
+      expect(m.checks?.marks).toEqual(["PASS", "PASS", "PASS", "FAIL", "SKIP", "SKIP", "SKIP", "SKIP", "SKIP"]);
+      expect(m.checks?.labels).toEqual([...CHECK_LABELS]);
+      expect(m.checks?.caption).toEqual([`CHECK 4 OF 9, ${CHECK_LABELS[3]!.toUpperCase()}: FAILED`, "1-3 PASSED · 5-9 NOT REACHED"]);
+    }
   });
 });
 
@@ -253,8 +289,7 @@ describe("the words", () => {
   it("never prints a user, ANTc, an RPC host, a URL or a repository path", () => {
     for (const m of MODELS) {
       for (const text of modelTexts(m)) {
-        // The eval label says what the image is not: "not traction, not users".
-        const t = text.replace(LABEL.evalBand, "").replace(FOOTERS.eval.text, "");
+        const t = text;
         expect(t, `${m.slug}: ${t}`).not.toMatch(/\buser|\bANTc\b|https?:|mainnet\.base\.org|publicnode|\b(?:web|docs|lib|content|scripts|skills|ops)\/\w/i);
       }
     }
@@ -267,33 +302,54 @@ describe("the words", () => {
       "verify-mjs": "trade",
       "what-maat-is": "trade",
       "ask-open": "trade",
-      "prereg-stamp": "eval",
+      "prereg-stamp": "stamp",
       "success-and-refused": "trade",
       recount: "data",
     });
     for (const m of MODELS) expect(m.footer).toBe(FOOTERS[m.footerKind].text);
     const stamp = model("prereg-stamp").artifact;
-    expect(stamp.kind === "stamp" && stamp.band).toBe("BASE FORK · NOT TRACTION, NOT USERS");
+    expect(stamp.kind === "stamp" && stamp.band).toBe(LABEL.stampBand);
+    expect(model("prereg-stamp").footer).toBe("Not traction and not an outside brief.");
     expect(model("thanksgiving-receipt").headline).toBe("Maat's agent proposed. The vault refused.");
     expect(DOMAIN).toBe("maatonbase.xyz");
     expect(Object.keys(POST_ID).sort()).toEqual([...SLUGS].sort());
   });
 
+  it("points a footer only at a page the site has, and says which banners move with Base", () => {
+    const paths = Object.fromEntries(MODELS.map((m) => [m.slug, m.footerPath]));
+    expect(paths).toEqual({ "thanksgiving-receipt": null, "verify-mjs": null, "what-maat-is": null, "ask-open": FOOTER_PATHS.ask, "prereg-stamp": null, "success-and-refused": null, recount: FOOTER_PATHS.proof });
+    for (const p of Object.values(FOOTER_PATHS)) expect(existsSync(join(REPO_ROOT, "web/app/(site)", p, "page.tsx")), p).toBe(true);
+    expect([...RE_RENDER].sort()).toEqual(["ask-open", "recount"]);
+  });
+
   it("names only chips the subject has, and lets B4's proof line stand for its check-timestamp chip", () => {
-    expect(model("thanksgiving-receipt").chips).toEqual([...CHIPS.thanksgiving]);
+    expect(model("thanksgiving-receipt").chips).toEqual([]);
     expect(model("prereg-stamp").chips).toEqual([...CHIPS.stamp]);
     expect(model("prereg-stamp").proofChip).toBe("CHECK-TIMESTAMP PASS");
     for (const m of MODELS.filter((x) => x.slug !== "prereg-stamp")) expect(m.proofChip).toBeNull();
   });
 
-  it("writes alt text of 1,000 characters or fewer that holds the full hash, the QR's host and the footer", () => {
+  it("writes each page's alt text: 1,000 characters or fewer, the full hash, the QR's host and the footer, in sentences", () => {
     for (const m of MODELS) {
-      const alt = altText(m);
-      expect(alt.length, m.slug).toBeLessThanOrEqual(ALT_LIMIT);
-      expect(alt).toContain(m.headline);
-      expect(alt).toContain(m.footer);
-      if (m.qr) expect(alt).toContain("basescan.org");
-      if (m.qr?.payload.includes("/tx/")) expect(alt).toContain(m.qr.payload.slice("https://basescan.org/tx/".length));
+      for (const page of ["wide", "tall"] as const) {
+        for (const drop of [0, 1, 2, 3, 4, 5]) {
+          const alt = altText(m, { page, theme: "light", drop });
+          const at = `${m.slug} ${page} drop ${drop}`;
+          expect(alt.length, at).toBeLessThanOrEqual(ALT_LIMIT);
+          expect(alt, at).toContain(m.headline);
+          expect(alt, at).toContain(m.footer);
+          expect(alt, at).toContain(`${DOMAIN}${m.footerPath ?? ""}`);
+          if (m.qr) expect(alt, at).toContain("basescan.org");
+          if (m.qr?.payload.includes("/tx/")) expect(alt, at).toContain(m.qr.payload.slice("https://basescan.org/tx/".length));
+          // Read aloud: no doubled stop, no caps label run into a lower-case letter ("tHE"), no "·" left to read.
+          expect(alt, at).not.toMatch(/\.\.(?!\.)|\b[a-z][A-Z]{2,}|·/);
+          // What the page dropped, the alt text leaves out (it may leave out more to keep its length); the rationale is
+          // drawn on the tall page only, and never left out of the alt text of a page that draws it.
+          const d = dropsOf(m.keepRationale, drop);
+          if (m.proofLine && d.proof) expect(alt.includes(m.proofLine.slice(0, 12)), at).toBe(false);
+          if (m.artifact.kind === "receipt" && m.artifact.rationale) expect(alt.includes(m.artifact.rationale.text.slice(1, 20)), at).toBe(page === "tall" && !d.rationale);
+        }
+      }
     }
   });
 

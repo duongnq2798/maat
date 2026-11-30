@@ -51,8 +51,11 @@ export const SIGNAL_TOKEN: Readonly<Record<SignalName, string>> = {
 export const CANVASES = {
   wide: { width: 1600, height: 900, safe: { left: 80, top: 80, right: 1520, bottom: 820 }, corner: 96 },
   tall: { width: 1080, height: 1350, safe: { left: 80, top: 80, right: 1000, bottom: 1270 }, corner: 96 },
-  /** The X profile header: the avatar covers x 0-420, y 260-500, so nothing but the grid goes there. */
-  header: { width: 1500, height: 500, safe: { left: 440, top: 72, right: 1420, bottom: 428 }, corner: 96 },
+  /**
+   * The X profile header: the avatar covers x 0-420, y 260-500, so nothing but the grid goes there (AVATAR_BOX); above
+   * it, the promise may start at the left margin.
+   */
+  header: { width: 1500, height: 500, safe: { left: 96, top: 72, right: 1420, bottom: 428 }, corner: 96 },
 } as const;
 export type CanvasName = keyof typeof CANVASES;
 
@@ -63,8 +66,11 @@ export type CanvasName = keyof typeof CANVASES;
 export const CONTENT: Readonly<Record<CanvasName, { left: number; top: number; right: number; bottom: number }>> = {
   wide: { left: 96, top: 80, right: 1520, bottom: 820 },
   tall: { left: 96, top: 80, right: 1000, bottom: 1270 },
-  header: { left: 440, top: 72, right: 1404, bottom: 428 },
+  header: { left: 96, top: 72, right: 1420, bottom: 428 },
 };
+
+/** The least space between the footer and anything drawn above it (visual review: no paper touching the lockup). */
+export const FOOTER_CLEARANCE = 20;
 
 /** The X header's avatar box: no text and no mark inside it. */
 export const AVATAR_BOX = { left: 0, top: 260, right: 420, bottom: 500 } as const;
@@ -95,14 +101,26 @@ export const TIERS = {
     L: { size: 22, weight: 500, mono: true, tracking: "0.08em", lineHeight: 1.25 },
     F: { size: 22, weight: 500, mono: false, tracking: "0em", lineHeight: 1.3 },
   },
-} as const satisfies Record<"wide" | "tall", Record<string, Tier>>;
+  /**
+   * The X header: the wide tiers, but X shows a header at about 390 px wide on a phone (a quarter of its size), so its
+   * labels and its required line go up to 28 px (visual review).
+   */
+  header: {
+    T1: { size: 112, weight: 600, mono: false, tracking: "-0.04em", lineHeight: 1 },
+    H: { size: 68, weight: 600, mono: false, tracking: "-0.035em", lineHeight: 1.04 },
+    P: { size: 36, weight: 500, mono: false, tracking: "-0.02em", lineHeight: 1.2 },
+    D: { size: 28, weight: 500, mono: true, tracking: "0em", lineHeight: 1.25 },
+    L: { size: 28, weight: 500, mono: true, tracking: "0.08em", lineHeight: 1.25 },
+    F: { size: 28, weight: 500, mono: false, tracking: "0em", lineHeight: 1.3 },
+  },
+} as const satisfies Record<CanvasName, Record<string, Tier>>;
 export type TierName = keyof (typeof TIERS)["wide"];
 
 /** The smallest text a banner may draw at each canvas: the L tier. */
-export const FLOOR: Readonly<Record<CanvasName, number>> = { wide: 24, tall: 22, header: 24 };
+export const FLOOR: Readonly<Record<CanvasName, number>> = { wide: 24, tall: 22, header: 28 };
 
-/** The tiers of a canvas: the header uses the wide ones. */
-export const tiersOf = (canvas: CanvasName) => (canvas === "tall" ? TIERS.tall : TIERS.wide);
+/** The tiers of a canvas. */
+export const tiersOf = (canvas: CanvasName) => TIERS[canvas];
 
 /** The QR drawing: integer modules, a 4-module quiet zone of paper. */
 export const QR_MODULE = 6;

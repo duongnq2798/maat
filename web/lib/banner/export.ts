@@ -9,8 +9,8 @@ import { altText } from "./alt";
 import type { BannerModel, Captures } from "./model";
 import { CANVASES } from "./tokens";
 
-// Writes a banner's files: the 24-bit PNG master from resvg, then a 256-colour PNG and a JPEG from it, the alt text and
-// the facts, and reads each QR back from the pixels of the files written, at the sizes X shows them.
+// Writes a banner's files: the 24-bit RGB PNG master from resvg, then a 256-colour PNG and a JPEG from it, each page's
+// alt text and the facts, and reads each QR back from the pixels of the files written, at the sizes X shows them.
 
 /** One MB: X takes larger images, but a banner this flat never needs to be. */
 export const MAX_BYTES = 1_000_000;
@@ -39,13 +39,14 @@ export interface PageFiles {
   png8Diff: { max: number; share: number };
   sha256: string;
   decodes: Decode[];
+  /** The page's own alt text and its file; null for the X header, which takes none. */
+  alt: string | null;
+  altFile: string | null;
 }
 
 export interface BannerFiles {
   slug: string;
   postId: string;
-  alt: string;
-  altFile: string;
   factsFile: string;
   qr: string | null;
   pages: PageFiles[];
@@ -113,7 +114,8 @@ export async function writeBanner(m: BannerModel, captures: Captures, dir: strin
       if (e instanceof FitError) writeFileSync(join(dir, `${stem}.failed.png`), masterPng(e.drawn.svg, width));
       throw e;
     });
-    const master = masterPng(drawn.svg, width);
+    // The master is RGB, no alpha channel: a plainly named file an owner may upload as it is (growth review).
+    const master = await s(masterPng(drawn.svg, width)).removeAlpha().png({ compressionLevel: 9 }).toBuffer();
     const png8 = await s(master).png({ palette: true, colours: 256, dither: 0, compressionLevel: 9, effort: 10 }).toBuffer();
     const jpg = await s(master).jpeg({ quality: 94, chromaSubsampling: "4:4:4", mozjpeg: true }).toBuffer();
     const files = { master: `${stem}.png`, png8: `${stem}-png8.png`, jpg: `${stem}.jpg` };
@@ -138,6 +140,9 @@ export async function writeBanner(m: BannerModel, captures: Captures, dir: strin
       const must = decodes.filter((d) => d.width >= Math.round((1180 / 1600) * width));
       if (must.some((d) => !d.ok)) throw new Error(`the QR of ${stem} does not read back: ${JSON.stringify(must.filter((d) => !d.ok))}`);
     }
+    const alt = page === "header" ? null : altText(m, { page, theme, drop: drawn.drop });
+    const altFile = alt === null ? null : `${stem}.alt.txt`;
+    if (alt !== null && altFile !== null) writeFileSync(join(dir, altFile), `${alt}\n`);
     const p: PageFiles = {
       page,
       theme,
@@ -149,19 +154,18 @@ export async function writeBanner(m: BannerModel, captures: Captures, dir: strin
       png8Diff: await png8Diff(master, png8),
       sha256: createHash("sha256").update(master).digest("hex"),
       decodes,
+      alt,
+      altFile,
     };
     pages.push(p);
     log(`${files.master}: drop ${p.drop}, ${bytes.master} / ${bytes.png8} / ${bytes.jpg} bytes, QR ${decodes.map((d) => `${d.width}:${d.ok ? "ok" : "no"}`).join(" ") || "none"}`);
   }
-  const alt = altText(m);
-  const altFile = `${m.slug}.alt.txt`;
   const factsFile = `${m.slug}.facts.json`;
-  writeFileSync(join(dir, altFile), `${alt}\n`);
   writeFileSync(
     join(dir, factsFile),
     `${JSON.stringify({ slug: m.slug, postId: m.postId, readAt: captures.at, headBlock: captures.reads.head, qr: m.qr, facts: m.facts, quotes: m.quotes, pages }, null, 2)}\n`,
   );
-  return { slug: m.slug, postId: m.postId, alt, altFile, factsFile, qr: m.qr?.payload ?? null, pages };
+  return { slug: m.slug, postId: m.postId, factsFile, qr: m.qr?.payload ?? null, pages };
 }
 
 // ---- the review sheets

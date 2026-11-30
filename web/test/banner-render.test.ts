@@ -5,10 +5,11 @@ import jsQR from "jsqr";
 import type { SatoriNode } from "satori";
 import { beforeAll, describe, expect, it } from "vitest";
 import { cardFontSet } from "@/brand/card";
+import { INK, LIGHT } from "@/brand/banner/parts";
 import { bannerSvg, isText, layoutProblems, pagesOf, type Drawn, type ThemeName } from "@/brand/banner/render";
 import { DOMAIN, LABEL } from "@/lib/banner/copy";
 import { bannerModel, SLUGS, type BannerModel, type HexLines } from "@/lib/banner/model";
-import { CANVASES, FLOOR, SIGNAL, TIERS } from "@/lib/banner/tokens";
+import { CANVASES, FLOOR, FOOTER_CLEARANCE, SIGNAL, TIERS } from "@/lib/banner/tokens";
 import { captures, digitTokens, factTexts, modelTexts } from "./helpers/banner";
 
 // Every page of every banner, drawn the way npm run banner draws it, from the committed capture: what it draws, in
@@ -69,16 +70,39 @@ describe("every page is drawn", () => {
     }
   });
 
-  it("drops only what the drop order allows: the rationale and gas on B2 wide, the rationale on B2 tall, nothing elsewhere", () => {
+  it("drops only what the drop order allows, and B2's tall page keeps Claude's rationale", () => {
+    // B2: gas at 1600; gas and the proof line at 1080, where the rationale stays (it keeps its rationale). B4: the
+    // proof line, its check-timestamp chip standing in. B6 at 1600: the proof line and chips 3-4.
     const drops = Object.fromEntries(PAGES.filter((p) => p.drawn.drop > 0).map((p) => [id(p), p.drawn.drop]));
-    expect(drops).toEqual({ "thanksgiving-receipt wide light": 2, "thanksgiving-receipt tall light": 1, "thanksgiving-receipt wide ink": 2 });
+    expect(drops).toEqual({
+      "thanksgiving-receipt wide light": 1,
+      "thanksgiving-receipt tall light": 2,
+      "thanksgiving-receipt wide ink": 1,
+      "prereg-stamp wide light": 3,
+      "prereg-stamp tall light": 3,
+      "recount wide light": 4,
+    });
+    const b2 = PAGES.find((p) => id(p) === "thanksgiving-receipt tall light")!;
+    const a = b2.m.artifact;
+    if (a.kind !== "receipt" || !a.rationale) throw new Error("B2 quotes Claude's rationale");
+    expect(drawsText(b2, a.rationale.text), "B2 tall draws the rationale").toBe(true);
+    expect(drawsText(b2, b2.m.proofLine!), "B2 tall drops the proof line before the rationale").toBe(false);
+  });
+
+  it("keeps the footer's room clear on every page, and the body inside its box on the tall page", () => {
+    for (const p of PAGES.filter((x) => x.page === "tall")) {
+      const footer = p.drawn.nodes.find((n) => n.key === "footer")!;
+      const above = p.drawn.nodes.filter((n) => n.key === "paper" || n.key === "qr");
+      for (const n of above) expect(n.top + n.height + FOOTER_CLEARANCE, id(p)).toBeLessThanOrEqual(footer.top + 0.5);
+      for (const s of p.drawn.nodes.filter((n) => n.key === "slack-top" || n.key === "slack-bottom")) expect(s.height, id(p)).toBeGreaterThanOrEqual(0);
+    }
   });
 });
 
 describe("what a page draws", () => {
-  it("draws only the model's words, the labels and the domain", () => {
+  it("draws only the model's words, the labels and the domain with its path", () => {
     for (const p of PAGES) {
-      const corpus = [...modelTexts(p.m), ...Object.values(LABEL), DOMAIN].join("\n").toLowerCase();
+      const corpus = [...modelTexts(p.m), ...Object.values(LABEL), `${DOMAIN}${p.m.footerPath ?? ""}`].join("\n").toLowerCase();
       for (const t of texts(p)) expect(corpus, `${id(p)} draws "${t}"`).toContain(t.toLowerCase());
     }
   });
@@ -102,6 +126,8 @@ describe("what a page draws", () => {
       const ok = (s: string) => expect(drawsText(p, s), `${id(p)} draws "${s}"`).toBe(true);
       for (const s of sentences(m.footer)) ok(s);
       ok(m.rail.caption);
+      if (p.page !== "header") ok(`${DOMAIN}${m.footerPath ?? ""}`);
+      if (m.checks && p.page !== "header") for (const s of m.checks.caption) ok(s);
       // design.md: the header is "the same chart and the promise. No QR."
       if (p.page === "header") {
         ok(m.promise!);
@@ -132,7 +158,8 @@ describe("what a page draws", () => {
         for (const h of [a.commit, a.sha, a.tx]) expect(drawsHex(p, h), id(p)).toBe(true);
       }
       if (a.kind === "split") {
-        for (const s of [a.left.status, a.left.word, a.right.field, a.right.verdict.word, a.right.verdict.reason]) ok(s);
+        // The reason as its words and its code, set apart so the code never wraps alone (visual review).
+        for (const s of [a.left.status, a.left.word, a.right.field, a.right.verdict.word, a.right.verdict.label, a.right.verdict.code]) ok(s);
         expect(drawsHex(p, a.tx), id(p)).toBe(true);
       }
       if (a.kind === "recount") for (const l of a.lines) ok(l);
@@ -147,6 +174,47 @@ describe("what a page draws", () => {
       const hero = { receipt: 1, terminal: 1, brief: 1, stamp: 1, split: 1, week: 0, recount: 0 }[p.m.artifact.kind];
       if (p.page !== "header") expect(heroes.length, id(p)).toBe(hero);
     }
+  });
+});
+
+describe("the ink band", () => {
+  /** WCAG's relative luminance and contrast ratio of two #RRGGBB colours. */
+  const lum = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const contrast = (a: string, b: string) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi! + 0.05) / (lo! + 0.05);
+  };
+
+  it("heads every paper with an ink band at least 40 px tall across the paper, its words in paper at 3:1 or more", () => {
+    expect(contrast(SIGNAL.paper, SIGNAL.ink)).toBeGreaterThanOrEqual(3);
+    expect(contrast(SIGNAL.ink3, SIGNAL.ink)).toBeGreaterThanOrEqual(3);
+    for (const p of PAGES.filter((x) => x.page !== "header")) {
+      const papers = p.drawn.nodes.filter((n) => n.key === "paper");
+      const bands = p.drawn.nodes.filter((n) => n.key === "band");
+      expect(bands.length, `${id(p)} draws a band`).toBeGreaterThan(0);
+      for (const b of bands) {
+        const paper = papers.find((x) => b.left >= x.left - 0.5 && b.top >= x.top - 0.5 && b.left + b.width <= x.left + x.width + 0.5);
+        expect(paper, id(p)).toBeDefined();
+        expect(b.height, id(p)).toBeGreaterThanOrEqual(40);
+        expect(b.width / paper!.width, id(p)).toBeGreaterThanOrEqual(0.9);
+      }
+    }
+  });
+
+  it("draws the NYSE session bands at 3:1 or more against the surface under them, in both themes", () => {
+    // The rail's bands lie on the page's ground; the week chart's on the paper (visual review: accent-soft held 1.2:1).
+    for (const t of [LIGHT, INK]) {
+      expect(contrast(t.rail.band, t.ground), t.name).toBeGreaterThanOrEqual(3);
+      if (t.name === "light") expect(contrast(t.rail.band, SIGNAL.paper), t.name).toBeGreaterThanOrEqual(3);
+    }
+    for (const p of PAGES.filter((x) => x.m.artifact.kind === "week")) {
+      // The week chart sits on paper and paints its bands ink-2; it never paints accent-soft.
+      expect(p.drawn.svg.toUpperCase(), id(p)).not.toContain(SIGNAL.accentSoft.toUpperCase());
+    }
+    expect(contrast(SIGNAL.ink2, SIGNAL.paper)).toBeGreaterThanOrEqual(3);
   });
 });
 
@@ -198,6 +266,29 @@ describe("the QR on the page", () => {
     for (const p of PAGES.filter((x) => x.m.qr && x.page !== "header" && x.theme === "light")) {
       const { width } = CANVASES[p.page];
       for (const w of [width, Math.round((1180 / 1600) * width)]) expect(decodeAt(p.drawn.svg, w), `${id(p)} at ${w}`).toBe(p.m.qr!.payload);
+    }
+  }, 180_000);
+
+  it("keeps the quiet zone whole: 24 px of pure white inside every side of every QR, with no frame or band over it", () => {
+    for (const p of PAGES.filter((x) => x.m.qr && x.page !== "header")) {
+      const { width } = CANVASES[p.page];
+      const img = new Resvg(p.drawn.svg, { fitTo: { mode: "width", value: width } }).render();
+      const px = img.pixels;
+      const qrs = p.drawn.nodes.filter((n) => n.key === "qr");
+      expect(qrs.length, id(p)).toBeGreaterThan(0);
+      for (const q of qrs) {
+        const [l, t, s] = [Math.round(q.left), Math.round(q.top), Math.round(q.width)];
+        expect([q.left, q.top].every((v) => Math.abs(v - Math.round(v)) < 0.01), `${id(p)}: the QR sits on whole pixels`).toBe(true);
+        let off = 0;
+        for (let y = t; y < t + s; y++) {
+          for (let x = l; x < l + s; x++) {
+            if (x >= l + 24 && x < l + s - 24 && y >= t + 24 && y < t + s - 24) continue;
+            const i = (y * img.width + x) * 4;
+            if (px[i] !== 255 || px[i + 1] !== 255 || px[i + 2] !== 255) off++;
+          }
+        }
+        expect(off, `${id(p)}: pixels in the quiet zone that are not white`).toBe(0);
+      }
     }
   }, 180_000);
 });

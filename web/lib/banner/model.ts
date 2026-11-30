@@ -1,10 +1,10 @@
 import type { Hash } from "viem";
 import { DAY_SECONDS, etToTimestamp, holidayName, isoOfDay, localTime, sessionWindow, weekday } from "@/content/calendar";
-import type { CheckMark } from "@/content/engine";
+import { CHECK_LABELS, type CheckMark } from "@/content/engine";
 import { clockLabel, dayLabel, formatInt } from "@/content/format";
-import { reasonText } from "@/content/reasons";
+import { REASON_LABEL, reasonText } from "@/content/reasons";
 import { balanceTicks } from "@/lib/card/model";
-import { CHIPS, FOOTERS, HEADLINES, LABEL, PROMISES, QUOTES, type FooterKind, type Quote } from "./copy";
+import { CHIPS, FOOTER_PATHS, FOOTERS, HEADLINES, LABEL, PROMISES, QUOTES, type FooterKind, type Quote } from "./copy";
 import { addressPayload, txPayload } from "./qr";
 import {
   checkTimestampCommand,
@@ -22,6 +22,7 @@ import {
   verifyScriptFacts,
   verifyTranscript,
   verifyUsage,
+  recountScriptFacts,
   type RecordedDecision,
 } from "./sources";
 
@@ -32,16 +33,37 @@ import {
 export const SLUGS = ["thanksgiving-receipt", "verify-mjs", "what-maat-is", "ask-open", "prereg-stamp", "success-and-refused", "recount"] as const;
 export type Slug = (typeof SLUGS)[number];
 
-/** Each banner's post in the build-in-public plan. */
+/**
+ * Each banner's post in the build-in-public plan. "PROPOSAL post N" is section 5 of the redesign audit's PROPOSAL.md,
+ * never the 25 Nov thread's P1-P6. One banner holds the pin.
+ */
 export const POST_ID: Readonly<Record<Slug, string>> = {
-  "thanksgiving-receipt": "pinned refresh / P4 lead-in",
-  "verify-mjs": "P1",
-  "what-maat-is": "evergreen pin + X header",
-  "ask-open": "26.O / 26.T and /ask replies",
-  "prereg-stamp": "P10 (State A)",
-  "success-and-refused": "P4 (post only once V2 is live)",
-  recount: "27.C (re-render at post time)",
+  "thanksgiving-receipt": "the pinned post refresh, with text that says Claude sent the buy on purpose (24.S3)",
+  "verify-mjs": "PROPOSAL post 1 (verify.mjs)",
+  "what-maat-is": "the X header (1500x500); the 1600 and 1080 pages are an evergreen card, not a second pin",
+  "ask-open": "26.T (Telegram) and the owner's own /ask thread; never in 26.O replies under other people's posts",
+  "prereg-stamp": "an early preview only (State A); PROPOSAL post 10 needs State B, which is not built",
+  "success-and-refused": "PROPOSAL post 4 (post only once V2 is live)",
+  recount: "27.C",
 };
+
+/**
+ * What a page at drop step `drop` leaves out (design.md 2.8): 1 the rationale, 2 gas, 3 the proof line, 4 chips 3-4,
+ * 5 the promise. A banner that keeps its rationale (B2: its image must say Claude sent the buy) drops gas, then the
+ * proof line, then the rationale. brand/banner/layouts.tsx draws by it and lib/banner/alt.ts reads by it.
+ */
+export function dropsOf(keepRationale: boolean, drop: number) {
+  return {
+    gas: drop >= (keepRationale ? 1 : 2),
+    proof: drop >= (keepRationale ? 2 : 3),
+    rationale: drop >= (keepRationale ? 3 : 1),
+    chips34: drop >= 4,
+    promise: drop >= 5,
+  };
+}
+
+/** The banners whose numbers move with Base: render them again on the day they are posted. */
+export const RE_RENDER: ReadonlySet<Slug> = new Set<Slug>(["ask-open", "recount"]);
 
 /** What the generator read live, or a test's committed copy of one such read (test/fixtures/banner/captures.json). */
 export interface Captures {
@@ -76,6 +98,9 @@ export interface Verdict {
   tone: "refuse" | "accent";
   /** "Market closed (MARKET_CLOSED)": the plain label, then the code as onchain (docs/brand/lexicon.md). */
   reason: string;
+  /** The two halves of `reason`, for a column too narrow to hold it on one line. */
+  label: string;
+  code: string;
   ticks: CheckMark[];
 }
 
@@ -91,12 +116,18 @@ export interface FieldRow {
   value: string;
   /** Dropped first when a layout does not fit. */
   optional?: boolean;
+  /** Drawn on the tall page only, which has the room. */
+  tallOnly?: boolean;
 }
 
 export type RailModel =
   | {
       kind: "week";
       caption: string;
+      /** Whose Decisions the ticks are, and the month: "MAAT'S AGENT · NOV 2026". */
+      label: string;
+      /** The week chart's title: whose Decisions, on what, which week. */
+      title: string;
       from: number;
       to: number;
       /** Each day's label, and its short form ("MON 23") for a rail too narrow for the long one. */
@@ -111,6 +142,7 @@ export type RailModel =
 export type Artifact =
   | {
       kind: "receipt";
+      /** The paper's ink band. */
       label: string;
       sender: string;
       intent: string;
@@ -121,6 +153,8 @@ export type Artifact =
     }
   | {
       kind: "terminal";
+      /** The ink band of the strip under the terminal. */
+      band: string;
       command: string[];
       /** The run's first line, shortened as the docs shorten it: drawn where the terminal is wide enough for it. */
       intent: string;
@@ -155,6 +189,10 @@ export type Artifact =
     }
   | {
       kind: "split";
+      band: string;
+      /** What was proposed, and by whom: drawn where the page has the room. */
+      intent: string;
+      sender: string;
       /** What the tx receipt says: its status field and the word Basescan prints for it. */
       left: { label: string; status: string; word: string };
       /** What the vault's Decision log says: its allowed field and the verdict. */
@@ -164,19 +202,33 @@ export type Artifact =
     }
   | { kind: "recount"; label: string; lines: string[] };
 
+/** The vault's nine checks of one Decision, in order, and what they say in words. */
+export interface Checks {
+  marks: CheckMark[];
+  labels: string[];
+  /** One or two caps lines: "CHECK 4 OF 9, MARKET SESSION: FAILED" and "1-3 PASSED · 5-9 NOT REACHED". */
+  caption: string[];
+}
+
 export interface BannerModel {
   slug: Slug;
   postId: string;
   headline: string;
-  /** Headline size override, for the data banner whose headline is its figure. */
-  headlineTier: "H" | "H80";
   promise: string | null;
   chips: string[];
+  /** The nine-check ruler drawn in the chips' place (B2, B7). */
+  checks: Checks | null;
   proofLine: string | null;
   /** The chip that only repeats the proof line: it stands aside while the proof line is drawn. */
   proofChip: string | null;
   footer: string;
   footerKind: FooterKind;
+  /** The site page named after the domain in the footer, where the post asks the reader to act. */
+  footerPath: string | null;
+  /** The rationale outlasts gas in the drop order: B2's image must say Claude sent the buy (growth review). */
+  keepRationale: boolean;
+  /** The week's pattern in words, computed from the ticks and the sessions: the alt text reads it out. */
+  pattern: string | null;
   rail: RailModel;
   artifact: Artifact;
   qr: { payload: string; caption: string } | null;
@@ -263,8 +315,33 @@ function verdictOf(d: RecordedDecision): Verdict {
     word: d.allowed ? LABEL.allowed : LABEL.refused,
     tone: d.allowed ? "accent" : "refuse",
     reason: reasonText(d.reason),
+    label: REASON_LABEL[d.reason],
+    code: d.reason,
     ticks: balanceTicks(d.action, d.reason),
   };
+}
+
+/** "1-3", or "4" for a run of one. */
+const span = (from: number, to: number) => (from === to ? String(from) : `${from}-${to}`);
+const TICKS_SRC = "web/lib/card/model.ts balanceTicks(action, reason), web/content/engine.ts CHECK_LABELS";
+
+/** The nine checks of a Decision, as the Balance glyph draws them, and their result in words. */
+function checksOf(f: Facts, d: RecordedDecision): Checks {
+  const marks = balanceTicks(d.action, d.reason);
+  const n = f.add("checks.count", String(marks.length), TICKS_SRC, marks.length);
+  const fail = marks.indexOf("FAIL");
+  const passed = marks.filter((x) => x === "PASS").length;
+  const caption: string[] = [];
+  if (fail < 0) caption.push(`ALL ${n} CHECKS PASSED`);
+  else {
+    const at = f.add("checks.failAt", String(fail + 1), TICKS_SRC, fail + 1);
+    caption.push(`CHECK ${at} OF ${n}, ${CHECK_LABELS[fail]!.toUpperCase()}: FAILED`);
+    const rest: string[] = [];
+    if (passed > 0) rest.push(`${f.add("checks.passed", span(1, passed), TICKS_SRC, passed)} PASSED`);
+    if (fail + 1 < marks.length) rest.push(`${f.add("checks.skipped", span(fail + 2, marks.length), TICKS_SRC, marks.length - fail - 1)} NOT REACHED`);
+    if (rest.length > 0) caption.push(rest.join(" · "));
+  }
+  return { marks, labels: [...CHECK_LABELS], caption };
 }
 
 /** The receipt's time and block fields of a Decision. */
@@ -309,21 +386,46 @@ function weekRail(f: Facts, heroTx: string): Extract<RailModel, { kind: "week" }
       f.add(`week.session${i}`, `${clockLabel(w.openMin)}-${clockLabel(w.closeMin)}`, SRC.calendar, isoOfDay(d));
     }
   }
-  const inWeek = recordedDecisions().filter((d) => d.blockTime >= from && d.blockTime < to);
+  // Senders never blur (voice.md): the week draws the hero's sender's Decisions only, and its label says whose.
+  const inWeek = recordedDecisions().filter((d) => d.sender === hero.sender && d.blockTime >= from && d.blockTime < to);
   const ticks = inWeek.map((d) => ({ at: d.blockTime, allowed: d.allowed, hero: d.txHash === hero.txHash }));
-  const count = f.add("week.decisions", String(inWeek.length), `${SRC.decisions}, block times in the ET week`, inWeek.length);
+  const count = f.add("week.decisions", String(inWeek.length), `${SRC.decisions}, the hero's sender, block times in the ET week`, inWeek.length);
   const holiday = holidayName(day);
   f.add("week.holiday", holiday ?? "none", SRC.calendar, isoOfDay(day));
+  const iso = isoOfDay(monday);
+  const [, date, mon] = dayLabel(iso).toUpperCase().split(" ");
+  const month = f.add("week.month", `${mon} ${iso.slice(0, 4)}`, SRC.calendar, iso);
+  const weekOf = f.add("week.of", `${date} ${mon} ${iso.slice(0, 4)}`, SRC.calendar, iso);
+  const who = SENDER_NAME[hero.sender]!.toUpperCase();
   return {
     kind: "week",
     // The hero's day, never its cause: the vault refuses on the session check, which a holiday closes.
-    caption: holiday !== undefined ? `${holiday} · NYSE closed`.toUpperCase() : `THE VAULT'S ${count} DECISIONS THAT WEEK`,
+    caption: holiday !== undefined ? `${holiday} · NYSE closed`.toUpperCase() : `${count} DECISIONS THAT WEEK`,
+    label: `${who} · ${month}`,
+    title: `DECISIONS BY ${who} ON BASE · WEEK OF ${weekOf}`,
     from,
     to,
     days,
     bands,
     ticks,
   };
+}
+
+/** The week's pattern in words: how many Decisions of each verdict fell inside an NYSE session, from the drawn bands. */
+function weekPattern(f: Facts, r: Extract<RailModel, { kind: "week" }>, who: string): string {
+  const inside = (at: number) => r.bands.some((b) => at >= b.from && at < b.to);
+  const part = (allowed: boolean) => {
+    const word = allowed ? "allowed" : "refused";
+    const ts = r.ticks.filter((t) => t.allowed === allowed);
+    const n = f.add(`week.${word}`, String(ts.length), `${SRC.decisions}, the week's ticks`, ts.length);
+    const k = ts.filter((t) => inside(t.at)).length;
+    if (ts.length === 0) return `none ${word}`;
+    const all = ts.length === 1 ? "" : "all ";
+    const where =
+      k === ts.length ? `${all}inside NYSE sessions` : k === 0 ? `${all}outside NYSE sessions` : `${f.add(`week.${word}Inside`, String(k), "the week's ticks in its session bands", k)} inside NYSE sessions`;
+    return `${n} ${word}, ${where}`;
+  };
+  return `That week, the Decisions by ${who}: ${part(true)}; ${part(false)}.`;
 }
 
 function chips(list: readonly string[], backed: (chip: string) => boolean): string[] {
@@ -419,19 +521,23 @@ function thanksgiving(c: Captures): BannerModel {
   if (d.sender !== "agent" || d.allowed) throw new Error("the headline says Maat's agent proposed and the vault refused: this Decision is not that");
   const usage = verifyUsage();
   const proof = v.pass ? `node verify.mjs --tx ${f.add("decision.txShort", shortHash(d.txHash), SRC.decisions)} --rpc ${usage.rpc} → PASS · exit ${f.add("verify.exit", String(c.verify.exit), "captured verify.mjs run", c.verify.exit)}` : null;
-  const has = (prefix: string) => v.lines.some((l) => l.startsWith(prefix));
+  // The rationale is Claude's own sentence, and verify.mjs re-hashed it against the hash the vault logged.
+  if (!v.lines.some((l) => l.startsWith("PASS hash"))) throw new Error("verify.mjs did not check the rationale's hash: B2 quotes it only when it did");
   const quote = f.quote({ text: recordQuote(d.txHash), source: "web/content/record.ts RECORD_MOMENTS quote" });
   return {
     slug: "thanksgiving-receipt",
     postId: POST_ID["thanksgiving-receipt"],
     headline: HEADLINES.agentRefused,
-    headlineTier: "H",
     promise: f.quote(QUOTES.noSession),
-    chips: chips(CHIPS.thanksgiving, (chip) => (chip === "RATIONALE HASH" ? has("PASS hash") : chip === "JOURNAL ROW" ? has("PASS anchor") : true)),
+    chips: [],
+    checks: checksOf(f, d),
     proofLine: proof,
     proofChip: null,
     footer: f.quote(FOOTERS.trade),
     footerKind: "trade",
+    footerPath: null,
+    keepRationale: true,
+    pattern: null,
     rail: weekRail(f, d.txHash),
     artifact: {
       kind: "receipt",
@@ -469,7 +575,7 @@ function verifyBanner(c: Captures): BannerModel {
   const anchor = day.rows.findIndex((r) => r.hash === j) + 1;
   const sent = day.rows.findIndex((r) => r.fields.kind === "sent" && String(r.fields.txHash).toLowerCase() === d.txHash) + 1;
   if (anchor < 1 || sent < 1 || anchor >= sent) throw new Error(`the journal's anchor row (${anchor}) and sent row (${sent}) do not check`);
-  const rows = f.add("journal.rows", String(day.rows.length), "web/test/fixtures/banner journal byte copy, verified by lib/chain/ledger.ts verifyJournal", day.rows.length);
+  const rows = f.add("journal.rows", String(day.rows.length), `the captured journal day ${c.journalDay.name} (origin/agent-journal, read with git show), re-hashed by web/lib/chain/ledger.ts verifyJournal`, day.rows.length);
   const a = f.add("journal.anchor", String(anchor), "the row whose hash is the blob's j", anchor);
   const s = f.add("journal.sent", String(sent), "the row with kind sent for this tx", sent);
   const dayName = f.add("journal.day", cmd.journal, SRC.transcript);
@@ -483,29 +589,34 @@ function verifyBanner(c: Captures): BannerModel {
     slug: "verify-mjs",
     postId: POST_ID["verify-mjs"],
     headline: HEADLINES.verify,
-    headlineTier: "H",
     promise: f.quote(PROMISES.verify),
     chips: chips(
       CHIPS.verify.map((x) => x.replace("{exit}", exit)),
       (chip) => (chip === "ONE FILE" ? has.oneFile : chip === "NODE BUILT-INS ONLY" ? has.builtins : chip === "NO KEY, NO WALLET" ? has.noKey : true),
     ),
+    checks: null,
     proofLine: null,
     proofChip: null,
     footer: f.quote(FOOTERS.trade),
     footerKind: "trade",
+    footerPath: null,
+    keepRationale: false,
+    pattern: null,
     rail: {
       kind: "chain",
-      caption: `MAAT'S AGENT'S PUBLIC JOURNAL, ${dayLabelUtc} UTC: ${rows} HASH-CHAINED ROWS`,
+      caption: `THE PUBLIC JOURNAL OF MAAT'S AGENT, ${dayLabelUtc} UTC: ${rows} HASH-CHAINED ROWS`,
       cells: day.rows.length,
       anchor,
       sent,
       labels: [
-        { cell: anchor, text: `ROW ${a} IS J, THE ANCHOR · ROW ${s} SENT THIS TX`, align: "start" },
+        // In words, not field names: the anchor is the row whose hash the tx's blob names (verify.mjs's "j").
+        { cell: anchor, text: `ROW ${a}: THE ANCHOR THIS TX NAMES · ROW ${s}: SENT THIS TX`, align: "start" },
         { cell: day.rows.length, text: `HEAD · ROW ${rows}`, align: "end" },
       ],
     },
     artifact: {
       kind: "terminal",
+      band: LABEL.checkedBand,
       command: [`$ node verify.mjs --tx ${shortHash(d.txHash)}`, `    --rpc ${usage.rpc} --journal ${dayName}`],
       intent,
       lines: [v.lines[1]!, ...checks],
@@ -531,13 +642,16 @@ function whatMaatIs(c: Captures): BannerModel {
     slug: "what-maat-is",
     postId: POST_ID["what-maat-is"],
     headline: f.quote(QUOTES.positioning),
-    headlineTier: "H",
     promise: f.quote(QUOTES.prices),
     chips: [...CHIPS.whatMaatIs],
+    checks: null,
     proofLine: f.quote(QUOTES.mechanism),
     proofChip: null,
     footer: f.quote(FOOTERS.trade),
     footerKind: "trade",
+    footerPath: null,
+    keepRationale: false,
+    pattern: weekPattern(f, rail, SENDER_NAME[d.sender]!),
     rail,
     artifact: { kind: "week" },
     qr: { payload: f.add("qr.payload", addressPayload(vault.address), SRC.deployments), caption: LABEL.scanVault },
@@ -588,6 +702,7 @@ function askOpen(c: Captures): BannerModel {
   f.add("reply.text", String(row.reply), `journal ${c.briefRow.file} line ${c.briefRow.line} reply`);
   const isTeam = b.from.toLowerCase() === String(row.from).toLowerCase() && Number(team) >= 1;
   if (!isTeam) throw new Error("brief #1 is printed as a team brief: the recount must count it as one");
+  if (!b.text.toLowerCase().includes(LABEL.ownerWallet.toLowerCase())) throw new Error("the card says the brief came from the owner wallet: the brief's own text must say so");
   const invitation = QUOTES.invitation.text;
   const cut = invitation.indexOf(". ") + 1;
   f.quote(QUOTES.invitation);
@@ -595,13 +710,16 @@ function askOpen(c: Captures): BannerModel {
     slug: "ask-open",
     postId: POST_ID["ask-open"],
     headline: invitation.slice(0, cut),
-    headlineTier: "H",
     promise: invitation.slice(cut + 1),
     chips: [...CHIPS.ask],
+    checks: null,
     proofLine: null,
     proofChip: null,
     footer: f.quote(FOOTERS.trade),
     footerKind: "trade",
+    footerPath: FOOTER_PATHS.ask,
+    keepRationale: false,
+    pattern: null,
     // The rail is the exchange in time: the brief on Base, then the public reply. Its caption is the recount.
     rail: {
       kind: "span",
@@ -616,12 +734,18 @@ function askOpen(c: Captures): BannerModel {
     },
     artifact: {
       kind: "brief",
-      header: `MAATINBOX · BRIEF #${id} · ${LABEL.team}`,
+      // The cut opening's disclosure, in its own words, stays on the card: a team brief from the owner wallet.
+      header: `MAATINBOX BRIEF #${id} · ${LABEL.team} · ${LABEL.ownerWallet}`,
       brief: { label: LABEL.brief, text: shown.text, clipped: shown.clipped },
       reply: { label: `${LABEL.reply} · MAAT'S AGENT`, text: String(row.reply), clipped: false },
       hero: LABEL.replied,
       times: { brief: `${briefDay} ${briefClock} UTC`, reply: `${replyAt} UTC`, gap },
-      fields: [{ label: LABEL.block, value: blk }],
+      fields: [
+        { label: LABEL.block, value: blk },
+        { label: LABEL.brief, value: `${briefDay} ${briefClock} UTC`, tallOnly: true },
+        // The gap is the rail's: the row stays short enough to leave the QR its whole quiet zone.
+        { label: LABEL.reply, value: `${replyAt} UTC`, tallOnly: true },
+      ],
       tx: hexLines(b.txHash.toLowerCase()),
     },
     qr: { payload: f.add("qr.payload", txPayload(b.txHash), "MaatInbox Brief log (keyless read)"), caption: LABEL.scanTx },
@@ -654,13 +778,17 @@ function preregStamp(c: Captures): BannerModel {
     slug: "prereg-stamp",
     postId: POST_ID["prereg-stamp"],
     headline: HEADLINES.stampA,
-    headlineTier: "H",
-    promise: f.quote(QUOTES.sayNo),
+    promise: f.quote(QUOTES.stamped),
     chips: chips(CHIPS.stamp, (chip) => (chip === CHIP_CHECK_TIMESTAMP ? pass : true)),
+    checks: null,
     proofLine: proof,
     proofChip: proof ? CHIP_CHECK_TIMESTAMP : null,
-    footer: f.quote(FOOTERS.eval),
-    footerKind: "eval",
+    // The stamp is a Base mainnet tx, not a fork result: its footer is the README's own words on what it is not.
+    footer: f.quote(FOOTERS.stamp),
+    footerKind: "stamp",
+    footerPath: null,
+    keepRationale: false,
+    pattern: null,
     rail: {
       kind: "span",
       caption: "THE PLAN WAS COMMITTED, THEN ITS HASH WAS STAMPED ON BASE",
@@ -674,7 +802,7 @@ function preregStamp(c: Captures): BannerModel {
     },
     artifact: {
       kind: "stamp",
-      band: LABEL.evalBand,
+      band: LABEL.stampBand,
       hero: LABEL.stamped,
       by: LABEL.stampBy,
       side: [
@@ -701,23 +829,30 @@ function successAndRefused(c: Captures): BannerModel {
   const r = c.reads.decisionReceipt;
   const status = f.add("receipt.status", r.status === "success" ? "1" : "0", "eth_getTransactionReceipt (keyless read)", r.status, r.blockNumber);
   const blk = f.add("decision.block", formatInt(d.blockNumber), SRC.decisions, d.blockNumber, d.blockNumber);
+  const [, utcRow, etRow] = decisionFields(f, d, "decision");
   return {
     slug: "success-and-refused",
     postId: POST_ID["success-and-refused"],
     headline: HEADLINES.successRefused,
-    headlineTier: "H",
     promise: f.quote(QUOTES.mechanism),
-    chips: [...CHIPS.split],
+    chips: [],
+    checks: checksOf(f, d),
     proofLine: null,
     proofChip: null,
     footer: f.quote(FOOTERS.trade),
     footerKind: "trade",
+    footerPath: null,
+    keepRationale: false,
+    pattern: null,
     rail: weekRail(f, d.txHash),
     artifact: {
       kind: "split",
+      band: LABEL.splitBand,
+      intent: `${d.action} ${d.symbol} · ${d.amount}`,
+      sender: SENDER_NAME[d.sender]!,
       left: { label: LABEL.txReceipt, status: `status ${status}`, word: r.status === "success" ? LABEL.success : LABEL.failed },
       right: { label: LABEL.decisionLog, field: `allowed = ${d.allowed}`, verdict: verdictOf(d) },
-      fields: [{ label: LABEL.block, value: blk }],
+      fields: [{ label: LABEL.block, value: blk }, { ...utcRow!, tallOnly: true }, { ...etRow!, tallOnly: true }],
       tx: hexLines(d.txHash),
     },
     qr: { payload: f.add("qr.payload", txPayload(d.txHash), SRC.decisions), caption: LABEL.scanTx },
@@ -744,17 +879,25 @@ function recount(c: Captures): BannerModel {
     const drawn = decisions.filter((d) => d.sender === sender).length;
     if (n !== drawn) throw new Error(`recount.mjs counts ${n} ${label}, the recorded Decisions hold ${drawn}: commit the newer Decisions first`);
   }
+  // The chips name the rule and what the script is: each is backed by the run or the file itself.
+  const script = recountScriptFacts();
+  const toRaw = f.add("recount.toBlockRaw", String(toBlock), "captured recount.mjs --to-block", toBlock, toBlock);
+  const exit = f.add("recount.exit", String(c.recount.exit), "captured recount.mjs run", c.recount.exit);
   return {
     slug: "recount",
     postId: POST_ID.recount,
-    headline: HEADLINES.recount.replace("{block}", to),
-    headlineTier: "H80",
-    promise: f.quote(QUOTES.everyAnswer),
-    chips: [],
-    proofLine: null,
+    // The rule's line leads; the block it was counted to is the promise under it (growth review).
+    headline: f.quote(QUOTES.everyAnswer),
+    promise: HEADLINES.recount.replace("{block}", to),
+    chips: chips(CHIPS.recount, (chip) => (chip === "TEN LINES" ? lines.length === 10 : chip === "NO KEY" ? script.noKey : true)),
+    checks: null,
+    proofLine: `node recount.mjs --to-block ${toRaw} → exit ${exit}`,
     proofChip: null,
     footer: f.quote(FOOTERS.data),
     footerKind: "data",
+    footerPath: FOOTER_PATHS.proof,
+    keepRationale: false,
+    pattern: null,
     rail: {
       kind: "lanes",
       caption: "THE VAULT'S DECISIONS BY SENDER, FROM ITS DEPLOY BLOCK",

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { balanceSvg, caps, MONO } from "../card";
 import { dataUri, Grid, Lockup, markSvg } from "../render";
+import type { CheckMark } from "../../content/engine";
 import type { HexLines, Verdict } from "../../lib/banner/model";
 import { qrMatrix, qrSide, qrSvg } from "../../lib/banner/qr";
 import { capsWidth, labelBox, MASK, railDrawing, railSvg, type RailPalette } from "../../lib/banner/rail";
@@ -20,6 +21,8 @@ export interface Theme {
   chipLine: string;
   proof: string;
   rail: RailPalette;
+  /** The nine-check ruler's cells: filled for PASS and FAIL, outlined for a check not reached. */
+  ruler: Readonly<Record<CheckMark, string>>;
 }
 
 export const LIGHT: Theme = {
@@ -30,9 +33,11 @@ export const LIGHT: Theme = {
   text2: SIGNAL.ink2,
   chipLine: SIGNAL.lineStrong,
   proof: SIGNAL.accent,
+  ruler: { PASS: SIGNAL.accent, FAIL: SIGNAL.refuse, SKIP: SIGNAL.ink2 },
   rail: {
     baseline: SIGNAL.ink3,
-    band: SIGNAL.accentSoft,
+    // NYSE sessions are a meaningful mark: ink-2 holds 5.8:1 on the ground (accent-soft held 1.2:1). Visual review.
+    band: SIGNAL.ink2,
     allowed: SIGNAL.accent,
     refused: SIGNAL.refuse,
     plain: SIGNAL.ink3,
@@ -55,6 +60,7 @@ export const INK: Theme = {
   text2: SIGNAL.ink3,
   chipLine: SIGNAL.ink2,
   proof: SIGNAL.paper,
+  ruler: { PASS: SIGNAL.paper, FAIL: SIGNAL.refuse, SKIP: SIGNAL.ink3 },
   rail: {
     baseline: SIGNAL.ink2,
     band: SIGNAL.ink2,
@@ -156,8 +162,11 @@ export function Chips({ chips, canvas, theme }: { chips: readonly string[]; canv
   );
 }
 
-/** The lockup at 40 and the domain, then the required line: under them, or on the same row (`inline`). */
-export function Footer({ canvas, theme, line, inline = false }: { canvas: CanvasName; theme: Theme; line: string; inline?: boolean }) {
+/**
+ * The lockup at 40 and the domain (with the page the post sends the reader to, when it has one), then the required
+ * line: under them, or on the same row (`inline`).
+ */
+export function Footer({ canvas, theme, line, path = null, inline = false }: { canvas: CanvasName; theme: Theme; line: string; path?: string | null; inline?: boolean }) {
   const mark = 40;
   return (
     <div
@@ -165,11 +174,12 @@ export function Footer({ canvas, theme, line, inline = false }: { canvas: Canvas
         display: "flex",
         flexDirection: inline ? "row" : "column",
         alignItems: inline ? "center" : "flex-start",
-        gap: inline ? 32 : 12,
+        // Inline (the tall page), the longest line and a path still end clear of the bottom-right corner.
+        gap: inline ? 20 : 12,
         flexShrink: 0,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: inline ? 16 : 20 }}>
         {theme.name === "light" ? (
           <Lockup mark={mark} />
         ) : (
@@ -178,15 +188,21 @@ export function Footer({ canvas, theme, line, inline = false }: { canvas: Canvas
             <span style={{ fontSize: Math.round(mark * 0.7), fontWeight: 600, letterSpacing: "-0.03em", color: theme.text }}>maat</span>
           </div>
         )}
-        <span style={label(canvas, theme.text2, { textTransform: "none", letterSpacing: "0.02em" })}>{DOMAIN}</span>
+        <span style={label(canvas, theme.text2, { textTransform: "none", letterSpacing: "0.02em" })}>{`${DOMAIN}${path ?? ""}`}</span>
       </div>
       <span style={type(canvas, "F", theme.text2)}>{line}</span>
     </div>
   );
 }
 
-/** The receipt's paper: white, a 1.5 px line-strong frame, radius 10. */
-export function Paper({ children, pad = 28, style = {} }: { children: ReactNode; pad?: number; style?: Record<string, unknown> }) {
+/** The ink band's height: the L tier's line and its padding. */
+export const BAND_H: Readonly<Record<CanvasName, number>> = { wide: 44, tall: 44, header: 40 };
+
+/**
+ * The receipt's paper: white, a 2 px line-strong frame, radius 10, and an ink band across its top that names what
+ * it is. The band is the paper's hard edge on a light ground and in a white feed (visual review): white on ink, 19:1.
+ */
+export function Paper({ children, canvas, band, bandRight, pad = 28, style = {} }: { children: ReactNode; canvas: CanvasName; band?: string; bandRight?: string; pad?: number; style?: Record<string, unknown> }) {
   return (
     <div
       key="paper"
@@ -195,39 +211,50 @@ export function Paper({ children, pad = 28, style = {} }: { children: ReactNode;
         flexDirection: "column",
         position: "relative",
         backgroundColor: SIGNAL.paper,
-        border: `1.5px solid ${SIGNAL.lineStrong}`,
+        border: `${PAPER_BORDER}px solid ${SIGNAL.lineStrong}`,
         borderRadius: 10,
-        padding: pad,
         overflow: "hidden",
         boxSizing: "border-box",
         ...style,
       }}
     >
-      {children}
+      {band ? (
+        <div key="band" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: BAND_H[canvas], padding: `0 ${pad}px`, backgroundColor: SIGNAL.ink, flexShrink: 0 }}>
+          <span style={label(canvas, SIGNAL.paper, { fontWeight: 600 })}>{band}</span>
+          {bandRight ? <span style={label(canvas, SIGNAL.ink3, { fontWeight: 600 })}>{bandRight}</span> : null}
+        </div>
+      ) : null}
+      <div style={{ display: "flex", flexDirection: "column", padding: pad, paddingTop: band ? Math.round(pad * 0.75) : pad }}>{children}</div>
     </div>
   );
 }
 
-/** The paper's frame: 1.5 px each side. */
-export const PAPER_BORDER = 1.5;
+/** The paper's frame: 2 px each side, so everything inside it, the QR first, sits on whole pixels. */
+export const PAPER_BORDER = 2;
 
-/** The perforation as SVG, `width` the paper's outer width: a dashed rule, and a half-round notch cut into each edge. */
-export function perforationSvg(width: number, ground: string): string {
-  const r = 12;
+/** The perforation's notch radius: large enough to bite at phone width (visual review). */
+export const NOTCH_R: Readonly<Record<CanvasName, number>> = { wide: 20, tall: 18, header: 18 };
+
+/**
+ * The perforation as SVG, `width` the paper's outer width: a dashed ink-3 rule (3.2:1 on paper) and a half-round
+ * notch cut into each edge, outlined in ink-3.
+ */
+export function perforationSvg(width: number, ground: string, r = 20): string {
   const h = 2 * r;
   const dash = 8;
   const gapW = 6;
   const from = r + 10;
   const to = width - r - 10;
   let rects = "";
-  for (let x = from; x + dash <= to; x += dash + gapW) rects += `<rect x="${x}" y="${r - 1}" width="${dash}" height="2" fill="${SIGNAL.lineStrong}"/>`;
-  const notch = (cx: number) => `<circle cx="${cx}" cy="${r}" r="${r - 0.75}" fill="${ground}" stroke="${SIGNAL.lineStrong}" stroke-width="1.5"/>`;
+  for (let x = from; x + dash <= to; x += dash + gapW) rects += `<rect x="${x}" y="${r - 1}" width="${dash}" height="2" fill="${SIGNAL.ink3}"/>`;
+  const notch = (cx: number) => `<circle cx="${cx}" cy="${r}" r="${r - 0.75}" fill="${ground}" stroke="${SIGNAL.ink3}" stroke-width="1.5"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${h}" viewBox="0 0 ${width} ${h}">${rects}${notch(0)}${notch(width)}</svg>`;
 }
 
 /** A dashed perforation across a paper `width` px wide (outer), with a notch cut into each edge over its frame. */
-export function Perforation({ pad, ground, width }: { pad: number; ground: string; width: number }) {
-  return <img src={dataUri(perforationSvg(width, ground))} width={width} height={24} style={{ marginLeft: -(pad + PAPER_BORDER), flexShrink: 0 }} />;
+export function Perforation({ pad, ground, width, canvas }: { pad: number; ground: string; width: number; canvas: CanvasName }) {
+  const r = NOTCH_R[canvas];
+  return <img src={dataUri(perforationSvg(width, ground, r))} width={width} height={2 * r} style={{ marginLeft: -(pad + PAPER_BORDER), flexShrink: 0 }} />;
 }
 
 export function Qr({ payload }: { payload: string }) {
@@ -237,6 +264,56 @@ export function Qr({ payload }: { payload: string }) {
 }
 
 export const qrSize = (payload: string) => qrSide(qrMatrix(payload));
+
+/**
+ * A QR standing on the ground, outside a paper: a whole-pixel 2 px frame drawn outside its quiet zone, and 4 px of
+ * paper inside the frame, so the frame's rounded corners never clip a corner of the quiet zone.
+ */
+export const QR_FRAME = 2 + 4;
+export function QrFramed({ payload }: { payload: string }) {
+  return (
+    <div style={{ display: "flex", border: `2px solid ${SIGNAL.lineStrong}`, borderRadius: 10, padding: 4, backgroundColor: SIGNAL.paper, flexShrink: 0 }}>
+      <Qr payload={payload} />
+    </div>
+  );
+}
+
+/** The ruler's cell and gap, per canvas. */
+const RULER: Readonly<Record<CanvasName, { cell: number; gap: number }>> = { wide: { cell: 28, gap: 6 }, tall: { cell: 28, gap: 6 }, header: { cell: 24, gap: 6 } };
+
+/**
+ * The vault's nine checks of one Decision, in order: filled for a check passed or failed, outlined for one the vault
+ * never reached. It is the mechanism drawn from the Decision's reason code (balanceTicks), the same marks as the
+ * Balance glyph's, large enough to read at phone width. Its caption says it in words.
+ */
+export function CheckRuler({ marks, caption, canvas, theme, inline = false }: { marks: readonly CheckMark[]; caption: readonly string[]; canvas: CanvasName; theme: Theme; inline?: boolean }) {
+  const { cell, gap } = RULER[canvas];
+  return (
+    <div key="checks" style={{ display: "flex", flexDirection: inline ? "row" : "column", alignItems: inline ? "center" : "flex-start", gap: inline ? 24 : 12, flexShrink: 0 }}>
+      <div style={{ display: "flex", gap }}>
+        {marks.map((mark, i) => (
+          <div
+            key={i}
+            style={{
+              display: "flex",
+              width: cell,
+              height: cell,
+              borderRadius: 4,
+              ...(mark === "SKIP" ? { border: `2px solid ${theme.ruler.SKIP}` } : { backgroundColor: theme.ruler[mark] }),
+            }}
+          />
+        ))}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column" }}>
+        {caption.map((l) => (
+          <span key={l} style={label(canvas, theme.text2)}>
+            {l}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function BalanceGlyph({ verdict, size = 120 }: { verdict: Verdict; size?: number }) {
   return <img src={dataUri(balanceSvg({ verdict: verdict.tone === "refuse" ? "refused" : "allowed", ticks: verdict.ticks } as never, BANNER_TICKS))} width={size} height={size} style={{ flexShrink: 0 }} />;

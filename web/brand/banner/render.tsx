@@ -1,9 +1,9 @@
 import satori, { type SatoriNode } from "satori";
 import { cardFontSet } from "../card";
 import type { BannerModel } from "../../lib/banner/model";
-import { AVATAR_BOX, CANVASES, FLOOR, type CanvasName } from "../../lib/banner/tokens";
+import { AVATAR_BOX, CANVASES, FLOOR, FOOTER_CLEARANCE, type CanvasName } from "../../lib/banner/tokens";
 import { BannerPage, type Page } from "./layouts";
-import { INK, LIGHT, type Theme } from "./parts";
+import { INK, LIGHT, PAPER_BORDER, type Theme } from "./parts";
 
 // Draws a banner: satori lays the page out from the repo's Geist files, then the layout is checked from the box of
 // every element it drew. A page that breaks a rule is drawn again one step further down the drop order (design.md
@@ -29,6 +29,8 @@ export interface Drawn {
   svg: string;
   nodes: SatoriNode[];
   drop: number;
+  /** Whether the headline went up a size (layouts.tsx Fit.big). */
+  big: boolean;
   page: Page;
   width: number;
   height: number;
@@ -85,7 +87,15 @@ export function layoutProblems(nodes: readonly SatoriNode[], canvas: CanvasName)
   const papers = nodes.filter((n) => n.key === "paper");
   const rails = nodes.filter((n) => n.key === "rail");
   const qrs = nodes.filter((n) => n.key === "qr");
+  const footers = nodes.filter((n) => n.key === "footer");
   const out: string[] = [];
+  // The footer's room: the footer and the band above it that nothing else may enter.
+  for (const f of footers) {
+    const room: Box = { left: f.left, top: f.top - FOOTER_CLEARANCE, width: f.width, height: f.height + FOOTER_CLEARANCE };
+    for (const n of [...papers, ...qrs, ...texts.filter((t) => !inside(t, f))]) {
+      if (overlaps(n, room)) out.push(`${name(n)} comes within ${FOOTER_CLEARANCE} px of the footer (${Math.round(bottom(n) + FOOTER_CLEARANCE - f.top)} px too close)`);
+    }
+  }
   for (const t of texts) {
     if (!inside(t, safe)) out.push(`${name(t)} leaves the safe box (${Math.round(t.left)},${Math.round(t.top)} ${Math.round(t.width)}x${Math.round(t.height)})`);
     if (corners.some((k) => overlaps(t, k))) out.push(`${name(t)} reaches a corner`);
@@ -105,35 +115,65 @@ export function layoutProblems(nodes: readonly SatoriNode[], canvas: CanvasName)
     if (!inside(p, safe)) out.push(`the artifact leaves the safe box (${Math.round(p.left)},${Math.round(p.top)} ${Math.round(p.width)}x${Math.round(p.height)})`);
   }
   for (const q of qrs) if (!inside(q, { left: 0, top: 0, width: c.width, height: c.height })) out.push("the QR leaves the canvas");
+  // A QR on a paper stays inside the paper's frame, so no frame line enters its quiet zone.
+  for (const q of qrs) {
+    for (const p of papers) {
+      const frame: Box = { left: p.left + PAPER_BORDER, top: p.top + PAPER_BORDER, width: p.width - 2 * PAPER_BORDER, height: p.height - 2 * PAPER_BORDER };
+      if (overlaps(q, p) && !inside(q, frame)) out.push(`the QR runs over its paper's frame (${Math.round(q.left)},${Math.round(q.top)} ${Math.round(q.width)}x${Math.round(q.height)})`);
+    }
+  }
   return [...new Set(out)];
 }
 
 const CANVAS_OF: Readonly<Record<Page, CanvasName>> = { wide: "wide", tall: "tall", header: "header" };
 
-async function draw(m: BannerModel, page: Page, theme: Theme, drop: number): Promise<Drawn> {
+async function draw(m: BannerModel, page: Page, theme: Theme, drop: number, big: boolean): Promise<Drawn> {
   const { width, height } = CANVASES[CANVAS_OF[page]];
   const nodes: SatoriNode[] = [];
-  const svg = await satori(<BannerPage m={m} page={page} theme={theme} fit={{ drop }} />, {
+  const svg = await satori(<BannerPage m={m} page={page} theme={theme} fit={{ drop, big }} />, {
     width,
     height,
     fonts: cardFontSet(),
     embedFont: true,
     onNodeDetected: (n) => nodes.push(n),
   });
-  return { svg, nodes, drop, page, width, height };
+  return { svg, nodes, drop, big, page, width, height };
+}
+
+/** The least room a page keeps under its claim (wide) or above and below its body (tall) when its headline goes up a size. */
+export const BIG_ROOM = { wide: 40, tall: 24 } as const;
+
+/**
+ * True when a page drawn with the larger headline still keeps its rhythm: on the tall page, each of the two slack
+ * boxes keeps BIG_ROOM.tall; on the wide page, the claim ends BIG_ROOM.wide clear of whatever sits under it.
+ */
+export function bigFits(nodes: readonly SatoriNode[], page: Page): boolean {
+  if (page === "header") return false;
+  if (page === "tall") {
+    const slack = nodes.filter((n) => n.key === "slack-top" || n.key === "slack-bottom");
+    return slack.length === 2 && slack.every((n) => n.height >= BIG_ROOM.tall);
+  }
+  const claim = nodes.find((n) => n.key === "claim");
+  if (!claim) return false;
+  const under = nodes.filter((n) => (n.key === "footer" || n.key === "paper") && n.top >= claim.top + claim.height - 1 && Math.min(n.left + n.width, claim.left + claim.width) - Math.max(n.left, claim.left) > 1);
+  return under.every((n) => n.top - (claim.top + claim.height) >= BIG_ROOM.wide);
 }
 
 /**
- * The banner's page as SVG, at the first step of the drop order whose layout keeps every rule. Throws, listing what
- * broke, when even the last step does not: the never-cut items (the verdict and its reason, the full hash, the QR, the
- * required line, every label) are never dropped.
+ * The banner's page as SVG, at the first step of the drop order whose layout keeps every rule, with the larger
+ * headline when the page keeps its rhythm with it. Throws, listing what broke, when even the last step does not: the
+ * never-cut items (the verdict and its reason, the full hash, the QR, the required line, every label) are never dropped.
  */
 export async function bannerSvg(m: BannerModel, page: Page, themeName: ThemeName = "light"): Promise<Drawn> {
   const theme = THEMES[themeName];
   let problems: string[] = [];
   let last: Drawn | undefined;
   for (let drop = 0; drop <= (page === "header" ? 0 : MAX_DROP); drop++) {
-    last = await draw(m, page, theme, drop);
+    if (page !== "header") {
+      const big = await draw(m, page, theme, drop, true);
+      if (layoutProblems(big.nodes, CANVAS_OF[page]).length === 0 && bigFits(big.nodes, page)) return big;
+    }
+    last = await draw(m, page, theme, drop, false);
     problems = layoutProblems(last.nodes, CANVAS_OF[page]);
     if (problems.length === 0) return last;
   }

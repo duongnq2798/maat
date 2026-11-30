@@ -177,6 +177,14 @@ export function verifyScriptFacts(): { imports: string[]; builtinsOnly: boolean;
   };
 }
 
+export const RECOUNT_SCRIPT = "scripts/recount.mjs";
+
+/** What B6's NO KEY chip claims about recount.mjs, read from the file itself: it reads no secret and never signs or sends. */
+export function recountScriptFacts(): { noKey: boolean } {
+  const text = read(RECOUNT_SCRIPT);
+  return { noKey: !/process\.env/.test(text) && !/eth_send(Raw)?Transaction|personal_sign|eth_sign\b|signTransaction|privateKey/i.test(text) };
+}
+
 // ---- the fork-evals preregistration stamp
 
 export const FORK_EVALS_README = "docs/security/fork-evals/README.md";
