@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ClaudeWords } from "@/components/ui/ClaudeWords";
 import { formatInt } from "@/content/format";
 import { etLabel, type AnchorState, type BuilderCodeCheck, type DecisionTrail, type SenderLabel } from "@/lib/chain/ledger";
 import type { LedgerSnapshot } from "@/lib/chain/load";
@@ -204,7 +205,9 @@ export function BlobView({ blob, hashOk, anchor }: { blob: Extract<DecodedBlob, 
       >
         {hashOk ? "Hash verified" : "Hash mismatch"}
       </span>
-      {hashOk ? <blockquote className="border-l-2 border-line pl-3 text-sm text-ink-body">{f.t}</blockquote> : null}
+      {/* Claude's words only where Claude wrote them: a probe's or a compute bill's text is the agent's code's. */}
+      {hashOk && f.k === undefined ? <ClaudeWords text={f.t} /> : null}
+      {hashOk && f.k !== undefined ? <blockquote className="border-l-2 border-line pl-3 text-sm text-ink-body">{f.t}</blockquote> : null}
       {hashOk ? (
         <dl data-blob-fields className="m-0 flex flex-col gap-1 font-mono text-[12px]">
           {f.k === "probe" ? <Fact term="Kind">probe: a fixed-time check, not a Claude proposal</Fact> : null}

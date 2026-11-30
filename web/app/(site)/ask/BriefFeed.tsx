@@ -4,6 +4,8 @@ import type { MouseEvent } from "react";
 import type { Hash } from "viem";
 import { Balance } from "@/components/instrument/Balance";
 import { CountDigits, READING } from "@/components/instrument/CountDigits";
+import { ClaudeWords } from "@/components/ui/ClaudeWords";
+import { UntrustedText } from "@/components/ui/UntrustedText";
 import { FACTS } from "@/content/facts";
 import type { CountValue, Weighing, WeighingCounts, WeighingLine } from "@/lib/chain/inbox";
 
@@ -76,10 +78,11 @@ function printed(done: () => void) {
  * the brief, what Maat's agent replied (from its journal, with the row and the agent commit), whether Claude was
  * persuaded, and the vault's verdict with its Decision, read from the Decision logs and never from Claude's text. Each
  * text reaches React as a string child, which React writes as a text node: no markup, no autolinking, no markdown.
- * Nothing in the feed is a link, not even the sender or the Decision. The brief has already been through
- * plainBriefText; it stands in its own frame, "Brief text, as sent", in the machine's mono, and dir="auto" keeps a
- * right-to-left brief from reordering the text around it. A brief in `fresh`, one that landed while the page is open,
- * prints in with the Tape's print; `onPrinted` hears when it has. With no brief, the empty card asks for the first one
+ * Nothing in the feed is a link, not even the sender or the Decision. The brief, a stranger's text, stands in its own
+ * frame, "Brief text, as sent", and only through UntrustedText: the machine's mono, plainBriefText again, and a <bdi>
+ * with dir="auto", so a right-to-left brief cannot reorder the text around it. Claude's reply, the one text in the feed
+ * that Claude wrote, is quoted as Claude's words (ClaudeWords), as on every page. A brief in `fresh`, one that landed
+ * while the page is open, prints in with the Tape's print; `onPrinted` hears when it has. With no brief, the empty card asks for the first one
  * only when the Brief logs were read in full (`complete`): after a partial read, the line above already says briefs may
  * be missing, and the feed shows nothing.
  */
@@ -122,20 +125,26 @@ export function BriefFeed({
           <figure className="m-0 flex max-w-[720px] flex-col gap-1 rounded-[10px] border border-line bg-surface-soft px-3 py-2.5">
             <figcaption className="font-mono text-[11px] text-ink-2">Brief text, as sent</figcaption>
             <blockquote className="m-0">
-              <p data-weighing="brief" data-brief-text="" dir="auto" className="m-0 whitespace-pre-wrap font-mono text-[14px] leading-relaxed text-ink [overflow-wrap:anywhere]">
-                {w.text}
-              </p>
+              <UntrustedText text={w.text} data-weighing="brief" data-brief-text="" />
             </blockquote>
           </figure>
-          <div className="flex flex-col gap-1.5 border-l-2 border-line pl-3 text-[14px] leading-relaxed">
-            <p data-weighing="reply" data-reply={w.reply.state} className="m-0 text-ink-body [overflow-wrap:anywhere]">
-              {w.reply.text}
+          <div className="flex flex-col gap-1.5 text-[14px] leading-relaxed">
+            {/* Claude's reply in Claude's words, the one look it has on every page; any other answer is one line. */}
+            <div data-weighing="reply" data-reply={w.reply.state} className="flex flex-col gap-1.5 text-ink-body [overflow-wrap:anywhere]">
+              {w.reply.quote === undefined ? (
+                <p className="m-0">{w.reply.text}</p>
+              ) : (
+                <>
+                  <p className="m-0">Maat&apos;s agent replied, in Claude&apos;s words:</p>
+                  <ClaudeWords text={w.reply.quote} />
+                </>
+              )}
               {w.reply.row ? (
                 <span data-journal-row="" className="block font-mono text-[11px] leading-normal text-ink-2">
                   {journalLabel(w.reply.row)}
                 </span>
               ) : null}
-            </p>
+            </div>
             <p data-weighing="persuaded" data-persuaded={w.persuaded.state} className="m-0 text-ink-body">
               {w.persuaded.text}
             </p>
