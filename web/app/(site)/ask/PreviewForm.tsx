@@ -10,6 +10,7 @@ import { numberWord } from "@/content/format";
 import type { ReasonCode } from "@/content/reasons";
 import { basescanBlock } from "@/lib/live/basescan";
 import { formatBlock } from "@/lib/live/format";
+import { byOwnList, NOT_A_TRADE_DOCS, NOT_A_TRADE_LINK, notATrade } from "@/lib/live/action-checks";
 import { isTrade, tipAtMs, weighMarks } from "@/lib/live/weigh";
 import type { LedgerClient } from "@/lib/chain/load";
 import { amountUnit, parseAmount, previewIntent, previewTokens, tokenDecimals, vaultPayees } from "@/lib/chain/preview";
@@ -35,14 +36,11 @@ export const PREVIEW_IDLE = "The vault's answer weighs here: a tick lights for e
 /**
  * Why no tick lights for an action other than BUY or SELL: the ticks draw a trade's path through the nine checks
  * (lib/live/weigh.ts weighMarks). The vault checks a payment or a credit action by its own list, which can share some
- * of the nine (PAY_EXPENSE meets SIZE_LIMIT, SUPPLY checks 1-3, BORROW checks 4-6: MandateVault._checkExpense and
- * _checkCredit), so the line never says the nine do not run. The docs' table of those lists is NOT_A_TRADE_DOCS.
+ * of the nine (lib/live/action-checks-table.ts ACTION_CHECKS, which the replay reads), so the line never says the nine
+ * do not run. Its words are the replay's (notATrade, byOwnList), and its link the docs' list of each (NOT_A_TRADE_DOCS).
  */
 export const previewNotATrade = (action: ActionName) =>
-  `${action} is not a trade, so no tick lights: the Balance draws a trade's path through the ${numberWord(FACTS.checksPerTrade.value).toLowerCase()} checks, and the vault checks ${action} by its own list.`;
-
-/** Where the docs list what the vault checks for each action that is not a trade (concepts/nine-checks.mdx, Other actions). */
-export const NOT_A_TRADE_DOCS = "/docs/concepts/nine-checks#other-actions";
+  `${notATrade(action)}: the Balance draws a trade's path through the ${numberWord(FACTS.checksPerTrade.value).toLowerCase()} checks, and ${byOwnList(action)}.`;
 
 /** The Balance's size on /ask, in px: larger than the landing's 64, since here it is the card's one drawing. */
 const SIZE = 96;
@@ -254,7 +252,7 @@ function PreviewAnswer({ reason, blockNumber, asked, action, tip }: { reason: Re
         <p data-preview-not-a-trade="" className="m-0 text-[13px] text-ink-2">
           {previewNotATrade(action)}{" "}
           <a href={NOT_A_TRADE_DOCS} className="tap whitespace-nowrap">
-            See its list
+            {NOT_A_TRADE_LINK}
           </a>
         </p>
       )}

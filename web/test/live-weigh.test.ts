@@ -23,7 +23,9 @@ const AT_CHECK: Partial<Record<RefusalCode, (typeof CHECK_LABELS)[number]>> = {
 const AFTER: Partial<Record<RefusalCode, number>> = {
   // Before check 1.
   VAULT_PAUSED: 0,
-  // Payment and credit actions run none of the nine.
+  // Only a payment or a credit action returns these, and a trade never meets them, so the Balance (a trade's path) passes
+  // none of the nine before them. Those actions run their own lists, which can share some of the nine
+  // (lib/live/action-checks-table.ts ACTION_CHECKS).
   ACTION_NOT_SUPPORTED: 0,
   PAYEE_NOT_ALLOWED: 0,
   CREDIT_FAILED: 0,
@@ -71,7 +73,7 @@ describe("where each refusal meets a trade on the nine checks (WOW plan V1)", ()
     expect(weighMarks("MARKET_CLOSED")).toEqual(["PASS", "PASS", "PASS", "FAIL", "SKIP", "SKIP", "SKIP", "SKIP", "SKIP"]);
   });
 
-  it("lights all nine for OK, and none for an action that runs none of them, whatever the vault answered", () => {
+  it("lights all nine for OK, and none for an action other than a trade, whatever the vault answered", () => {
     expect(weighMarks("OK")).toEqual(Array(9).fill("PASS"));
     expect(weighMarks("OK", false)).toEqual(Array(9).fill("SKIP"));
     expect(weighMarks("MARKET_CLOSED", false)).toEqual(Array(9).fill("SKIP"));

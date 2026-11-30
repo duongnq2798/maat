@@ -8,8 +8,10 @@ import { CHECK_LABELS } from "@/content/engine";
 import { FACTS } from "@/content/facts";
 import { numberWord } from "@/content/format";
 import { REASON_LABEL, type ReasonCode } from "@/content/reasons";
-import { checkRun, checksLine, groupsOf, isTrade, readReplay, replayOf, REPLAY_STEPS, type ReplayClient } from "@/lib/chain/replay";
-import { weighMarks } from "@/lib/live/weigh";
+import { checkList, checkRun, checksLine, groupsOf, LIST_PASSED, readReplay, replayOf, REPLAY_STEPS, type ReplayClient } from "@/lib/chain/replay";
+import { byOwnList, notATrade } from "@/lib/live/action-checks";
+import { ACTION_CHECKS } from "@/lib/live/action-checks-table";
+import { isTrade, weighMarks } from "@/lib/live/weigh";
 import type { ActionName } from "@/content/decisions";
 import txs from "./fixtures/decision-txs.json";
 
@@ -182,10 +184,48 @@ describe("the replay's steps and labels", () => {
     }
   });
 
-  it("says an action other than a trade runs none of the checks, whatever the vault answered", () => {
-    for (const action of ["SUPPLY", "WITHDRAW_COLLATERAL", "BORROW", "REPAY", "PAY_EXPENSE"] as const) {
-      for (const reason of ["OK", "VAULT_PAUSED", "PAYEE_NOT_ALLOWED"] as const) {
-        expect(as(action, reason)).toEqual([`A ${action} runs none of the ${numberWord(n).toLowerCase()} checks.`]);
+  it("names one check with its label, and runs of checks by number", () => {
+    expect(checkList([8])).toBe(`08 ${CHECK_LABELS[7]}`);
+    expect(checkList([1, 2, 3])).toBe("01-03");
+    expect(checkList([1, 2, 4, 5, 6])).toBe("01-02 and 04-06");
+    expect(checkList([1, 3, 5])).toBe("01, 03 and 05");
+  });
+
+  it("says which of the nine a payment or a credit action shares with a trade, from the one table, and its verdict", () => {
+    // The table, which test/action-checks.test.ts holds to contracts/src, in the words the replay prints.
+    expect(as("PAY_EXPENSE", "OK")).toEqual([
+      notATrade("PAY_EXPENSE"),
+      `${byOwnList("it")}, which shares ${checkRun(8, 8)} ${CHECK_LABELS[7]} with a trade`,
+      LIST_PASSED,
+    ]);
+    expect(as("SUPPLY", "TOKEN_PAUSED")).toEqual([
+      notATrade("SUPPLY"),
+      `${byOwnList("it")}, which shares ${checkRun(1, 3)} with a trade`,
+      `refused: ${REASON_LABEL.TOKEN_PAUSED}`,
+    ]);
+    expect(as("WITHDRAW_COLLATERAL", "HEALTH_FACTOR_LOW")).toEqual([
+      notATrade("WITHDRAW_COLLATERAL"),
+      `${byOwnList("it")}, which shares ${checkRun(1, 3)} with a trade, and ${checkRun(4, 6)} while debt is open`,
+      `refused: ${REASON_LABEL.HEALTH_FACTOR_LOW}`,
+    ]);
+    expect(as("BORROW", "MARKET_CLOSED")).toEqual([
+      notATrade("BORROW"),
+      `${byOwnList("it")}, which shares ${checkRun(1, 2)} and ${checkRun(4, 6)} with a trade`,
+      `refused: ${REASON_LABEL.MARKET_CLOSED}`,
+    ]);
+    expect(as("REPAY", "OK")).toEqual([notATrade("REPAY"), `${byOwnList("it")}, which shares none of the ${numberWord(n).toLowerCase()}`, LIST_PASSED]);
+  });
+
+  it("never says a payment or a credit action that shares some of the nine runs none of them", () => {
+    for (const action of Object.keys(ACTION_CHECKS) as (keyof typeof ACTION_CHECKS)[]) {
+      for (const reason of ["OK", "VAULT_PAUSED", "PAYEE_NOT_ALLOWED", "SIZE_LIMIT"] as const) {
+        const line = as(action, reason).join(" · ");
+        expect(line, `${action} ${reason}`).not.toMatch(/runs none/);
+        // Its verdict is its own list's: never the nine's "All checks passed" under a step titled with the nine.
+        expect(line.toLowerCase(), `${action} ${reason}`).not.toContain(REASON_LABEL.OK.toLowerCase());
+        expect(line.includes("none of the"), `${action} ${reason}`).toBe(ACTION_CHECKS[action].always.length === 0);
+        // No tick lights for it, whatever the vault answered: the Balance draws a trade's path only.
+        expect(weighMarks(reason, isTrade(action)).every((m) => m === "SKIP")).toBe(true);
       }
     }
   });

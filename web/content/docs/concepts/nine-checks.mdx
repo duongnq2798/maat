@@ -137,7 +137,7 @@ The vault swaps with a minimum output it computes itself from the oracle price a
 
 ## Other actions
 
-`PAY_EXPENSE`, `SUPPLY`, `WITHDRAW_COLLATERAL`, `BORROW` and `REPAY` run their own subsets of these checks. The pause flag applies to all of them except `REPAY`.
+`PAY_EXPENSE`, `SUPPLY`, `WITHDRAW_COLLATERAL`, `BORROW` and `REPAY` each run a list of their own, set out in the table below. Every list but `REPAY`'s shares some of the nine checks above, and each adds checks the nine do not have, such as the payee allowlist, the token being USDC or the health factor. The pause flag applies to all of them except `REPAY`.
 
 | Action | What the vault checks | Works when the market is closed? | Works when the vault is paused? |
 | --- | --- | --- | --- |
