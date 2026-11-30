@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CHECK_LABELS } from "@/content/engine";
 import { FACTS } from "@/content/facts";
-import { REASONS, type RefusalCode } from "@/content/reasons";
-import { opensText, REASON_AT, tipAtMs, weighMarks } from "@/lib/live/weigh";
+import { REASON_AT, REASONS, type RefusalCode } from "@/content/reasons";
+import { opensText, tipAtMs, weighMarks } from "@/lib/live/weigh";
 
 /** The check, by its label, that returns each code a BUY or SELL can meet inside the nine (MandateVault._check). */
 const AT_CHECK: Partial<Record<RefusalCode, (typeof CHECK_LABELS)[number]>> = {

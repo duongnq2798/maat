@@ -548,7 +548,8 @@ describe("the free preview of PAY_EXPENSE", () => {
     fireEvent.click(within(form()).getByRole("button", { name: "Ask the vault" }));
     await waitFor(() => expect(form().querySelector('[data-preview-reason="OK"]')).not.toBeNull());
     expect(asked).toEqual([{ payee: PAYEE, action: ACTIONS.indexOf("PAY_EXPENSE") }]);
-    expect(within(form()).getByRole("status")).toHaveTextContent(`PAY_EXPENSE NVDAc, 20 USDC to ${shortAddress(PAYEE)}, at block 61,000,000: the vault would allow it.`);
+    expect(within(form()).getByRole("status")).toHaveTextContent(`PAY_EXPENSE NVDAc, 20 USDC to ${shortAddress(PAYEE)}: the vault would allow it.`);
+    expect(within(form()).getByRole("status")).toHaveTextContent("PREVIEW · eth_call at block 61,000,000 · not a Decision");
   });
 
   it("asks about the payee the visitor enters, and refuses to ask without a valid address", async () => {

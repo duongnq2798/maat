@@ -81,8 +81,9 @@ export function Weighing({ state, refreshing }: { state: LiveState; refreshing: 
               // vault can refuse at a check the line under it does not run, such as check 9, CONCENTRATION.
               <span data-weigh-why="">{REASON_LABEL[reason]}</span>
             )}
-            {/* The label wraps only between its words, never inside the block number or "not a Decision". The block
-                number is the eth_call's block on Basescan, with a 44 px target (.tap) that moves nothing. */}
+            {/* The label wraps only between its words, never inside the block number or "· not a Decision", so the
+                separator never hangs at a line's end. The block number is the eth_call's block on Basescan, with a 44 px
+                target (.tap) that moves nothing. */}
             <span data-weigh-plate="">
               PREVIEW · eth_call at block{" "}
               <a
@@ -94,7 +95,7 @@ export function Weighing({ state, refreshing }: { state: LiveState; refreshing: 
               >
                 {formatBlock(shown!.block)}
               </a>{" "}
-              · <span className="whitespace-nowrap">not a Decision</span>
+              <span className="whitespace-nowrap">· not a Decision</span>
             </span>
           </>
         )}

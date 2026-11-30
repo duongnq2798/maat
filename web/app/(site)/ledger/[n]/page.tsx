@@ -4,6 +4,7 @@ import { SenderChip, senderGloss } from "@/components/ledger/AgentTrail";
 import { Footer } from "@/components/sections/Footer";
 import { Nav } from "@/components/sections/Nav";
 import { ReplayButton } from "@/components/replay/ReplayButton";
+import { ClaudeWords } from "@/components/ui/ClaudeWords";
 import { DECISION_PAGES, decisionHeading, decisionOgImage, decisionPage, decisionPath, hashGroups, type DecisionPage } from "@/content/decision-pages";
 import { FACTS } from "@/content/facts";
 import { formatInt, numberWord } from "@/content/format";
@@ -151,9 +152,7 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
               <h2 id="decision-reason" className="text-lg font-semibold tracking-[-0.01em] text-ink">
                 Claude&apos;s reason
               </h2>
-              <blockquote data-claude-reason="" className="border-l-2 border-line pl-3 text-base text-ink-body">
-                {claude.text}
-              </blockquote>
+              <ClaudeWords text={claude.text} data-claude-reason="" />
               <p className="text-xs text-ink-2">
                 Written by {claude.model} and carried in the transaction&apos;s calldata as a maat:v1 blob, whose keccak256
                 is the rationale hash the vault logged.{gloss ? ` ${gloss}` : ""}

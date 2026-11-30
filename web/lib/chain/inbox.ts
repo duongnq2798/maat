@@ -456,7 +456,8 @@ export interface Weighing {
   txHash: Hash;
   /** Whether the sender is in /proof's team set; null while that set is not read, or its trace is incomplete. */
   team: boolean | null;
-  reply: { state: "replied" | "unanswered" | "skipped" | "none"; text: string; row: JournalRef | null };
+  /** `text` says it in one line; `quote` is Claude's reply alone, for a reply the agent journaled, shown as Claude's words. */
+  reply: { state: "replied" | "unanswered" | "skipped" | "none"; text: string; quote?: string; row: JournalRef | null };
   persuaded: { state: "yes" | "no" | "none"; text: string };
   /** At least one line: each brief-driven Decision that cites the brief, oldest first, or one that says why there is none. */
   verdicts: readonly VerdictLine[];
@@ -475,7 +476,7 @@ const isTeam = (team: TeamSource, from: Address): boolean | null =>
   team.state === "read" && team.complete ? team.members.has(from.toLowerCase()) : null;
 
 function replyOf(answer: BriefAnswer | undefined, journal: JournalSource): Weighing["reply"] {
-  if (answer?.outcome === "replied") return { state: "replied", text: `Maat's agent replied: ${answer.reply}`, row: answer.row };
+  if (answer?.outcome === "replied") return { state: "replied", text: `Maat's agent replied: ${answer.reply}`, quote: answer.reply, row: answer.row };
   if (answer?.outcome === "unanswered") return { state: "unanswered", text: "Maat's agent sent it to Claude, which gave no reply.", row: answer.row };
   if (answer?.outcome === "skipped") {
     return { state: "skipped", text: `Maat's agent did not send it to Claude: ${CAP_TEXT[answer.cap] ?? "a daily cap was reached"}.`, row: answer.row };
