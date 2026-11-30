@@ -42,9 +42,10 @@ describe("the Claude Code plugin marketplace", () => {
 
   it("gives the plugin a manifest with the entry's name, MIT like the repository, and no version", () => {
     expect(plugin.name).toBe(entries[0]!.name);
-    // Fields every Claude Code version with plugins reads, so no version rejects the manifest. No "version" either:
-    // Claude Code then versions each install by the commit of the plugin's folder, so `claude plugin update` picks up
-    // a change to it. `claude plugin validate` warns about the missing version and passes.
+    // Metadata fields only. The manifest reference says Claude Code v2.0.15 to v2.1.75 reject a manifest that has the
+    // newer `engines` key, so none of the newer keys is used. No "version" either: Claude Code then versions each
+    // install by the commit of the plugin's folder, so `claude plugin update` picks up a change to it.
+    // `claude plugin validate` warns about the missing version and passes.
     expect(Object.keys(plugin)).toEqual(["name", "description", "author", "homepage", "repository", "license", "keywords"]);
     expect(plugin.license).toBe("MIT");
     expect(readRepo("LICENSE")).toMatch(/^MIT License/);
