@@ -74,20 +74,30 @@ export function BriefFeed({ items }: { items: readonly Weighing[] }) {
   );
 }
 
-/** What a counter shows: its number (0 as 0), "…" while its source is read, or why it has none. */
+/** What a counter shows: its number (0 as 0), "…" while its source is read, why it has none, or "—" when a read failed. */
 function countText(v: CountValue | null): string {
   if (v === null || "reading" in v) return "…";
   if ("missing" in v) return v.missing;
+  if ("failed" in v) return "—";
   return v.value.toLocaleString("en-US");
 }
 
 function Counter({ id, label, value }: { id: string; label: string; value: CountValue | null }) {
   const missing = value !== null && "missing" in value;
+  const failed = value !== null && "failed" in value;
   return (
     <div className="flex flex-col gap-1 border-b border-line py-2.5 sm:border-b-0">
       <dt className="text-[13px] text-ink-2">{label}</dt>
-      <dd data-testid={id} className={`m-0 font-mono font-medium text-ink ${missing ? "text-[13px]" : "text-[15px]"}`}>
-        {countText(value)}
+      <dd data-testid={id} data-count-failed={failed ? "" : undefined} className={`m-0 font-mono font-medium text-ink ${missing ? "text-[13px]" : "text-[15px]"}`}>
+        {failed ? (
+          // The dash is for the eye; a screen reader hears why the counter has no number.
+          <>
+            <span aria-hidden="true">{countText(value)}</span>
+            <span className="sr-only">{value.failed}</span>
+          </>
+        ) : (
+          countText(value)
+        )}
       </dd>
     </div>
   );
@@ -101,7 +111,10 @@ const LABELS: Record<keyof WeighingLine, string> = {
   refused: "Vault refused",
 };
 
-function CounterLine({ name, prefix, line }: { name: string; prefix: "outside" | "team"; line: WeighingLine | null }) {
+/** Why every counter of a line shows "—", for a screen reader: the Brief logs' read failed, or came back partial. */
+export type CountersFailed = "not read" | "incomplete";
+
+function CounterLine({ name, prefix, line, failed }: { name: string; prefix: "outside" | "team"; line: WeighingLine | null; failed: CountersFailed | null }) {
   const who = prefix === "outside" ? "Outside" : "Team";
   const id = (k: keyof WeighingLine) => (prefix === "outside" ? `count-${k}` : `count-team-${k}`);
   return (
@@ -109,7 +122,7 @@ function CounterLine({ name, prefix, line }: { name: string; prefix: "outside" |
       <p className="m-0 text-[13px] font-medium text-ink">{name}</p>
       <dl className="m-0 grid grid-cols-2 gap-x-6 sm:grid-cols-5">
         {(Object.keys(LABELS) as (keyof WeighingLine)[]).map((k) => (
-          <Counter key={k} id={id(k)} label={k === "briefs" || k === "wallets" ? `${who} ${LABELS[k]}` : LABELS[k]} value={line ? line[k] : null} />
+          <Counter key={k} id={id(k)} label={k === "briefs" || k === "wallets" ? `${who} ${LABELS[k]}` : LABELS[k]} value={failed ? { failed } : line ? line[k] : null} />
         ))}
       </dl>
     </div>
@@ -117,16 +130,40 @@ function CounterLine({ name, prefix, line }: { name: string; prefix: "outside" |
 }
 
 /**
- * The counters, each brief counted once (weighingCounts): the outside line, then the team's own briefs on their own
- * line; `null` while the briefs are being read. Every counter names its source below it, and one whose source is
- * missing says why in place of a number. Zero shows as 0.
+ * What the inbox's logs give with no other source, under the counters or under the notice that stands in for them:
+ * every brief and wallet read, team included, and how many briefs the owner hid from the feed.
  */
-export function BriefCounters({ counts }: { counts: WeighingCounts | null }) {
+export function LogTotals({ counts }: { counts: WeighingCounts | null }) {
+  if (counts === null) return null;
+  return (
+    <>
+      <p className="m-0">
+        {counts.all.briefs.toLocaleString("en-US")} {counts.all.briefs === 1 ? "brief" : "briefs"} from {counts.all.wallets.toLocaleString("en-US")}{" "}
+        {counts.all.wallets === 1 ? "wallet" : "wallets"} read from the inbox&apos;s logs, team included.
+      </p>
+      {counts.hidden > 0 ? (
+        <p className="m-0">
+          {counts.hidden === 1 ? "1 brief is" : `${counts.hidden} briefs are`} hidden from the feed by the owner; {counts.hidden === 1 ? "it still counts" : "they still count"}.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The counters, each brief counted once (weighingCounts): the outside line, then the team's own briefs on their own
+ * line; `null` while the briefs are being read, when every counter shows "…". Once the Brief logs' read failed, or came
+ * back partial (`failed`, true for "not read"), every counter shows "—": a partial read's numbers would only be a floor.
+ * Every counter names its source below it, and one whose source is missing says why in place of a number. Zero shows
+ * as 0.
+ */
+export function BriefCounters({ counts, failed = false }: { counts: WeighingCounts | null; failed?: boolean | CountersFailed }) {
+  const lineFailed: CountersFailed | null = failed === true ? "not read" : failed === false ? null : failed;
   const journalMissing = counts !== null && "missing" in counts.outside.persuaded && counts.outside.persuaded.missing === "no journal yet";
   return (
     <div className="flex flex-col gap-4">
-      <CounterLine name="Outside briefs, by /proof's rule" prefix="outside" line={counts?.outside ?? null} />
-      <CounterLine name="Team briefs, counted on their own line" prefix="team" line={counts?.team ?? null} />
+      <CounterLine name="Outside briefs, by /proof's rule" prefix="outside" line={counts?.outside ?? null} failed={lineFailed} />
+      <CounterLine name="Team briefs, counted on their own line" prefix="team" line={counts?.team ?? null} failed={lineFailed} />
       <div className="flex max-w-[720px] flex-col gap-1.5 text-[13px] leading-normal text-ink-2">
         <p className="m-0">
           Outside and team are split by /proof&apos;s team set, traced from Base at the block the briefs were read to; a hidden
@@ -134,18 +171,8 @@ export function BriefCounters({ counts }: { counts: WeighingCounts | null }) {
           adopted them. Vault allowed and vault refused count briefs that a brief-driven Decision cites, read from the
           vault&apos;s Decision logs: each brief counts once, as allowed when any Decision that cites it was allowed.
         </p>
-        {counts ? (
-          <p className="m-0">
-            {counts.all.briefs.toLocaleString("en-US")} {counts.all.briefs === 1 ? "brief" : "briefs"} from {counts.all.wallets.toLocaleString("en-US")}{" "}
-            {counts.all.wallets === 1 ? "wallet" : "wallets"} read from the inbox&apos;s logs, team included.
-          </p>
-        ) : null}
+        <LogTotals counts={counts} />
         {journalMissing ? <p className="m-0">The agent&apos;s journal is not published yet, so Claude persuaded has no source.</p> : null}
-        {counts && counts.hidden > 0 ? (
-          <p className="m-0">
-            {counts.hidden === 1 ? "1 brief is" : `${counts.hidden} briefs are`} hidden from the feed by the owner; {counts.hidden === 1 ? "it still counts" : "they still count"}.
-          </p>
-        ) : null}
       </div>
     </div>
   );
