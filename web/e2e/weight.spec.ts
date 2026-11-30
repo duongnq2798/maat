@@ -22,6 +22,27 @@ const BUDGET = { total: 364_000, js: 185_000, css: 18_000 } as const;
 const FONT_BASELINE = 140_786;
 const FONT_TOLERANCE = 1_000;
 
+/**
+ * Per-page ratchets (redesign "ONE BALANCE", Q11, approved by the owner on 2026-11-30), counted like the landing:
+ * the page's HTML plus every script, stylesheet and font it links, gzip -9. The rule: each number is the page's weight
+ * on a production build of main at ff80235, plus 2%, rounded up to the next 1,000 B. A ratchet only moves down: a PR
+ * that makes a page lighter may lower its numbers by the same rule, and raising one needs the owner's ruling. The
+ * pages' recorded data (Decisions, briefs, the Gap Index edition) ships in their HTML and scripts, so the 2% leaves room
+ * for some data refreshes, not for a new library; a new Gap Index window is far more than 2% of /gap-index.
+ * Measured at ff80235, in B:
+ *   page        html     js       css     font     total
+ *   /ask        9,805    345,361  13,104  140,786  509,056
+ *   /ledger     23,039   332,288  13,104  140,786  509,217
+ *   /proof      10,216   321,805  13,104  140,786  485,911
+ *   /gap-index  279,377  152,761  13,104  140,786  586,028
+ */
+const RATCHETS = {
+  "/ask": { js: 353_000, total: 520_000 },
+  "/ledger": { js: 339_000, total: 520_000 },
+  "/proof": { js: 329_000, total: 496_000 },
+  "/gap-index": { js: 156_000, total: 598_000 },
+} as const;
+
 interface Asset {
   path: string;
   kind: "js" | "css" | "font";
@@ -49,6 +70,17 @@ function linked(html: string): Asset[] {
 const sum = (assets: readonly Asset[], kind: Asset["kind"]) =>
   assets.filter((a) => a.kind === kind).reduce((n, a) => n + a.bytes, 0);
 
+/** A page's HTML and the assets it links, gzipped, after the guards that keep a regex matching nothing from passing. */
+function weigh(page: string) {
+  const html = file(page);
+  const assets = linked(html.toString("utf8"));
+  expect(assets.filter((a) => a.kind === "js").length, page).toBeGreaterThanOrEqual(5);
+  expect(assets.filter((a) => a.kind === "css").length, page).toBeGreaterThanOrEqual(1);
+  expect(assets.filter((a) => a.kind === "font"), page).toHaveLength(2);
+  const weight = { html: gz(html), js: sum(assets, "js"), css: sum(assets, "css"), font: sum(assets, "font") };
+  return { assets, weight, total: weight.html + weight.js + weight.css + weight.font };
+}
+
 /**
  * Strings only edition-0.json holds: the transaction hashes of each token's freeze and largest gap, and the first and
  * last pool price of its series. A pending window has no tokens yet, and a token with no pool has no freeze and no gap.
@@ -71,15 +103,7 @@ function editionMarkers(): string[] {
 }
 
 test("the landing stays inside its gzip budgets", () => {
-  const html = file("index.html");
-  const assets = linked(html.toString("utf8"));
-  // Guards: a regex that matches nothing would pass every budget.
-  expect(assets.filter((a) => a.kind === "js").length).toBeGreaterThanOrEqual(5);
-  expect(assets.filter((a) => a.kind === "css").length).toBeGreaterThanOrEqual(1);
-  expect(assets.filter((a) => a.kind === "font")).toHaveLength(2);
-
-  const weight = { html: gz(html), js: sum(assets, "js"), css: sum(assets, "css"), font: sum(assets, "font") };
-  const total = weight.html + weight.js + weight.css + weight.font;
+  const { weight, total } = weigh("index.html");
   console.log(`landing weight, gzip -9: ${JSON.stringify({ ...weight, total })}`);
 
   expect.soft(weight.js, "JS").toBeLessThanOrEqual(BUDGET.js);
@@ -88,6 +112,52 @@ test("the landing stays inside its gzip budgets", () => {
     FONT_TOLERANCE,
   );
   expect.soft(total, "total").toBeLessThanOrEqual(BUDGET.total);
+});
+
+for (const [path, ratchet] of Object.entries(RATCHETS)) {
+  test(`${path} stays inside its ratchet`, () => {
+    const { weight, total } = weigh(`${path.slice(1)}.html`);
+    console.log(`${path} weight, gzip -9: ${JSON.stringify({ ...weight, total })}`);
+    expect.soft(weight.js, `${path} JS`).toBeLessThanOrEqual(ratchet.js);
+    expect.soft(total, `${path} total`).toBeLessThanOrEqual(ratchet.total);
+  });
+}
+
+/**
+ * Not gated, only recorded: the scripts the landing fetches on its own after load, which index.html does not link, so
+ * no budget above counts them. They are chunks the page loads with import() once it has hydrated, such as the vault
+ * reader of components/sections/VaultDecisions.tsx with its RPC client and ABI. The audit of 2026-11-30 measured
+ * 157.6 KB of them on the live site (transfer size, on a phone, about 0.7 s after load). Measured here on a production
+ * build of main at ff80235, served locally with no throttling, on a 390 x 844 screen: 8 files, 151,584 B gzip -9,
+ * fetched about 70 ms after the load event (a 1280 x 720 screen fetches the same 8 files).
+ */
+const NEXT_SCRIPT = /^\/_next\/.+\.js$/;
+test("records the scripts the landing fetches after load, which no budget counts", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await routeLiveRpc(page, "weekend");
+  const inHtml = new Set(weigh("index.html").assets.map((a) => a.path));
+  let lastScript = Date.now();
+  page.on("request", (request) => {
+    if (NEXT_SCRIPT.test(new URL(request.url()).pathname)) lastScript = Date.now();
+  });
+  await page.goto("/", { waitUntil: "load" });
+  // Settle: 2 s with no new script request, or 10 s, whichever comes first. A wait, never a failure.
+  for (let i = 0; i < 40 && Date.now() - lastScript < 2_000; i++) await page.waitForTimeout(250);
+
+  const entries = await page.evaluate(() => {
+    const load = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
+    return performance
+      .getEntriesByType("resource")
+      .map((e) => ({ path: new URL(e.name).pathname, afterLoad: Math.round(e.startTime - load.loadEventStart) }));
+  });
+  const scripts = entries.filter((e) => NEXT_SCRIPT.test(e.path));
+  // Guard: the timing buffer holds the scripts index.html links, so a short list below is real.
+  expect(scripts.filter((e) => inHtml.has(e.path)).length).toBeGreaterThanOrEqual(5);
+  const late = [...new Map(scripts.filter((e) => !inHtml.has(e.path)).map((e) => [e.path, e])).values()];
+  const ms = late.map((e) => e.afterLoad).sort((a, b) => a - b);
+  const bytes = late.reduce((n, e) => n + gz(file(e.path)), 0);
+  const record = { files: late.length, bytes, firstMs: ms[0] ?? null, lastMs: ms.at(-1) ?? null };
+  console.log(`landing scripts fetched after load, not gated, gzip -9: ${JSON.stringify(record)}`);
 });
 
 test("no script that / or /gap-index links holds a string unique to edition-0.json", () => {
