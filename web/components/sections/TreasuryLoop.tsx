@@ -27,32 +27,40 @@ export const STACK = ["Base", "B20 stocks", "Chainlink", "Aerodrome", "Aave V4",
 /**
  * The treasury loop, and under it the stack the loop runs on: the landing's last section, just above the footer. The
  * stack was a band of its own until the landing's second pass (redesign "One balance", Q8) merged the two, since the
- * loop's steps already name most of it: one section, credibility, not explanation.
+ * loop's steps already name most of it: one section, credibility, not explanation. The stack's row keeps the band's
+ * 26 px, so the section ends on the footer's own padding (spec 2026-11-27 section 4), not on a section's full one too.
  */
 export function TreasuryLoop() {
   return (
-    <section aria-labelledby="loop-title" className="wrap flex flex-col gap-12 py-20 md:py-32">
-      <SectionHeading id="loop-title" title="Buying is live. Paying is armed." />
-      <ol className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3 p-0 text-balance">
-        {STEPS.map((s) => (
-          <li key={s.n} className="card flex flex-col gap-2.5 p-[22px]">
-            <span className="font-mono text-xs font-semibold text-accent">{s.n}</span>
-            <h3 className="m-0 text-xl font-semibold tracking-[-0.03em]">{s.title}</h3>
-            <p className="m-0 text-sm leading-[1.55] text-ink-2">{s.body}</p>
-          </li>
-        ))}
-      </ol>
-      {/* The label is the list's name, so it is hidden from the list itself: a screen reader hears seven names. */}
-      <ul aria-label="Built on" className="m-0 flex list-none flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t border-line p-0 pt-8">
-        <li aria-hidden="true" className="font-mono text-xs text-ink-2">
-          Built on
-        </li>
-        {STACK.map((name) => (
-          <li key={name} className="text-[17px] font-semibold tracking-[-0.02em] text-ink-body">
-            {name}
-          </li>
-        ))}
-      </ul>
+    <section aria-labelledby="loop-title">
+      <div className="wrap">
+        <div className="flex flex-col gap-12 py-20 md:py-32">
+          <SectionHeading id="loop-title" title="Buying is live. Paying is armed." />
+          <ol className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3 p-0 text-balance">
+            {STEPS.map((s) => (
+              <li key={s.n} className="card flex flex-col gap-2.5 p-[22px]">
+                <span className="font-mono text-xs font-semibold text-accent">{s.n}</span>
+                <h3 className="m-0 text-xl font-semibold tracking-[-0.03em]">{s.title}</h3>
+                <p className="m-0 text-sm leading-[1.55] text-ink-2">{s.body}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+        {/* The label names the list. Below lg the names start at the left edge and wrap there, so a phone's last row is
+            never spread across the width; from lg they share the label's row and spread across it. */}
+        <div className="flex flex-col gap-4 border-t border-line py-[26px] lg:flex-row lg:items-end lg:justify-between">
+          <p id="built-on" className="m-0 font-mono text-xs text-ink-2">
+            Built on
+          </p>
+          <ul aria-labelledby="built-on" className="m-0 flex flex-1 list-none flex-wrap gap-x-8 gap-y-3 p-0 lg:justify-between">
+            {STACK.map((name) => (
+              <li key={name} className="text-[17px] font-semibold tracking-[-0.02em] text-ink-body">
+                {name}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </section>
   );
 }
