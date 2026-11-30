@@ -1,3 +1,4 @@
+import { ASK_OPEN } from "@/content/ask-open";
 import { dayLabel } from "@/content/format";
 import { vaultDeployDate } from "@/lib/chain/config";
 import type { Deployment } from "@/lib/docs/docs-data";
@@ -29,14 +30,18 @@ function lead(deployments: readonly Deployment[]): string {
  * The footer: "Watch it say no.", its lead and CTAs, then the project links. Its top padding is less than a section's,
  * since the section above already ends in its own (spec 2026-11-27 section 4: no empty band above the heading). Under
  * the heading, "Watch the film" opens the landing's film band (spec 2026-11-27 section 2): in the page on the landing
- * (`onLanding`), and on the landing from every other page the footer closes.
+ * (`onLanding`), and on the landing from every other page the footer closes. Since spec 2026-11-30 (landing "brief the
+ * agent first") "Brief the agent" leads the CTAs and opens /ask, on every page but /ask itself (`ask` false) and only
+ * while the owner's switch has /ask open, as the nav links it; "Follow" is then outlined like the rest.
  */
 export function Footer({
   deployments = docsData.deployments,
   onLanding = false,
+  ask = ASK_OPEN,
 }: {
   deployments?: readonly Deployment[];
   onLanding?: boolean;
+  ask?: boolean;
 }) {
   return (
     <footer className="relative overflow-hidden border-t border-line">
@@ -48,7 +53,13 @@ export function Footer({
           </h2>
           <p className="lead max-w-[34em]">{lead(deployments)}</p>
           <div className="flex flex-wrap justify-center gap-3">
-            <a className="pill-dark" href={SITE.xUrl}>
+            {ask ? (
+              <a className="pill-dark" href="/ask">
+                Brief the agent
+                <span aria-hidden="true">→</span>
+              </a>
+            ) : null}
+            <a className={ask ? "pill-line" : "pill-dark"} href={SITE.xUrl}>
               Follow {SITE.xHandle}
             </a>
             <a className="pill-line" href={onLanding ? "#film" : "/#film"}>

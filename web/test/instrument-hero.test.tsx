@@ -6,7 +6,7 @@ import { HeroNote, type RecordedNote } from "@/components/sections/HeroNote";
 import type { VaultStatus, VaultView } from "@/components/sections/VaultDecisions";
 import { RECORDED_ROWS } from "@/components/sections/vault-rows";
 import agentNote from "@/content/generated/agent-note.json";
-import { HERO_CTAS, HERO_DEFINITION } from "@/content/hero";
+import { ASK_CTA, FILM_CTA, HERO_DEFINITION, heroCtas, TRY_LINK } from "@/content/hero";
 import { etLabel } from "@/lib/chain/ledger";
 import { NOTE_ROUND_SEC, noteSuperseded } from "@/lib/live/hero-note";
 import { SITE } from "@/lib/site";
@@ -41,9 +41,10 @@ describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
     expect(h1).toHaveTextContent("The AI agent that knows when not to trade.");
   });
 
-  it("says what Maat is right under the H1, then its three steps in one row, each a 44 px link to How it works", () => {
+  it("says what Maat is right under the H1, who it is for, then the CTAs, the live strip and its three steps, each a 44 px link to How it works", () => {
     render(<Hero />);
-    // Spec 2026-11-27 section 1: the definition, then the steps, then the one live line.
+    // Spec 2026-11-27 section 1, reordered by spec 2026-11-30 (landing "brief the agent first"): the definition, the
+    // audience, the CTAs, then the one live line and the steps under it.
     const h1 = screen.getByRole("heading", { level: 1 });
     const definition = h1.nextElementSibling!;
     expect(definition).toHaveAttribute("data-hero-definition");
@@ -58,32 +59,60 @@ describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
     expect(audienceLinks).toHaveLength(1);
     expect(audienceLinks[0]).toHaveAttribute("href", "#agents");
     expect(classes(audienceLinks[0]!)).toContain("tap");
-    const steps = audience.nextElementSibling!;
+    const ctas = audience.nextElementSibling!;
+    expect(ctas.querySelectorAll("[data-hero-cta]")).toHaveLength(2);
+    const strip = ctas.nextElementSibling!;
+    expect(strip).toHaveAttribute("data-live-strip");
+    const steps = strip.nextElementSibling!;
     expect(steps.tagName).toBe("OL");
+    expect(steps).toHaveAttribute("data-hero-steps");
     // Balanced like the H1, so a narrow column never ends a label on one word (review finding #36 of 2026-11-28).
     expect(classes(steps)).toEqual(expect.arrayContaining(["grid", "grid-cols-3", "[text-wrap:balance]"]));
     const links = [...steps.querySelectorAll("a")];
     expect(links.map((a) => a.getAttribute("href"))).toEqual(["#how", "#how", "#how"]);
     for (const a of links) expect(classes(a)).toContain("min-h-11");
-    expect(steps.nextElementSibling).toHaveAttribute("data-live-strip");
+    // The text links end the left column.
+    expect(steps.nextElementSibling).toHaveAttribute("data-hero-links");
+    expect(steps.nextElementSibling!.nextElementSibling).toBeNull();
     // The site's description stays the meta description; the hero no longer repeats it.
     expect(hero()).not.toHaveTextContent(SITE.description);
   });
 
-  it("puts both CTAs right after the live line: 52 px and stacked on phones, 44 px in a row from sm", () => {
+  it("puts both CTAs right before the live strip: 52 px and stacked on phones, 44 px in a row from sm", () => {
     render(<Hero />);
     const ctas = [...hero().querySelectorAll<HTMLAnchorElement>("[data-hero-cta]")];
-    expect(ctas.map((a) => [a.textContent, a.getAttribute("href")])).toEqual(HERO_CTAS.map((c) => [c.label, c.href]));
+    expect(ctas.map((a) => a.getAttribute("href"))).toEqual(heroCtas().map((c) => c.href));
     expect(ctas.map((a) => a.className.split(" ")[0])).toEqual(["pill-dark", "pill-line"]);
     for (const a of ctas) expect(classes(a)).toEqual(expect.arrayContaining(["min-h-[52px]", "sm:min-h-11", "justify-center"]));
+    // The arrow is drawn, not read: each link's name is its label, and "Brief the agent" is /ask's own H1.
+    expect(screen.getByRole("link", { name: ASK_CTA.label })).toBe(ctas[0]);
+    expect(screen.getByRole("link", { name: FILM_CTA.label })).toBe(ctas[1]);
+    expect(ctas[0]!.querySelector('[aria-hidden="true"]')).toHaveTextContent("→");
+    expect(ctas[1]!.querySelector('[aria-hidden="true"]')).toBeNull();
     const group = ctas[0]!.parentElement!;
     expect(classes(group)).toEqual(expect.arrayContaining(["flex", "flex-col", "sm:flex-row"]));
-    expect(group.previousElementSibling).toHaveAttribute("data-live-strip");
+    expect(group.nextElementSibling).toHaveAttribute("data-live-strip");
   });
 
-  it("opens the film band with the first CTA and the simulator with the second", () => {
-    expect(HERO_CTAS[0]).toEqual({ label: "Watch the film (1:40)", href: "#film" });
-    expect(HERO_CTAS[1]).toEqual({ label: "Try to make it say no", href: "#try" });
+  it("opens /ask with the first CTA and the film band with the second, and the simulator from a text link (spec 2026-11-30)", () => {
+    expect(heroCtas(true)).toEqual([
+      { label: "Brief the agent", href: "/ask", arrow: "→" },
+      { label: "Watch the film (1:40)", href: "#film" },
+    ]);
+    // While the owner's switch keeps /ask closed the nav does not link it (test/top.test.tsx), and nor does the hero.
+    expect(heroCtas(false)).toEqual([FILM_CTA]);
+    // The simulator runs in the browser, not on the vault, and its link says so.
+    expect(TRY_LINK).toEqual({ label: "Try to make it say no in the simulator", href: "#try", arrow: "↓" });
+    render(<Hero />);
+    const row = hero().querySelector("[data-hero-links]")!;
+    expect([...row.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Try to make it say no in the simulator ↓", "#try"],
+      ["Run the tests in 5 minutes →", SITE.quickstartUrl],
+    ]);
+    for (const a of row.querySelectorAll("a")) expect(classes(a)).toEqual(["tap"]);
+    // 24 px between wrapped rows, so neither link's 44 px tap area reaches the other.
+    expect(classes(row)).toEqual(expect.arrayContaining(["flex", "flex-wrap", "gap-y-6"]));
+    expect(screen.getByRole("link", { name: TRY_LINK.label })).toHaveAttribute("href", "#try");
   });
 
   it("puts the agent's last recorded round under the engine card, copied from the journal with its line", () => {
