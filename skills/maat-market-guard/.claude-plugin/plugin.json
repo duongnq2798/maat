@@ -1,0 +1,12 @@
+{
+  "name": "maat",
+  "description": "Maat's market guard and Decision verifier for Base, read-only: the maat-market-guard skill and /maat:verify. Node.js 18 or later, built-ins only. No key, no wallet, no transaction.",
+  "author": {
+    "name": "Maat",
+    "url": "https://maatonbase.xyz"
+  },
+  "homepage": "https://maatonbase.xyz",
+  "repository": "https://github.com/duongnq2798/maat",
+  "license": "MIT",
+  "keywords": ["base", "onchain", "tokenized-stocks", "market-hours", "read-only", "verifier"]
+}
