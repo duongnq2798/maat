@@ -180,11 +180,12 @@ describe("the landing's view of the mainnet vault", () => {
     expect(card(container)).toHaveTextContent("LATEST RECORDED DECISION");
     expect(latestLine(container)).toHaveTextContent(intentText(NEWEST));
     expect(latestWhen(container)).toHaveTextContent(new RegExp(`^${NEWEST.timeLabel} ET · block [\\d,]+ · probe$`));
-    expect(card(container).querySelector("[data-verdict]")).toHaveTextContent(`Refused${REASON_LABEL.MARKET_CLOSED}MARKET_CLOSED`);
+    // The verdict plate: the latest Decision's Balance, an svg, carries data-verdict too (WOW plan V1).
+    expect(card(container).querySelector("[data-verdict]:not(svg)")).toHaveTextContent(`Refused${REASON_LABEL.MARKET_CLOSED}MARKET_CLOSED`);
     // The first ticker on the landing, named (spec 2026-11-27 section 4).
     expect(card(container).querySelector("[data-ticker-gloss]")).toHaveTextContent("GOOGLc (Alphabet, a B20 token on Base)");
     // A refusal sits on the loud plate, white on solid ink.
-    const verdict = card(container).querySelector<HTMLElement>("[data-verdict]")!;
+    const verdict = card(container).querySelector<HTMLElement>("[data-verdict]:not(svg)")!;
     expect(verdict).toHaveAttribute("data-verdict", "refused");
     expect(verdict.className.split(" ")).toContain("bg-ink");
     expect(verdict).toHaveTextContent("Refused");
@@ -217,7 +218,7 @@ describe("the landing's view of the mainnet vault", () => {
     const c = card(container);
     expect(c).toHaveTextContent(`live · read to block ${formatInt(Number(HEAD))}`);
     expect(c).toHaveTextContent("LATEST DECISION");
-    expect(c.querySelector("[data-verdict]")).toHaveAttribute("data-reason", "MARKET_CLOSED");
+    expect(c.querySelector("[data-verdict]:not(svg)")).toHaveAttribute("data-reason", "MARKET_CLOSED");
     const rows = within(within(c).getByRole("list", { name: "Recent decisions" })).getAllByRole("listitem");
     expect(rows.map((r) => r.getAttribute("data-decision"))).toEqual(["refused", ...RECORDED_ROWS.slice(0, 2).map((r) => (r.allowed ? "allowed" : "refused"))]);
     expect(within(rows[1]!).getByRole("link")).toHaveAttribute("href", basescanDecision(NEWEST.txHash));
@@ -263,7 +264,7 @@ describe("the landing's view of the mainnet vault", () => {
 
     const c = card(container);
     expect(c.querySelector("[data-latest-line]")).toHaveTextContent(line);
-    const verdict = c.querySelector<HTMLElement>("[data-verdict]")!;
+    const verdict = c.querySelector<HTMLElement>("[data-verdict]:not(svg)")!;
     expect(verdict).toHaveAttribute("data-verdict", "bill");
     expect(verdict).toHaveTextContent("Paid");
     expect(verdict).not.toHaveTextContent("Allowed");
@@ -303,7 +304,7 @@ describe("the landing's view of the mainnet vault", () => {
     expect(c).toHaveTextContent("The vault has made no Decision yet.");
     expect(c).toHaveTextContent("0 Decisions on Base mainnet, read from Base by your browser.");
     expect(within(c).queryByRole("list", { name: "Recent decisions" })).toBeNull();
-    expect(c.querySelector("[data-verdict]")).toBeNull();
+    expect(c.querySelector("[data-verdict]:not(svg)")).toBeNull();
     expect(container.querySelector("[data-vault-bar]")).toBeNull();
   }, WAITS);
 
@@ -336,7 +337,7 @@ describe("the landing's view of the mainnet vault", () => {
 });
 
 describe("the hero's engine card", () => {
-  it("opens on the mainnet vault, with the fork run one tab away", () => {
+  it("opens on the mainnet vault, with the fork run one tab away, rendered on click into its empty panel", async () => {
     render(<HeroCard />);
     const tabs = within(screen.getByRole("tablist", { name: "Decision engine" })).getAllByRole("tab");
     expect(tabs.map((t) => [t.textContent, t.getAttribute("aria-selected")])).toEqual([
@@ -348,7 +349,9 @@ describe("the hero's engine card", () => {
     expect(mainnet).not.toHaveAttribute("hidden");
     expect(fork).toHaveAttribute("hidden");
     expect(mainnet.querySelector("[data-vault-card]")).not.toBeNull();
-    expect(fork.querySelector('[role="status"]')).not.toBeNull();
+    // WOW plan V1: the fork panel stays an empty, labelled tabpanel until its tab is chosen.
+    expect(fork).toBeEmptyDOMElement();
+    expect(fork).toHaveAttribute("aria-labelledby", "engine-tab-fork");
     expect(mainnet.textContent).not.toMatch(/fork/i);
 
     fireEvent.click(tabs[1]!);
@@ -357,7 +360,9 @@ describe("the hero's engine card", () => {
     expect(tabs[0]).toHaveAttribute("tabindex", "-1");
     expect(fork).not.toHaveAttribute("hidden");
     expect(mainnet).toHaveAttribute("hidden");
-  });
+    // The panel's chunk loads on the click: a first import in the test runner can take over a second.
+    await waitFor(() => expect(fork.querySelector('[role="status"]')).not.toBeNull(), { timeout: 8000 });
+  }, 15_000);
 
   it("moves between the tabs with the arrow keys, Home and End", () => {
     render(<HeroCard />);

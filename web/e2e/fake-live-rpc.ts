@@ -97,13 +97,15 @@ export interface LiveRpc {
   set(s: Scenario): void;
   /** With `hold`: answer the requests held so far, and every later one at once. */
   release(): void;
+  /** Hold every request from now on, as `hold` does from the start, until release(). */
+  hold(): void;
 }
 
 /**
  * Routes both hosts of LIVE_RPCS to the fake. An eth_call to Multicall3's aggregate3 gets the scenario's results; an
  * isOpen call to a MarketCalendar (once deployments name one) gets the scenario's session; the vault's previewIntent
- * gets previewReason; anything else gets a JSON-RPC error. "down" answers HTTP 503 on both hosts. With `hold`, every request waits for `release()`, so a spec
- * can look at the page while it is still reading.
+ * gets previewReason; anything else gets a JSON-RPC error. "down" answers HTTP 503 on both hosts. With `hold`, every
+ * request waits for `release()`, so a spec can look at the page while it is still reading.
  */
 export async function routeLiveRpc(page: Page, scenario: Scenario, opts: { hold?: boolean } = {}): Promise<LiveRpc> {
   let current = scenario;
@@ -158,6 +160,9 @@ export async function routeLiveRpc(page: Page, scenario: Scenario, opts: { hold?
     release: () => {
       gate = undefined;
       open();
+    },
+    hold: () => {
+      gate ??= new Promise<void>((resolve) => (open = resolve));
     },
   };
 }

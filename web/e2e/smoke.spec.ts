@@ -11,12 +11,14 @@ test.beforeEach(async ({ page }) => {
 
 /**
  * The hero's engine card opens on the mainnet vault; the scripted fork run, with its moment toggle and its verdict
- * window, is the "Before mainnet (fork test)" tab (spec 2026-11-27 section 3).
+ * window, is the "Before mainnet (fork test)" tab (spec 2026-11-27 section 3). Since WOW plan V1 the run renders when
+ * its tab is chosen, from a chunk of its own, so this waits for its verdict window.
  */
 async function openForkReplay(page: Page) {
   const tab = page.locator("#top").getByRole("tab", { name: "Before mainnet (fork test)" });
   await tab.click();
   await expect(tab).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#engine-panel-fork").getByRole("status")).toBeVisible();
 }
 
 // 1024: the narrowest width that keeps the hero in two columns, so the engine card shares its row.
