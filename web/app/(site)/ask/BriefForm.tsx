@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Address, Hash } from "viem";
 import { Lamp, type LampState } from "@/components/instrument/Lamp";
 import { formatInt } from "@/content/format";
@@ -106,17 +106,35 @@ function TxLink({ hash }: { hash: Hash }) {
 }
 
 /**
+ * The width a Builder Code takes in the line while it is read: "bc_" and eight characters, as Base issues them, in mono.
+ * The "…" holds that width with no-break spaces, so the words after it do not move when the code comes.
+ */
+const CODE_SLOT = "…".padEnd(11, "\u00a0");
+
+/** What the line says about the code, the same words while it is read and once it is: no word moves when the code comes. */
+function CodeWords({ children }: { children: ReactNode }) {
+  return (
+    <>
+      Builder Code <span className="font-mono text-ink">{children}</span>, from the vault&apos;s first Decision. A browser wallet puts it at the end of
+      the brief&apos;s calldata (ERC-8021). Base Account is asked to add it through the dataSuffix capability, and may leave it out. Once the brief
+      is included, the page checks the calldata.
+    </>
+  );
+}
+
+/**
  * One line on the Builder Code: read from the vault's first Decision, or why not, in which case the brief goes without.
- * While it is read, the line already says what the code is for, with "…" in the code's place, so it keeps its height
- * when the code comes and nothing under it moves (CLS 0, review of 30 Nov).
+ * While it is read, the line already says what the code is for, with "…" in the code's place at the code's width, so it
+ * keeps its height and its words when the code comes, and nothing in or under it moves (CLS 0, review of 30 Nov).
  */
 function CodeLine({ code }: { code: BuilderCodeRead | null }) {
   if (code === null) {
     return (
       <p data-builder-code-reading="" className="m-0 max-w-[720px] text-[13px] text-ink-2">
-        Builder Code <span className="font-mono text-ink">…</span>, being read from the vault&apos;s first Decision. A browser wallet puts it at the end
-        of the brief&apos;s calldata (ERC-8021). Base Account is asked to add it through the dataSuffix capability, and may leave it out. Once the
-        brief is included, the page checks the calldata.
+        <CodeWords>
+          <span aria-hidden="true">{CODE_SLOT}</span>
+          <span className="sr-only">being read</span>
+        </CodeWords>
       </p>
     );
   }
@@ -129,9 +147,7 @@ function CodeLine({ code }: { code: BuilderCodeRead | null }) {
   }
   return (
     <p data-builder-code={code.code} className="m-0 max-w-[720px] text-[13px] text-ink-2">
-      Builder Code <span className="font-mono text-ink">{code.code}</span>, read from the vault&apos;s first Decision. A browser wallet puts it at
-      the end of the brief&apos;s calldata (ERC-8021). Base Account is asked to add it through the dataSuffix capability, and may leave it
-      out. Once the brief is included, the page checks the calldata.
+      <CodeWords>{code.code}</CodeWords>
     </p>
   );
 }
