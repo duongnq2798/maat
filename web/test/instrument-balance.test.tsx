@@ -163,8 +163,9 @@ describe("Balance tilt (app/globals.css)", () => {
     expect(featherEnd.y).toBeGreaterThan(BALANCE.ends.feather.y);
   });
 
-  it("colours the ticks by their check", () => {
-    expect(rule(".balance-tick")).toBe("stroke: var(--color-tick); stroke-linecap: butt;");
+  it("colours the ticks by their check, an unlit one by its tone (--tick-off, set by tone=\"inverse\")", () => {
+    expect(rule(".balance-tick")).toBe("stroke: var(--tick-off, var(--color-tick)); stroke-linecap: butt;");
+    expect(rule('.balance[data-tone="inverse"]')).toBe("--tick-off: var(--color-chassis-line);");
     expect(rule('.balance-tick[data-tick="PASS"]')).toBe("stroke: var(--color-lamp-pass);");
     expect(rule('.balance-tick[data-tick="FAIL"]')).toBe("stroke: var(--color-lamp-refuse);");
   });
