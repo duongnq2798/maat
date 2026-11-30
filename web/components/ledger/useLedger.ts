@@ -111,7 +111,8 @@ export function useLedger(deps: LedgerDeps = {}): LedgerState & { retry: () => v
       try {
         config = await (d.fetchDeployments ?? fetchDeploymentsJson)();
       } catch (e) {
-        if (!signal.aborted) setState({ mode: "error", message: errorText(e) });
+        // The site's own file, not the RPC: rpcFailure names it DATA_ERROR.
+        if (!signal.aborted) setState({ mode: "error", ...rpcFailure(e) });
         return;
       }
       if (signal.aborted) return;

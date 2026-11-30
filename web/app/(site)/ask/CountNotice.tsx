@@ -41,9 +41,20 @@ export function notCountedText(shortfall: TeamShortfall | undefined): string {
 /**
  * One notice in place of the ten counters, while /proof's team set is not complete or could not be read: what is
  * missing and a link to /proof's explanation, or the failed read on the RPC error card, bare (its code, docs link, the
- * RPC's own words in mono and Retry). Under it, what the inbox's logs give with no other source.
+ * RPC's own words in mono and Retry). Under it, what the inbox's logs give with no other source. `verdictsUnread` says in
+ * the same notice that the vault's Decisions could not be read either, so one failure has one card and one Retry.
  */
-export function CountNotice({ notice, counts, onRetry }: { notice: CountNoticeState; counts: WeighingCounts | null; onRetry: () => void }) {
+export function CountNotice({
+  notice,
+  counts,
+  onRetry,
+  verdictsUnread = false,
+}: {
+  notice: CountNoticeState;
+  counts: WeighingCounts | null;
+  onRetry: () => void;
+  verdictsUnread?: boolean;
+}) {
   return (
     <div data-count-notice={notice.kind} className="flex max-w-[720px] flex-col gap-3 rounded-[14px] border border-dashed border-line-strong p-5 sm:p-6">
       {notice.kind === "incomplete" ? (
@@ -56,7 +67,10 @@ export function CountNotice({ notice, counts, onRetry }: { notice: CountNoticeSt
         </p>
       ) : (
         <div className="flex flex-col gap-1">
-          <p className="m-0 text-[15px] font-medium leading-relaxed text-ink">Not counted yet: /proof&apos;s team set could not be read from Base.</p>
+          <p className="m-0 text-[15px] font-medium leading-relaxed text-ink">
+            Not counted yet: /proof&apos;s team set could not be read from Base.
+            {verdictsUnread ? " The vault's Decisions could not be read either, so no verdict is shown." : null}
+          </p>
           {/* The notice says what failed, so the card adds only its code, docs link, the RPC's own words and Retry. */}
           <RpcErrorCard bare data-count-upstream="" message={notice.message} code={notice.code} onRetry={onRetry} />
         </div>

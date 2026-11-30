@@ -4,7 +4,7 @@ import { DECISION_PAGES } from "../content/decision-pages";
 import { LIVE_RPCS } from "../lib/live/rpc";
 import { RPC_ERROR_DOCS } from "../lib/chain/rpc-error";
 import { routeLiveRpc } from "./fake-live-rpc";
-import { collectErrors, measureFit, serveEmptyJournal } from "./helpers";
+import { collectErrors, expectTapTargets, measureFit, serveEmptyJournal } from "./helpers";
 
 // The one RPC error card (redesign "One Balance", L3) on every page that reads Base in the browser, with Base down:
 // both keyless RPC hosts answer HTTP 503 (fake-live-rpc.ts, "down"), or 429 where a spec says so.
@@ -29,6 +29,14 @@ async function matrix(page: Page, card: Locator, name: string) {
     expect((await measureFit(page)).overflow, `${name} at ${width}`).toBeLessThanOrEqual(0);
     await card.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `test-results/screens/rpc-error-${name}-${width}.png` });
+  }
+}
+
+/** At phone widths the card's controls wrap, and no control's 44 px tap area reaches another (the 44 px rule, m4). */
+async function taps(page: Page, controls: () => Locator[]) {
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expectTapTargets(controls());
   }
 }
 
@@ -73,6 +81,8 @@ test.describe("the RPC error card", () => {
     await expect(page.getByText("Reading briefs from Base…")).toBeVisible();
     rpc.release();
     await expect(card.getByRole("alert")).toBeVisible({ timeout: 30_000 });
+    // Retry took its own button away: the box of the counts, the same element in every state, kept the focus.
+    await expect(page.locator("[data-proof-state]")).toBeFocused();
     expect(pageErrors(errors)).toEqual([]);
   });
 
@@ -89,7 +99,7 @@ test.describe("the RPC error card", () => {
     const card = page.locator("[data-proof-error]");
     await expect(card.getByRole("alert")).toBeVisible({ timeout: 30_000 });
     await expectCard(card, "The briefs could not be read from Base.", "RATE_LIMITED");
-    await expect(card.locator("[data-rpc-upstream] bdi")).toContainText("HTTP 429");
+    await expect(card.locator("[data-rpc-upstream] bdi")).toContainText("Status 429.");
     await matrix(page, card, "proof-429");
     await page.setViewportSize({ width: 390, height: 844 });
     await card.getByRole("link", { name: "What RATE_LIMITED means" }).click();
@@ -127,14 +137,25 @@ test.describe("the RPC error card", () => {
   test("/ledger: the card above the recorded Decisions, each marked as recorded", async ({ page }) => {
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 390, height: 844 });
-    await routeLiveRpc(page, "down");
+    const rpc = await routeLiveRpc(page, "down");
     await page.goto("/ledger");
     const card = page.locator("[data-ledger-error]");
-    await expect(card.getByRole("alert")).toHaveText("Base could not be read", { timeout: 30_000 });
+    await expect(card.getByRole("alert")).toHaveText("Base could not be read.", { timeout: 30_000 });
     await expectCard(card, "Below are the Decisions this build recorded", "RPC_ERROR");
     await expect(card.getByRole("link", { name: /events on Basescan/ })).toBeVisible();
     await axeClean(page);
     await matrix(page, card, "ledger");
+    await taps(page, () => [card.getByRole("button", { name: "Retry" }), card.getByRole("link", { name: "What RPC_ERROR means" }), card.getByRole("link", { name: /events on Basescan/ })]);
+
+    // Keyboard, with Base still down: focus goes from Retry to the strip while it connects, then to the new card.
+    await page.setViewportSize({ width: 390, height: 844 });
+    rpc.hold();
+    await card.getByRole("button", { name: "Retry" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("[data-ledger-strip]")).toBeFocused();
+    rpc.release();
+    await expect(card.getByRole("alert")).toBeVisible({ timeout: 30_000 });
+    await expect(card).toBeFocused();
     expect(pageErrors(errors)).toEqual([]);
   });
 
@@ -152,6 +173,7 @@ test.describe("the RPC error card", () => {
     await expect(card.getByRole("link", { name: /The transaction on Basescan/ })).toBeVisible();
     await axeClean(page);
     await matrix(page, card, "replay");
+    await taps(page, () => [card.getByRole("button", { name: "Retry" }), card.getByRole("link", { name: "What RPC_ERROR means" }), card.getByRole("link", { name: /The transaction on Basescan/ })]);
     expect(pageErrors(errors)).toEqual([]);
   });
 });

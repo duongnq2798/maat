@@ -1,7 +1,8 @@
 import type { Address, Hex, PublicClient } from "viem";
 import { browserStorage, loadCache } from "@/lib/chain/cache";
 import { readBriefs, type BriefRead, type InboxDeployment } from "@/lib/chain/inbox";
-import { errorText, type LedgerClient } from "@/lib/chain/load";
+import type { LedgerClient } from "@/lib/chain/load";
+import { rpcFailure, type RpcFailure } from "@/lib/chain/rpc-error";
 import { parseSnapshot, snapshotId } from "@/lib/chain/snapshot";
 import { countBriefs, countDecisions, type DecisionCount, type ProofCount, type ProofLists } from "./count";
 import { LOG_WORKERS, snapshotSeed, traceTeam, type Rpc, type TeamInputs, type TeamTrace, type VaultSeed } from "./team";
@@ -17,7 +18,8 @@ export interface ProofRead {
   count: ProofCount;
   /** The Verified Account column, or null when it could not be read (`verifiedError` says why). */
   verified: Map<string, Hex | null> | null;
-  verifiedError: string | null;
+  /** The failed read's code and the RPC's own words, kept from the error itself, so a 429 is named RATE_LIMITED. */
+  verifiedError: RpcFailure | null;
   /** False when a chunk of the log scan failed or the team trace has a gap; no brief line has a number then. */
   complete: boolean;
   /** Why the read is not complete, one sentence each. */
@@ -118,6 +120,6 @@ export async function readProof(
     return { ...base, verified, verifiedError: null };
   } catch (e) {
     if (signal?.aborted) throw e;
-    return { ...base, verified: null, verifiedError: errorText(e) };
+    return { ...base, verified: null, verifiedError: rpcFailure(e) };
   }
 }

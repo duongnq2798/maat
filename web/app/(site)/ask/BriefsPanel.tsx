@@ -152,7 +152,11 @@ export function BriefsPanel({
   // One way to read again, for every read that failed: the journal on its own, and Base from the Brief logs on, since
   // the verdicts and the team set are read for the briefs just read. A failed read shows as reading again at once, so
   // the press is seen.
+  // Every Retry and "Read again" takes its own button away: the panel, the same element in every state, takes focus
+  // first, so a keyboard is not left on <body> while Base is read again, nor when the read fails again.
+  const panel = useRef<HTMLDivElement>(null);
   const retry = () => {
+    panel.current?.focus({ preventScroll: true });
     if (journal.state === "error") journal.reload();
     if (!(read.state === "error" || (read.state === "read" && !read.complete) || verdictsFailed || team.state === "error")) return;
     setRead((r) => (r.state === "error" ? { state: "reading" } : r));
@@ -167,8 +171,10 @@ export function BriefsPanel({
   );
   // A failed verdicts read has its own card and Retry; a partial one, or a failed journal, takes "Read again" here.
   const sourceFailed = journal.state === "error" || (verdicts.state === "read" && !verdicts.complete);
+  // When the team set and the verdicts both failed (a rate limit, most often), the count notice says both: one card.
+  const verdictsInNotice = notice?.kind === "unread" && verdicts.state === "error";
   return (
-    <div className="flex flex-col gap-8">
+    <div ref={panel} tabIndex={-1} className="flex flex-col gap-8 outline-none">
       {/* Why every counter below shows "—": said first, so a phone reads the reason before ten dashes. */}
       {read.state === "error" ? (
         <RpcErrorCard
@@ -180,7 +186,7 @@ export function BriefsPanel({
           onRetry={retry}
         />
       ) : null}
-      {notice ? <CountNotice notice={notice} counts={counts} onRetry={retry} /> : <BriefCounters counts={counts} failed={read.state === "error" ? "not read" : read.state === "read" && !read.complete ? "incomplete" : false} />}
+      {notice ? <CountNotice notice={notice} counts={counts} onRetry={retry} verdictsUnread={verdictsInNotice} /> : <BriefCounters counts={counts} failed={read.state === "error" ? "not read" : read.state === "read" && !read.complete ? "incomplete" : false} />}
       {read.state === "reading" ? <p className="m-0 text-[15px] text-ink-2">Reading briefs from Base…</p> : null}
       {read.state === "read" && !read.complete ? (
         <p className="m-0 flex flex-wrap items-center gap-3 text-[15px] text-refuse">
@@ -208,7 +214,7 @@ export function BriefsPanel({
           {sourceFailed && read.state === "read" && read.complete ? <p className="m-0 mt-1.5">{again}</p> : null}
         </div>
       ) : null}
-      {verdicts.state === "error" ? (
+      {verdicts.state === "error" && !verdictsInNotice ? (
         <RpcErrorCard
           data-verdicts-error=""
           title="The vault's Decisions could not be read from Base."

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ASK_OPEN } from "@/content/ask-open";
 import { HIDDEN_BRIEFS } from "@/content/ask-hidden";
 import { PROOF_BOUNTY } from "@/content/proof-bounty";
@@ -101,15 +101,21 @@ function RecordedCounts({
     return () => controller.abort();
   }, [client, inbox, deployments, lists, fetchSnapshot, fetchBriefsSnapshot, storage, attempt]);
 
+  // Retry and "Read again" take their own button away: the box of the counts, the same element in every state, takes
+  // focus first, so a keyboard is not left on <body> while Base is read again, nor when the read fails again.
+  const root = useRef<HTMLDivElement>(null);
+  const retry = () => {
+    root.current?.focus({ preventScroll: true });
+    setAttempt((n) => n + 1);
+  };
   const again = (
-    <button type="button" onClick={() => setAttempt((n) => n + 1)} className="pill-line cursor-pointer bg-white">
+    <button type="button" onClick={retry} className="pill-line cursor-pointer bg-white">
       Read again
     </button>
   );
-  const retry = () => setAttempt((n) => n + 1);
   if (read.state !== "read") {
     return (
-      <div data-proof-state={read.state} className="flex flex-col gap-5">
+      <div ref={root} tabIndex={-1} data-proof-state={read.state} className="flex flex-col gap-5 outline-none">
         {read.state === "reading" ? (
           <p className="m-0 text-[15px] text-ink-2">Reading briefs from Base…</p>
         ) : (
@@ -129,7 +135,7 @@ function RecordedCounts({
   }
   const { proof } = read;
   return (
-    <div data-proof-state={proof.complete ? "read" : "incomplete"} className="flex flex-col gap-5">
+    <div ref={root} tabIndex={-1} data-proof-state={proof.complete ? "read" : "incomplete"} className="flex flex-col gap-5 outline-none">
       {proof.complete ? (
         <p className="m-0 text-[15px] text-ink-2">
           Counted to block {formatCount(Number(proof.head))} of Base mainnet, from the Brief logs of MaatInbox{" "}
@@ -174,7 +180,8 @@ function RecordedCounts({
           data-proof-verified-error=""
           title="The Verified Account column could not be read from Base."
           note="The line of outside wallets with a Verified Account, and that column of their table, say not read; every other line stands."
-          message={proof.verifiedError}
+          message={proof.verifiedError.message}
+          code={proof.verifiedError.code}
           onRetry={retry}
         />
       ) : null}

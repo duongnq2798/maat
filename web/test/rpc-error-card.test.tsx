@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { HttpRequestError, LimitExceededRpcError, RpcRequestError, TimeoutError } from "viem";
+import { VaultCheckError } from "@/lib/chain/load";
 import { describe, expect, it, vi } from "vitest";
 import { RpcErrorCard, UPSTREAM_MAX, upstreamText } from "@/components/ui/RpcErrorCard";
 import {
@@ -28,6 +29,11 @@ describe("the code of a failed read of Base", () => {
     ["any other HTTP answer", new HttpRequestError({ url: URL_, status: 503, details: "Service Unavailable" }), "RPC_ERROR"],
     ["a JSON-RPC error of another kind", new RpcRequestError({ body: {}, url: URL_, error: { code: -32000, message: "header not found" } }), "RPC_ERROR"],
     ["a 429 under a wrapping error", new Error("the scan stopped", { cause: new HttpRequestError({ url: URL_, status: 429 }) }), "RATE_LIMITED"],
+    ["a JSON-RPC error whose words name a rate limit", new RpcRequestError({ body: {}, url: URL_, error: { code: -32016, message: "over rate limit" } }), "RATE_LIMITED"],
+    // Not the RPC's: a check of what Base returned, and the site's own file. A block number with a 429 is no rate limit.
+    ["the vault check", new VaultCheckError("0x1234 has no contract on Base mainnet."), "DATA_ERROR"],
+    ["a check of the team trace", new Error("the RPC gives 0xab, the deploy of MandateVault, no block by 64,051,429"), "DATA_ERROR"],
+    ["the site's own file", new Error("Could not read /data/deployments.json: Failed to fetch"), "DATA_ERROR"],
   ])("names %s", (_, e, code) => {
     expect(rpcErrorCode(e)).toBe(code);
     expect(rpcFailure(e).code).toBe(code);
@@ -40,14 +46,16 @@ describe("the code of a failed read of Base", () => {
     ["The request took too long to respond.", "TIMEOUT"],
     ["Failed to fetch", "UNREACHABLE"],
     ["TypeError: fetch failed", "UNREACHABLE"],
+    ["HTTP request failed. Status 429. Too Many Requests", "RATE_LIMITED"],
     ["HTTP 503", "RPC_ERROR"],
     ["0x1234 has no contract on Base mainnet.", "RPC_ERROR"],
+    ["the RPC gives 0xab, the deploy, no block by 64,051,429", "RPC_ERROR"],
   ])("names a failure known only by its text: %s", (message, code) => {
     expect(rpcErrorCodeOf(message)).toBe(code);
   });
 
   it("keeps the RPC's own words: viem's short message, the HTTP status and its details", () => {
-    expect(rpcErrorText(new HttpRequestError({ url: URL_, status: 429, details: "Too Many Requests" }))).toBe("HTTP request failed. HTTP 429. Too Many Requests");
+    expect(rpcErrorText(new HttpRequestError({ url: URL_, status: 429, details: "Too Many Requests" }))).toBe("HTTP request failed. Status 429. Too Many Requests");
     expect(rpcErrorText(new LimitExceededRpcError(new Error("limit")))).toMatch(/^Request exceeds defined limit\./);
     expect(rpcErrorText(new Error("upstream request timed out"))).toBe("upstream request timed out");
     expect(rpcErrorText("plain")).toBe("plain");
@@ -107,6 +115,17 @@ describe("RpcErrorCard", () => {
     expect(bdi.firstChild!.nodeType).toBe(Node.TEXT_NODE);
     expect(bdi.textContent).not.toContain("‮");
     expect(bdi.textContent).toContain("�");
+  });
+
+  it("tells a screen reader whose words follow: the RPC's, or for DATA_ERROR the error's", () => {
+    const { container, unmount } = render(<RpcErrorCard title="Base could not be read." message="HTTP 503" code="RPC_ERROR" onRetry={() => {}} />);
+    expect(container.querySelector("[data-rpc-upstream] .sr-only")).toHaveTextContent(/^, the RPC said:$/);
+    unmount();
+    render(<RpcErrorCard title="Base could not be read." message="0x1234 has no contract on Base mainnet." code="DATA_ERROR" onRetry={() => {}} />);
+    expect(document.querySelector("[data-rpc-upstream] .sr-only")).toHaveTextContent(/^, the error says:$/);
+    expect(document.querySelector("[data-rpc-error]")).toHaveTextContent(RPC_ERROR_HINT.DATA_ERROR);
+    expect(RPC_ERROR_HINT.DATA_ERROR).toMatch(/^This is not an error of the RPC/);
+    expect(screen.getByRole("link", { name: "What DATA_ERROR means" })).toHaveAttribute("href", "/docs/help/troubleshooting#data_error");
   });
 
   it("names the code from the text when the page has only the text", () => {

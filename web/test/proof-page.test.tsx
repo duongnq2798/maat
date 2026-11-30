@@ -1,5 +1,5 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
-import { createPublicClient, custom, type Address, type Hash, type Hex } from "viem";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createPublicClient, custom, HttpRequestError, type Address, type Hash, type Hex } from "viem";
 import { base } from "viem/chains";
 import { describe, expect, it } from "vitest";
 import { COUNTS_START_NOTE, ProofApp } from "@/app/(site)/proof/ProofApp";
@@ -7,7 +7,7 @@ import ProofPage, { metadata } from "@/app/(site)/proof/page";
 import { proofConfig, sameProofConfig, type ProofConfig } from "@/app/(site)/proof/config";
 import { readProof, type ProofClient } from "@/app/(site)/proof/load";
 import { DECISION_NOTE, TEAM_SET_NOTE } from "@/app/(site)/proof/team";
-import { VERIFIED_ACCOUNT_SCHEMA, type Attestation } from "@/app/(site)/proof/verified";
+import { COINBASE_INDEXER, VERIFIED_ACCOUNT_SCHEMA, type Attestation } from "@/app/(site)/proof/verified";
 import { HIDDEN_BRIEFS } from "@/content/ask-hidden";
 import { PROOF_BOUNTY } from "@/content/proof-bounty";
 import { PROOF_SENDS } from "@/content/proof-sends";
@@ -17,7 +17,7 @@ import { memoryStorage, saveCache } from "@/lib/chain/cache";
 import { inboxDeployment } from "@/lib/chain/inbox";
 import { takeBriefsSnapshot } from "@/lib/chain/load";
 import { docsData } from "@/lib/docs/generated";
-import { answer, decisionLog, executorSetLog, newRpcLog, plainSends, proofChainClient, vaultSnapshot, type ProofChain } from "./helpers/fake-proof-chain";
+import { answer, decisionLog, executorSetLog, newRpcLog, plainSends, proofChainClient, RpcError, vaultSnapshot, type ProofChain } from "./helpers/fake-proof-chain";
 
 const INBOX: Address = "0x00000000000000000000000000000000000B0001";
 const DEPLOY_TX: Hash = `0x${"d1".repeat(32)}`;
@@ -542,6 +542,40 @@ describe("/proof with a MaatInbox recorded", () => {
     });
   });
 
+  it("names a rate limit on the Verified Account read RATE_LIMITED, with its docs link and the status, and every other line stands", async () => {
+    // Only the Verified Account read fails, with HTTP 429: the last call after the whole trace, so the likeliest to.
+    const seen = newRpcLog();
+    const client = createPublicClient({
+      chain: base,
+      transport: custom(
+        {
+          request: async ({ method, params }: { method: string; params?: unknown }) => {
+            const args = (params as unknown[] | undefined) ?? [];
+            if (method === "eth_call" && String((args[0] as { to?: string }).to).toLowerCase() === COINBASE_INDEXER.toLowerCase()) {
+              throw new HttpRequestError({ url: "https://mainnet.base.org", status: 429, details: "Too Many Requests" });
+            }
+            try {
+              return answer(CHAIN, seen, method, args);
+            } catch (e) {
+              if (e instanceof RpcError) throw Object.assign(new Error(e.message), { code: e.code });
+              throw e;
+            }
+          },
+        },
+        { retryCount: 0 },
+      ),
+    }) as unknown as ProofClient;
+    render(<ProofApp initial={proofConfig(ROWS(true))} deps={{ client, fetchConfig: never }} />);
+    await waitFor(() => expect(document.querySelector("[data-proof-verified-error]")).not.toBeNull(), { timeout: 15_000 });
+    const card = document.querySelector<HTMLElement>("[data-proof-verified-error]")!;
+    expect(card).toHaveAttribute("data-rpc-error", "RATE_LIMITED");
+    expect(within(card).getByRole("alert")).toHaveTextContent("The Verified Account column could not be read from Base.");
+    expect(within(card).getByRole("link", { name: "What RATE_LIMITED means" })).toHaveAttribute("href", "/docs/help/troubleshooting#rate_limited");
+    expect(card.querySelector("[data-rpc-upstream] bdi")).toHaveTextContent(/Status 429\./);
+    expect(value("outside-briefs")).toBe("3");
+    expect(value("verified")).not.toMatch(/^\d/);
+  });
+
   it("says when the briefs cannot be read on the RPC error card, and shows a dash, never an endless ellipsis", async () => {
     render(<ProofApp initial={proofConfig(ROWS(true))} deps={{ client: proofChainClient(CHAIN, { fail: true }), fetchConfig: never }} />);
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("The briefs could not be read from Base."), { timeout: 15_000 });
@@ -555,6 +589,12 @@ describe("/proof with a MaatInbox recorded", () => {
     expect(value("outside-briefs")).toBe("—not read");
     for (const key of DECISION_LINES) expect(value(key)).toBe("—not read");
     expect(document.querySelector('[data-testid$="-split"]')).toBeNull();
-    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    // Retry takes its own button away: the box of the counts, the same element in every state, takes focus.
+    const box = document.querySelector<HTMLElement>("[data-proof-state]")!;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(document.activeElement).toBe(box);
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("The briefs could not be read from Base."), { timeout: 15_000 });
+    expect(document.querySelector("[data-proof-state]")).toBe(box);
+    expect(document.activeElement).toBe(box);
   });
 });

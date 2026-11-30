@@ -17,6 +17,7 @@ sources:
   - agent/test/types.test.ts
   - web/lib/chain/rpc.ts
   - web/lib/chain/rpc-error.ts
+  - web/lib/chain/load.ts
 next: [guides/run-the-tests, help/faq]
 ---
 
@@ -193,9 +194,9 @@ The floor for `execute` is <Fact name="executeGasFloor" />, the floor for `syncM
 
 ## A page cannot read Base
 
-**Symptom.** /ask, /proof or /ledger shows a card that says what could not be read from Base, with a code, a Retry button and the RPC's own words in mono. Where a read failed, a count shows a dash in place of a number, and /ledger shows the Decisions this build recorded, each marked as recorded.
+**Symptom.** /ask, /proof or /ledger shows a card that says what could not be read from Base, with a code, a Retry button and the error's own words in mono. Where a read failed, a count shows a dash in place of a number, and /ledger shows the Decisions this build recorded, each marked as recorded.
 
-**Cause.** These pages read Base mainnet from your browser, in order through an RPC the build sets, if it sets one, then the keyless public RPCs `base-rpc.publicnode.com` and `mainnet.base.org` (`DEFAULT_RPCS` and `rpcUrls` in [`web/lib/chain/rpc.ts`](https://github.com/duongnq2798/maat/blob/main/web/lib/chain/rpc.ts)). A call that fails on every RPC is retried once. When it still fails, the card names the failure with one of the four codes below, from the error the RPC gave (`rpcErrorCode` in [`web/lib/chain/rpc-error.ts`](https://github.com/duongnq2798/maat/blob/main/web/lib/chain/rpc-error.ts)). The code also picks the card's docs link, which leads to its section here. The RPC's words are shown as text, never as a link.
+**Cause.** These pages read Base mainnet from your browser, in order through an RPC the build sets, if it sets one, then the keyless public RPCs `base-rpc.publicnode.com` and `mainnet.base.org` (`DEFAULT_RPCS` and `rpcUrls` in [`web/lib/chain/rpc.ts`](https://github.com/duongnq2798/maat/blob/main/web/lib/chain/rpc.ts)). A call that fails on every RPC is retried once. When it still fails, the card names the failure with one of the five codes below, from the error the page got (`rpcErrorCode` in [`web/lib/chain/rpc-error.ts`](https://github.com/duongnq2798/maat/blob/main/web/lib/chain/rpc-error.ts)). The first four are the RPC's failures and the last is not. The code also picks the card's docs link, which leads to its section here. The error's words are shown as text, never as a link.
 
 **Fix.** Press Retry. The code says what else to try.
 
@@ -214,6 +215,10 @@ Your browser got no answer at all: it is offline, or a network, a firewall or a 
 ### RPC_ERROR
 
 The RPC answered with an error that is none of the above. Press Retry in a moment. If it keeps failing, read Base through an RPC of your own: `node scripts/recount.mjs --rpc <url>` prints /proof's counts, and [Verify by hand](/docs/guides/verify-by-hand) checks a Decision with your own tools.
+
+### DATA_ERROR
+
+The failure is not the RPC's. A file this site serves did not load or does not have the shape the page reads, such as `/data/deployments.json` on /ledger, or what Base returned failed one of the page's own checks: for example, the vault has no contract on Base mainnet or is not a MandateVault (`verifyVault` in [`web/lib/chain/load.ts`](https://github.com/duongnq2798/maat/blob/main/web/lib/chain/load.ts)). The words in mono say which file or which check. Press Retry in a moment. If a check keeps failing, read Base through an RPC of your own, as under RPC_ERROR above.
 
 **Check the fix.** The card is gone, and what the page read from Base stands where each dash was, and, on /ledger, where the recorded Decisions were.
 

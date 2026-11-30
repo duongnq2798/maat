@@ -1,7 +1,7 @@
 import type { Address } from "viem";
 import { Digits } from "@/components/instrument/Digits";
 import { Lamp, type LampState } from "@/components/instrument/Lamp";
-import { RpcErrorCard } from "@/components/ui/RpcErrorCard";
+import { RpcErrorCard, upstreamText } from "@/components/ui/RpcErrorCard";
 import { formatInt } from "@/content/format";
 import { basescanAddress } from "@/lib/chain/basescan";
 import type { LedgerSnapshot } from "@/lib/chain/load";
@@ -68,7 +68,7 @@ export function ErrorStrip({
   return (
     <RpcErrorCard
       data-ledger-error=""
-      title="Base could not be read"
+      title="Base could not be read."
       note={`This page reads Base from your browser, and this read did not finish.${
         recordedBlock === null ? "" : ` Below are the Decisions this build recorded, up to block ${formatInt(recordedBlock)}, each marked as recorded.`
       }`}
@@ -78,7 +78,7 @@ export function ErrorStrip({
       focusRef={focusRef}
       links={
         vault ? (
-          <a href={`${basescanAddress(vault)}#events`}>
+          <a href={`${basescanAddress(vault)}#events`} className="tap">
             See the vault&apos;s events on Basescan<span aria-hidden="true"> ↗</span>
           </a>
         ) : null
@@ -238,10 +238,22 @@ export function LedgerStrip({
         </p>
       )}
       <HistoryLine read={read} floor={facts?.floor ?? null} loading={loading} onRetry={onRetry} />
-      {read?.treasuryError ? <p className="mt-2 text-xs text-refuse">Balances could not be read: {read.treasuryError}</p> : null}
+      {/* The RPC's own words, as on the RPC error card: one cleaned line, in the machine's voice, isolated by <bdi>. */}
+      {read?.treasuryError ? (
+        <p className="mt-2 text-xs text-refuse">
+          Balances could not be read:{" "}
+          <bdi dir="auto" data-rpc-words="" className="font-mono [overflow-wrap:anywhere]">
+            {upstreamText(read.treasuryError)}
+          </bdi>
+        </p>
+      ) : null}
       {read && refreshError ? (
         <p className="mt-2 text-xs text-refuse">
-          The last refresh failed ({refreshError}). Showing the read from {etClock(read.updatedAt)}.
+          The last refresh failed (
+          <bdi dir="auto" data-rpc-words="" className="font-mono [overflow-wrap:anywhere]">
+            {upstreamText(refreshError)}
+          </bdi>
+          ). Showing the read from {etClock(read.updatedAt)}.
         </p>
       ) : null}
     </div>

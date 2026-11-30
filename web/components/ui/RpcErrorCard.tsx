@@ -32,7 +32,7 @@ export interface RpcErrorCardProps {
   bare?: boolean;
   /** False where the card sits in a live region of its own (/ask's preview), so the failure is announced once. */
   announce?: boolean;
-  /** Takes focus when a Retry brings the card back (the ledger), so a keyboard is not left on a button that is gone. */
+  /** The card's own box, for a page that moves focus to it after a Retry (the ledger), so a keyboard is not left on <body>. */
   focusRef?: (el: HTMLElement | null) => void;
 }
 
@@ -54,12 +54,14 @@ export function RpcErrorCard({ title, note, message, code, onRetry, links, bare 
         {words ? (
           <>
             <span aria-hidden="true">{" · "}</span>
-            <span className="sr-only">, the RPC said: </span>
+            <span className="sr-only">{c === "DATA_ERROR" ? ", the error says: " : ", the RPC said: "}</span>
             <bdi dir="auto">{words}</bdi>
           </>
         ) : null}
       </p>
-      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+      {/* 24 px between wrapped rows: a link's 44 px tap area (.tap) reaches 12 px past its line, so on a phone the
+          rows' tap areas meet and never overlap each other or Retry. */}
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-6 text-sm">
         <button type="button" onClick={onRetry} className="pill-dark px-4 py-2">
           Retry
         </button>

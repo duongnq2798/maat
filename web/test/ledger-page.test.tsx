@@ -318,7 +318,7 @@ describe("/ledger when Base cannot be read", () => {
 
   it("shows the error, a retry and the vault's events on Basescan", () => {
     render(<LedgerApp initial="loading" />);
-    expect(screen.getByText("Base could not be read")).toBeInTheDocument();
+    expect(screen.getByText("Base could not be read.")).toBeInTheDocument();
     expect(screen.getByText(`${FAKE_VAULT} has no contract on Base mainnet.`)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(hook.retry).toHaveBeenCalledOnce();
@@ -369,6 +369,27 @@ describe("/ledger when Base cannot be read", () => {
     hook.state = mainnet();
     rerender(<LedgerApp initial="loading" />);
     expect(within(strip).getByRole("status")).toHaveTextContent("Reading Base mainnet");
+  });
+
+  it("keeps focus through a Retry while Base is still down: on the strip while it connects, then on the new card", () => {
+    const { container, rerender } = render(<LedgerApp initial="loading" />);
+    const button = screen.getByRole("button", { name: "Retry" });
+    button.focus();
+    fireEvent.click(button);
+    // The card is still there for one render after the press: it must not take the focus meant for what follows it.
+    rerender(<LedgerApp initial="loading" />);
+    hook.state = { mode: "loading-config" };
+    rerender(<LedgerApp initial="loading" />);
+    expect(document.activeElement).toBe(container.querySelector("[data-ledger-strip]"));
+    hook.state = { mode: "error", message: "HTTP request failed. Status 503.", code: "RPC_ERROR", vault: FAKE_VAULT };
+    rerender(<LedgerApp initial="loading" />);
+    const card = container.querySelector<HTMLElement>("[data-ledger-error]")!;
+    expect(card).not.toBeNull();
+    expect(document.activeElement).toBe(card);
+    // Settled: a later re-render moves nothing.
+    screen.getByRole("link", { name: /events on Basescan/ }).focus();
+    rerender(<LedgerApp initial="loading" />);
+    expect(document.activeElement).toHaveAttribute("href", `https://basescan.org/address/${FAKE_VAULT}#events`);
   });
 
   it("never draws the deploy's defaults as the mandate: each value says not read, and its default says it is one", () => {
