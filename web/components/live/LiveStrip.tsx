@@ -262,7 +262,8 @@ function SharedStrip() {
 /**
  * The live line in the landing hero (spec 2026-11-27, landing "explain in 10 seconds", section 1): what the vault's
  * default mandate would answer, right now, to a buy of each basket token, the Base block this browser read it at, and
- * the bezel keys, Pause and Read again. The static HTML holds the reading state only; no chain value is ever baked in.
+ * the bezel keys, Pause and Weigh again, under the Weighing (WOW plan V1). The static HTML holds the reading state only;
+ * no chain value and no answer of the vault is ever baked in.
  * Under a LiveSnapshotProvider it reads the page's snapshot, and `reader` is not used; with none above it (a test that
  * renders the Hero alone), it runs a provider of its own with `reader`.
  */

@@ -32,7 +32,8 @@ export function Weighing({ state, refreshing }: { state: LiveState; refreshing: 
   const reason = shown?.preview ?? null;
   const marks = reason === null ? UNLIT : weighMarks(reason);
   const tip = { "--tip-at": `${tipAtMs(marks)}ms` } as CSSProperties;
-  const failed = shown !== null || state.status === "error";
+  // A read in flight is reading Base, never a failure: Retry after a failed first read says "reading Base…" too.
+  const failed = !refreshing && (shown !== null || state.status === "error");
   return (
     <>
       <div

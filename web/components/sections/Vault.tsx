@@ -166,25 +166,27 @@ export function VaultCard() {
         <p className="m-0 px-5 py-6 text-[15px] text-ink-2">The vault has made no Decision yet.</p>
       ) : (
         <>
-          <div className="flex items-start gap-4 px-5 pt-5">
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
+          {/* Below sm the line spans the card and the Balance sits beside the lines under it, so it never narrows the
+              line: at 360 px "BUY GOOGLc · $1.00" would otherwise break after its "·". From sm it sits beside the line. */}
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 px-5 pt-5">
+            <div className="flex min-w-0 flex-col gap-1 max-sm:col-span-full">
               <span className="font-mono text-[11px] text-ink-2">{view.status === "live" ? "LATEST DECISION" : "LATEST RECORDED DECISION"}</span>
               {/* Below the plate's 26 px word, so the verdict is the card's largest text; a bill's line smaller still, never a trade's. */}
               {latestBill === null ? (
-                <>
-                  <span data-latest-line="" className="text-[24px] font-semibold tracking-[-0.03em]">
-                    {intentText(latest)}
-                  </span>
-                  {/* The first ticker on the page, named (spec 2026-11-27 section 4). */}
-                  {latestGloss === null ? null : (
-                    <span data-ticker-gloss="" className="text-[13px] text-ink-2">
-                      {latestGloss}
-                    </span>
-                  )}
-                </>
+                <span data-latest-line="" className="text-[24px] font-semibold tracking-[-0.03em]">
+                  {intentText(latest)}
+                </span>
               ) : (
                 <span data-latest-line="" className="text-[19px] font-semibold leading-[1.3] tracking-[-0.02em]">
                   {latestBill}
+                </span>
+              )}
+            </div>
+            <div className="flex min-w-0 flex-col gap-1">
+              {/* The first ticker on the page, named (spec 2026-11-27 section 4). */}
+              {latestGloss === null ? null : (
+                <span data-ticker-gloss="" className="text-[13px] text-ink-2">
+                  {latestGloss}
                 </span>
               )}
               <span data-latest-when="" className="font-mono text-xs text-ink-2">
@@ -204,7 +206,7 @@ export function VaultCard() {
               verdict={plateOf(latest) === "refused" ? "refused" : "allowed"}
               checks={weighMarks(latest.reason, latest.action === "BUY" || latest.action === "SELL")}
               size={64}
-              className="shrink-0"
+              className="col-start-2 sm:row-[1/span_2]"
             />
           </div>
           <div className="mx-3 mt-4">

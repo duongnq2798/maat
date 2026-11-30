@@ -129,6 +129,34 @@ test("Weigh again reads Base at the new head and weighs again from its first fra
   expect(errors).toEqual([]);
 });
 
+// The card weighs its latest Decision on a Balance too. Below sm (40rem) the Decision's line spans the card and the
+// Balance sits under it, beside the lines that follow; from sm it sits beside the line. Either way the line keeps its
+// one line: at 360 px a Balance beside it broke "BUY GOOGLc · $1.00" after its "·".
+for (const width of [320, 360, 1440] as const) {
+  test(`at ${width} px the card's latest Decision keeps its line whole, with its Balance ${width < 640 ? "under" : "beside"} it`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await weekend(page, width, 900);
+    const card = page.locator("#top [data-vault-card]");
+    const line = card.locator("[data-latest-line]");
+    await expect(line).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    // The line boxes the text sits on, counted by their tops.
+    const lines = await line.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    });
+    expect(lines).toBe(1);
+    const [l, b] = await Promise.all([line.boundingBox(), card.locator("svg.balance").boundingBox()]);
+    if (width < 640) {
+      expect(b!.y).toBeGreaterThanOrEqual(l!.y + l!.height);
+    } else {
+      expect(b!.x).toBeGreaterThanOrEqual(l!.x + l!.width);
+      expect(b!.y).toBeLessThan(l!.y + l!.height);
+    }
+  });
+}
+
 for (const [width, height] of [
   [390, 844],
   [1440, 900],

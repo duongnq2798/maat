@@ -53,6 +53,10 @@ describe("the Weighing (WOW plan V1)", () => {
     expectNoAnswer(weigh(live("live"), true), WEIGH_READING, "reading");
   });
 
+  it("says reading Base…, not that the vault did not answer, while Retry reads again after a failed first read", () => {
+    expectNoAnswer(weigh({ status: "error", message: "both public RPCs failed" }, true), WEIGH_READING, "reading");
+  });
+
   it("says the vault did not answer when the read failed, or when the vault alone did not answer", () => {
     expect(WEIGH_FAILED).toBe("the vault did not answer");
     expectNoAnswer(weigh({ status: "error", message: "both public RPCs failed" }), WEIGH_FAILED, "failed");

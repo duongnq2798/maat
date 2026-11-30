@@ -96,6 +96,10 @@ logged reason by the same rule: lit to the check that refused it, or all nine fo
 or a credit action. Its sender label ("probe", "agent", "owner, by hand" or "brief-driven") stays in the when-line,
 unchanged. The Balance is `aria-hidden`: the verdict plate under it says it in words.
 
+Below sm the Decision's line spans the card, and the Balance sits under it, beside the gloss and the when-line. A
+Balance beside the line there left it too little room: at 360 px "BUY GOOGLc · $1.00" broke after its "·". From sm the
+Balance sits beside the line. `e2e/landing-weighing.spec.ts` holds the line to one line at 320, 360 and 1440 px.
+
 ## The fork panel renders on click
 
 This changes one point of 2026-11-28 ("The hero's hidden fork replay must stay in the export").
@@ -113,7 +117,9 @@ This changes one point of 2026-11-28 ("The hero's hidden fork replay must stay i
   HTML and 1,375 B of linked script, and the engine moves to a chunk the landing does not link.
 - **Before:** `main` at `167bcd2` weighs 363,146 B on CI (html 31,137, js 178,482, css 12,741, fonts 140,786).
 - **After:** this branch weighs 363,597 B in a local build (html 30,588, js 179,108, css 13,115, fonts 140,786). That
-  is +451 B, 403 B inside the total, so the cap does not rise. CI's number is in the PR.
+  is +451 B, 403 B inside the total, so the cap does not rise.
+- **On CI:** the merge, `main` at `1d40fe9`, weighs 363,604 B (html 30,595, js 179,108, css 13,115, fonts 140,786),
+  456 B over `main` just before it (`a60d345`, 363,148 B) and 396 B inside the total.
 
 ## Tests
 
