@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Hash, Hex } from "viem";
-import { decisionNumber, decisionPath } from "@/content/decision-numbers";
 import { formatInt } from "@/content/format";
 import type { RefusalCode } from "@/content/reasons";
 import { basescanDecision } from "@/lib/chain/basescan";
@@ -15,6 +14,7 @@ import type { Since } from "@/lib/chain/since";
 import { Tape, TapeRow } from "@/components/instrument/Tape";
 import { ReasonTag } from "@/components/ui/ReasonTag";
 import { BlobView, BuilderCodeLine, SenderChip, SenderLine, UndecodedBlob, type AnchorView } from "./AgentTrail";
+import { OwnLink } from "./OwnLink";
 import { recordedSender } from "./recorded";
 import { ShimLine } from "./Shim";
 import type { JournalView } from "./useJournal";
@@ -140,24 +140,6 @@ function SinceLine({ since }: { since: Since | null }) {
 
 /** What the reader does that ends the keeping of a linked row in view: they have taken the page over. */
 const READER_INPUT = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
-
-/**
- * Where a row links for a Decision of its own: the page of a Decision this build records (/ledger/<n>), or, for one
- * read from Base after the record, the row itself, by its transaction hash in the fragment (never a query string).
- */
-function OwnLink({ d }: { d: MainnetDecision }) {
-  const n = decisionNumber(d.txHash);
-  return n === null ? (
-    <a href={`#${d.txHash}`} aria-label={`Link to this Decision, transaction ${d.txHash.slice(0, 10)}…`} className="tap">
-      Link<span aria-hidden="true"> #</span>
-    </a>
-  ) : (
-    <a href={decisionPath(n)} aria-label={`Recorded Decision ${formatInt(n)}, its own page`} className="tap">
-      Decision {formatInt(n)}
-      <span aria-hidden="true"> →</span>
-    </a>
-  );
-}
 
 /** A Decision this build records, drawn while Base cannot be read: its sender as the record holds it, nothing read now. */
 function RecordedLines({ d }: { d: MainnetDecision }) {

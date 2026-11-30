@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import DecisionPageView, { generateMetadata, generateStaticParams } from "@/app/(site)/ledger/[n]/page";
 import { senderGloss } from "@/components/ledger/AgentTrail";
 import { DecisionTimeline } from "@/components/ledger/DecisionTimeline";
+import { LatestDecision } from "@/components/ledger/LatestDecision";
 import { DECISION_ORDER, decisionNumber } from "@/content/decision-numbers";
 import { DECISION_PAGES, decisionHeading, decisionOgImage, decisionPage, decisionPath, hashGroups } from "@/content/decision-pages";
 import { formatInt } from "@/content/format";
@@ -158,6 +159,21 @@ describe("/ledger's rows", () => {
     const own = within(liveRow!).getByRole("link", { name: /Link to this Decision/ });
     expect(own).toHaveAttribute("href", `#${live.txHash}`);
     expect(liveRow).toHaveAttribute("id", live.txHash);
+    for (const a of screen.getAllByRole("link")) expect(a.getAttribute("href")).not.toContain("?");
+  });
+});
+
+describe("/ledger's latest card", () => {
+  it("links a recorded Decision's own page, and a Decision read after the record to its row by its hash, next to Basescan", () => {
+    const recorded = DECISION_PAGES.at(-1)!;
+    const { unmount } = render(<LatestDecision decision={recorded.row} count={DECISION_PAGES.length} status="recorded" />);
+    expect(screen.getByRole("link", { name: `Recorded Decision ${recorded.n}, its own page` })).toHaveAttribute("href", decisionPath(recorded.n));
+    expect(screen.getByRole("link", { name: /on Basescan$/ })).toHaveAttribute("href", basescanDecision(recorded.log.transactionHash));
+    unmount();
+    const live = { ...recorded.row, key: `0x${"cd".repeat(32)}:1`, txHash: `0x${"cd".repeat(32)}` as const };
+    render(<LatestDecision decision={live} count={DECISION_PAGES.length + 1} status="read" />);
+    expect(screen.getByRole("link", { name: /Link to this Decision/ })).toHaveAttribute("href", `#${live.txHash}`);
+    expect(screen.queryByRole("link", { name: /its own page/ })).toBeNull();
     for (const a of screen.getAllByRole("link")) expect(a.getAttribute("href")).not.toContain("?");
   });
 });
