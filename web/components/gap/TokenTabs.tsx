@@ -34,7 +34,7 @@ const pill = (on: boolean) => `${PILL} ${on ? "border-ink bg-ink text-bg" : "bor
  *
  * A link to one of its panels (ids.ts gapPanelId) opens that panel's tab once the tabs mount, on load or when the hash
  * changes, and scrolls to the window's section, so its headline shows above the tabs; a click on such a link also moves
- * focus to the tab.
+ * focus to the tab, again when the address already names that panel and another tab was chosen since.
  */
 export function TokenTabs({ windowId, label, tabs, panels }: Props) {
   const [mounted, setMounted] = useState(false);
@@ -52,8 +52,22 @@ export function TokenTabs({ windowId, label, tabs, panels }: Props) {
     };
     open(false);
     const onHashChange = () => open(true);
+    // A link to the panel the address already names changes no hash, so it fires no hashchange, and the browser's own
+    // jump would target a panel that may be hidden by now: such a click opens the tab here instead.
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target instanceof Element ? e.target.closest("a[href^='#gap-panel-']") : null;
+      const hash = window.location.hash;
+      if (!a || a.getAttribute("href") !== hash || !tabs.some((t) => `#${gapPanelId(windowId, t.id)}` === hash)) return;
+      e.preventDefault();
+      open(true);
+    };
     window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    document.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+      document.removeEventListener("click", onClick);
+    };
   }, [tabs, windowId]);
   useEffect(() => {
     if (!jump) return;

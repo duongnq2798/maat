@@ -9,8 +9,10 @@ import { GAP_OG_CHART, gapOgChartSvg, gapOgSvg, renderGapIndexOg } from "@/brand
 import { pngSize, renderPageOg } from "@/brand/render";
 import { chartGeometry } from "@/components/gap/GapChart";
 import { NAV_TOKENS } from "@/content/b20-nav";
+import { civilFromDays, localTime } from "@/content/calendar";
 import { formatInt } from "@/content/format";
 import { etDateTime, LEAD_GAP, largestGap, NOT_A_TRADE_IDEA, PUBLISHED, TAB_ORDER } from "@/content/gap-index";
+import { EDITIONS, editionWindows } from "@/content/gap-index/editions";
 import { pageOgImage } from "@/content/page-cards";
 import { GAP_OG, GAP_OG_KEYS, gapIndexOgImage, gapOgAlt, gapOgModel } from "@/lib/card/gap-og";
 import { EditionFileSchema, type EditionFile } from "@/lib/gap/schema";
@@ -23,6 +25,18 @@ const DIR = fileURLToPath(new URL("../content/gap-index/", import.meta.url));
 const FILES: EditionFile[] = readdirSync(DIR)
   .filter((f) => /^edition-\d+\.json$/.test(f))
   .map((f) => EditionFileSchema.parse(JSON.parse(readFileSync(join(DIR, f), "utf8"))));
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** Two instants as days in New York, written as an edition's title writes them: "6 to 23 November 2026". */
+function dayRange(fromTs: number, toTs: number): string {
+  const [y1, m1, d1] = civilFromDays(localTime(fromTs).etDay);
+  const [y2, m2, d2] = civilFromDays(localTime(toTs).etDay);
+  const name = (m: number) => MONTHS[m - 1]!;
+  if (y1 !== y2) return `${d1} ${name(m1)} ${y1} to ${d2} ${name(m2)} ${y2}`;
+  if (m1 !== m2) return `${d1} ${name(m1)} to ${d2} ${name(m2)} ${y2}`;
+  return `${d1} to ${d2} ${name(m2)} ${y2}`;
+}
 
 type Win = EditionFile["windows"][number];
 type Complete = Extract<Win, { status: "complete" }>;
@@ -115,6 +129,18 @@ describe("the card's model", () => {
     expect(m.ends).toEqual([w.closeLabel, w.openLabel]);
     expect(m.chart).toEqual(chartGeometry(t, w as Complete));
     expect(m.recorded).toBe(`Recorded from Base mainnet through block ${formatInt(e.head.block)}`);
+  });
+
+  // The card and the page's figure print the edition's dates from its title, a free text: each title is held to the
+  // edition's windows, so it cannot give other dates, or none (test/gap-page.test.tsx holds the figure to the same title).
+  it("gives, in the edition's title, its dates: from its first window's close to its last window's open, in New York", () => {
+    const defs = EDITIONS.map((d) => ({ edition: d.edition, title: d.title, windows: editionWindows(d) }));
+    for (const e of [...FILES, ...defs]) {
+      expect(e.windows.length, `edition ${e.edition}`).toBeGreaterThan(0);
+      expect(e.title, `edition ${e.edition}`).toMatch(new RegExp(`, ${dayRange(e.windows[0]!.closeTs, e.windows.at(-1)!.openTs)}$`));
+    }
+    expect(m.edition.endsWith(dayRange(want.e.windows[0]!.closeTs, want.e.windows.at(-1)!.openTs))).toBe(true);
+    expect(dayRange(Date.UTC(2026, 11, 31, 21) / 1000, Date.UTC(2027, 0, 4, 14, 30) / 1000)).toBe("31 December 2026 to 4 January 2027");
   });
 
   it("carries the two lines voice.md requires on a data image of a stock token", () => {

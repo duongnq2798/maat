@@ -79,10 +79,52 @@ test("the lead figure's link opens its token's tab in its window, from a click a
   await expect(section.getByRole("tabpanel")).toHaveAttribute("id", href.slice(1));
   await expect(section.locator("h3").first()).toBeInViewport();
 
+  // Again after another tab was chosen, with the hash unchanged since the first use, which fires no hashchange: by mouse,
+  // then by keyboard.
+  const other = section.getByRole("tab").filter({ hasNotText: symbol! }).first();
+  for (const activate of [() => link.click(), () => link.focus().then(() => page.keyboard.press("Enter"))]) {
+    await other.click();
+    await expect(other).toHaveAttribute("aria-selected", "true");
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await activate();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(tab).toBeFocused();
+    await expect(section.locator("h3").first()).toBeInViewport();
+  }
+
   await page.goto(`/gap-index${href}`, { waitUntil: "networkidle" });
   await expect(section.getByRole("tab", { name: symbol! })).toHaveAttribute("aria-selected", "true");
   await expect(section.getByRole("tabpanel")).toBeInViewport();
 });
+
+// Every line above the lead figure's plot keeps its line count in Geist and in the face the page shows before Geist
+// arrives, so the value and the plot do not move when the font loads after the first paint (a layout shift).
+for (const width of [360, 390, 440]) {
+  test(`at ${width} px the lead figure's value and plot sit where they do with Geist before Geist loads`, async ({ browser }) => {
+    const place = async (blockFonts: boolean) => {
+      const context = await browser.newContext({ viewport: { width, height: 844 } });
+      const page = await context.newPage();
+      if (blockFonts) await page.route("**/*.woff2", (route) => route.abort());
+      await page.goto("/gap-index", { waitUntil: "networkidle" });
+      await page.evaluate(() => document.fonts.ready);
+      const at = await page.evaluate(() => {
+        const figure = document.querySelector("figure[data-lead-gap]")!;
+        const top = figure.getBoundingClientRect().top;
+        const y = (sel: string) => Math.round(figure.querySelector(sel)!.getBoundingClientRect().top - top);
+        const geist = [...document.fonts].some((f) => f.family.replace(/["']/g, "") === "GeistSans" && f.status === "loaded");
+        return { value: y("[data-gap-value]"), plot: y("svg[role=img]"), geist };
+      });
+      await context.close();
+      return at;
+    };
+    const before = await place(true);
+    const after = await place(false);
+    expect(before.geist).toBe(false);
+    expect(after.geist).toBe(true);
+    expect(before.value).toBe(after.value);
+    expect(before.plot).toBe(after.plot);
+  });
+}
 
 test("the table view opens", async ({ page }) => {
   await open(page);
