@@ -1,5 +1,6 @@
 "use client";
 
+import type { MouseEvent } from "react";
 import type { Hash } from "viem";
 import { Balance } from "@/components/instrument/Balance";
 import { CountDigits, READING } from "@/components/instrument/CountDigits";
@@ -25,9 +26,17 @@ const VERDICT_TONE: Record<Weighing["verdicts"][number]["state"], string> = {
 /** The id of the Send section's heading, which the empty feed's one action goes to. */
 export const SEND_TITLE = "send-title";
 
-/** Goes to the form and puts the caret in its box, for the empty feed's action; the link alone still scrolls there. */
-function toForm() {
-  document.getElementById(SEND_TITLE)?.closest("section")?.querySelector("textarea")?.focus({ preventScroll: true });
+/**
+ * Goes to the form and puts the caret in its box, for the empty feed's action. The fragment is not followed: going to a
+ * heading would take the focus back from the box. With no box on the page, the link goes to the heading on its own.
+ */
+function toForm(e: MouseEvent<HTMLAnchorElement>) {
+  const title = document.getElementById(SEND_TITLE);
+  const box = title?.closest("section")?.querySelector("textarea");
+  if (!title || !box) return;
+  e.preventDefault();
+  title.scrollIntoView?.({ block: "start" });
+  box.focus({ preventScroll: true });
 }
 
 /** The feed with no brief (redesign 2026-11-30, L4): a level Balance, nothing weighed yet, and one way to the form. */
