@@ -9,8 +9,9 @@ import { FilmPoster } from "./FilmPoster";
  * refusal; a video poster is not an <img>, so the landing still uses no raster image. Since 2026-11-30 (the redesign's
  * trim "the film poster on view") the static HTML names no poster: FilmPoster sets it once the player is within a screen
  * of view, so a visitor who never scrolls that far fetches none of it. The player keeps its 16:9 box either way, so the
- * poster arriving moves nothing, and the box is ink until then: a deep link to #film shows one dark player at rest,
- * before and after hydration, then the poster, never a white box. Two WebVTT tracks, both off by
+ * poster arriving moves nothing, and the box is ink until then: a deep link to #film shows a dark player at rest (Chrome
+ * draws its own grey panel until hydration, then the ink box), then the poster, never a white box. Two WebVTT tracks,
+ * both off by
  * default: the captions track captions the sound, the voice-over, at the top of the picture, clear of the captions
  * burned in at the bottom; the descriptions track repeats that on-screen text for screen readers and search. A YouTube
  * link shows only once `youtubeUrl` is set, as plain text: no iframe and no click-to-load facade, so nothing loads from
