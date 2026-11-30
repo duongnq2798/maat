@@ -359,3 +359,57 @@ test.describe("/ask's counters while /proof's count is not complete, or Base can
     expect(errors).toEqual([]);
   });
 });
+
+test.describe("/ask's feed in print (redesign 2026-11-30, M3, L4, M4)", () => {
+  test.beforeEach(async ({ page }) => {
+    await serveInbox(page);
+    await serveJournal(page);
+  });
+
+  for (const width of [360, 390, 768, 1440]) {
+    test(`frames each brief's text as sent, in mono, and the counts land as Digits, at ${width} px`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
+      await installChain(page, chain());
+      await page.goto("/ask");
+
+      const feed = page.getByRole("list", { name: "Briefs" });
+      const first = feed.locator("[data-brief-id]").first();
+      await expect(first).toBeVisible({ timeout: 15_000 });
+      const frame = first.locator("figure");
+      await expect(frame.locator("figcaption")).toHaveText("Brief text, as sent");
+      await expect(frame.locator("blockquote [data-brief-text]")).toHaveCSS("font-family", /mono/i);
+      // Rows read on the first load were there before the page opened: none prints in.
+      await expect(feed.locator("[data-fresh]")).toHaveCount(0);
+      await expect(page.getByTestId("count-team-briefs").locator("[data-digits]")).toHaveText("1", { timeout: 15_000 });
+      expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+      await first.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/screens/ask-feed-print-${width}.png` });
+      expect(errors).toEqual([]);
+    });
+  }
+
+  for (const width of [360, 390, 768, 1440]) {
+    test(`shows a dashed card with one way to the form when the inbox has no brief, at ${width} px`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
+      await installChain(page, { ...chain(), briefs: [] });
+      await page.goto("/ask");
+
+      const card = page.locator("[data-feed-empty]");
+      await expect(card).toBeVisible({ timeout: 15_000 });
+      await expect(card).toContainText("No brief yet.");
+      await expect(page.getByRole("list", { name: "Briefs" })).toHaveCount(0);
+      for (const id of ["count-briefs", "count-team-briefs"]) await expect(page.getByTestId(id)).toHaveText("0");
+      expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+      await card.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/screens/ask-feed-empty-${width}.png` });
+      const { violations } = await new AxeBuilder({ page }).include("[data-feed-empty]").analyze();
+      expect(violations.map((v) => v.id)).toEqual([]);
+      await card.getByRole("link", { name: "Write the first one" }).click();
+      await expect(page.getByLabel("Your brief")).toBeFocused();
+      await expect(page.getByRole("heading", { name: "Send a brief" })).toBeInViewport();
+      expect(errors).toEqual([]);
+    });
+  }
+});

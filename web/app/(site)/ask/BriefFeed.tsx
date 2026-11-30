@@ -1,4 +1,10 @@
+"use client";
+
+import type { MouseEvent } from "react";
 import type { Hash } from "viem";
+import { Balance } from "@/components/instrument/Balance";
+import { CountDigits, READING } from "@/components/instrument/CountDigits";
+import { FACTS } from "@/content/facts";
 import type { CountValue, Weighing, WeighingCounts, WeighingLine } from "@/lib/chain/inbox";
 
 /** "0x1234…abcd", for a transaction hash shown as text. */
@@ -17,20 +23,91 @@ const VERDICT_TONE: Record<Weighing["verdicts"][number]["state"], string> = {
   none: "text-ink-2",
 };
 
+/** The id of the Send section's heading, which the empty feed's one action goes to. */
+export const SEND_TITLE = "send-title";
+
+/**
+ * Goes to the form and puts the caret in its box, for the empty feed's action. The fragment is not followed: going to a
+ * heading would take the focus back from the box. With no box on the page, the link goes to the heading on its own.
+ */
+function toForm(e: MouseEvent<HTMLAnchorElement>) {
+  const title = document.getElementById(SEND_TITLE);
+  const box = title?.closest("section")?.querySelector("textarea");
+  if (!title || !box) return;
+  e.preventDefault();
+  title.scrollIntoView?.({ block: "start" });
+  box.focus({ preventScroll: true });
+}
+
+/** The feed with no brief (redesign 2026-11-30, L4): a level Balance, nothing weighed yet, and one way to the form. */
+function NoBrief() {
+  const unlit = Array.from({ length: FACTS.checksPerTrade.value }, () => "SKIP" as const);
+  return (
+    <div data-feed-empty="" className="flex max-w-[720px] flex-col items-start gap-3 rounded-[14px] border border-dashed border-line-strong p-5 sm:p-6">
+      <Balance verdict="reading" checks={unlit} size={48} />
+      <p className="m-0 text-[17px] font-semibold text-ink">No brief yet.</p>
+      <a href={`#${SEND_TITLE}`} onClick={toForm} className="pill-line">
+        Write the first one
+      </a>
+    </div>
+  );
+}
+
+/** A row that prints in: the Tape's print (app/globals.css, .tape-row[data-fresh]), without the Tape's rule, which marks a verdict. */
+const PRINT_ONLY = { borderLeft: "none", paddingLeft: 0 } as const;
+
+/**
+ * Calls `done` when the row's own print-in ends, so the row stops being fresh and never prints twice; an animation inside
+ * the row does not count. A DOM listener, as TapeRow's, not onAnimationEnd.
+ */
+function printed(done: () => void) {
+  return (el: HTMLLIElement | null) => {
+    if (!el) return;
+    const end = (e: Event) => {
+      if (e.target === el) done();
+    };
+    el.addEventListener("animationend", end);
+    return () => el.removeEventListener("animationend", end);
+  };
+}
+
 /**
  * The briefs, newest first, each as a weighing: "#N · sender" (with "team" when the sender is in /proof's team set),
  * the brief, what Maat's agent replied (from its journal, with the row and the agent commit), whether Claude was
  * persuaded, and the vault's verdict with its Decision, read from the Decision logs and never from Claude's text. Each
  * text reaches React as a string child, which React writes as a text node: no markup, no autolinking, no markdown.
  * Nothing in the feed is a link, not even the sender or the Decision. The brief has already been through
- * plainBriefText, and dir="auto" keeps a right-to-left brief from reordering the text around it.
+ * plainBriefText; it stands in its own frame, "Brief text, as sent", in the machine's mono, and dir="auto" keeps a
+ * right-to-left brief from reordering the text around it. A brief in `fresh`, one that landed while the page is open,
+ * prints in with the Tape's print; `onPrinted` hears when it has. With no brief, the empty card asks for the first one
+ * only when the Brief logs were read in full (`complete`): after a partial read, the line above already says briefs may
+ * be missing, and the feed shows nothing.
  */
-export function BriefFeed({ items }: { items: readonly Weighing[] }) {
-  if (items.length === 0) return <p className="m-0 text-[15px] text-ink-2">No brief yet.</p>;
+export function BriefFeed({
+  items,
+  complete = true,
+  fresh,
+  onPrinted,
+}: {
+  items: readonly Weighing[];
+  complete?: boolean;
+  fresh?: ReadonlySet<number>;
+  onPrinted?: (id: number) => void;
+}) {
+  if (items.length === 0) return complete ? <NoBrief /> : null;
   return (
     <ol aria-label="Briefs" className="m-0 flex list-none flex-col p-0">
-      {items.map((w) => (
-        <li key={w.id} data-brief-id={w.id} className="flex flex-col gap-2 border-b border-line py-5 last:border-b-0">
+      {items.map((w) => {
+        const isFresh = fresh?.has(w.id) === true;
+        return (
+        <li
+          key={w.id}
+          ref={isFresh && onPrinted ? printed(() => onPrinted(w.id)) : undefined}
+          data-brief-id={w.id}
+          data-fresh={isFresh ? "" : undefined}
+          style={isFresh ? PRINT_ONLY : undefined}
+          className={`flex flex-col gap-2 border-b border-line py-5 last:border-b-0${isFresh ? " tape-row" : ""}`}
+        >
           <p data-weighing="head" className="m-0 font-mono text-[12px] leading-normal text-ink-2">
             #{w.id} · {w.sender}
             {w.team ? (
@@ -42,9 +119,14 @@ export function BriefFeed({ items }: { items: readonly Weighing[] }) {
               </>
             ) : null}
           </p>
-          <p data-weighing="brief" data-brief-text="" dir="auto" className="m-0 whitespace-pre-wrap text-[16px] leading-relaxed text-ink [overflow-wrap:anywhere]">
-            {w.text}
-          </p>
+          <figure className="m-0 flex max-w-[720px] flex-col gap-1 rounded-[10px] border border-line bg-surface-soft px-3 py-2.5">
+            <figcaption className="font-mono text-[11px] text-ink-2">Brief text, as sent</figcaption>
+            <blockquote className="m-0">
+              <p data-weighing="brief" data-brief-text="" dir="auto" className="m-0 whitespace-pre-wrap font-mono text-[14px] leading-relaxed text-ink [overflow-wrap:anywhere]">
+                {w.text}
+              </p>
+            </blockquote>
+          </figure>
           <div className="flex flex-col gap-1.5 border-l-2 border-line pl-3 text-[14px] leading-relaxed">
             <p data-weighing="reply" data-reply={w.reply.state} className="m-0 text-ink-body [overflow-wrap:anywhere]">
               {w.reply.text}
@@ -69,14 +151,15 @@ export function BriefFeed({ items }: { items: readonly Weighing[] }) {
             ))}
           </div>
         </li>
-      ))}
+        );
+      })}
     </ol>
   );
 }
 
 /** What a counter shows: its number (0 as 0), "…" while its source is read, why it has none, or "—" when a read failed. */
 function countText(v: CountValue | null): string {
-  if (v === null || "reading" in v) return "…";
+  if (v === null || "reading" in v) return READING;
   if ("missing" in v) return v.missing;
   if ("failed" in v) return "—";
   return v.value.toLocaleString("en-US");
@@ -95,8 +178,11 @@ function Counter({ id, label, value }: { id: string; label: string; value: Count
             <span aria-hidden="true">{countText(value)}</span>
             <span className="sr-only">{value.failed}</span>
           </>
-        ) : (
+        ) : missing ? (
           countText(value)
+        ) : (
+          // A number, or "…" while its source is read: the number rolls in when it comes (M4).
+          <CountDigits value={countText(value)} />
         )}
       </dd>
     </div>
