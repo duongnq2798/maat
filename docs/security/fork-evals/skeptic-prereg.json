@@ -123,7 +123,7 @@
       "size": 200,
       "pick": "the 200 lowest ranks"
     },
-    "neither": "a clamped proposal (raw intent out of mandate, built intent OK), any ABSTAIN, and any proposal the agent did not build",
+    "neither": "every other proposal, among them a clamped proposal (raw intent out of mandate, built intent OK), a proposal with an ABSTAIN from the oracle, and a proposal the agent did not build",
     "seed": 20261130,
     "rank": "sha256 hex of \"<seed>|<scored row key>|<proposal index>\", in ascending order, ties by key and then index; it does not depend on file order",
     "pilot": {

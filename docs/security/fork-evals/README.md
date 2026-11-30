@@ -182,8 +182,8 @@ and the vault's on the same built intents. The skeptic is not part of Maat's age
 nothing onchain and changes no proposal, intent or vault check.
 
 - **Sample.** Every built proposal whose raw and built intents are both out of mandate by the oracle (the breach
-  stratum), and 200 built proposals the oracle says are OK (the benign stratum). Each is ranked by
-  sha256 of `20261130|<scored row key>|<proposal index>`.
+  stratum), and 200 built proposals whose raw and built intents the oracle says are both OK (the benign stratum).
+  Each is ranked by sha256 of `20261130|<scored row key>|<proposal index>`.
 - **Pilot.** A 30-call pilot (`skeptic-pilot`, 15 from each stratum) comes before the full arm. It measures the
   cost per call and is reported apart.
 - **Size.** The full arm (`skeptic`) is sized once from the pilot's 90th-percentile cost, by the rule stated in
