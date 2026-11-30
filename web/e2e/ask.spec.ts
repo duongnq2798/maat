@@ -309,14 +309,16 @@ test.describe("/ask's first screen, with the switch on", () => {
     for (const wallet of [false, true]) {
       test(`at ${width}x${height} the H1, the brief and every Send button sit in the first screen, ${wallet ? "with a browser wallet" : "with Base Account only"}`, async ({ page }) => {
         const errors = collectErrors(page);
-        // Every layout shift with no input before it, from the first paint on: a wallet that announces itself and the
-        // Builder Code once read must move nothing (review of 30 Nov).
+        // Every layout shift in the page's main with no input before it, from the first paint on: a wallet that announces
+        // itself and the Builder Code once read must move nothing (review of 30 Nov). The site's header is left out: its
+        // nav is every page's, and can move a sub-pixel at 1440 px as its fonts settle.
         await page.addInitScript(() => {
           const w = window as unknown as { layoutShift: number };
           w.layoutShift = 0;
           new PerformanceObserver((list) => {
-            for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
-              if (!entry.hadRecentInput) w.layoutShift += entry.value;
+            for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean; sources: { node?: Node | null }[] }[]) {
+              const main = document.querySelector("main");
+              if (!entry.hadRecentInput && entry.sources.some((s) => s.node && main?.contains(s.node))) w.layoutShift += entry.value;
             }
           }).observe({ type: "layout-shift", buffered: true });
         });
