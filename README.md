@@ -392,14 +392,16 @@ SDK, no npm install, no hosting. Claude Code starts it with the plugin and offer
   server; `/ask` puts it in its box to read and edit, any hidden code point shown as U+FFFD, and sends nothing until
   you pick a wallet and approve there.
 
-It never signs: its reads are `eth_call`, `eth_getBlockByNumber`, `eth_getTransactionByHash` and
-`eth_getTransactionReceipt` to `https://mainnet.base.org`, or to `MAAT_GUARD_RPC_URL` when you set it. It serves MCP
-2026-07-28, whose requests carry their version in `_meta`, and the `initialize` handshake of 2025-11-25 back to
-2024-11-05. On 2026-11-30 Claude Code 2.1.328 opened it with `server/discover` and listed its four tools, both on
-2026-07-28. [`web/test/maat-mcp.test.ts`](web/test/maat-mcp.test.ts) runs it as a child process against a fake Base on a
-loopback port. A keyless run against Base mainnet the same day answered `market_session` at block 64,123,234 (closed,
-before the open; next open Mon 30 Nov 14:30 UTC), `ask_vault` for a $5 NVDAc buy at block 64,123,235
-(`MARKET_CLOSED`), and `read_decision` with PASS for the Thanksgiving refusal and its journal.
+It holds no key, never signs and sends nothing. Its only reads are `eth_call`, `eth_getBlockByNumber`,
+`eth_getTransactionByHash` and `eth_getTransactionReceipt` to `https://mainnet.base.org`, or to `MAAT_GUARD_RPC_URL`
+when you set it, and the https journal files you give `read_decision`. It serves MCP 2026-07-28, whose requests carry
+their version in `_meta`, and the `initialize` handshake of 2025-11-25 back to 2024-11-05. On 2026-11-30 Claude Code
+2.1.328 opened it with `server/discover`, then `tools/list`, both on 2026-07-28, and `claude mcp list` showed it as
+`plugin:maat:maat`, connected. [`web/test/maat-mcp.test.ts`](web/test/maat-mcp.test.ts) runs it as a child process
+against a fake Base on a loopback port. A keyless run against Base mainnet at 07:32 UTC that day answered
+`market_session` at block 64,167,788 (closed, before the open; next open Mon 30 Nov 14:30 UTC), `ask_vault` for a $5
+NVDAc buy at block 64,167,796 (`MARKET_CLOSED`), `read_decision` with PASS on all six checks for the Thanksgiving
+refusal and its journal, and `draft_brief` with the unsigned call and its link.
 
 ### Use it from Coinbase Wallet MCP
 

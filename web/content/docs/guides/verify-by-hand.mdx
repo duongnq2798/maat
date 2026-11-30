@@ -86,7 +86,7 @@ Measured on 2026-11-30 with Claude Code 2.1.328, each time from an empty Claude 
 
 ### In Claude Code: four MCP tools
 
-The plugin also declares an MCP server in [`.mcp.json`](https://github.com/duongnq2798/maat/blob/main/skills/maat-market-guard/.mcp.json): [`skills/maat-market-guard/scripts/mcp.mjs`](https://github.com/duongnq2798/maat/blob/main/skills/maat-market-guard/scripts/mcp.mjs), MCP over stdio written by hand on Node.js built-ins, with no SDK, no npm install and no hosting. Claude Code starts it with the plugin. It holds no key and never signs; its reads go to `https://mainnet.base.org`, or to `MAAT_GUARD_RPC_URL` when you set it.
+The plugin also declares an MCP server in [`.mcp.json`](https://github.com/duongnq2798/maat/blob/main/skills/maat-market-guard/.mcp.json): [`skills/maat-market-guard/scripts/mcp.mjs`](https://github.com/duongnq2798/maat/blob/main/skills/maat-market-guard/scripts/mcp.mjs), MCP over stdio written by hand on Node.js built-ins, with no SDK, no npm install and no hosting. Claude Code starts it with the plugin. It holds no key, never signs and sends nothing; its reads go to `https://mainnet.base.org`, or to `MAAT_GUARD_RPC_URL` when you set it, and to the https journal files you give `read_decision`.
 
 | Tool | What it answers | How |
 | --- | --- | --- |
@@ -95,7 +95,7 @@ The plugin also declares an MCP server in [`.mcp.json`](https://github.com/duong
 | `read_decision` | What does this `Decision` commit to? | The plugin's `verify.mjs` with `--tx`, and `--journal` for each https URL you give |
 | `draft_brief` | The brief, ready for your own wallet | The unsigned `brief(text)` call to `MaatInbox`, value 0, with the Builder Code suffix, and an `/ask#brief=...` link |
 
-The link carries the text in its fragment, which the browser never sends to a server. [`/ask`](/ask) puts it in its box to read and edit, any hidden code point shown as U+FFFD, and sends nothing until you pick a wallet and approve there. The server serves MCP 2026-07-28 and the `initialize` handshake of 2025-11-25 back to 2024-11-05; on 2026-11-30 Claude Code 2.1.328 opened it with `server/discover` and listed the four tools. `web/test/maat-mcp.test.ts` runs it as a child process against a fake Base on a loopback port.
+The link carries the text in its fragment, which the browser never sends to a server. [`/ask`](/ask) puts it in its box to read and edit, any hidden code point shown as U+FFFD, and sends nothing until you pick a wallet and approve there. The server serves MCP 2026-07-28 and the `initialize` handshake of 2025-11-25 back to 2024-11-05; on 2026-11-30 Claude Code 2.1.328 opened it with `server/discover`, then listed the four tools with `tools/list`. `web/test/maat-mcp.test.ts` runs it as a child process against a fake Base on a loopback port.
 
 <Callout type="note" title="What was run">
 
