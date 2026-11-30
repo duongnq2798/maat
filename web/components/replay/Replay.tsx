@@ -389,7 +389,8 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
       style={{
         width: "min(100vw - 24px, 46rem)",
         maxWidth: "none",
-        maxHeight: "calc(100dvh - 24px)",
+        // The top margin, then 12 px under the dialog: its bottom edge and last line stay on screen.
+        maxHeight: "calc(100dvh - max(12px, 4vh) - 12px)",
         margin: "max(12px, 4vh) auto auto",
         padding: 0,
         border: "1px solid var(--color-line)",
