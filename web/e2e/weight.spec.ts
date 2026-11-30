@@ -13,7 +13,9 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
 /**
  * The budgets, in gzipped bytes. The total was 360,000 until the owner's ruling of 2026-11-28 raised it to 364,000 for
  * "On the record", the landing's first interactive proof (spec 2026-11-28, landing "a calmer first screen", section
- * "Weight"); the JS and CSS budgets did not move.
+ * "Weight"); the JS and CSS budgets did not move. The Weighing (spec 2026-11-30, landing "the Weighing", section
+ * "Weight") fits inside it: rendering the fork panel on click gives back 943 B of HTML and 1,375 B of script, measured
+ * alone on a real build, and the landing with the Weighing measured 363,597 B in a local build.
  */
 const BUDGET = { total: 364_000, js: 185_000, css: 18_000 } as const;
 /** The two Geist woff2 files the landing preloads, gzipped, measured at P-1 (main at 66bd0d0 gives 140,786). */
