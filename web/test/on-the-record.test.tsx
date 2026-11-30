@@ -327,14 +327,14 @@ describe("the spec plate", () => {
   it("engraves the spec plate's labels and marks each figure with the fact it comes from", () => {
     render(<SpecPlate />);
     const plate = [
-      ["Checks per trade", "checksPerTrade", String(FACTS.checksPerTrade.value)],
-      ["Typed refusals", "refusalCount", String(FACTS.refusalCount.value)],
-      ["Rule timelock", "timelockHours", `${FACTS.timelockHours.value}h`],
+      ["CHECKS PER TRADE", "checksPerTrade", String(FACTS.checksPerTrade.value)],
+      ["TYPED REFUSALS", "refusalCount", String(FACTS.refusalCount.value)],
+      ["RULE TIMELOCK", "timelockHours", `${FACTS.timelockHours.value}h`],
     ] as const;
     for (const [label, fact, value] of plate) {
       const dt = screen.getByText(label);
       expect(dt.tagName).toBe("DT");
-      expect(dt.className.split(" ")).toEqual(expect.arrayContaining(["font-mono", "text-[11px]", "text-label"]));
+      expect(dt.className.split(" ")).toEqual(expect.arrayContaining(["font-mono", "text-[11px]", "tracking-[0.12em]", "text-label"]));
       const dd = dt.nextElementSibling!;
       expect(dd.tagName).toBe("DD");
       expect(dd).toHaveAttribute("data-fact", fact);

@@ -10,17 +10,25 @@ import { FACTS } from "@/content/facts";
  * bill lands. The vault refuses a borrow that would leave the health factor below its floor (HEALTH_FACTOR_LOW).
  */
 const STEPS = [
-  { n: "01 · EARN · DROPPED", title: "x402 revenue", body: "Paid safety checks for other agents." },
+  { n: "01 · Earn · dropped", title: "x402 revenue", body: "Paid safety checks for other agents." },
   {
-    n: "02 · BUY · LIVE",
+    n: "02 · Buy · live",
     title: "B20 stocks",
     body: `Equal-weight NVDAc, GOOGLc and AAPLc, rebalanced past a ${FACTS.rebalanceDriftPct.value}% drift, only in session.`,
   },
-  { n: "03 · SUPPLY · FORK ONLY", title: "Aave V4", body: "Stocks become collateral on the Equities Hub." },
-  { n: "04 · BORROW · FORK ONLY", title: "USDC runway", body: "A loan covers compute, never below the health factor floor." },
-  { n: "05 · PAY · ARMED", title: "Its own bill", body: "Claude usage, paid to an allowlisted payee." },
+  { n: "03 · Supply · fork only", title: "Aave V4", body: "Stocks become collateral on the Equities Hub." },
+  { n: "04 · Borrow · fork only", title: "USDC runway", body: "A loan covers compute, never below the health factor floor." },
+  { n: "05 · Pay · armed", title: "Its own bill", body: "Claude usage, paid to an allowlisted payee." },
 ] as const;
 
+/** The stack Maat is built on, in text only. */
+export const STACK = ["Base", "B20 stocks", "Chainlink", "Aerodrome", "Aave V4", "Coinbase CDP", "Claude"] as const;
+
+/**
+ * The treasury loop, and under it the stack the loop runs on: the landing's last section, just above the footer. The
+ * stack was a band of its own until the landing's second pass (redesign "One balance", Q8) merged the two, since the
+ * loop's steps already name most of it: one section, credibility, not explanation.
+ */
 export function TreasuryLoop() {
   return (
     <section aria-labelledby="loop-title" className="wrap flex flex-col gap-12 py-20 md:py-32">
@@ -34,6 +42,17 @@ export function TreasuryLoop() {
           </li>
         ))}
       </ol>
+      {/* The label is the list's name, so it is hidden from the list itself: a screen reader hears seven names. */}
+      <ul aria-label="Built on" className="m-0 flex list-none flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t border-line p-0 pt-8">
+        <li aria-hidden="true" className="font-mono text-xs text-ink-2">
+          Built on
+        </li>
+        {STACK.map((name) => (
+          <li key={name} className="text-[17px] font-semibold tracking-[-0.02em] text-ink-body">
+            {name}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

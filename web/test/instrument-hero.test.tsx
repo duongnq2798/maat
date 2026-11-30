@@ -22,7 +22,8 @@ describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
     expect(ruler).not.toBeNull();
     expect(ruler).toHaveAttribute("aria-hidden", "true");
     expect(hero().querySelector(".grid-bg")).toBeNull();
-    expect(hero().querySelector(".hero-glow")).not.toBeNull();
+    // The desktop glow meant nothing, so the landing's second pass took it out (redesign "One balance", Q8).
+    expect(hero().querySelector(".hero-glow")).toBeNull();
   });
 
   it("sets the H1 at clamp(44px,5.4vw,78px), line-height .96 and -0.055em, balanced, with its words unchanged", () => {

@@ -408,9 +408,9 @@ describe("Simulator: asking the real vault", () => {
       { address: VAULT, abi: expect.anything(), functionName: "previewIntent", args: [buyIntent(tokenOf("NVDAc"), 20_000_000n)], blockNumber: HEAD },
     ]);
     expect(side("simulation")?.querySelector("[data-reason-tag]")).toHaveAttribute("data-reason-tag", "OK");
-    expect(side("simulation")).toHaveTextContent(/^SIMULATION\s*Allowed\s*All checks passed\s*OK$/);
+    expect(side("simulation")).toHaveTextContent(/^Simulation\s*Allowed\s*All checks passed\s*OK$/);
     expect(side("vault")?.querySelector("[data-reason-tag]")).toHaveAttribute("data-reason-tag", "MARKET_CLOSED");
-    expect(side("vault")).toHaveTextContent(/^REAL VAULT · BLOCK 61,964,493\s*Refused\s*Market closed\s*MARKET_CLOSED$/);
+    expect(side("vault")).toHaveTextContent(/^Real vault · block 61,964,493\s*Refused\s*Market closed\s*MARKET_CLOSED$/);
     const match = panel().querySelector("[data-vault-match]");
     expect(match).toHaveAttribute("data-vault-match", "differ");
     expect(match).toHaveTextContent(/^They differ\. The simulation is a model: it answers for Thu 5 Nov · 10:30 ET/);
