@@ -99,6 +99,11 @@ jobs:
         env:
           STEP_OUTCOME: ${{ steps.test.outcome }}
         run: node "$GITHUB_WORKSPACE/.github/scripts/ci-counts.mjs" extract vitest "$RUNNER_TEMP/agent-unit.json" unit
+      - id: ops_evals
+        # The fork evals' EAS timestamp tool: Node's own test runner, no install, git on temporary repositories and no
+        # network.
+        working-directory: ops/evals
+        run: node --test "test/*.test.mjs"
       - id: clean
         run: |
           changes="$(git status --porcelain)"
