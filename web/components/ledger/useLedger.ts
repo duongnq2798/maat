@@ -5,7 +5,7 @@ import { isAddress, isHash, type Address, type Hash } from "viem";
 import { z } from "zod";
 import { browserStorage, memoryStorage } from "@/lib/chain/cache";
 import type { TxInput } from "@/lib/chain/ledger";
-import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
+import { MAINNET_DECISIONS, RECORDED_DECIMALS } from "@/content/recorded-decisions";
 import {
   errorText,
   loadLedger,
@@ -63,10 +63,14 @@ export interface LedgerDeps {
   refreshMs?: number;
 }
 
-/** The block time and gas of each Decision this build records, which the preview's rows take before Base is read. */
+/**
+ * The block time and gas of each Decision this build records, and the decimals of the stocks they name, which the
+ * preview's rows take before Base is read.
+ */
 const RECORDED: RecordedDetails = {
   blockTimes: Object.fromEntries(MAINNET_DECISIONS.value.map((l) => [l.blockNumber, l.blockTime])),
   gasUsed: Object.fromEntries(MAINNET_DECISIONS.value.map((l) => [l.transactionHash.toLowerCase(), l.gasUsed])),
+  decimals: RECORDED_DECIMALS,
 };
 
 const deploymentsSchema = z.object({
@@ -156,6 +160,7 @@ export function useLedger(deps: LedgerDeps = {}): LedgerState & { retry: () => v
             floor,
             txs,
             snapshot: first ? committed : undefined,
+            decimals: RECORDED_DECIMALS,
             now: d.now,
             signal,
             onProgress: first ? (p) => !signal.aborted && setState({ mode: "mainnet", snapshot: p, endpoints, loading: true, refreshError: null }) : undefined,

@@ -96,7 +96,8 @@ for (const [width, height] of [
           el.scrollIntoView({ block: "start" });
           return [now, el.getBoundingClientRect().top];
         });
-        expect(landed).toBeGreaterThanOrEqual(80);
+        // The page scrolls by whole pixels, so a row whose top sits at a fraction of one lands within half a pixel of it.
+        expect(Math.round(landed)).toBeGreaterThanOrEqual(80);
         expect(Math.abs(top - landed), `row top at ${top}px, landing at ${landed}px`).toBeLessThan(4);
         expect(errors).toEqual([]);
       });

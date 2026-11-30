@@ -201,6 +201,10 @@ describe("the landing's view of the mainnet vault", () => {
     const rows = within(within(card(container)).getByRole("list", { name: "Recent decisions" })).getAllByRole("listitem");
     expect(rows.map((r) => r.querySelector("[data-sender]")?.textContent)).toEqual([" · agent", " · probe", " · probe"]);
     expect(rows.map((r) => within(r).getByRole("link").getAttribute("href"))).toEqual(RECORDED_ROWS.slice(0, 3).map((r) => basescanDecision(r.txHash)));
+    // An amount never breaks inside itself ("0.0039 / AAPLc" at 360 px): it sits whole in one unbreakable span.
+    const latestAmount = latestLine(container).querySelector(".whitespace-nowrap");
+    expect(latestAmount).toHaveTextContent(RECORDED_ROWS[0]!.amountLabel);
+    expect(latestLine(container)).toHaveTextContent(`SELL AAPLc · ${RECORDED_ROWS[0]!.amountLabel}`);
     expect(card(container)).toHaveTextContent(`${RECORDED.length} Decisions recorded in this build. Reading the vault on Base…`);
     // The latest recorded Decision is the agent's and the two listed under it are probes, so the static card says what
     // a probe is once, under the list.
