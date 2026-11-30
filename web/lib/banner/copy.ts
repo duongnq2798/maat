@@ -1,0 +1,114 @@
+import { ASK_INVITATION } from "@/content/ask-card";
+import { GAP_FOOTER } from "@/lib/card/gap";
+import { FOOTER as TRADE_FOOTER } from "@/lib/card/model";
+
+// Every word a banner prints that is not a value: the model lines, each quoted word for word from a committed file
+// (test/banner-truth.test.ts finds each one in its source), and the labels and templates, which hold no digit. A value
+// (a block, a time, a hash, a count) is never written here: lib/banner/model.ts computes it from its source.
+
+export interface Quote {
+  text: string;
+  /** The committed file the text is quoted from, word for word. */
+  source: string;
+}
+
+const q = (text: string, source: string): Quote => ({ text, source });
+
+/** The model lines a banner quotes. docs/brand/lexicon.md retires "The model may advise. The contract decides.". */
+export const QUOTES = {
+  positioning: q("The AI agent that knows when not to trade.", "docs/brand/lexicon.md"),
+  mechanism: q("Claude proposes. The vault decides.", "docs/brand/lexicon.md"),
+  noSession: q("No session, no trade.", "web/components/sections/Problem.tsx"),
+  prices: q("Tokenized stocks trade 24/7. Their prices don't.", "web/components/sections/Problem.tsx"),
+  sayNo: q("Try to make it say no.", "web/components/sections/TryIt.tsx"),
+  everyAnswer: q("Every answer is public. Especially no.", "docs/superpowers/specs/2026-11-07-maat-web-design.md"),
+  invitation: q(ASK_INVITATION, "web/content/ask-card.ts"),
+} as const;
+
+/** The footers voice.md requires, by what the image shows. Two are the card generator's own constants. */
+export const FOOTERS = {
+  trade: q(TRADE_FOOTER, "web/lib/card/model.ts"),
+  data: q(GAP_FOOTER, "web/lib/card/gap.ts"),
+  eval: q("Base fork. Not traction, not users.", "docs/security/fork-evals/README.md"),
+} as const;
+export type FooterKind = keyof typeof FOOTERS;
+
+/** The site's domain, printed beside the lockup. */
+export const DOMAIN = "maatonbase.xyz";
+
+/**
+ * Names that hold a digit but are words, not values: a banner may print them. Each is checked against its source:
+ * the README's table row is "sha256", which a chip writes as the standard spells it.
+ */
+export const NAMES: readonly Quote[] = [q("SHA-256", "docs/security/fork-evals/README.md")];
+
+/** The headlines: one claim per post. Templates hold no digit; `{block}` is filled from the model. */
+export const HEADLINES = {
+  whatMaatIs: QUOTES.positioning.text,
+  /** Built from the Decision's sender and verdict: lib/banner/model.ts checks both before it uses it. */
+  agentRefused: "Maat's agent proposed. The vault refused.",
+  verify: "Don't trust our site either.",
+  stampA: "The red-team plan, stamped on Base.",
+  recount: "Recounted from Base at block {block}.",
+  successRefused: "Basescan says Success. The vault said no.",
+} as const;
+
+/** The promise under a headline that is not a quote. verify-by-hand.mdx calls verify.mjs "one file of Node.js built-ins". */
+export const PROMISES = {
+  verify: q("One file of Node.js built-ins re-checks a Decision from Base.", "web/content/docs/guides/verify-by-hand.mdx"),
+} as const;
+
+/** The caps labels and fixed words of the parts. No digit in any of them. */
+export const LABEL = {
+  vaultDecision: "VAULT DECISION · BASE MAINNET",
+  block: "BLOCK",
+  utc: "UTC",
+  et: "ET",
+  tx: "TX",
+  gas: "GAS",
+  rationale: "CLAUDE'S RATIONALE",
+  scanTx: "SCAN: THIS TX ON BASESCAN",
+  scanVault: "SCAN: THE VAULT ON BASESCAN",
+  refused: "Refused",
+  allowed: "Allowed",
+  pass: "PASS",
+  replied: "Replied",
+  stamped: "Stamped",
+  trimmed: "TRIMMED",
+  clipped: "CLIPPED",
+  sentBy: "SENT BY",
+  team: "TEAM",
+  brief: "BRIEF",
+  reply: "REPLY",
+  evalBand: "BASE FORK · NOT TRACTION, NOT USERS",
+  stampBy: "Stamp: the owner's own Base mainnet tx",
+  file: "FILE",
+  commit: "COMMIT",
+  sha256: "SHA-256",
+  txReceipt: "TX RECEIPT",
+  decisionLog: "DECISION LOG",
+  /** The word Basescan prints for a receipt's status 1, and for status 0. */
+  success: "Success",
+  failed: "Failed",
+  base: "BASE",
+  nyse: "NYSE (ET)",
+} as const;
+
+/** The chips: each a checkable output the subject really has. lib/banner/model.ts drops any it cannot back. */
+export const CHIPS = {
+  whatMaatIs: ["MANDATEVAULT", "DECISION LOG", "REASON CODE", "VERIFY.MJS"],
+  thanksgiving: ["DECISION LOG", "REASON CODE", "RATIONALE HASH", "JOURNAL ROW"],
+  verify: ["ONE FILE", "NODE BUILT-INS ONLY", "NO KEY, NO WALLET", "EXIT {exit}"],
+  stamp: ["PREREG.JSON", "SHA-256", "EAS TIMESTAMP", "CHECK-TIMESTAMP PASS"],
+  ask: ["BRIEF TX", "PUBLIC REPLY", "JOURNAL ROW", "/PROOF RULE"],
+  recount: ["RECOUNT.MJS", "NO KEY", "TEN LINES", "/PROOF RULE"],
+  split: ["TX RECEIPT", "DECISION LOG", "REASON CODE", "BASESCAN"],
+} as const;
+
+/** Every fixed text of this file, for the test that no template holds a digit. */
+export const TEMPLATES: readonly string[] = [
+  ...Object.values(HEADLINES).filter((h) => h !== QUOTES.positioning.text),
+  ...Object.values(LABEL).filter((l) => l !== LABEL.sha256),
+  ...Object.values(CHIPS).flat().filter((c) => c !== "SHA-256"),
+  DOMAIN,
+];
