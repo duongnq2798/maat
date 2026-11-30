@@ -1,0 +1,143 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+import { word } from "../lib/live/abi";
+import { formatBlock } from "../lib/live/format";
+import { FIXTURE_BLOCK, fixtureResults, type LiveRpc, routeLiveRpc, type Scenario, WEEKEND_TS } from "./fake-live-rpc";
+import { collectErrors } from "./helpers";
+
+// The Weighing (WOW plan V1) end to end, against the fake RPC of e2e/fake-live-rpc.ts: the landing's live window
+// weighs BUY NVDAc $1 on MandateVault.previewIntent at the reading's block. Each test sets the browser's clock 5 s
+// after the weekend block, so the reading is LIVE and the vault answers MARKET_CLOSED.
+
+const strip = (page: Page) => page.locator("#top [data-live-strip]");
+const figure = (page: Page) => strip(page).locator("[data-weigh-figure]");
+const caption = (page: Page) => strip(page).locator("[data-weigh-caption]");
+const plate = (block: bigint) => `PREVIEW · eth_call at block ${formatBlock(block)} · not a Decision`;
+
+async function weekend(page: Page, width: number, height: number, opts: { hold?: boolean } = {}): Promise<LiveRpc> {
+  await page.setViewportSize({ width, height });
+  await page.clock.install({ time: (WEEKEND_TS + 5) * 1000 });
+  const rpc = await routeLiveRpc(page, "weekend", opts);
+  await page.goto("/");
+  return rpc;
+}
+
+/** No word of a verdict in the window's Weighing, and its Balance level with every tick unlit. */
+async function expectNoVerdict(page: Page) {
+  await expect(caption(page)).toHaveAttribute("data-weigh", "reading");
+  await expect(caption(page)).toContainText("reading Base…");
+  await expect(caption(page)).not.toContainText(/Refused|Allowed|PREVIEW|opens/);
+  await expect(strip(page).locator("[data-weigh-verdict], [data-weigh-plate], [data-weigh-opens]")).toHaveCount(0);
+  const svg = figure(page).locator("svg.balance");
+  await expect(svg).toHaveAttribute("data-verdict", "reading");
+  expect(await svg.locator("[data-tick]").evaluateAll((ts) => ts.map((t) => t.getAttribute("data-tick")))).toEqual(Array(9).fill("SKIP"));
+  await expect(figure(page)).not.toHaveClass(/\bweighing\b/);
+}
+
+test("at 390x844 the Balance and its verdict are in the first screen, and no verdict shows before the vault answers", async ({ page }) => {
+  const errors = collectErrors(page);
+  const rpc = await weekend(page, 390, 844, { hold: true });
+  await expectNoVerdict(page);
+  rpc.release();
+
+  await expect(caption(page)).toHaveAttribute("data-weigh", "MARKET_CLOSED");
+  await expect(caption(page).locator("[data-weigh-verdict]")).toHaveText("Refused · MARKET_CLOSED");
+  await expect(caption(page).locator("[data-weigh-opens]")).toHaveText("opens Mon 09:30 ET");
+  await expect(caption(page).locator("[data-weigh-plate]")).toHaveText(plate(FIXTURE_BLOCK));
+  await page.evaluate(() => document.fonts.ready);
+  const box = (await figure(page).locator("svg.balance").boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(box.y + box.height).toBeLessThanOrEqual(844);
+  const stamp = (await caption(page).locator("[data-weigh-verdict]").boundingBox())!;
+  expect(stamp.y + stamp.height).toBeLessThanOrEqual(844);
+  expect(errors).toEqual([]);
+});
+
+test("under reduced motion the weighing is its final frame at once: checks 01 to 03 lit, 04 refused, the beam tipped", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await weekend(page, 1440, 900);
+  await expect(caption(page)).toHaveAttribute("data-weigh", "MARKET_CLOSED");
+  const frame = await figure(page).evaluate((el) => {
+    const svg = el.querySelector("svg.balance")!;
+    /** A colour token as the browser computes a stroke: rgb(...). */
+    const colour = (token: string) => {
+      const probe = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      probe.style.stroke = `var(${token})`;
+      svg.append(probe);
+      const c = getComputedStyle(probe).stroke;
+      probe.remove();
+      return c;
+    };
+    const [pass, refuse, off] = [colour("--color-lamp-pass"), colour("--color-lamp-refuse"), colour("--color-chassis-line")];
+    return {
+      animations: el.getAnimations({ subtree: true }).length,
+      rotate: getComputedStyle(svg.querySelector(".balance-beam")!).rotate,
+      ticks: [...svg.querySelectorAll(".balance-tick")].map((t) => {
+        const c = getComputedStyle(t).stroke;
+        return c === pass ? "pass" : c === refuse ? "refuse" : c === off ? "off" : c;
+      }),
+    };
+  });
+  expect(frame).toEqual({ animations: 0, rotate: "-6deg", ticks: ["pass", "pass", "pass", "refuse", "off", "off", "off", "off", "off"] });
+  const stamp = caption(page).locator("[data-weigh-verdict]");
+  expect(await stamp.evaluate((el) => [el.getAnimations().length, getComputedStyle(el).opacity])).toEqual([0, "1"]);
+});
+
+test("with motion the weighing plays once on one schedule and ends on the same frame", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const rpc = await weekend(page, 1440, 900, { hold: true });
+  await expectNoVerdict(page);
+  rpc.release();
+  await expect(caption(page)).toHaveAttribute("data-weigh", "MARKET_CLOSED");
+  // The beam tips as check 04's tick lights: 620 ms after the class flip (lib/live/weigh.ts tipAtMs).
+  expect(await figure(page).evaluate((el) => el.style.getPropertyValue("--tip-at"))).toBe("620ms");
+  const end = await figure(page).evaluate(async (el) => {
+    const running = el.getAnimations({ subtree: true });
+    await Promise.all(running.map((a) => a.finished));
+    return { played: running.length, rotate: getComputedStyle(el.querySelector(".balance-beam")!).rotate };
+  });
+  // Nine ticks, the beam and its two pans.
+  expect(end).toEqual({ played: 12, rotate: "-6deg" });
+});
+
+test("Weigh again reads Base at the new head and weighs again from its first frame", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const rpc = await weekend(page, 1440, 900);
+  await expect(caption(page).locator("[data-weigh-plate]")).toHaveText(plate(FIXTURE_BLOCK));
+  await figure(page).evaluate((el) => el.setAttribute("data-was", ""));
+
+  const head = FIXTURE_BLOCK + 5n;
+  const results = fixtureResults(WEEKEND_TS);
+  results[0] = { success: true, returnData: `0x${word(head)}` };
+  const next: Scenario = { results, open: false };
+  rpc.set(next);
+  rpc.hold();
+  const before = rpc.calls();
+  await strip(page).getByRole("button", { name: "Weigh again" }).click();
+  await expect(strip(page).locator("[data-refresh-key]")).toHaveText("Weighing…");
+  await expectNoVerdict(page);
+  rpc.release();
+
+  await expect(caption(page).locator("[data-weigh-plate]")).toHaveText(plate(head));
+  await expect(caption(page)).toHaveAttribute("data-weigh", "MARKET_CLOSED");
+  await expect(figure(page)).toHaveClass(/\bweighing\b/);
+  // A new figure: the schedule starts again from its first frame.
+  await expect(figure(page)).not.toHaveAttribute("data-was");
+  expect(rpc.calls()).toBe(before + 1);
+  expect(errors).toEqual([]);
+});
+
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`at ${width}x${height} the weighed hero has no serious or critical axe violations`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await weekend(page, width, height);
+    await expect(caption(page)).toHaveAttribute("data-weigh", "MARKET_CLOSED");
+    const { violations } = await new AxeBuilder({ page }).include("#top").analyze();
+    expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+  });
+}

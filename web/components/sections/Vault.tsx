@@ -1,5 +1,6 @@
 "use client";
 
+import { Balance } from "@/components/instrument/Balance";
 import { SourcePlate } from "@/components/instrument/SourcePlate";
 import { ReasonTag, type ReasonTagTone } from "@/components/ui/ReasonTag";
 import { tickerGloss } from "@/content/b20-nav";
@@ -7,6 +8,7 @@ import { billLine } from "@/content/bill";
 import { formatInt } from "@/content/format";
 import { basescanDecision } from "@/lib/live/basescan";
 import { formatAge, formatBlock } from "@/lib/live/format";
+import { weighMarks } from "@/lib/live/weigh";
 import { useNowSec, useVault, type VaultView } from "./VaultDecisions";
 import { intentText, type PlateKind, plateOf, type VaultRow } from "./vault-rows";
 
@@ -164,36 +166,46 @@ export function VaultCard() {
         <p className="m-0 px-5 py-6 text-[15px] text-ink-2">The vault has made no Decision yet.</p>
       ) : (
         <>
-          <div className="flex min-w-0 flex-col gap-1 px-5 pt-5">
-            <span className="font-mono text-[11px] text-ink-2">{view.status === "live" ? "LATEST DECISION" : "LATEST RECORDED DECISION"}</span>
-            {/* Below the plate's 26 px word, so the verdict is the card's largest text; a bill's line smaller still, never a trade's. */}
-            {latestBill === null ? (
-              <>
-                <span data-latest-line="" className="text-[24px] font-semibold tracking-[-0.03em]">
-                  {intentText(latest)}
-                </span>
-                {/* The first ticker on the page, named (spec 2026-11-27 section 4). */}
-                {latestGloss === null ? null : (
-                  <span data-ticker-gloss="" className="text-[13px] text-ink-2">
-                    {latestGloss}
+          <div className="flex items-start gap-4 px-5 pt-5">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="font-mono text-[11px] text-ink-2">{view.status === "live" ? "LATEST DECISION" : "LATEST RECORDED DECISION"}</span>
+              {/* Below the plate's 26 px word, so the verdict is the card's largest text; a bill's line smaller still, never a trade's. */}
+              {latestBill === null ? (
+                <>
+                  <span data-latest-line="" className="text-[24px] font-semibold tracking-[-0.03em]">
+                    {intentText(latest)}
                   </span>
-                )}
-              </>
-            ) : (
-              <span data-latest-line="" className="text-[19px] font-semibold leading-[1.3] tracking-[-0.02em]">
-                {latestBill}
+                  {/* The first ticker on the page, named (spec 2026-11-27 section 4). */}
+                  {latestGloss === null ? null : (
+                    <span data-ticker-gloss="" className="text-[13px] text-ink-2">
+                      {latestGloss}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span data-latest-line="" className="text-[19px] font-semibold leading-[1.3] tracking-[-0.02em]">
+                  {latestBill}
+                </span>
+              )}
+              <span data-latest-when="" className="font-mono text-xs text-ink-2">
+                {latest.timestamp === null ? blockText(latest) : `${whenText(latest)} · ${blockText(latest)}`}
+                {age === null ? null : ` · ${age}`}
+                {latest.sender === null ? null : ` · ${latest.sender}`}
               </span>
-            )}
-            <span data-latest-when="" className="font-mono text-xs text-ink-2">
-              {latest.timestamp === null ? blockText(latest) : `${whenText(latest)} · ${blockText(latest)}`}
-              {age === null ? null : ` · ${age}`}
-              {latest.sender === null ? null : ` · ${latest.sender}`}
-            </span>
-            {probeAt === "latest" ? (
-              <span data-probe-gloss="" className="text-[13px] text-ink-2">
-                {PROBE_GLOSS}
-              </span>
-            ) : null}
+              {probeAt === "latest" ? (
+                <span data-probe-gloss="" className="text-[13px] text-ink-2">
+                  {PROBE_GLOSS}
+                </span>
+              ) : null}
+            </div>
+            {/* The Decision weighed (WOW plan V1): its checks lit up to the one that refused it, from its logged reason; a
+                bill or a credit action runs none of the nine. aria-hidden: the plate below says it in words. */}
+            <Balance
+              verdict={plateOf(latest) === "refused" ? "refused" : "allowed"}
+              checks={weighMarks(latest.reason, latest.action === "BUY" || latest.action === "SELL")}
+              size={64}
+              className="shrink-0"
+            />
           </div>
           <div className="mx-3 mt-4">
             <Verdict row={latest} />

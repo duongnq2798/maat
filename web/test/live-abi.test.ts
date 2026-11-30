@@ -20,6 +20,8 @@ const SIGNATURES: Record<keyof typeof SELECTORS, string> = {
   latestRoundData: "latestRoundData()",
   observe: "observe(uint32[])",
   isOpen: "isOpen(uint256,uint8)",
+  // MandateVault.previewIntent(Intent): the struct of contracts/src/Types.sol, all static, so its words are inline.
+  previewIntent: "previewIntent((bytes32,uint8,address,uint256,uint256,address,bytes32))",
 };
 
 /** The fixture's call order: block number, block timestamp, then per token isPaused(0), uiMultiplier, effectiveAt, latestRoundData, observe([1800, 0]). */

@@ -1,8 +1,12 @@
+import { encodeFunctionData, parseAbi } from "viem";
 import { describe, expect, it, vi } from "vitest";
 import { MULTICALL3, NAV_TOKENS } from "@/content/b20-nav";
+import { REASONS } from "@/content/reasons";
 import { decodeAggregate3, encodeAggregate3, encodeAggregate3Result, encodeCall, SELECTORS, word } from "@/lib/live/abi";
 import { createReader, LIVE_RPCS, type LiveReader, RpcError } from "@/lib/live/rpc";
-import { buildCalls, calendarAddress, decodeSnapshot, readSnapshot } from "@/lib/live/snapshot";
+import {
+  buildCalls, calendarAddress, decodeReason, decodeSnapshot, previewCall, readSnapshot, vaultAddress, WEIGH_INTENT,
+} from "@/lib/live/snapshot";
 import fixture from "./fixtures/live-aggregate3.json";
 
 const recorded = (): LiveReader => ({ call: vi.fn(async () => ({ data: fixture.response as `0x${string}`, endpoint: "https://base-rpc.publicnode.com" })) });
@@ -141,5 +145,63 @@ describe("one reading of Base", () => {
     const t = decodeSnapshot(results, fixture.twapWindowSec).tokens[0];
     expect(t?.paused).toBeNull();
     expect(t?.uiMultiplier).toBeNull();
+  });
+});
+
+describe("the vault's preview of one intent (WOW plan V1)", () => {
+  const VAULT = "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b" as const;
+  const at = (data: string) => ({ data, endpoint: "https://base-rpc.publicnode.com" });
+
+  it("weighs BUY NVDAc for $1, the fork card's intent, at the deployed MandateVault", () => {
+    expect(WEIGH_INTENT).toEqual({ action: "BUY", symbol: "NVDAc", usd: 1 });
+    expect(vaultAddress()).toBe(VAULT);
+    expect(vaultAddress([])).toBeNull();
+  });
+
+  it("encodes previewIntent(Intent) as viem does: id 0, BUY, the token, 1 USDC, then minOut, payee and rationale 0", () => {
+    const token = NAV_TOKENS.find((t) => t.symbol === "NVDAc")!.token;
+    const abi = parseAbi([
+      "struct Intent { bytes32 id; uint8 action; address token; uint256 amount; uint256 minOut; address payee; bytes32 rationaleHash; }",
+      "function previewIntent(Intent intent) view returns (uint8)",
+    ]);
+    const zero32 = `0x${"0".repeat(64)}` as const;
+    const expected = encodeFunctionData({
+      abi,
+      functionName: "previewIntent",
+      args: [{ id: zero32, action: 0, token, amount: 1_000_000n, minOut: 0n, payee: "0x0000000000000000000000000000000000000000", rationaleHash: zero32 }],
+    });
+    expect(previewCall().toLowerCase()).toBe(expected.toLowerCase());
+    expect(previewCall().startsWith(SELECTORS.previewIntent)).toBe(true);
+  });
+
+  it("reads the answer as enum Reason: 0 is OK, n is the nth refusal code, and anything else throws", () => {
+    expect(decodeReason(`0x${word(0n)}`)).toBe("OK");
+    expect(decodeReason(`0x${word(6n)}`)).toBe("MARKET_CLOSED");
+    REASONS.forEach((code, i) => expect(decodeReason(`0x${word(BigInt(i + 1))}`)).toBe(code));
+    expect(() => decodeReason(`0x${word(BigInt(REASONS.length + 1))}`)).toThrow(/Reason/);
+    expect(() => decodeReason("0x")).toThrow(/Reason/);
+  });
+
+  it("asks the vault at the multicall's block, first at the endpoint that answered it, and keeps its answer", async () => {
+    const call = vi.fn().mockResolvedValueOnce(at(fixture.response)).mockResolvedValueOnce(at(`0x${word(6n)}`));
+    const s = await readSnapshot({ call }, { twapWindowSec: fixture.twapWindowSec, calendar: null, vault: VAULT });
+    expect(s.preview).toBe("MARKET_CLOSED");
+    expect(call).toHaveBeenCalledTimes(2);
+    const [target, block, opts] = call.mock.calls[1]!;
+    expect(target).toEqual({ to: VAULT, data: previewCall() });
+    expect(block).toBe(BigInt(fixture.expected.blockNumber));
+    expect(opts).toMatchObject({ first: "https://base-rpc.publicnode.com" });
+  });
+
+  it("asks no vault unless one is given, and keeps the reading with preview null when the vault does not answer", async () => {
+    const reader = recorded();
+    expect((await readSnapshot(reader, { twapWindowSec: fixture.twapWindowSec, calendar: null })).preview).toBeNull();
+    expect(reader.call).toHaveBeenCalledTimes(1);
+    const call = vi.fn()
+      .mockResolvedValueOnce(at(fixture.response))
+      .mockRejectedValueOnce(new RpcError([{ endpoint: "https://base-rpc.publicnode.com", message: "execution reverted" }]));
+    const s = await readSnapshot({ call }, { twapWindowSec: fixture.twapWindowSec, calendar: null, vault: VAULT });
+    expect(s.preview).toBeNull();
+    expect(s.tokens).toHaveLength(NAV_TOKENS.length);
   });
 });
