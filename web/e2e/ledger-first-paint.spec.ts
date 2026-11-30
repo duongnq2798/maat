@@ -60,8 +60,13 @@ test.describe("/ledger's first paint is its final layout", () => {
     [1440, 900],
   ] as const) {
     test(`at ${width}px nothing moves from the first paint to the finished read`, async ({ page }) => {
-      const errors = collectErrors(page);
       await page.setViewportSize({ width, height });
+      // Geist first, from a page that reads nothing (the site's 404): this spec is about Base's answers landing. A face
+      // that arrives after the first paint moves every page's text, the nav's included, so it is not /ledger's to gate
+      // here; the strip and the card keep their size in the fallback face too (measured in PR #162).
+      await page.goto("/fonts-first");
+      await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
+      const errors = collectErrors(page);
       await page.goto("/ledger");
       const decisions = page.getByRole("list", { name: "Mainnet decisions" }).getByRole("listitem");
       await expect(decisions).toHaveCount(7, { timeout: 30_000 });
