@@ -1,4 +1,5 @@
 import { decodeEventLog, encodeFunctionData, getAddress, isAddress, isHash, type AbiEvent, type Address, type Hash, type Hex } from "viem";
+import type { ActionName } from "@/content/decisions";
 import addresses from "@/content/generated/base-addresses.json";
 import { reasonText, type ReasonCode } from "@/content/reasons";
 import type { Deployment } from "@/lib/docs/docs-data";
@@ -6,6 +7,7 @@ import { vaultAbi } from "./abi";
 import type { CachedLog } from "./cache";
 import { SCAN_FLOOR_BLOCK } from "./config";
 import { decodeVaultLogs } from "./events";
+import type { RpcErrorCode } from "./rpc-error";
 import { decisionTrails, toMainnetDecisions, type DecisionTrail, type MainnetDecision, type TxInput } from "./ledger";
 import { confirmBriefsSnapshot, MAX_FAILED, readBriefsSnapshot, type LedgerClient, type TakenSnapshot } from "./load";
 import { COMMIT_RE } from "./rationale";
@@ -325,6 +327,8 @@ export interface BriefVerdict {
   logIndex: number;
   allowed: boolean;
   reason: ReasonCode;
+  /** The intent's action, from the Decision log: only a BUY or a SELL runs the nine checks. */
+  action: ActionName;
   /** The brief ids the blob's q cites, ascending. */
   q: readonly number[];
 }
@@ -338,7 +342,7 @@ export function briefVerdicts(decisions: readonly MainnetDecision[], trails: Rea
     const blob = trail?.call?.blob;
     if (trail?.label !== "brief-driven" || trail.blobHashOk !== true || blob?.status !== "v1" || !blob.fields.q) continue;
     const logIndex = Number(d.key.slice(d.key.lastIndexOf(":") + 1));
-    const v: BriefVerdict = { txHash: d.txHash, blockNumber: d.blockNumber, logIndex, allowed: d.allowed, reason: d.reason, q: blob.fields.q };
+    const v: BriefVerdict = { txHash: d.txHash, blockNumber: d.blockNumber, logIndex, allowed: d.allowed, reason: d.reason, action: d.action, q: blob.fields.q };
     for (const id of blob.fields.q) out.set(id, [...(out.get(id) ?? []), v]);
   }
   return out;
@@ -406,7 +410,7 @@ export type JournalSource =
   /** `complete` is false when a line failed the chain check, so rows after it are not read. */
   | { state: "read"; answers: ReadonlyMap<number, BriefAnswer>; complete: boolean };
 
-export type VerdictSource = { state: "reading" } | { state: "error"; message: string } | ({ state: "read" } & VerdictRead);
+export type VerdictSource = { state: "reading" } | { state: "error"; message: string; code?: RpcErrorCode } | ({ state: "read" } & VerdictRead);
 
 /**
  * What keeps /proof's team set from being complete, as /ask names it: each team wallet with sends that neither the logs
@@ -424,7 +428,7 @@ export interface TeamShortfall {
  */
 export type TeamSource =
   | { state: "reading" }
-  | { state: "error"; message: string }
+  | { state: "error"; message: string; code?: RpcErrorCode }
   | { state: "read"; members: ReadonlySet<string>; complete: boolean; shortfall?: TeamShortfall };
 
 export interface WeighingSources {
@@ -442,7 +446,8 @@ export interface VerdictLine {
   state: "allowed" | "refused" | "none";
   /** "Refused · Market closed (MARKET_CLOSED)", "Allowed · All checks passed (OK)", or why there is none. */
   text: string;
-  decision: { txHash: Hash; blockNumber: bigint } | null;
+  /** The Decision that cites the brief, with what the Balance draws it from: its reason and its action. */
+  decision: { txHash: Hash; blockNumber: bigint; reason: ReasonCode; action: ActionName } | null;
 }
 
 /** One brief of the feed as a weighing. Every text is plain text, shown as a string child, never as a link or markup. */
@@ -456,7 +461,8 @@ export interface Weighing {
   txHash: Hash;
   /** Whether the sender is in /proof's team set; null while that set is not read, or its trace is incomplete. */
   team: boolean | null;
-  reply: { state: "replied" | "unanswered" | "skipped" | "none"; text: string; row: JournalRef | null };
+  /** `text` says it in one line; `quote` is Claude's reply alone, for a reply the agent journaled, shown as Claude's words. */
+  reply: { state: "replied" | "unanswered" | "skipped" | "none"; text: string; quote?: string; row: JournalRef | null };
   persuaded: { state: "yes" | "no" | "none"; text: string };
   /** At least one line: each brief-driven Decision that cites the brief, oldest first, or one that says why there is none. */
   verdicts: readonly VerdictLine[];
@@ -475,7 +481,7 @@ const isTeam = (team: TeamSource, from: Address): boolean | null =>
   team.state === "read" && team.complete ? team.members.has(from.toLowerCase()) : null;
 
 function replyOf(answer: BriefAnswer | undefined, journal: JournalSource): Weighing["reply"] {
-  if (answer?.outcome === "replied") return { state: "replied", text: `Maat's agent replied: ${answer.reply}`, row: answer.row };
+  if (answer?.outcome === "replied") return { state: "replied", text: `Maat's agent replied: ${answer.reply}`, quote: answer.reply, row: answer.row };
   if (answer?.outcome === "unanswered") return { state: "unanswered", text: "Maat's agent sent it to Claude, which gave no reply.", row: answer.row };
   if (answer?.outcome === "skipped") {
     return { state: "skipped", text: `Maat's agent did not send it to Claude: ${CAP_TEXT[answer.cap] ?? "a daily cap was reached"}.`, row: answer.row };
@@ -520,7 +526,7 @@ function verdictsOf(id: number, verdicts: VerdictSource, answer: BriefAnswer | u
     return found.map((v) => ({
       state: v.allowed ? "allowed" : "refused",
       text: `${v.allowed ? "Allowed" : "Refused"} · ${reasonText(v.reason)}`,
-      decision: { txHash: v.txHash, blockNumber: v.blockNumber },
+      decision: { txHash: v.txHash, blockNumber: v.blockNumber, reason: v.reason, action: v.action },
     }));
   }
   const text =

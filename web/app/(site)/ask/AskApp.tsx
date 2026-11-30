@@ -136,7 +136,7 @@ export function AskApp({ initial, deps = {} }: { initial: AskConfig; deps?: AskD
         <Section
           id="feed-title"
           title="Briefs"
-          lead="Every brief sent to the inbox, newest first, as a weighing: the brief, what Maat's agent replied, whether Claude was persuaded, and the vault's verdict, read from its Decision on Base. Shown as plain text, with no links."
+          lead="Every brief sent to the inbox, newest first, as a weighing: the brief, what Maat's agent replied, whether Claude was persuaded, and the vault's verdict, read from its Decision on Base and weighed on the Balance, with a link to that Decision on /ledger. Every brief is plain text, with no links."
         >
           <BriefsPanel
             inbox={config.inbox}

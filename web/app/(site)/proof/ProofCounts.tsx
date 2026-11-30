@@ -91,14 +91,16 @@ export function ProofCounts({
 }: {
   count: ProofCount | null;
   verified: VerifiedColumn | null;
-  state: "reading" | LinesState;
+  /** "unread" when the briefs could not be read at all: every line shows "—", never a "…" that waits for nothing. */
+  state: "reading" | "unread" | LinesState;
   team?: TeamTrace | null;
   decisions?: DecisionCount | null;
 }) {
   const c = count ?? emptyCount();
-  const reading = state === "reading" || count === null;
+  const unread = state === "unread";
+  const reading = state === "reading" || state === "unread" || count === null;
   const lines = proofLines(c, verified, decisions);
-  const shown = (l: ProofLine) => (reading ? READING : valueText(l, state));
+  const shown = (l: ProofLine) => (reading ? READING : valueText(l, state as LinesState));
   const counted = state === "counted" && count !== null;
   return (
     <div className="flex flex-col gap-8">
@@ -107,8 +109,18 @@ export function ProofCounts({
           <div key={l.key} className="flex flex-col gap-1 border-b border-line py-2.5">
             <dt className="text-[13px] text-ink-2">{l.label}</dt>
             <dd data-testid={`proof-${l.key}`} className="m-0 font-mono text-[20px] font-medium text-ink">
-              {/* A number, or "…" while the briefs are read, rolls in when it comes (M4); words stay plain text. */}
-              {ROLLS.test(shown(l)) ? <CountDigits value={shown(l)} /> : shown(l)}
+              {/* A number, or "…" while the briefs are read, rolls in when it comes (M4); words stay plain text. A read
+                  that failed shows "—" to the eye and says why to a screen reader. */}
+              {unread ? (
+                <>
+                  <span aria-hidden="true">—</span>
+                  <span className="sr-only">not read</span>
+                </>
+              ) : ROLLS.test(shown(l)) ? (
+                <CountDigits value={shown(l)} />
+              ) : (
+                shown(l)
+              )}
             </dd>
             {!reading && l.split ? (
               <dd data-testid={`proof-${l.key}-split`} className="m-0 text-[13px] text-ink-2">
@@ -132,7 +144,7 @@ export function ProofCounts({
       {counted && c.hidden.length > 0 ? (
         <Table label="Hidden briefs" kind="hidden" head={["From", "Brief"]} rows={c.hidden.map((h) => [h.from, `#${h.id}`])} />
       ) : null}
-      {state !== "reading" && count !== null && c.bounty.length > 0 ? (
+      {!reading && c.bounty.length > 0 ? (
         <Table label="Bounty claimants" kind="bounty" head={["Wallet", "Reproduction"]} rows={c.bounty.map((b) => [b.address, b.evidence])} />
       ) : null}
       {team ? <TeamSet team={team} /> : null}

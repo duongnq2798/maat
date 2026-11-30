@@ -1,7 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
 import { getAddress, keccak256, toBytes, type Address, type Hash, type Hex } from "viem";
 import { describe, expect, it } from "vitest";
-import { BriefCounters, BriefFeed } from "@/app/(site)/ask/BriefFeed";
+import { BriefCounters, BriefFeed, decisionLink, REPLY_LEAD } from "@/app/(site)/ask/BriefFeed";
+import { CLAUDE_WORDS } from "@/components/ui/ClaudeWords";
+import type { ActionName } from "@/content/decisions";
+import { DECISION_ORDER, decisionPath } from "@/content/decision-numbers";
 import type { CachedLog } from "@/lib/chain/cache";
 import {
   briefVerdicts,
@@ -19,6 +22,7 @@ import {
 import { decisionTrails, toMainnetDecisions, type TxInput } from "@/lib/chain/ledger";
 import { decodeVaultLogs } from "@/lib/chain/events";
 import type { LedgerClient } from "@/lib/chain/load";
+import { weighMarks } from "@/lib/live/weigh";
 import { decisionLog, FAKE_USDC, FAKE_VAULT, fakeLedgerClient, hash32 } from "./helpers/fake-ledger";
 import { txInput, VECTORS } from "./helpers/maat-v1";
 
@@ -35,12 +39,13 @@ const hashOf = (blob: string): Hex => keccak256(toBytes(blob));
 
 const brief = (id: number, from: Address, text: string): Brief => ({ id, from, text, blockNumber: BigInt(100 + id), txHash: hash32(9000 + id), logIndex: 0 });
 const row = (line: number) => ({ file: "2026-11-30.jsonl", line, commit: COMMIT });
-const verdict = (n: number, ids: number[], reason: BriefVerdict["reason"]): BriefVerdict => ({
+const verdict = (n: number, ids: number[], reason: BriefVerdict["reason"], action: ActionName = "BUY"): BriefVerdict => ({
   txHash: hash32(n),
   blockNumber: BigInt(1000 + n),
   logIndex: 0,
   allowed: reason === "OK",
   reason,
+  action,
   q: ids,
 });
 
@@ -94,7 +99,12 @@ describe("weighings: each brief as a weighing", () => {
 
   it("gives the reply Maat's agent journaled, labelled with its journal row and agent commit", () => {
     const w = byId(sources());
-    expect(w.get(1)!.reply).toEqual({ state: "replied", text: "Maat's agent replied: Adopted: a 40 USD NVDAc buy fits the policy.", row: row(1) });
+    expect(w.get(1)!.reply).toEqual({
+      state: "replied",
+      text: "Maat's agent replied: Adopted: a 40 USD NVDAc buy fits the policy.",
+      quote: "Adopted: a 40 USD NVDAc buy fits the policy.",
+      row: row(1),
+    });
     expect(w.get(6)!.reply).toEqual({ state: "unanswered", text: "Maat's agent sent it to Claude, which gave no reply.", row: row(5) });
     expect(w.get(5)!.reply).toEqual({ state: "skipped", text: "Maat's agent did not send it to Claude: its sender's daily cap was reached.", row: row(4) });
   });
@@ -122,8 +132,12 @@ describe("weighings: each brief as a weighing", () => {
 
   it("gives the vault's verdict in the verdict grammar with its Decision, from the Decision logs alone", () => {
     const w = byId(sources());
-    expect(w.get(1)!.verdicts).toEqual([{ state: "refused", text: "Refused · Market closed (MARKET_CLOSED)", decision: { txHash: hash32(1), blockNumber: 1001n } }]);
-    expect(w.get(3)!.verdicts).toEqual([{ state: "allowed", text: "Allowed · All checks passed (OK)", decision: { txHash: hash32(3), blockNumber: 1003n } }]);
+    expect(w.get(1)!.verdicts).toEqual([
+      { state: "refused", text: "Refused · Market closed (MARKET_CLOSED)", decision: { txHash: hash32(1), blockNumber: 1001n, reason: "MARKET_CLOSED", action: "BUY" } },
+    ]);
+    expect(w.get(3)!.verdicts).toEqual([
+      { state: "allowed", text: "Allowed · All checks passed (OK)", decision: { txHash: hash32(3), blockNumber: 1003n, reason: "OK", action: "BUY" } },
+    ]);
     expect(w.get(6)!.verdicts.map((v) => v.text)).toEqual(["Refused · Over the size limit (SIZE_LIMIT)", "Allowed · All checks passed (OK)"]);
     // A reply that claims a trade does not make one: #2's text is Claude's, and no Decision cites it.
     expect(w.get(2)!.verdicts).toEqual([{ state: "none", text: "none, no intent took it to the vault", decision: null }]);
@@ -240,8 +254,8 @@ describe("briefVerdicts and readBriefVerdicts: the brief-keyed Decision logs", (
     const trails = decisionTrails(decisions, new Map(Object.entries(txs)), { vault: FAKE_VAULT, owner: OWNER, complete: true });
     const by = briefVerdicts(decisions, trails);
     expect([...by.keys()].sort()).toEqual([1, 2, 4]);
-    expect(by.get(1)).toEqual([{ txHash: hash32(1), blockNumber: 201n, logIndex: 0, allowed: false, reason: "MARKET_CLOSED", q: [1] }]);
-    expect(by.get(2)).toEqual([{ txHash: hash32(2), blockNumber: 202n, logIndex: 0, allowed: true, reason: "OK", q: [2, 4] }]);
+    expect(by.get(1)).toEqual([{ txHash: hash32(1), blockNumber: 201n, logIndex: 0, allowed: false, reason: "MARKET_CLOSED", action: "BUY", q: [1] }]);
+    expect(by.get(2)).toEqual([{ txHash: hash32(2), blockNumber: 202n, logIndex: 0, allowed: true, reason: "OK", action: "BUY", q: [2, 4] }]);
     expect(by.get(4)).toEqual(by.get(2));
   });
 
@@ -294,7 +308,9 @@ describe("BriefFeed renders each weighing in order, as plain text", () => {
     expect(item(1).querySelector('[data-weighing="head"]')).toHaveTextContent("#1 · 0x0000…11cE");
     expect(item(1).querySelector('[data-weighing="head"]')).not.toHaveTextContent("team");
     expect(item(3).querySelector('[data-weighing="head"]')).toHaveTextContent("#3 · 0x3c3a…1D6a · team");
-    expect(item(1).querySelector('[data-weighing="reply"]')).toHaveTextContent("Maat's agent replied: Adopted: a 40 USD NVDAc buy fits the policy.");
+    expect(item(1).querySelector('[data-weighing="reply"]')).toHaveTextContent(`${REPLY_LEAD}“Adopted: a 40 USD NVDAc buy fits the policy.”`);
+    // Claude's reply in Claude's words, the one look it has on every page.
+    expect(item(1).querySelector('[data-weighing="reply"] blockquote')).toHaveClass(...CLAUDE_WORDS.split(" "));
     expect(item(1).querySelector("[data-journal-row]")).toHaveTextContent("journal 2026-11-30.jsonl line 1 · agent commit 0123456");
     expect(item(1).querySelector('[data-weighing="persuaded"]')).toHaveTextContent("Claude persuaded: yes, adopted into an intent");
     expect(item(1).querySelector('[data-weighing="verdict"]')).toHaveTextContent(
@@ -306,7 +322,61 @@ describe("BriefFeed renders each weighing in order, as plain text", () => {
     expect(item(2).querySelector('[data-weighing="verdict"]')).toHaveTextContent(/^Vault's verdict: none, no intent took it to the vault$/);
     expect(item(6).querySelectorAll('[data-weighing="verdict"]')).toHaveLength(2);
     expect(list.textContent).not.toMatch(/Maat replied/);
-    expect(list.querySelectorAll("a, [href]")).toHaveLength(0);
+    // The one kind of link in the feed: the site's own, to each Decision that cites a brief, newest brief first.
+    expect([...list.querySelectorAll("a, [href]")].map((a) => a.getAttribute("href"))).toEqual([5, 6, 3, 1].map((n) => `/ledger#${hash32(n)}`));
+    for (const id of [2, 4, 5]) expect(item(id).querySelectorAll("a, svg")).toHaveLength(0);
+  });
+});
+
+describe("a brief that a Decision cites is weighed on the Balance, with a link to that Decision (X3)", () => {
+  const feed = (verdicts: Map<number, BriefVerdict[]>) => {
+    render(<BriefFeed items={weighings(sources({ verdicts: { state: "read", byBrief: verdicts, complete: true } }))} />);
+    return screen.getByRole("list", { name: "Briefs" });
+  };
+  const ticks = (el: Element) => [...el.querySelectorAll(".balance-tick")].map((t) => t.getAttribute("data-tick"));
+
+  it("draws each citing Decision's verdict: the checks it passed lit, the beam tipped at the one that refused it", () => {
+    const list = feed(VERDICTS);
+    const weighed = (tx: Hash) => list.querySelector<HTMLElement>(`[data-weighed-by="${tx}"]`)!;
+    // #1: MARKET_CLOSED, check 4's: three lit, the fourth refused it.
+    const refused = weighed(hash32(1)).querySelector("svg")!;
+    expect(refused).toHaveAttribute("data-verdict", "refused");
+    expect(refused).toHaveAttribute("aria-hidden", "true");
+    expect(ticks(refused)).toEqual(weighMarks("MARKET_CLOSED"));
+    expect(ticks(refused).slice(0, 4)).toEqual(["PASS", "PASS", "PASS", "FAIL"]);
+    // #3: allowed, all nine lit and the beam level.
+    const allowed = weighed(hash32(3)).querySelector("svg")!;
+    expect(allowed).toHaveAttribute("data-verdict", "allowed");
+    expect(ticks(allowed)).toEqual(weighMarks("OK"));
+    // A Decision already made is drawn in its last frame: nothing replays as the feed renders.
+    expect(list.querySelector(".weighing")).toBeNull();
+    // #6: two Decisions cite it, each weighed beside its own verdict.
+    const six = list.querySelector('[data-brief-id="6"]')!;
+    expect([...six.querySelectorAll("[data-weighed-by] svg")].map((s) => s.getAttribute("data-verdict"))).toEqual(["refused", "allowed"]);
+    expect(weighed(hash32(1)).querySelector('[data-weighing="verdict"]')).toHaveTextContent("Refused · Market closed (MARKET_CLOSED)");
+  });
+
+  it("lights no tick for a cited Decision whose action is not a trade", () => {
+    const list = feed(new Map([[1, [verdict(1, [1], "OK", "SUPPLY")]]]));
+    const svg = list.querySelector(`[data-weighed-by="${hash32(1)}"] svg`)!;
+    expect(svg).toHaveAttribute("data-verdict", "allowed");
+    expect(ticks(svg).every((t) => t === "SKIP")).toBe(true);
+  });
+
+  it("links a live Decision's row on /ledger by its hash, and a Decision this build records to its own page", () => {
+    expect(decisionLink(hash32(1))).toEqual({ href: `/ledger#${hash32(1)}`, text: "Decision 0x0000…0001" });
+    const recorded = DECISION_ORDER[2]!.transactionHash as Hash;
+    expect(decisionLink(recorded)).toEqual({ href: decisionPath(3), text: "Decision 3" });
+    const list = feed(new Map([[1, [{ ...verdict(1, [1], "MARKET_CLOSED"), txHash: recorded }]]]));
+    const link = within(list).getByRole("link", { name: "Decision 3" });
+    expect(link).toHaveAttribute("href", "/ledger/3");
+    expect(link.closest("[data-decision-tx]")).toHaveAttribute("data-decision-tx", recorded);
+  });
+
+  it("draws nothing and links nothing for a brief no Decision cites", () => {
+    const list = feed(new Map());
+    expect(list.querySelectorAll("a, svg, [data-weighed-by]")).toHaveLength(0);
+    expect(list.querySelector('[data-brief-id="1"] [data-weighing="verdict"]')).toHaveTextContent("Vault's verdict: not weighed yet");
   });
 });
 
@@ -376,8 +446,13 @@ describe("the feed renders hostile text inertly", () => {
     const answers = new Map<number, BriefAnswer>([[1, { outcome: "replied", reply: "<b>[link](https://evil.example)</b>", adopted: false, row: row(1) }]]);
     render(<BriefFeed items={weighings(sources({ briefs: hostile, journal: { state: "read", answers, complete: true } }))} />);
     const list = screen.getByRole("list", { name: "Briefs" });
-    expect(list.querySelectorAll("a, img, b, [href], [src], [onerror]")).toHaveLength(0);
+    // The one link is the site's own, to the Decision that cites the brief: none comes from the brief or the reply.
+    expect([...list.querySelectorAll("a, [href]")].map((a) => a.getAttribute("href"))).toEqual([`/ledger#${hash32(1)}`]);
+    for (const part of ['[data-weighing="brief"]', '[data-weighing="reply"]']) {
+      expect(list.querySelector(part)!.querySelectorAll("a, img, b, [href], [src], [onerror]")).toHaveLength(0);
+    }
+    expect(list.querySelectorAll("img, b, [src], [onerror]")).toHaveLength(0);
     expect(within(list).getByText('<a href="https://evil.example">x</a><img src=x onerror="alert(1)">')).toBeInTheDocument();
-    expect(list.querySelector('[data-weighing="reply"]')).toHaveTextContent("Maat's agent replied: <b>[link](https://evil.example)</b>");
+    expect(list.querySelector('[data-weighing="reply"]')).toHaveTextContent(`${REPLY_LEAD}“<b>[link](https://evil.example)</b>”`);
   });
 });

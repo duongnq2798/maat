@@ -12,6 +12,8 @@ import { verifyRationale, type RationaleCheck } from "@/lib/chain/rationale";
 import { reasonDisplay } from "@/lib/chain/reason";
 import type { Since } from "@/lib/chain/since";
 import { Tape, TapeRow } from "@/components/instrument/Tape";
+import { ReplayButton } from "@/components/replay/ReplayButton";
+import { decisionNumber } from "@/content/decision-numbers";
 import { ReasonTag } from "@/components/ui/ReasonTag";
 import { BlobView, BuilderCodeLine, SenderChip, SenderLine, UndecodedBlob, type AnchorView } from "./AgentTrail";
 import { OwnLink } from "./OwnLink";
@@ -165,8 +167,11 @@ function PendingRow() {
   );
 }
 
-function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key: string) => void; recorded: boolean }) {
-  const { d, trail, txState, isNew, fresh, onPrinted, recorded } = props;
+/** The Decision's log index in its transaction, from its key (`<txHash>:<logIndex>`, lib/chain/ledger.ts). */
+const logIndexOf = (d: MainnetDecision) => Number(d.key.slice(d.key.lastIndexOf(":") + 1));
+
+function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key: string) => void; recorded: boolean; replayOnLoad: boolean }) {
+  const { d, trail, txState, isNew, fresh, onPrinted, recorded, replayOnLoad } = props;
   const reason = reasonDisplay(d.reason);
   return (
     <TapeRow
@@ -221,6 +226,7 @@ function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key
           Basescan<span aria-hidden="true"> ↗</span>
         </a>
         <OwnLink d={d} />
+        <ReplayButton txHash={d.txHash} logIndex={logIndexOf(d)} autoOpen={replayOnLoad} compact />
       </div>
     </TapeRow>
   );
@@ -269,6 +275,7 @@ export function DecisionTimeline({
   pending?: number;
 }) {
   const [verdict, setVerdict] = useState<Verdict>("all");
+  const [shown, setShown] = useState(PAGE);
   // A link to a row (/ledger#0x…) lands before the rows are read from Base, so the browser finds no target: once the
   // row is drawn, the page scrolls to it, and keeps it there while the rows above it grow as their calldata and trail
   // lines are read, until the reader scrolls, touches, clicks or types, or 20 s pass.
@@ -294,15 +301,54 @@ export function DecisionTimeline({
     const timer = setTimeout(stop, 20_000);
     for (const e of READER_INPUT) window.addEventListener(e, stop, { capture: true, passive: true });
     stopKeeping.current = stop;
-  }, [decisions]);
+  }, [decisions, shown]);
   useEffect(() => () => stopKeeping.current?.(), []);
-  const [shown, setShown] = useState(PAGE);
+  // A link to a live Decision's row (/ledger#0x…, OwnLink) also opens its replay, once the row is drawn. A recorded
+  // Decision has a page of its own (/ledger/<n>) whose replay opens from a press, so its row's link only lands on it.
+  const [replayHash, setReplayHash] = useState<string | null>(null);
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (/^0x[0-9a-fA-F]{64}$/.test(id) && decisionNumber(id) === null) setReplayHash(id.toLowerCase());
+  }, []);
   // New rows whose print-in has ended: a filter or a tab that shows them again never prints them twice.
   const [printed, setPrinted] = useState<ReadonlySet<string>>(() => new Set());
   const onPrinted = (key: string) => setPrinted((s) => (s.has(key) ? s : new Set(s).add(key)));
   const rows = decisions.filter(
     (d) => (reason ? !d.allowed && d.reason === reason : verdict === "all" || d.allowed === (verdict === "allowed")),
   );
+  // A link to a row past the rows drawn (/ledger#0x… for a Decision with a page or more of newer ones above it, as the
+  // feed on /ask links one) draws the rows down to it, and clears a filter that hides it, so the page lands on the row
+  // it names and opens its replay (review of #171). It keeps doing so as Base's answers push the row down, until the
+  // reader takes the page over: from then on the filters and the pages are the reader's.
+  const readerTook = useRef(false);
+  useEffect(() => {
+    const took = () => {
+      readerTook.current = true;
+      for (const e of READER_INPUT) window.removeEventListener(e, took, true);
+    };
+    for (const e of READER_INPUT) window.addEventListener(e, took, { capture: true, passive: true });
+    return () => {
+      for (const e of READER_INPUT) window.removeEventListener(e, took, true);
+    };
+  }, []);
+  useEffect(() => {
+    if (readerTook.current) return;
+    const id = decodeURIComponent(window.location.hash.slice(1)).toLowerCase();
+    if (!/^0x[0-9a-f]{64}$/.test(id)) return;
+    const all = decisions.findIndex((d) => d.txHash.toLowerCase() === id);
+    if (all < 0) return;
+    const at = rows.findIndex((d) => d.txHash.toLowerCase() === id);
+    if (at < 0) {
+      setVerdict("all");
+      onReason(null);
+    }
+    const need = Math.ceil(((at < 0 ? all : at) + 1) / PAGE) * PAGE;
+    if (need > shown) setShown(need);
+  }, [decisions, rows, shown, onReason]);
+  // The replay opens once: when its row is first drawn. A filter that draws the row again does not open it again.
+  useEffect(() => {
+    if (replayHash !== null && rows.slice(0, shown).some((d) => d.txHash.toLowerCase() === replayHash)) setReplayHash(null);
+  }, [replayHash, rows, shown]);
   const chip = (on: boolean) =>
     `min-h-11 cursor-pointer rounded-full border px-[18px] py-2.5 text-sm font-medium ${
       on ? "border-ink bg-ink text-white" : "border-line-strong bg-white text-ink hover:border-ink"
@@ -368,6 +414,7 @@ export function DecisionTimeline({
                   fresh={isNew && !printed.has(d.key)}
                   onPrinted={onPrinted}
                   recorded={recorded !== null}
+                  replayOnLoad={replayHash === d.txHash.toLowerCase()}
                 />
               );
             })}

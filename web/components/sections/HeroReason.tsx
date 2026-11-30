@@ -1,3 +1,4 @@
+import { ClaudeWords } from "@/components/ui/ClaudeWords";
 import { ReasonTag } from "@/components/ui/ReasonTag";
 import { HERO_REASON_NEXT, HERO_REASON_TX, heroReason, reasonGloss } from "@/content/hero-reason";
 import { etLabel, formatUsd6 } from "@/lib/chain/ledger";
@@ -57,9 +58,7 @@ export function HeroReason({ className, roundLast = false }: { className?: strin
         {roundLast ? null : round}
       </figcaption>
       <div className="flex min-w-0 flex-col gap-2.5">
-        <blockquote dir="auto" className="m-0 text-[17px] leading-[1.5] text-ink [overflow-wrap:anywhere] sm:text-[19px]">
-          &ldquo;{reason.text}&rdquo;
-        </blockquote>
+        <ClaudeWords text={reason.text} />
         {gloss === null ? null : (
           <p data-hero-reason-gloss="" className="m-0 text-[13px] leading-normal text-ink-2">
             {gloss}

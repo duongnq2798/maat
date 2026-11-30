@@ -140,7 +140,7 @@ test.describe("/ledger as built, before Base answers", () => {
     expect(await res.json()).toMatchObject({ vault: VAULT, deployTx: DEPLOY_TX });
     await page.goto("/ledger");
     // The strip's first line, or the error's title once every RPC has failed (the charts then say "Not read: …").
-    await expect(page.getByText(/^(Connecting to Base…|Base could not be read)$/)).toBeVisible();
+    await expect(page.getByText(/^(Connecting to Base…|Base could not be read\.)$/)).toBeVisible();
     await expect(page.getByText("Waiting for the mainnet deploy")).toHaveCount(0);
     // Every request it tried went to a Base RPC, and none left the browser.
     await expect.poll(() => stopped.length).toBeGreaterThan(0);

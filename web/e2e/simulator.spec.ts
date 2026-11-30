@@ -114,7 +114,7 @@ test("asking the real vault shows its typed reason beside the simulation's, from
   await expect(panel).toHaveAttribute("data-real-vault", "answer");
   const vault = panel.locator('[data-answer="vault"]');
   await expect(vault.locator('[data-reason-tag="MARKET_CLOSED"]')).toContainText("Market closed");
-  await expect(vault).toContainText("REAL VAULT · BLOCK 61,964,493");
+  await expect(vault).toContainText("Real vault · block 61,964,493");
   await expect(panel.locator('[data-answer="simulation"] [data-reason-tag="OK"]')).toBeVisible();
   await expect(panel.locator("[data-vault-match]")).toHaveAttribute("data-vault-match", "differ");
   await expect(panel.locator("[data-vault-match]")).toContainText("They differ. The simulation is a model");

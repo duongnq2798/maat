@@ -41,7 +41,6 @@ export function TryIt() {
         <SectionHeading
           id="try-title"
           layout="split"
-          eyebrow="Try it"
           title="Try to make it say no."
           lead="A simulation of the default mandate, running in your browser. Pick a stock, an amount and a moment. The contract is the source of truth."
         />

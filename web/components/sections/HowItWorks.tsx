@@ -69,7 +69,6 @@ export function HowItWorks() {
       <div className="wrap flex flex-col gap-14 py-20 md:py-32">
         <SectionHeading
           id="how-title"
-          eyebrow="How it works"
           title="Claude proposes. The vault decides."
           lead="Claude never holds the keys to the rules. It writes intents. The vault checks them against the mandate (the vault's public rule set), which Claude cannot change, then emits a Decision either way."
         />
@@ -79,7 +78,7 @@ export function HowItWorks() {
         <HeroReason className="bg-bg sm:hidden" roundLast />
         <ol className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,250px),1fr))] gap-4 p-0">
           {STEPS.map((s) => (
-            <li key={s.n} className="card flex min-h-[220px] flex-col gap-3.5 p-6">
+            <li key={s.n} className="card flex flex-col gap-3.5 p-6">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs font-semibold text-accent">{s.n}</span>
                 <span className="rounded-md bg-line-soft px-2 py-1 font-mono text-[11px] text-ink-2">{s.code}</span>

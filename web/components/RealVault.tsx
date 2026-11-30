@@ -105,7 +105,7 @@ export function RealVault({
   return (
     <div data-real-vault={view.state} className="border-t border-line px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="font-mono text-[11px] text-ink-2">THE REAL VAULT · BASE MAINNET</span>
+        <span className="font-mono text-[11px] text-ink-2">The real vault · Base mainnet</span>
         <button
           type="button"
           onClick={run}
@@ -123,7 +123,7 @@ export function RealVault({
         <p className="m-0 mt-1 text-[13px] leading-normal text-ink-2">USDC stands in for the other token: the mandate does not list it for BUY.</p>
       ) : null}
       <div className={view.state === "idle" ? undefined : "mt-3 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3"}>
-        {view.state === "answer" ? <Answer side="simulation" who="SIMULATION" code={sim} /> : null}
+        {view.state === "answer" ? <Answer side="simulation" who="Simulation" code={sim} /> : null}
         {/*
           Its own polite region, so the simulated verdict stays the section's only status. It holds only what an ask
           changes: the asking line, the error, or the vault's side. The simulation's side and the comparison follow the
@@ -137,7 +137,7 @@ export function RealVault({
             </p>
           ) : null}
           {view.state === "answer" ? (
-            <Answer side="vault" who={`REAL VAULT · BLOCK ${formatInt(Number(view.blockNumber))}`} code={view.reason} />
+            <Answer side="vault" who={`Real vault · block ${formatInt(Number(view.blockNumber))}`} code={view.reason} />
           ) : null}
         </div>
       </div>

@@ -253,9 +253,6 @@
     -webkit-mask-image: radial-gradient(ellipse 70% 60% at 60% 40%, #000 30%, transparent 75%);
     mask-image: radial-gradient(ellipse 70% 60% at 60% 40%, #000 30%, transparent 75%);
   }
-  .hero-glow {
-    background: radial-gradient(closest-side, rgb(31 59 255 / 0.1), transparent);
-  }
   .skip-link {
     position: absolute;
     left: 16px;
@@ -362,7 +359,10 @@
 }
 
 /* Lamp (components/instrument/Lamp.tsx): the lamp is the ::before beside the word, unlit until data-lamp lights it.
-   Lighting runs lamp-on once: a 6 px ring that fades to nothing, the base style. */
+   Lighting runs ring-out once on the ::after over the lamp, as on the LIVE pill (.readout-lit): a 6 px ring that fades
+   to nothing, on opacity only, so the compositor runs it (redesign "One balance", H4). Its base style is scale 0: with
+   no animation, as under reduced motion, there is no ring. With no inset of its own it takes its static place in the
+   lamp's flex row, the lamp's: at the start, centred on the line. */
 @layer components {
   .lamp {
     --lamp: var(--color-line-strong);
@@ -386,9 +386,19 @@
     background-color: var(--lamp);
     transition: background-color var(--t-tick) var(--ease-instrument);
   }
-  .lamp[data-lamp="pass"]::before,
-  .lamp[data-lamp="refuse"]::before {
-    animation: lamp-on var(--t-flip) var(--ease-instrument);
+  .lamp::after {
+    width: 8px;
+    height: 8px;
+  }
+  .lamp[data-lamp="pass"]::after,
+  .lamp[data-lamp="refuse"]::after,
+  .readout-lit::after {
+    content: "";
+    position: absolute;
+    border-radius: 999px;
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--lamp) 35%, transparent);
+    scale: 0;
+    animation: ring-out var(--t-flip) var(--ease-instrument);
   }
   .lamp[data-lamp="skip"]::before {
     border: 1px solid var(--color-ink-3);
@@ -400,12 +410,13 @@
     }
   }
 }
-@keyframes lamp-on {
+@keyframes ring-out {
   from {
-    box-shadow: 0 0 0 6px color-mix(in srgb, var(--lamp) 35%, transparent);
+    scale: 1;
   }
   to {
-    box-shadow: 0 0 0 0 transparent;
+    scale: 1;
+    opacity: 0;
   }
 }
 
@@ -657,9 +668,6 @@
     line-height: 20px;
     font-weight: 560;
   }
-  .readout-digits {
-    animation: wght-settle var(--t-flip) var(--ease-instrument) both;
-  }
   .readout-scan {
     position: absolute;
     top: 0;
@@ -670,20 +678,18 @@
     visibility: hidden;
     pointer-events: none;
   }
+  /* The LIVE pill rings as a lamp lights (the lamp's ::after above), round the whole pill. */
   .readout-lit {
     --lamp: var(--color-lamp-pass);
-    animation: lamp-on var(--t-flip) var(--ease-instrument);
+    position: relative;
+  }
+  .readout-lit::after {
+    inset: -1px;
   }
   [data-readout] :focus-visible {
     outline-color: var(--color-pass-lit);
   }
 }
-@keyframes wght-settle {
-  from {
-    font-weight: 300;
-  }
-}
-
 /* The engine card's weighing intro (components/DecisionEngine.tsx). It replays on every choice, because the weighing
    node is keyed by run, and starts where the visitor's last moment left the beam (data-tilt-from). The ticks light on
    the rows' schedule (120 + 160·i ms) and the beam swings from 620 ms on the needle spring, so the weighing ends by
@@ -919,6 +925,9 @@
   }
 }
 
+/* Reduced motion (redesign "One balance", M5): nothing moves, and nothing is lost. No animation runs, so every part
+   shows its base style, which is its final frame, at once; a change of colour or opacity crossfades over the 120 ms
+   tick, where it used to cut, and one of place, size or angle lands at once. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -927,6 +936,7 @@
   *::before,
   *::after {
     animation: none !important;
-    transition: none !important;
+    transition-property: color, background-color, border-color, opacity !important;
+    transition-duration: var(--t-tick) !important;
   }
 }

@@ -15,7 +15,8 @@ import { HERO_REASON_TX } from "@/content/hero-reason";
 import { SCAN_FLOOR_BLOCK } from "@/lib/chain/config";
 import { briefMap, JOURNAL_RAW_URL, verifyJournal } from "@/lib/chain/ledger";
 import { loadLedger, type LedgerSnapshot } from "@/lib/chain/load";
-import { canon, decodeExecuteInput, EXECUTE_BYTES, GENESIS } from "@/lib/chain/rationale";
+import { CLAUDE_WORDS, quoted } from "@/components/ui/ClaudeWords";
+import { canon, claudeWrote, decodeExecuteInput, EXECUTE_BYTES, GENESIS } from "@/lib/chain/rationale";
 import { SITE } from "@/lib/site";
 import { decisionLog, FAKE_VAULT, fakeLedgerClient, hash32, memoryStorage, type FakeChain } from "./helpers/fake-ledger";
 import { AGENT_TEST_CODE, erc8021Suffix, executeCalldata, JOURNAL_HASHES, JOURNAL_LINES, SPEC_CODE, txInput, VECTORS } from "./helpers/maat-v1";
@@ -157,7 +158,10 @@ describe("the agent trail on each Decision row", () => {
     expect(within(row).getByText("agent")).toBeInTheDocument();
     expect(within(row).getByText("maat:v1 blob")).toBeInTheDocument();
     expect(within(row).getByText("Hash verified").getAttribute("title")).toMatch(/Your browser hashed the blob/);
-    expect(within(row).getByText("Fixture rationale: NVDAc is under its target weight and the feed is fresh, so buy 5 USD.")).toBeInTheDocument();
+    // Claude wrote this blob's text (m, and no brief template), so it is quoted in Claude's words.
+    expect(within(row).getByText(quoted("Fixture rationale: NVDAc is under its target weight and the feed is fresh, so buy 5 USD."))).toHaveClass(
+      ...CLAUDE_WORDS.split(" "),
+    );
     const fields = row.querySelector<HTMLElement>("dl[data-blob-fields]")!;
     expect(fields).toHaveTextContent("Modelclaude-sonnet-5-5");
     expect(fields).toHaveTextContent("State block61,745,836");
@@ -209,6 +213,24 @@ describe("the agent trail on each Decision row", () => {
     expect(within(rowOf(4)).getByText("brief-driven")).toBeInTheDocument();
     expect(rowOf(4)).toHaveTextContent("Briefs#7");
     expect(rowOf(4)).toHaveTextContent("No Builder Code: the calldata ends with no ERC-8021 suffix.");
+    // Neither text is Claude's: a probe's is the agent's code's, and so is a brief-driven intent's template.
+    for (const n of [3, 4]) {
+      expect(rowOf(n).querySelector("[data-code-text]")).not.toBeNull();
+      expect(rowOf(n).querySelector("blockquote.border-accent")).toBeNull();
+    }
+  });
+
+  it("quotes a blob's text as Claude's words only when a model wrote it and no brief round's template did", () => {
+    const own = "Agent: BUY 5.00 USD of NVDAc, its own intent in a round that read MaatInbox briefs 3 and 4.";
+    const base = { m: "claude-sonnet-5-5", t: "NVDAc is under its target weight, so buy 5 USD." };
+    expect(claudeWrote(base)).toBe(true);
+    expect(claudeWrote({ ...base, m: undefined, k: "probe" })).toBe(false);
+    expect(claudeWrote({ ...base, m: undefined, k: "bill" })).toBe(false);
+    expect(claudeWrote({ ...base, q: [7], t: "Brief-driven: BUY 5.00 USD of NVDAc, adopting MaatInbox brief 7." })).toBe(false);
+    expect(claudeWrote({ ...base, t: own })).toBe(false);
+    expect(claudeWrote({ ...base, t: "Agent: BUY 5.00 USD of NVDAc, its own intent in a round that read MaatInbox brief 3." })).toBe(false);
+    // A sentence of Claude's that merely starts with "Agent:" is still Claude's.
+    expect(claudeWrote({ ...base, t: "Agent: I hold, since the feed is stale." })).toBe(true);
   });
 
   it("shows no text for a blob whose hash is not the Decision's, and decodes nothing from an invalid blob", () => {

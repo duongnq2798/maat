@@ -260,7 +260,7 @@ for (const vp of VIEWPORTS) {
     // The agent's latest note, verbatim, with its ET time and its commit.
     const note = page.locator("[data-agent-note]");
     await expect(note.locator("[data-agent-note-head]")).toHaveText("Latest note from Maat's agent · Sat 28 Nov 09:45 ET · journal 0123456 ↗");
-    await expect(note.locator("blockquote")).toHaveText(NOTE);
+    await expect(note.locator("blockquote")).toHaveText(`“${NOTE}”`);
 
     const fit = await measureFit(page);
     expect(fit.overflow).toBeLessThanOrEqual(0);

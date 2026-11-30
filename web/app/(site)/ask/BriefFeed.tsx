@@ -4,8 +4,12 @@ import type { MouseEvent } from "react";
 import type { Hash } from "viem";
 import { Balance } from "@/components/instrument/Balance";
 import { CountDigits, READING } from "@/components/instrument/CountDigits";
+import { ClaudeWords } from "@/components/ui/ClaudeWords";
+import { UntrustedText } from "@/components/ui/UntrustedText";
+import { decisionNumber, decisionPath } from "@/content/decision-numbers";
 import { FACTS } from "@/content/facts";
-import type { CountValue, Weighing, WeighingCounts, WeighingLine } from "@/lib/chain/inbox";
+import type { CountValue, VerdictLine, Weighing, WeighingCounts, WeighingLine } from "@/lib/chain/inbox";
+import { isTrade, weighMarks } from "@/lib/live/weigh";
 
 /** "0x1234…abcd", for a transaction hash shown as text. */
 const shortHash = (h: Hash) => `${h.slice(0, 6)}…${h.slice(-4)}`;
@@ -22,6 +26,45 @@ const VERDICT_TONE: Record<Weighing["verdicts"][number]["state"], string> = {
   allowed: "font-semibold text-accent",
   none: "text-ink-2",
 };
+
+/**
+ * Where a Decision that cites a brief is on the site: its own page, /ledger/<n>, when this build records it, or else its
+ * row on /ledger, by its transaction hash. The link's words name it as /ledger does.
+ */
+export function decisionLink(txHash: Hash): { href: string; text: string } {
+  const n = decisionNumber(txHash);
+  return n === null ? { href: `/ledger#${txHash}`, text: `Decision ${shortHash(txHash)}` } : { href: decisionPath(n), text: `Decision ${n}` };
+}
+
+/**
+ * A Decision that cites the brief (redesign "One balance", X3), weighed as the landing weighs the vault's latest one: a
+ * tick lit for each of the nine checks it passed, the beam tipped at the one that refused it, nothing lit for an action
+ * that is not a trade. It is 48 px, as the empty feed's level Balance, and drawn in its last frame, as a Decision
+ * already made. aria-hidden: the line beside it says the verdict in words, then links the Decision.
+ */
+function DecisionVerdict({ v, decision }: { v: VerdictLine; decision: NonNullable<VerdictLine["decision"]> }) {
+  const link = decisionLink(decision.txHash);
+  return (
+    <div data-weighed-by={decision.txHash} className="flex items-center gap-3">
+      <span className="flex shrink-0">
+        <Balance verdict={v.state === "allowed" ? "allowed" : "refused"} checks={weighMarks(decision.reason, isTrade(decision.action))} size={48} />
+      </span>
+      <p data-weighing="verdict" data-verdict={v.state} className="m-0 min-w-0 text-ink-body [overflow-wrap:anywhere]">
+        Vault&apos;s verdict: <span className={VERDICT_TONE[v.state]}>{v.text}</span>
+        <span data-decision-tx={decision.txHash} className="font-mono text-[12px] text-ink-2">
+          {" · "}
+          <a href={link.href} className="tap whitespace-nowrap font-medium">
+            {link.text}
+          </a>
+          {` · block ${decision.blockNumber.toLocaleString("en-US")}`}
+        </span>
+      </p>
+    </div>
+  );
+}
+
+/** What leads a reply Maat's agent journaled: the reply itself is Claude's, quoted as Claude's words. */
+export const REPLY_LEAD = "Maat's agent replied, in Claude's words:";
 
 /** The id of the Send section's heading, which the empty feed's one action goes to. */
 export const SEND_TITLE = "send-title";
@@ -76,12 +119,15 @@ function printed(done: () => void) {
  * the brief, what Maat's agent replied (from its journal, with the row and the agent commit), whether Claude was
  * persuaded, and the vault's verdict with its Decision, read from the Decision logs and never from Claude's text. Each
  * text reaches React as a string child, which React writes as a text node: no markup, no autolinking, no markdown.
- * Nothing in the feed is a link, not even the sender or the Decision. The brief has already been through
- * plainBriefText; it stands in its own frame, "Brief text, as sent", in the machine's mono, and dir="auto" keeps a
- * right-to-left brief from reordering the text around it. A brief in `fresh`, one that landed while the page is open,
- * prints in with the Tape's print; `onPrinted` hears when it has. With no brief, the empty card asks for the first one
- * only when the Brief logs were read in full (`complete`): after a partial read, the line above already says briefs may
- * be missing, and the feed shows nothing.
+ * Neither the brief nor its sender is ever a link. The one link in a weighing is the site's own, to a Decision that
+ * cites the brief (decisionLink), drawn on the Balance beside its verdict; a brief no Decision cites has no link and no
+ * drawing. The brief, a stranger's text, stands in its own frame, "Brief text, as sent", and only through
+ * UntrustedText: the machine's mono, plainBriefText again, and a <bdi> with dir="auto", so a right-to-left brief cannot
+ * reorder the text around it. Claude's reply, the one text in the feed that Claude wrote, is quoted as Claude's words
+ * (ClaudeWords), as on every page. A brief in `fresh`, one that landed while the page is open, prints in with the
+ * Tape's print; `onPrinted` hears when it has. With no brief, the empty card asks for the first one only when the Brief
+ * logs were read in full (`complete`): after a partial read, the line above already says briefs may be missing, and the
+ * feed shows nothing.
  */
 export function BriefFeed({
   items,
@@ -122,33 +168,38 @@ export function BriefFeed({
           <figure className="m-0 flex max-w-[720px] flex-col gap-1 rounded-[10px] border border-line bg-surface-soft px-3 py-2.5">
             <figcaption className="font-mono text-[11px] text-ink-2">Brief text, as sent</figcaption>
             <blockquote className="m-0">
-              <p data-weighing="brief" data-brief-text="" dir="auto" className="m-0 whitespace-pre-wrap font-mono text-[14px] leading-relaxed text-ink [overflow-wrap:anywhere]">
-                {w.text}
-              </p>
+              <UntrustedText text={w.text} data-weighing="brief" data-brief-text="" />
             </blockquote>
           </figure>
-          <div className="flex flex-col gap-1.5 border-l-2 border-line pl-3 text-[14px] leading-relaxed">
-            <p data-weighing="reply" data-reply={w.reply.state} className="m-0 text-ink-body [overflow-wrap:anywhere]">
-              {w.reply.text}
+          <div className="flex flex-col gap-1.5 text-[14px] leading-relaxed">
+            {/* Claude's reply in Claude's words, the one look it has on every page; any other answer is one line. */}
+            <div data-weighing="reply" data-reply={w.reply.state} className="flex flex-col gap-1.5 text-ink-body [overflow-wrap:anywhere]">
+              {w.reply.quote === undefined ? (
+                <p className="m-0">{w.reply.text}</p>
+              ) : (
+                <>
+                  <p className="m-0">{REPLY_LEAD}</p>
+                  <ClaudeWords text={w.reply.quote} />
+                </>
+              )}
               {w.reply.row ? (
                 <span data-journal-row="" className="block font-mono text-[11px] leading-normal text-ink-2">
                   {journalLabel(w.reply.row)}
                 </span>
               ) : null}
-            </p>
+            </div>
             <p data-weighing="persuaded" data-persuaded={w.persuaded.state} className="m-0 text-ink-body">
               {w.persuaded.text}
             </p>
-            {w.verdicts.map((v, i) => (
-              <p key={v.decision ? `${v.decision.txHash}` : `none-${i}`} data-weighing="verdict" data-verdict={v.state} className="m-0 text-ink-body [overflow-wrap:anywhere]">
-                Vault&apos;s verdict: <span className={VERDICT_TONE[v.state]}>{v.text}</span>
-                {v.decision ? (
-                  <span data-decision-tx={v.decision.txHash} className="font-mono text-[12px] text-ink-2">
-                    {` · Decision ${shortHash(v.decision.txHash)} · block ${v.decision.blockNumber.toLocaleString("en-US")}`}
-                  </span>
-                ) : null}
-              </p>
-            ))}
+            {w.verdicts.map((v, i) =>
+              v.decision ? (
+                <DecisionVerdict key={v.decision.txHash} v={v} decision={v.decision} />
+              ) : (
+                <p key={`none-${i}`} data-weighing="verdict" data-verdict={v.state} className="m-0 text-ink-body [overflow-wrap:anywhere]">
+                  Vault&apos;s verdict: <span className={VERDICT_TONE[v.state]}>{v.text}</span>
+                </p>
+              ),
+            )}
           </div>
         </li>
         );

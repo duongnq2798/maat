@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { DecisionsPerDayChart } from "@/components/charts/DecisionsPerDayChart";
 import { HealthFactorChart } from "@/components/charts/HealthFactorChart";
 import { RefusalsByReasonChart } from "@/components/charts/RefusalsByReasonChart";
@@ -126,17 +126,26 @@ export function LedgerApp({ initial, facts = null, look }: { initial: "waiting" 
   // asked again when a refresh brings more blobs.
   const blobs = snapshot ? [...snapshot.trails.values()].filter((t) => t.call?.blob.status === "v1").length : 0;
   const journal = useJournal(roundsOpened || blobs > 0, blobs);
-  // Retry and "Read again" take their own button away: the strip that follows takes focus, so a keyboard stays in place.
-  const retried = useRef(false);
+  // Retry and "Read again" take their own button away. Until the read they started settles, the strip or the card that
+  // stands in their place takes focus whenever focus went with the button, so a keyboard is never left on <body>: also
+  // when Base is still down, and the strip that said "Connecting" gives way to a new card. The ref is stable, so a
+  // re-render never hands focus to a card on its way out.
+  const retrying = useRef(false);
+  const focusTarget = useRef<HTMLElement | null>(null);
+  const takeFocus = useCallback((el: HTMLElement | null) => {
+    focusTarget.current = el;
+  }, []);
   const retry = () => {
-    retried.current = true;
+    retrying.current = true;
     state.retry();
   };
-  const takeFocus = (el: HTMLElement | null) => {
-    if (!el || !retried.current) return;
-    retried.current = false;
-    el.focus();
-  };
+  const settled = state.mode === "error" || state.mode === "waiting" || (state.mode === "mainnet" && !state.loading);
+  useEffect(() => {
+    if (!retrying.current) return;
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (lost) focusTarget.current?.focus();
+    if (settled) retrying.current = false;
+  }, [state.mode, settled]);
   const openTab = (t: TrailTab) => {
     setTab(t);
     if (t === "rounds") setRoundsOpened(true);
@@ -224,7 +233,7 @@ export function LedgerApp({ initial, facts = null, look }: { initial: "waiting" 
 
       {phase === "waiting" ? <WaitingStrip /> : null}
       {state.mode === "error" ? (
-        <ErrorStrip message={state.message} vault={state.vault ?? facts?.vault} recordedBlock={RECORDED_NEWEST_BLOCK} onRetry={retry} focusRef={takeFocus} />
+        <ErrorStrip message={state.message} code={state.code} vault={state.vault ?? facts?.vault} recordedBlock={RECORDED_NEWEST_BLOCK} onRetry={retry} focusRef={takeFocus} />
       ) : null}
       {phase === "reading" || phase === "read" ? (
         <LedgerStrip

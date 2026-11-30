@@ -18,6 +18,7 @@ import {
 } from "@/lib/chain/load";
 import { staticRationaleSource, type RationaleSource } from "@/lib/chain/rationale";
 import { createLedgerClient, rpcUrls } from "@/lib/chain/rpc";
+import { rpcFailure, type RpcErrorCode } from "@/lib/chain/rpc-error";
 import { fetchSnapshotJson } from "@/lib/chain/snapshot";
 
 /** How often the page rereads Base while the tab is visible. */
@@ -33,7 +34,7 @@ export type LedgerState =
       preview?: SnapshotPreview;
     }
   | { mode: "waiting" }
-  | { mode: "error"; message: string; vault?: Address }
+  | { mode: "error"; message: string; code?: RpcErrorCode; vault?: Address }
   | {
       mode: "mainnet";
       snapshot: LedgerSnapshot;
@@ -110,7 +111,8 @@ export function useLedger(deps: LedgerDeps = {}): LedgerState & { retry: () => v
       try {
         config = await (d.fetchDeployments ?? fetchDeploymentsJson)();
       } catch (e) {
-        if (!signal.aborted) setState({ mode: "error", message: errorText(e) });
+        // The site's own file, not the RPC: rpcFailure names it DATA_ERROR.
+        if (!signal.aborted) setState({ mode: "error", ...rpcFailure(e) });
         return;
       }
       if (signal.aborted) return;
@@ -133,7 +135,7 @@ export function useLedger(deps: LedgerDeps = {}): LedgerState & { retry: () => v
       try {
         await verifyVault(client, vault);
       } catch (e) {
-        if (!signal.aborted) setState({ mode: "error", message: errorText(e), vault });
+        if (!signal.aborted) setState({ mode: "error", ...rpcFailure(e), vault });
         return;
       }
 
@@ -162,7 +164,7 @@ export function useLedger(deps: LedgerDeps = {}): LedgerState & { retry: () => v
           if (!signal.aborted) setState({ mode: "mainnet", snapshot, endpoints, loading: false, refreshError: null });
         } catch (e) {
           if (signal.aborted) return;
-          if (first) setState({ mode: "error", message: errorText(e), vault });
+          if (first) setState({ mode: "error", ...rpcFailure(e), vault });
           else setState((s) => (s.mode === "mainnet" ? { ...s, loading: false, refreshError: errorText(e) } : s));
         } finally {
           inFlight = false;

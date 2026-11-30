@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { AnnouncementBar } from "@/components/sections/AnnouncementBar";
-import { BuiltOn } from "@/components/sections/BuiltOn";
 import { Hero } from "@/components/sections/Hero";
 import { Nav } from "@/components/sections/Nav";
+import { STACK, TreasuryLoop } from "@/components/sections/TreasuryLoop";
 import { ASK_OPEN } from "@/content/ask-open";
 import { HERO_AUDIENCE, HERO_DEFINITION, HERO_STEPS } from "@/content/hero";
 import { SITE } from "@/lib/site";
@@ -28,6 +28,15 @@ describe("announcement bar", () => {
     expect(container.textContent).not.toMatch(/fork/i);
     // The lexicon (docs/brand/lexicon.md): the site never calls the vault safe.
     expect(container.textContent).not.toMatch(/safe/i);
+  });
+
+  // Redesign "One balance", H4: the bar's dot means "deployed", not a reading, so it does not pulse. Only the strip's
+  // LIVE dot pulses, and only while its reading is fresh (test/instrument-chassis-palette.test.tsx).
+  it("draws a still dot: the vault is deployed, which no reading changes", () => {
+    const { container } = render(<AnnouncementBar />);
+    const dot = container.querySelector('[data-announcement-bar] [aria-hidden="true"].rounded-full')!;
+    expect(dot.className).toBe("size-[7px] rounded-full bg-accent");
+    expect(container.querySelector(".anim-live")).toBeNull();
   });
 
   it("holds a short phone line and the long line in the HTML, and lets CSS pick one, with no JavaScript", () => {
@@ -227,12 +236,15 @@ describe("hero", () => {
 });
 
 describe("built on", () => {
-  it("names the stack in text only", () => {
-    render(<BuiltOn />);
-    const region = screen.getByRole("region", { name: "Built with" });
-    for (const name of ["Base", "B20 stocks", "Chainlink", "Aerodrome", "Aave V4", "Coinbase CDP", "Claude"]) {
-      expect(within(region).getByText(name)).toBeInTheDocument();
-    }
-    expect(region.querySelectorAll("img, svg")).toHaveLength(0);
+  // Since the landing's second pass (redesign "One balance", Q8) the stack closes the treasury loop's section instead of
+  // a band of its own: a list named "Built on", whose visible label a screen reader does not count as a name.
+  it("names the stack in text only, as a list at the foot of the treasury loop", () => {
+    render(<TreasuryLoop />);
+    const section = screen.getByRole("region", { name: "Buying is live. Paying is armed." });
+    const list = within(section).getByRole("list", { name: "Built on" });
+    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual([...STACK]);
+    expect(STACK).toEqual(["Base", "B20 stocks", "Chainlink", "Aerodrome", "Aave V4", "Coinbase CDP", "Claude"]);
+    expect(list.querySelectorAll("img, svg")).toHaveLength(0);
+    expect(screen.queryByRole("region", { name: "Built with" })).toBeNull();
   });
 });

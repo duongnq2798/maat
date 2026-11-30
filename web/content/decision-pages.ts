@@ -5,7 +5,7 @@ import { DECISION_ORDER, decisionPath } from "@/content/decision-numbers";
 import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
 import { decodeVaultLogs } from "@/lib/chain/events";
 import { toMainnetDecisions, type MainnetDecision, type SenderLabel } from "@/lib/chain/ledger";
-import { decodeExecuteInput } from "@/lib/chain/rationale";
+import { claudeWrote, decodeExecuteInput } from "@/lib/chain/rationale";
 
 /**
  * One page per Decision this build records, /ledger/<n> (app/(site)/ledger/[n]/page.tsx), each with its own link
@@ -23,8 +23,9 @@ export interface DecisionPage {
   sender: SenderLabel;
   /**
    * Claude's sentence: the `t` of the maat:v1 blob the calldata carries, with the model the blob names as its writer.
-   * Null when the calldata carries none: a Decision the owner sent by hand has no blob, and a probe's blob is written by
-   * no model (its `k` is "probe").
+   * Null when the calldata carries none, or when the agent's code wrote the text (lib/chain/rationale.ts claudeWrote):
+   * a Decision the owner sent by hand has no blob, a probe's blob is written by no model (its `k` is "probe"), and a
+   * compute bill's or a brief round's text is a template, even when the blob names the model of its round.
    */
   claude: { text: string; model: string } | null;
   /**
@@ -47,7 +48,7 @@ function blobOf(txHash: Hash) {
 
 function claudeOf(txHash: Hash): DecisionPage["claude"] {
   const f = blobOf(txHash);
-  if (!f || f.m === undefined) return null;
+  if (!f || f.m === undefined || !claudeWrote(f)) return null;
   return { text: f.t, model: f.m };
 }
 

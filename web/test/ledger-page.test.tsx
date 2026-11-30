@@ -3,6 +3,7 @@ import { keccak256, toBytes, type Hex } from "viem";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import LedgerPage from "@/app/(site)/ledger/page";
 import { HowWeRead } from "@/components/ledger/HowWeRead";
+import { REVERT_WHY } from "@/components/ledger/LatestDecision";
 import { LedgerApp } from "@/components/ledger/LedgerApp";
 import { RECORDED_NEWEST_BLOCK, RECORDED_ROWS } from "@/components/ledger/recorded";
 import type { LedgerState } from "@/components/ledger/useLedger";
@@ -12,6 +13,7 @@ import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { formatInt } from "@/content/format";
 import { SCAN_FLOOR_BLOCK } from "@/lib/chain/config";
 import { loadLedger, type LedgerSnapshot } from "@/lib/chain/load";
+import { basescanRefusalNote } from "@/lib/live/basescan";
 import type { Treasury } from "@/lib/chain/treasury";
 import { decisionLog, FAKE_USDC, FAKE_VAULT, fakeLedgerClient, hash32, memoryStorage, NVDAC } from "./helpers/fake-ledger";
 
@@ -316,7 +318,7 @@ describe("/ledger when Base cannot be read", () => {
 
   it("shows the error, a retry and the vault's events on Basescan", () => {
     render(<LedgerApp initial="loading" />);
-    expect(screen.getByText("Base could not be read")).toBeInTheDocument();
+    expect(screen.getByText("Base could not be read.")).toBeInTheDocument();
     expect(screen.getByText(`${FAKE_VAULT} has no contract on Base mainnet.`)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(hook.retry).toHaveBeenCalledOnce();
@@ -328,7 +330,7 @@ describe("/ledger when Base cannot be read", () => {
     const newest = formatInt(Math.max(...MAINNET_DECISIONS.value.map((l) => Number(l.blockNumber))));
     expect(formatInt(RECORDED_NEWEST_BLOCK)).toBe(newest);
     expect(container.querySelector("[data-ledger-error]")).toHaveTextContent(
-      `Below are the Decisions this build recorded, up to block ${newest}, each marked as recorded. Retry reads Base again.`,
+      `Below are the Decisions this build recorded, up to block ${newest}, each marked as recorded.`,
     );
     const items = within(screen.getByRole("list", { name: "Mainnet decisions" })).getAllByRole("listitem");
     expect(items).toHaveLength(MAINNET_DECISIONS.value.length);
@@ -367,6 +369,27 @@ describe("/ledger when Base cannot be read", () => {
     hook.state = mainnet();
     rerender(<LedgerApp initial="loading" />);
     expect(within(strip).getByRole("status")).toHaveTextContent("Reading Base mainnet");
+  });
+
+  it("keeps focus through a Retry while Base is still down: on the strip while it connects, then on the new card", () => {
+    const { container, rerender } = render(<LedgerApp initial="loading" />);
+    const button = screen.getByRole("button", { name: "Retry" });
+    button.focus();
+    fireEvent.click(button);
+    // The card is still there for one render after the press: it must not take the focus meant for what follows it.
+    rerender(<LedgerApp initial="loading" />);
+    hook.state = { mode: "loading-config" };
+    rerender(<LedgerApp initial="loading" />);
+    expect(document.activeElement).toBe(container.querySelector("[data-ledger-strip]"));
+    hook.state = { mode: "error", message: "HTTP request failed. Status 503.", code: "RPC_ERROR", vault: FAKE_VAULT };
+    rerender(<LedgerApp initial="loading" />);
+    const card = container.querySelector<HTMLElement>("[data-ledger-error]")!;
+    expect(card).not.toBeNull();
+    expect(document.activeElement).toBe(card);
+    // Settled: a later re-render moves nothing.
+    screen.getByRole("link", { name: /events on Basescan/ }).focus();
+    rerender(<LedgerApp initial="loading" />);
+    expect(document.activeElement).toHaveAttribute("href", `https://basescan.org/address/${FAKE_VAULT}#events`);
   });
 
   it("never draws the deploy's defaults as the mandate: each value says not read, and its default says it is one", () => {
@@ -489,7 +512,17 @@ describe("/ledger's latest Decision, near the top", () => {
     expect(card).toHaveTextContent("BUY · NVDAc · $90.00");
     expect(card).toHaveTextContent("Refused · Over the size limit");
     expect(within(card).getByRole("link", { name: /Basescan/ })).toHaveAttribute("href", `https://basescan.org/tx/${hash32(3)}#eventlog`);
-    expect(card).toHaveTextContent("Basescan shows Success: the vault logs a refusal (allowed=false, reason 11 = SIZE_LIMIT) instead of reverting.");
+    // One line says why: the Basescan line every refusal carries, then why the vault does not revert (X4). Never a second note.
+    const note = card.querySelector<HTMLElement>("[data-latest-basescan-note]")!;
+    expect(note.textContent).toBe(
+      "Basescan shows Success: the vault logs a refusal (allowed=false, reason 11 = SIZE_LIMIT) instead of reverting. A revert would leave no Decision log.",
+    );
+    expect(note.textContent).toBe(`${basescanRefusalNote("SIZE_LIMIT")} ${REVERT_WHY}`);
+    expect(card.querySelectorAll("[data-latest-basescan-note]")).toHaveLength(1);
+    // The added sentence starts its own line, so the line above wraps as it did before (a font swap moves nothing more).
+    expect(note.querySelectorAll("br")).toHaveLength(1);
+    expect(note.lastChild!.textContent).toBe(REVERT_WHY);
+    expect(card.textContent!.split("Basescan shows Success")).toHaveLength(2);
     const jump = within(card).getByRole("link", { name: /All 3 Decisions/ });
     expect(jump).toHaveAttribute("href", "#decisions");
     const list = container.querySelector("#decisions")!;

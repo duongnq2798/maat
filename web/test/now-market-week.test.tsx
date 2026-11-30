@@ -210,7 +210,7 @@ describe("AgentNote", () => {
       return t!;
     });
     expect(tile.querySelector("[data-agent-note-head]")).toHaveTextContent(/^Latest note from Maat's agent · Tue 24 Nov 11:59 ET · journal 0123456 ↗$/);
-    expect(tile.querySelector("blockquote")).toHaveTextContent(/^One buy proposed\.$/);
+    expect(tile.querySelector("blockquote")).toHaveTextContent(/^“One buy proposed\.”$/);
     expect(within(tile).getByRole("link", { name: "Agent commit 0123456 on GitHub" })).toHaveAttribute(
       "href",
       "https://github.com/duongnq2798/maat/commit/0123456789abcdef0123456789abcdef01234567",
@@ -233,7 +233,7 @@ describe("AgentNote", () => {
     const hash = keccak256(toBytes(canon(run)));
     const { container } = render(<AgentNote read={async () => journalOf([...JOURNAL_LINES, canon({ ...run, hash })])} />);
     await waitFor(() => expect(container.querySelector("blockquote")).not.toBeNull());
-    expect(container.querySelector("blockquote")).toHaveTextContent(/^Closed for <b>Thanksgiving<\/b> & quiet\.$/);
+    expect(container.querySelector("blockquote")).toHaveTextContent(/^“Closed for <b>Thanksgiving<\/b> & quiet\.”$/);
     expect(container.querySelector("blockquote b")).toBeNull();
     expect(container).not.toHaveTextContent("dry-run");
   });

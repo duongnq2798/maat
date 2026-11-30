@@ -4,7 +4,7 @@ description: "Fixes for problems that happened while building and testing Maat, 
 type: help
 audience: [developer, builder]
 status: fork-tested
-lastReviewed: 2026-11-27
+lastReviewed: 2026-11-30
 sources:
   - README.md
   - agent/README.md
@@ -15,10 +15,13 @@ sources:
   - agent/src/exec/calls.ts
   - agent/test/integration/anvil.ts
   - agent/test/types.test.ts
+  - web/lib/chain/rpc.ts
+  - web/lib/chain/rpc-error.ts
+  - web/lib/chain/load.ts
 next: [guides/run-the-tests, help/faq]
 ---
 
-Every problem on this page comes from the repository's own record: the README, the plans, the agent's runbook, a fix in the git history, or a message that the test code prints. Each one has the same four parts: what you see, why it happens, how to fix it and how to confirm the fix. The four core Maat contracts and `MaatInbox` are deployed on Base mainnet, and the agent has run in [live mode](/docs/help/glossary#live-mode) there only since 2026-11-27, so these are setup and test problems on a developer machine, not problems seen in the running agent.
+Every problem on this page comes from the repository's own record: the README, the plans, the agent's runbook, a fix in the git history, or a message that the test code prints. Each one has the same four parts: what you see, why it happens, how to fix it and how to confirm the fix. The four core Maat contracts and `MaatInbox` are deployed on Base mainnet, and the agent has run in [live mode](/docs/help/glossary#live-mode) there only since 2026-11-27, so these are setup and test problems on a developer machine, not problems seen in the running agent. One section is about this site instead: [A page cannot read Base](/docs/help/troubleshooting#a-page-cannot-read-base), for the card /ask, /proof and /ledger show when your browser could not read Base.
 
 Where the repository holds the exact text of a message, this page quotes it. Where it does not, the page describes the symptom and says so, instead of making up a message. The shorter lists of common mistakes in the [Quickstart](/docs/get-started/quickstart#common-mistakes), [Run the tests](/docs/guides/run-the-tests#common-mistakes) and [Reproduce the fork run](/docs/guides/reproduce-the-fork-run#common-mistakes) cover the same ground, and this page goes deeper on them.
 
@@ -31,6 +34,7 @@ Where the repository holds the exact text of a message, this page quotes it. Whe
 | The agent's [fork test](/docs/help/glossary#fork-test) cannot start a node or deploy the [vault](/docs/help/glossary#vault) | [The agent fork test fails on the wrong Anvil](/docs/help/troubleshooting#the-agent-fork-test-fails-on-the-wrong-anvil) |
 | The agent's fork test prints nothing for minutes | [The agent fork test looks stuck](/docs/help/troubleshooting#the-agent-fork-test-looks-stuck) |
 | A transaction records `SWAP_FAILED` for a swap that works with more gas | [A swap is recorded as SWAP_FAILED on a low gas limit](/docs/help/troubleshooting#a-swap-is-recorded-as-swap_failed-on-a-low-gas-limit) |
+| /ask, /proof or /ledger says Base could not be read, with a code such as `RATE_LIMITED` | [A page cannot read Base](/docs/help/troubleshooting#a-page-cannot-read-base) |
 
 The table below leads to other pages. The messages the agent prints come from its code and unit tests, and none has been seen in a live run, so they are listed in [Agent scripts](/docs/reference/agent-scripts#messages-the-agent-prints-from-the-code-and-unit-tests-none-seen-in-a-live-run), not here. The other rows are about reading a vault's events, and lead to the answers in [Watch decisions onchain](/docs/guides/watch-decisions-onchain), the [FAQ](/docs/help/faq#watching-the-agent) and the guides. These docs record none of these problems on a real vault, so the rows are pointers, not problems that happened.
 
@@ -187,6 +191,36 @@ gas limit = min(cap, max(floor, estimate * 1.3))
 The floor for `execute` is <Fact name="executeGasFloor" />, the floor for `syncMultiplier` is <Fact name="syncGasFloor" />, and the cap is <Fact name="maxGas" />. The vault swallows the same failures however the transaction is sent, so a hand-sent `execute` is exposed too. The repository records the problem only for the agent's own sends. The `cast send` lines for `execute` in the [deployments runbook](https://github.com/duongnq2798/maat/blob/main/deployments/README.md) set no gas limit. Add `--gas-limit` with at least the `execute` floor to each one, as the commands in [Run the smoke test](/docs/guides/deploy-your-own-vault#run-the-smoke-test) and [Unwind the credit position](/docs/guides/pause-withdraw-recover#unwind-the-credit-position) do. An intent spends its id as soon as it reaches `execute`, even when the swap fails, so send the retry with a new intent id.
 
 **Check the fix.** The transaction's gas limit is at or above the floor and its `gasUsed` is below the limit. The fork test asserts this for every transaction it sends, and the committed fork-run gas log shows it. A retried intent no longer records `SWAP_FAILED` for a swap that the market allows. Two unit tests cover the rule: `gasLimit` in [`agent/test/calls.test.ts`](https://github.com/duongnq2798/maat/blob/main/agent/test/calls.test.ts), and "sends every transaction with an explicit gas limit at or above its floor" in [`agent/test/runOnce.test.ts`](https://github.com/duongnq2798/maat/blob/main/agent/test/runOnce.test.ts).
+
+## A page cannot read Base
+
+**Symptom.** /ask, /proof or /ledger shows a card that says what could not be read from Base, with a code, a Retry button and the error's own words in mono. Where a read failed, a count shows a dash in place of a number, and /ledger shows the Decisions this build recorded, each marked as recorded.
+
+**Cause.** These pages read Base mainnet from your browser, in order through an RPC the build sets, if it sets one, then the keyless public RPCs `base-rpc.publicnode.com` and `mainnet.base.org` (`DEFAULT_RPCS` and `rpcUrls` in [`web/lib/chain/rpc.ts`](https://github.com/duongnq2798/maat/blob/main/web/lib/chain/rpc.ts)). A call that fails on every RPC is retried once. When it still fails, the card names the failure with one of the five codes below, from the error the page got (`rpcErrorCode` in [`web/lib/chain/rpc-error.ts`](https://github.com/duongnq2798/maat/blob/main/web/lib/chain/rpc-error.ts)). The first four are the RPC's failures and the last is not. The code also picks the card's docs link, which leads to its section here. The error's words are shown as text, never as a link.
+
+**Fix.** Press Retry. The code says what else to try.
+
+### RATE_LIMITED
+
+The RPC answered HTTP 429, or the JSON-RPC error "limit exceeded" (code -32005): your browser asked it too often in a short time. Public RPCs limit how fast anyone can call them, and the note on `DEFAULT_RPCS` says `mainnet.base.org` limits hard. Wait a minute before you press Retry. Reloading the page at once sends every read again.
+
+### TIMEOUT
+
+The RPC took too long to answer. Press Retry in a moment.
+
+### UNREACHABLE
+
+Your browser got no answer at all: it is offline, or a network, a firewall or a browser extension blocked the request. Check your connection, allow the RPC hosts above, and press Retry.
+
+### RPC_ERROR
+
+The RPC answered with an error that is none of the above. Press Retry in a moment. If it keeps failing, read Base through an RPC of your own: `node scripts/recount.mjs --rpc <url>` prints /proof's counts, and [Verify by hand](/docs/guides/verify-by-hand) checks a Decision with your own tools.
+
+### DATA_ERROR
+
+The failure is not the RPC's. A file this site serves did not load or does not have the shape the page reads, such as `/data/deployments.json` on /ledger, or what Base returned failed one of the page's own checks: for example, the vault has no contract on Base mainnet or is not a MandateVault (`verifyVault` in [`web/lib/chain/load.ts`](https://github.com/duongnq2798/maat/blob/main/web/lib/chain/load.ts)). The words in mono say which file or which check. Press Retry in a moment. If a check keeps failing, read Base through an RPC of your own, as under RPC_ERROR above.
+
+**Check the fix.** The card is gone, and what the page read from Base stands where each dash was, and, on /ledger, where the recorded Decisions were.
 
 ## If your problem is not here
 

@@ -1,4 +1,6 @@
+import { RpcErrorCard } from "@/components/ui/RpcErrorCard";
 import type { TeamShortfall, TeamSource, WeighingCounts } from "@/lib/chain/inbox";
+import type { RpcErrorCode } from "@/lib/chain/rpc-error";
 import { LogTotals } from "./BriefFeed";
 
 /** Where /proof explains a count that is not complete: its counts, which list what is missing, one sentence each. */
@@ -10,12 +12,12 @@ export const WHY_LABEL = "Why it is not counted yet, on /proof";
  * Why /ask shows one notice in place of its ten counters: /proof's team set, which splits outside briefs from the
  * team's, is not complete at the block the briefs were read to, or could not be read at all.
  */
-export type CountNoticeState = { kind: "incomplete"; shortfall?: TeamShortfall } | { kind: "unread"; message: string };
+export type CountNoticeState = { kind: "incomplete"; shortfall?: TeamShortfall } | { kind: "unread"; message: string; code?: RpcErrorCode };
 
 /** The notice for `team`, or null when the counters can show their numbers. With no brief every counter is 0 anyway. */
 export function countNotice(team: TeamSource, briefs: number): CountNoticeState | null {
   if (briefs === 0) return null;
-  if (team.state === "error") return { kind: "unread", message: team.message };
+  if (team.state === "error") return { kind: "unread", message: team.message, ...(team.code ? { code: team.code } : {}) };
   if (team.state === "read" && !team.complete) return { kind: "incomplete", ...(team.shortfall ? { shortfall: team.shortfall } : {}) };
   return null;
 }
@@ -38,10 +40,21 @@ export function notCountedText(shortfall: TeamShortfall | undefined): string {
 
 /**
  * One notice in place of the ten counters, while /proof's team set is not complete or could not be read: what is
- * missing and a link to /proof's explanation, or the failed read with a way to read again and the RPC's own words in
- * mono. Under it, what the inbox's logs give with no other source.
+ * missing and a link to /proof's explanation, or the failed read on the RPC error card, bare (its code, docs link, the
+ * RPC's own words in mono and Retry). Under it, what the inbox's logs give with no other source. `verdictsUnread` says in
+ * the same notice that the vault's Decisions could not be read either, so one failure has one card and one Retry.
  */
-export function CountNotice({ notice, counts, onRetry }: { notice: CountNoticeState; counts: WeighingCounts | null; onRetry: () => void }) {
+export function CountNotice({
+  notice,
+  counts,
+  onRetry,
+  verdictsUnread = false,
+}: {
+  notice: CountNoticeState;
+  counts: WeighingCounts | null;
+  onRetry: () => void;
+  verdictsUnread?: boolean;
+}) {
   return (
     <div data-count-notice={notice.kind} className="flex max-w-[720px] flex-col gap-3 rounded-[14px] border border-dashed border-line-strong p-5 sm:p-6">
       {notice.kind === "incomplete" ? (
@@ -53,17 +66,14 @@ export function CountNotice({ notice, counts, onRetry }: { notice: CountNoticeSt
           </a>
         </p>
       ) : (
-        <>
-          <p className="m-0 flex flex-wrap items-center gap-3 text-[15px] font-medium leading-relaxed text-ink">
+        <div className="flex flex-col gap-1">
+          <p className="m-0 text-[15px] font-medium leading-relaxed text-ink">
             Not counted yet: /proof&apos;s team set could not be read from Base.
-            <button type="button" onClick={onRetry} className="pill-line cursor-pointer bg-white">
-              Read again
-            </button>
+            {verdictsUnread ? " The vault's Decisions could not be read either, so no verdict is shown." : null}
           </p>
-          <p data-count-upstream="" className="m-0 font-mono text-[12px] leading-normal text-ink-2 [overflow-wrap:anywhere]">
-            {notice.message}
-          </p>
-        </>
+          {/* The notice says what failed, so the card adds only its code, docs link, the RPC's own words and Retry. */}
+          <RpcErrorCard bare data-count-upstream="" message={notice.message} code={notice.code} onRetry={onRetry} />
+        </div>
       )}
       <div className="flex flex-col gap-1.5 text-[13px] leading-normal text-ink-2">
         <p className="m-0">
