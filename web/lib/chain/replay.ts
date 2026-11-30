@@ -126,6 +126,9 @@ export async function readReplay(client: ReplayClient, txHash: Hash, vault: Addr
   return replayOf(txHash, tx, receipt, vault, logIndex);
 }
 
+/** What the plate says above every replay, as V1's says PREVIEW: never a new Decision, every byte read now. */
+export const REPLAY_PLATE = "REPLAY · read from Base at view time · not a new Decision";
+
 /** The steps of a replay, in the order the page shows them. */
 export const REPLAY_STEPS = ["input", "blob", "hash", "checks", "stamp", "basescan"] as const;
 export type ReplayStep = (typeof REPLAY_STEPS)[number];

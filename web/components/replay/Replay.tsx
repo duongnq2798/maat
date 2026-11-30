@@ -10,7 +10,7 @@ import deployments from "@/content/generated/deployments.json";
 import { REASON_LABEL, REASONS } from "@/content/reasons";
 import { basescanDecision } from "@/lib/chain/basescan";
 import { deploymentConfig } from "@/lib/chain/config";
-import { checkRun, groupsOf, readReplay, REPLAY_STEPS, type Replay as ReplayData, type ReplayClient, type ReplayStep } from "@/lib/chain/replay";
+import { checkRun, groupsOf, readReplay, REPLAY_PLATE, REPLAY_STEPS, type Replay as ReplayData, type ReplayClient, type ReplayStep } from "@/lib/chain/replay";
 import { createLedgerClient } from "@/lib/chain/rpc";
 import { tipAtMs } from "@/lib/live/weigh";
 
@@ -26,14 +26,11 @@ export interface ReplayProps {
   onClose: () => void;
 }
 
-/** What the plate says above every replay, as V1's says PREVIEW: never a new Decision, every byte read now. */
-export const REPLAY_PLATE = "REPLAY · read from Base at view time · not a new Decision";
-
 const TITLE: Record<ReplayStep, string> = {
   input: "The transaction's input",
   blob: "The maat:v1 blob, decoded",
   hash: "keccak256, in your browser",
-  checks: `The ${numberWord(FACTS.checksPerTrade.value)} checks`,
+  checks: `The ${numberWord(FACTS.checksPerTrade.value).toLowerCase()} checks`,
   stamp: "The Decision, as the vault logged it",
   basescan: "Check it on Basescan",
 };
@@ -214,11 +211,11 @@ function HashStep({ r }: { r: ReplayData }) {
   );
 }
 
-/** "01-03 passed · 04 Market session failed · 05-09 not reached", from the ticks. */
-function checksLine(r: ReplayData): string {
+/** "01-03 passed", "04 Market session failed", "05-09 not reached": the ticks in words, one part each. */
+function checksLine(r: ReplayData): string[] {
   const n = r.marks.length;
   const d = r.decision!;
-  if (r.marks.every((m) => m === "SKIP") && d.reason !== "VAULT_PAUSED") return `A ${d.action} runs none of the ${numberWord(n)} checks.`;
+  if (r.marks.every((m) => m === "SKIP") && d.reason !== "VAULT_PAUSED") return [`A ${d.action} runs none of the ${numberWord(n).toLowerCase()} checks.`];
   const passed = r.marks.filter((m) => m === "PASS").length;
   const fail = r.marks.indexOf("FAIL");
   const parts: string[] = [];
@@ -227,7 +224,7 @@ function checksLine(r: ReplayData): string {
   const reached = fail >= 0 ? fail + 1 : passed;
   if (reached < n) parts.push(`${checkRun(reached + 1, n)} not reached`);
   if (fail < 0 && d.reason !== "OK") parts.push(`refused outside the checks: ${REASON_LABEL[d.reason]}`);
-  return parts.join(" · ");
+  return parts;
 }
 
 /** Step 4: the Balance weighs the Decision again, on V1's schedule: ticks light, the beam tips at the failing check. */
@@ -239,7 +236,13 @@ function ChecksStep({ r, play }: { r: ReplayData; play: boolean }) {
         <Balance verdict={refused ? "refused" : "allowed"} checks={r.marks} size={88} />
       </div>
       <p data-replay-checks="" className="min-w-0 font-mono text-[12px] text-ink-body" style={{ flex: "1 1 14rem" }}>
-        {checksLine(r)}
+        {/* Each part wraps only between parts, never inside a run such as 05-09. */}
+        {checksLine(r).map((part, i) => (
+          <span key={part}>
+            {i > 0 ? " · " : null}
+            <span className="whitespace-nowrap">{part}</span>
+          </span>
+        ))}
       </p>
     </div>
   );
@@ -261,7 +264,7 @@ function StampStep({ r, play }: { r: ReplayData; play: boolean }) {
         </span>
       </p>
       <p className="font-mono text-[12px] text-ink-body">
-        Decision log {formatInt(d.logIndex)} of block {formatInt(Number(r.block))}: allowed={String(d.allowed)}, reason {code} = {d.reason}
+        Block {formatInt(Number(r.block))} · log {formatInt(d.logIndex)} · allowed={String(d.allowed)}, reason {code} = {d.reason}
       </p>
       <p data-replay-status={r.status} className="text-sm text-ink-body">
         Receipt status {r.status === "success" ? "1" : "0"}
@@ -387,20 +390,27 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
         overflow: "auto",
       }}
     >
+      {/* The backdrop dims the page enough that the dialog reads as one surface over it. A style element of the
+          replay's own chunk: the site's stylesheet, which the landing loads, gains nothing. */}
+      <style>{"dialog[data-replay]::backdrop{background:rgb(11 13 18 / 0.5)}"}</style>
       <div className="flex flex-col gap-3 border-b border-line px-5 py-4">
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h2 id="replay-title" className="text-lg font-semibold tracking-[-0.01em] text-ink">
-              Replay this Decision
-            </h2>
-            <p id="replay-plate" data-replay-plate="" className="font-mono text-[11px] text-ink-2">
-              {REPLAY_PLATE}
-            </p>
-          </div>
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="replay-title" className="text-lg font-semibold tracking-[-0.01em] text-ink">
+            Replay this Decision
+          </h2>
           <button type="button" onClick={() => dialog.current?.close()} className={BUTTON}>
             Close
           </button>
         </div>
+        {/* The plate wraps only between its parts, as V1's PREVIEW plate does. */}
+        <p id="replay-plate" data-replay-plate="" className="font-mono text-[11px] text-ink-2">
+          {REPLAY_PLATE.split(" · ").map((part, i) => (
+            <span key={part}>
+              {i > 0 ? " · " : null}
+              <span className="whitespace-nowrap">{part}</span>
+            </span>
+          ))}
+        </p>
         {replay && !still ? (
           <div role="group" aria-label="Replay controls" className="flex flex-wrap items-center gap-2">
             {playing ? (
@@ -452,32 +462,36 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
           {REPLAY_STEPS.map((id, i) => {
             const shown = i <= step;
             const live = shown && !still;
+            // A step not yet shown keeps its title, dimmed, and the place of its body, so the list never grows while
+            // it plays; its body prints in with the Tape's print when its turn comes (padding-left 0 inline: the
+            // tape's 10 px indent is for rows with a rule, and this body has none).
             return (
-              <li
-                key={id}
-                data-replay-step={id}
-                data-fresh={live ? "" : undefined}
-                aria-hidden={shown ? undefined : true}
-                className="tape-row flex flex-col gap-2 border-b border-l-0 border-line-soft px-5 py-4"
-                style={shown ? undefined : { visibility: "hidden" }}
-              >
-                <h3 className="flex items-baseline gap-3 text-sm font-semibold text-ink">
+              <li key={id} data-replay-step={id} data-shown={shown ? "" : undefined} className="flex flex-col gap-2 border-b border-line-soft px-5 py-4">
+                <h3 className="flex items-baseline gap-3 text-sm font-semibold text-ink" style={shown ? undefined : { opacity: 0.4 }}>
                   <span className="font-mono text-[11px] text-ink-2">{String(i + 1).padStart(2, "0")}</span>
                   {TITLE[id]}
+                  {shown ? null : <span className="sr-only"> (not yet shown)</span>}
                 </h3>
-                {id === "input" ? (
-                  <InputStep r={state.replay} />
-                ) : id === "blob" ? (
-                  <BlobStep r={state.replay} />
-                ) : id === "hash" ? (
-                  <HashStep r={state.replay} />
-                ) : id === "checks" ? (
-                  <ChecksStep r={state.replay} play={live} />
-                ) : id === "stamp" ? (
-                  <StampStep r={state.replay} play={live} />
-                ) : (
-                  <BasescanStep r={state.replay} />
-                )}
+                <div
+                  data-fresh={live ? "" : undefined}
+                  aria-hidden={shown ? undefined : true}
+                  className="tape-row border-l-0"
+                  style={shown ? { paddingLeft: 0 } : { paddingLeft: 0, visibility: "hidden" }}
+                >
+                  {id === "input" ? (
+                    <InputStep r={state.replay} />
+                  ) : id === "blob" ? (
+                    <BlobStep r={state.replay} />
+                  ) : id === "hash" ? (
+                    <HashStep r={state.replay} />
+                  ) : id === "checks" ? (
+                    <ChecksStep r={state.replay} play={live} />
+                  ) : id === "stamp" ? (
+                    <StampStep r={state.replay} play={live} />
+                  ) : (
+                    <BasescanStep r={state.replay} />
+                  )}
+                </div>
               </li>
             );
           })}

@@ -184,7 +184,7 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
             <p data-replay-lead="" className="max-w-[720px] text-sm text-ink-2">
               Your browser reads this transaction and its receipt from Base, then tells the Decision again, step by step: the
               input, {claude ? "Claude's sentence" : p.probe ? "the probe's note" : "what its calldata carries"}, keccak256
-              against the logged hash, the {numberWord(FACTS.checksPerTrade.value)} checks and the vault&apos;s answer.
+              against the logged hash, the {numberWord(FACTS.checksPerTrade.value).toLowerCase()} checks and the vault&apos;s answer.
               Nothing is read before you press it.
             </p>
             <ReplayButton txHash={log.transactionHash} logIndex={log.logIndex} />

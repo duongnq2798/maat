@@ -1,0 +1,164 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { getAddress, type Hash, type Hex } from "viem";
+import { DECISION_PAGES } from "../content/decision-pages";
+import addresses from "../content/generated/base-addresses.json" with { type: "json" };
+import { basescanDecision } from "../lib/chain/basescan";
+import { decodeExecuteInput } from "../lib/chain/rationale";
+import { REPLAY_PLATE } from "../lib/chain/replay";
+import { decisionLog } from "../test/helpers/fake-ledger";
+import { installFakeChain, type FakeScenario } from "./fake-rpc";
+import { collectErrors, measureFit } from "./helpers";
+import { recordedScenario, withNewerRefusal } from "./recorded-chain";
+
+// "Replay this Decision" (redesign "One Balance", X1). The fake RPC answers as Base mainnet did for the recorded
+// Decisions (e2e/recorded-chain.ts), so the replay reads each transaction and its receipt at view time from the fake,
+// never from the network. A tampered input renders a mismatch; a live Decision's row link opens its replay.
+
+const agent = DECISION_PAGES.find((p) => p.claude !== null && p.row.reason === "MARKET_CLOSED")!;
+const STEP_COUNT = 6;
+
+async function quietJournal(page: Page) {
+  await page.route("https://raw.githubusercontent.com/**", (route) =>
+    route.fulfill({
+      status: 200,
+      headers: { "access-control-allow-origin": "*" },
+      contentType: "application/json",
+      body: JSON.stringify({ days: [], head: `0x${"0".repeat(64)}`, rows: 0, v: 1 }),
+    }),
+  );
+}
+
+/** The agent's input with one letter of Claude's sentence changed: still a canonical blob, no longer the logged words. */
+function tamperedScenario(): FakeScenario {
+  const s = recordedScenario();
+  const hash = agent.log.transactionHash.toLowerCase();
+  const tx = s.txs![hash]!;
+  const at = tx.input.indexOf(Buffer.from(agent.claude!.text.slice(0, 12)).toString("hex"));
+  const swapped = tx.input.slice(at, at + 2) === "41" ? "42" : "41";
+  return { ...s, txs: { ...s.txs, [hash]: { ...tx, input: `${tx.input.slice(0, at)}${swapped}${tx.input.slice(at + 2)}` as Hex } } };
+}
+
+/**
+ * The recorded vault and one live Decision read from Base after the record (e2e/recorded-chain.ts withNewerRefusal),
+ * whose logged rationaleHash is the keccak256 of the blob its calldata carries, as the agent's are.
+ */
+function liveScenario(): { scenario: FakeScenario; hash: Hash } {
+  const s = withNewerRefusal(recordedScenario(), "CONCENTRATION");
+  const live = s.logs.at(-1)!;
+  const input = s.txs![live.transactionHash.toLowerCase()]!.input;
+  const log = decisionLog(9001, BigInt(live.blockNumber), {
+    reason: "CONCENTRATION",
+    token: getAddress(addresses.find((a) => a.name === "GOOGLC")!.value),
+    amount: 4_680_000n,
+    rationaleHash: decodeExecuteInput(input)!.blobHash!,
+  });
+  return { scenario: { ...s, logs: [...s.logs.slice(0, -1), log] }, hash: live.transactionHash };
+}
+
+test.describe("Replay this Decision", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("on a Decision's page it reads Base only on the press, and under reduced motion shows every step at once", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const methods = await installFakeChain(page, recordedScenario());
+    const errors = collectErrors(page);
+    await page.goto(`/ledger/${agent.n}`);
+    await expect(page.locator("[data-recorded]")).toContainText("This page reads Base only when you replay the Decision");
+    await page.waitForTimeout(500);
+    expect(methods).toEqual([]);
+
+    const open = page.getByRole("button", { name: "Replay this Decision" });
+    await open.click();
+    const dialog = page.getByRole("dialog", { name: "Replay this Decision" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("[data-replay-plate]")).toHaveText(REPLAY_PLATE);
+    const steps = dialog.locator("[data-replay-step]");
+    await expect(steps).toHaveCount(STEP_COUNT);
+    for (let i = 0; i < STEP_COUNT; i++) await expect(steps.nth(i)).toBeVisible();
+    await expect(dialog.getByRole("group", { name: "Replay controls" })).toHaveCount(0);
+    expect(methods).toContain("eth_getTransactionByHash");
+    expect(methods).toContain("eth_getTransactionReceipt");
+
+    await expect(dialog.locator("[data-replay-sentence]")).toHaveText(agent.claude!.text);
+    await expect(dialog.locator("[data-replay-hash]")).toHaveAttribute("data-replay-hash", "match");
+    await expect(dialog.locator("[data-replay-checks]")).toHaveText("01-03 passed · 04 Market session failed · 05-09 not reached");
+    await expect(dialog.locator("[data-replay-stamp]")).toHaveText("Refused · MARKET_CLOSED");
+    await expect(dialog.locator("[data-replay-status]")).toContainText("Receipt status 1, so Basescan shows Success");
+    await expect(dialog.getByRole("link", { name: /The Decision log on Basescan/ })).toHaveAttribute("href", basescanDecision(agent.log.transactionHash as Hash));
+
+    const { violations } = await new AxeBuilder({ page }).include("dialog").analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    expect(await measureFit(page)).toEqual({ overflow: 0, clipped: [] });
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(open).toBeFocused();
+    expect(errors).toEqual([]);
+  });
+
+  test("a tampered blob renders a mismatch", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await installFakeChain(page, tamperedScenario());
+    await page.goto(`/ledger/${agent.n}`);
+    await page.getByRole("button", { name: "Replay this Decision" }).click();
+    const dialog = page.getByRole("dialog", { name: "Replay this Decision" });
+    await expect(dialog.locator("[data-replay-hash]")).toHaveAttribute("data-replay-hash", "mismatch");
+    await expect(dialog.locator("[data-replay-hash]")).toContainText("Mismatch");
+    await expect(dialog.locator("[data-replay-sentence]")).not.toHaveText(agent.claude!.text);
+    // The Decision is the log's, whatever the calldata says.
+    await expect(dialog.locator("[data-replay-stamp]")).toHaveText("Refused · MARKET_CLOSED");
+  });
+
+  test("it plays step by step, and Pause, Step and Restart drive it", async ({ page }) => {
+    await installFakeChain(page, recordedScenario());
+    await page.goto(`/ledger/${agent.n}`);
+    await page.getByRole("button", { name: "Replay this Decision" }).click();
+    const dialog = page.getByRole("dialog", { name: "Replay this Decision" });
+    const controls = dialog.getByRole("group", { name: "Replay controls" });
+    await expect(controls).toContainText("Step 1 of 6");
+    await expect(dialog.locator('[data-replay-step="input"]')).toBeVisible();
+    await expect(dialog.locator('[data-replay-step="basescan"]')).toBeHidden();
+    await controls.getByRole("button", { name: "Pause" }).click();
+    const paused = await controls.textContent();
+    await page.waitForTimeout(3_500);
+    expect(await controls.textContent()).toBe(paused);
+    await controls.getByRole("button", { name: "Step" }).click();
+    await expect(controls).not.toHaveText(paused!);
+    await controls.getByRole("button", { name: "Play" }).click();
+    await expect(controls).toContainText("Step 6 of 6", { timeout: 20_000 });
+    await expect(dialog.locator('[data-replay-step="basescan"]')).toBeVisible();
+    await expect(controls.getByRole("button", { name: "Step" })).toBeDisabled();
+    await controls.getByRole("button", { name: "Restart" }).click();
+    await expect(controls).toContainText("Step 1 of 6");
+  });
+
+  test("a link to a live Decision's row on /ledger opens its replay, read from Base", async ({ page }) => {
+    await quietJournal(page);
+    const { scenario, hash } = liveScenario();
+    await installFakeChain(page, scenario);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`/ledger#${hash}`);
+    const dialog = page.getByRole("dialog", { name: "Replay this Decision" });
+    await expect(dialog).toBeVisible({ timeout: 30_000 });
+    await expect(dialog.locator("[data-replay-stamp]")).toHaveText("Refused · CONCENTRATION");
+    await expect(dialog.locator("[data-replay-hash]")).toHaveAttribute("data-replay-hash", "match");
+    await expect(dialog.getByRole("link", { name: /The Decision log on Basescan/ })).toHaveAttribute("href", basescanDecision(hash));
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toHaveCount(0);
+    // The row's own button opens it again.
+    await page.locator(`[data-replay-open="${hash}"]`).click();
+    await expect(dialog).toBeVisible();
+  });
+
+  test("when Base does not answer, it says so, and Retry reads again", async ({ page }) => {
+    const s = recordedScenario();
+    await installFakeChain(page, { ...s, txs: {} });
+    await page.goto(`/ledger/${agent.n}`);
+    await page.getByRole("button", { name: "Replay this Decision" }).click();
+    const dialog = page.getByRole("dialog", { name: "Replay this Decision" });
+    await expect(dialog.getByRole("alert")).toContainText("Base did not answer the replay.", { timeout: 20_000 });
+    await expect(dialog.getByRole("button", { name: "Retry" })).toBeVisible();
+    await expect(dialog.locator("[data-replay-steps]")).toHaveCount(0);
+  });
+});
