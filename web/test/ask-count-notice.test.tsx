@@ -142,7 +142,7 @@ describe("/ask's counters against /proof's own team trace", () => {
     expect(notice()!.textContent).toContain("Not counted yet: 2 owner transactions are missing from /proof's list");
   });
 
-  it("shows one notice with the RPC's own words and a way to read again when the team set cannot be read, then the numbers", async () => {
+  it("shows one notice with the RPC error card, bare, when the team set cannot be read, then the numbers", async () => {
     const client = proofChainClient(chain());
     const trace = traceTeamReader(client, DEPLOYMENTS, () => ({ snapshot: null, storage: null }));
     let calls = 0;
@@ -150,17 +150,22 @@ describe("/ask's counters against /proof's own team trace", () => {
     await waitFor(() => expect(notice()).toHaveAttribute("data-count-notice", "unread"), { timeout: 10_000 });
     expect(cells()).toHaveLength(0);
     expect(notice()!.textContent).toContain("Not counted yet: /proof's team set could not be read from Base.");
-    // The RPC's words are the machine's, apart from the page's own, in mono.
-    const upstream = notice()!.querySelector("[data-count-upstream]");
-    expect(upstream).toHaveTextContent(/^Request exceeds defined limit\.$/);
-    expect(upstream).toHaveClass("font-mono");
-    fireEvent.click(screen.getByRole("button", { name: "Read again" }));
+    // The notice says what failed, so the card inside it is bare: no title and no alert of its own, only the code, its
+    // docs link, the RPC's words in the machine's mono, apart from the page's own, and Retry.
+    const card = notice()!.querySelector<HTMLElement>("[data-count-upstream]")!;
+    expect(card).toHaveAttribute("data-rpc-bare");
+    expect(card).toHaveAttribute("data-rpc-error", "RATE_LIMITED");
+    expect(card.querySelector("[role=alert]")).toBeNull();
+    expect(card.querySelector("[data-rpc-upstream]")).toHaveClass("font-mono");
+    expect(card.querySelector("[data-rpc-upstream] bdi")).toHaveTextContent(/^Request exceeds defined limit\.$/);
+    expect(card.querySelector("a")).toHaveAttribute("href", "/docs/help/troubleshooting#rate_limited");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.getByTestId("count-team-briefs")).toHaveTextContent(/^1$/), { timeout: 10_000 });
     expect(calls).toBe(2);
     expect(notice()).toBeNull();
   });
 
-  it("shows a dash in every counter and a way to read again when the briefs cannot be read, never an endless ellipsis", async () => {
+  it("shows a dash in every counter and the RPC error card when the briefs cannot be read, never an endless ellipsis", async () => {
     const base = proofChainClient(chain());
     let down = true;
     const client = {
@@ -171,14 +176,15 @@ describe("/ask's counters against /proof's own team trace", () => {
       },
     } as unknown as ProofClient;
     panel(client, traceTeamReader(base, DEPLOYMENTS, () => ({ snapshot: null, storage: null })));
-    await waitFor(() => expect(screen.getByText(/The briefs could not be read/)).toBeInTheDocument(), { timeout: 10_000 });
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("The briefs could not be read from Base."), { timeout: 10_000 });
+    expect(document.querySelector("[data-briefs-error]")).toHaveAttribute("data-rpc-error", "TIMEOUT");
     expect(cells()).toHaveLength(10);
     for (const cell of cells()) {
       expect(cell).toHaveAttribute("data-count-failed");
       expect(cell).not.toHaveTextContent("…");
     }
     down = false;
-    fireEvent.click(screen.getByRole("button", { name: "Read again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.getByTestId("count-briefs")).toHaveTextContent(/^1$/), { timeout: 10_000 });
     expect(document.querySelectorAll("[data-count-failed]")).toHaveLength(0);
   });

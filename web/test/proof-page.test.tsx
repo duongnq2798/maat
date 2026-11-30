@@ -542,12 +542,19 @@ describe("/proof with a MaatInbox recorded", () => {
     });
   });
 
-  it("says when the briefs cannot be read, and shows no number it did not read", async () => {
+  it("says when the briefs cannot be read on the RPC error card, and shows a dash, never an endless ellipsis", async () => {
     render(<ProofApp initial={proofConfig(ROWS(true))} deps={{ client: proofChainClient(CHAIN, { fail: true }), fetchConfig: never }} />);
-    await waitFor(() => expect(screen.getByText(/The briefs could not be read/)).toBeInTheDocument(), { timeout: 15_000 });
-    expect(value("outside-briefs")).toBe("…");
-    for (const key of DECISION_LINES) expect(value(key)).toBe("…");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("The briefs could not be read from Base."), { timeout: 15_000 });
+    expect(document.querySelector("[data-proof-state]")).toHaveAttribute("data-proof-state", "error");
+    // Every line, the Decision lines included, shows "—" to the eye and says "not read" to a screen reader.
+    for (const dd of document.querySelectorAll<HTMLElement>('[data-testid^="proof-"]')) {
+      expect(dd.querySelector('[aria-hidden="true"]')).toHaveTextContent(/^—$/);
+      expect(dd.querySelector(".sr-only")).toHaveTextContent(/^not read$/);
+      expect(dd).not.toHaveTextContent("…");
+    }
+    expect(value("outside-briefs")).toBe("—not read");
+    for (const key of DECISION_LINES) expect(value(key)).toBe("—not read");
     expect(document.querySelector('[data-testid$="-split"]')).toBeNull();
-    expect(screen.getByRole("button", { name: "Read again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 });

@@ -120,7 +120,12 @@ describe("the free preview on /ask weighs the vault's answer on the Balance (M1)
   it("keeps the beam level and names no verdict when the vault could not be asked", async () => {
     vault([new Error("HTTP 503")]);
     ask();
-    await within(form()).findByText(/^The vault could not be asked:/);
+    await within(form()).findByText("The vault could not be asked.");
+    // The RPC error card, inside the status line, which announces it: the card adds no alert of its own.
+    const card = form().querySelector<HTMLElement>("[data-preview-error]")!;
+    expect(card).toHaveAttribute("data-rpc-error", "RPC_ERROR");
+    expect(card.querySelector("[role=alert]")).toBeNull();
+    expect(card.querySelector("[data-rpc-upstream] bdi")).toHaveTextContent(/^HTTP 503$/);
     expect(figure()).toHaveAttribute("data-preview-figure", "level");
     expect(figure()).not.toHaveClass("weighing");
     expect(ticks()).toEqual(Array(N).fill("SKIP"));

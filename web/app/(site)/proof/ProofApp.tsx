@@ -9,9 +9,10 @@ import { PROOF_STOPS } from "@/content/proof-stops";
 import { PROOF_TEAM } from "@/content/proof-team";
 import { browserStorage } from "@/lib/chain/cache";
 import type { InboxDeployment } from "@/lib/chain/inbox";
-import { errorText } from "@/lib/chain/load";
 import { createLedgerClient } from "@/lib/chain/rpc";
+import { rpcFailure, type RpcFailure } from "@/lib/chain/rpc-error";
 import { fetchBriefsSnapshotJson, fetchSnapshotJson } from "@/lib/chain/snapshot";
+import { RpcErrorCard } from "@/components/ui/RpcErrorCard";
 import { fetchProofConfig, sameProofConfig, type ProofConfig } from "./config";
 import { countBriefs, formatCount, type ProofLists } from "./count";
 import { readProof, type ProofClient, type ProofRead } from "./load";
@@ -62,7 +63,7 @@ function Section({ id, title, lead, children }: { id: string; title: string; lea
   );
 }
 
-type Read = { state: "reading" } | { state: "read"; proof: ProofRead } | { state: "error"; message: string };
+type Read = { state: "reading" } | { state: "read"; proof: ProofRead } | ({ state: "error" } & RpcFailure);
 
 /**
  * The counts of a recorded inbox, read from its Brief logs and the team trace in the browser; nothing is shown that
@@ -95,7 +96,7 @@ function RecordedCounts({
     readProof(client, { inbox, deployments }, lists, controller.signal, { snapshot: fetchSnapshot(), briefs: fetchBriefsSnapshot(), storage })
       .then((proof) => setRead({ state: "read", proof }))
       .catch((e: unknown) => {
-        if (!controller.signal.aborted) setRead({ state: "error", message: errorText(e) });
+        if (!controller.signal.aborted) setRead({ state: "error", ...rpcFailure(e) });
       });
     return () => controller.abort();
   }, [client, inbox, deployments, lists, fetchSnapshot, fetchBriefsSnapshot, storage, attempt]);
@@ -105,17 +106,24 @@ function RecordedCounts({
       Read again
     </button>
   );
+  const retry = () => setAttempt((n) => n + 1);
   if (read.state !== "read") {
     return (
       <div data-proof-state={read.state} className="flex flex-col gap-5">
         {read.state === "reading" ? (
           <p className="m-0 text-[15px] text-ink-2">Reading briefs from Base…</p>
         ) : (
-          <p className="m-0 flex flex-wrap items-center gap-3 text-[15px] text-refuse">
-            The briefs could not be read: {read.message} {again}
-          </p>
+          <RpcErrorCard
+            data-proof-error=""
+            title="The briefs could not be read from Base."
+            note="Nothing was counted, so no line has a number."
+            message={read.message}
+            code={read.code}
+            onRetry={retry}
+          />
         )}
-        <ProofCounts key="counts" count={null} verified={null} state="reading" />
+        {/* A failed read shows "—" on every line, never a "…" that waits for nothing. */}
+        <ProofCounts key="counts" count={null} verified={null} state={read.state === "reading" ? "reading" : "unread"} />
       </div>
     );
   }
@@ -162,9 +170,13 @@ function RecordedCounts({
       ) : null}
       {proof.team.seed ? <p className="m-0 max-w-[720px] text-[13px] leading-normal text-ink-2">{seedText(proof.team.seed)}</p> : null}
       {proof.verifiedError ? (
-        <p className="m-0 flex flex-wrap items-center gap-3 text-[15px] text-refuse">
-          The Verified Account column could not be read: {proof.verifiedError} {again}
-        </p>
+        <RpcErrorCard
+          data-proof-verified-error=""
+          title="The Verified Account column could not be read from Base."
+          note="The line of outside wallets with a Verified Account, and that column of their table, say not read; every other line stands."
+          message={proof.verifiedError}
+          onRetry={retry}
+        />
       ) : null}
       <ProofCounts
         key="counts"

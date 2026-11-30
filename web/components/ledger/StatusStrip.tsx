@@ -1,9 +1,11 @@
 import type { Address } from "viem";
 import { Digits } from "@/components/instrument/Digits";
 import { Lamp, type LampState } from "@/components/instrument/Lamp";
+import { RpcErrorCard } from "@/components/ui/RpcErrorCard";
 import { formatInt } from "@/content/format";
 import { basescanAddress } from "@/lib/chain/basescan";
 import type { LedgerSnapshot } from "@/lib/chain/load";
+import type { RpcErrorCode } from "@/lib/chain/rpc-error";
 import { SNAPSHOT_REORG_WINDOW, SNAPSHOT_URL } from "@/lib/chain/snapshot";
 import { shortAddress } from "@/lib/chain/tokens";
 import { repoFileUrl } from "@/lib/site";
@@ -41,15 +43,21 @@ export interface LedgerFacts {
   snapshotBlock: number | null;
 }
 
-/** Why the read of Base did not finish: a title, what to do, and the upstream message in the machine's voice. */
+/**
+ * Why the read of Base did not finish, on the one RPC error card of /ask, /proof and /ledger (components/ui/RpcErrorCard):
+ * the title, what the page shows instead, what to do for the failure's code, the code and its docs link, the upstream
+ * message in the machine's voice, Retry, and the vault's events on Basescan.
+ */
 export function ErrorStrip({
   message,
+  code,
   vault,
   recordedBlock = null,
   onRetry,
   focusRef,
 }: {
   message: string;
+  code?: RpcErrorCode;
   vault?: Address;
   /** The block the Decisions below were recorded at, when the page shows them in the read's place. */
   recordedBlock?: number | null;
@@ -58,30 +66,24 @@ export function ErrorStrip({
   focusRef?: (el: HTMLElement | null) => void;
 }) {
   return (
-    <div ref={focusRef} tabIndex={-1} data-ledger-error="" className={`${card} border-refuse-hatch bg-refuse-tint outline-none`}>
-      <p role="alert" className="flex items-center gap-2 text-sm font-semibold text-refuse">
-        <Lamp state="refuse" word="" />
-        Base could not be read
-      </p>
-      <p className="mt-1 max-w-[760px] text-sm text-ink">
-        This page reads Base from your browser, and this read did not finish.
-        {recordedBlock === null
-          ? null
-          : ` Below are the Decisions this build recorded, up to block ${formatInt(recordedBlock)}, each marked as recorded.`}{" "}
-        Retry reads Base again.
-      </p>
-      <p className="mt-2 font-mono text-xs text-ink-2 [overflow-wrap:anywhere]">{message}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-        <button type="button" onClick={onRetry} className="pill-dark px-4 py-2">
-          Retry
-        </button>
-        {vault ? (
+    <RpcErrorCard
+      data-ledger-error=""
+      title="Base could not be read"
+      note={`This page reads Base from your browser, and this read did not finish.${
+        recordedBlock === null ? "" : ` Below are the Decisions this build recorded, up to block ${formatInt(recordedBlock)}, each marked as recorded.`
+      }`}
+      message={message}
+      code={code}
+      onRetry={onRetry}
+      focusRef={focusRef}
+      links={
+        vault ? (
           <a href={`${basescanAddress(vault)}#events`}>
             See the vault&apos;s events on Basescan<span aria-hidden="true"> ↗</span>
           </a>
-        ) : null}
-      </div>
-    </div>
+        ) : null
+      }
+    />
   );
 }
 

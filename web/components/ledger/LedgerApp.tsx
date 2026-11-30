@@ -224,7 +224,7 @@ export function LedgerApp({ initial, facts = null, look }: { initial: "waiting" 
 
       {phase === "waiting" ? <WaitingStrip /> : null}
       {state.mode === "error" ? (
-        <ErrorStrip message={state.message} vault={state.vault ?? facts?.vault} recordedBlock={RECORDED_NEWEST_BLOCK} onRetry={retry} focusRef={takeFocus} />
+        <ErrorStrip message={state.message} code={state.code} vault={state.vault ?? facts?.vault} recordedBlock={RECORDED_NEWEST_BLOCK} onRetry={retry} focusRef={takeFocus} />
       ) : null}
       {phase === "reading" || phase === "read" ? (
         <LedgerStrip

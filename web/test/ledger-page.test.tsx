@@ -330,7 +330,7 @@ describe("/ledger when Base cannot be read", () => {
     const newest = formatInt(Math.max(...MAINNET_DECISIONS.value.map((l) => Number(l.blockNumber))));
     expect(formatInt(RECORDED_NEWEST_BLOCK)).toBe(newest);
     expect(container.querySelector("[data-ledger-error]")).toHaveTextContent(
-      `Below are the Decisions this build recorded, up to block ${newest}, each marked as recorded. Retry reads Base again.`,
+      `Below are the Decisions this build recorded, up to block ${newest}, each marked as recorded.`,
     );
     const items = within(screen.getByRole("list", { name: "Mainnet decisions" })).getAllByRole("listitem");
     expect(items).toHaveLength(MAINNET_DECISIONS.value.length);

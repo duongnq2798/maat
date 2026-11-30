@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { createPortal } from "react-dom";
 import type { Hash } from "viem";
 import { Balance } from "@/components/instrument/Balance";
+import { RpcErrorCard } from "@/components/ui/RpcErrorCard";
 import { FACTS } from "@/content/facts";
 import { formatInt, numberWord } from "@/content/format";
 import deployments from "@/content/generated/deployments.json";
@@ -12,6 +13,7 @@ import { basescanDecision } from "@/lib/chain/basescan";
 import { deploymentConfig } from "@/lib/chain/config";
 import { checksLine, groupsOf, readReplay, REPLAY_PLATE, REPLAY_STEPS, type Replay as ReplayData, type ReplayClient, type ReplayStep } from "@/lib/chain/replay";
 import { createLedgerClient } from "@/lib/chain/rpc";
+import { rpcFailure, type RpcFailure } from "@/lib/chain/rpc-error";
 import { tipAtMs } from "@/lib/live/weigh";
 
 // "Replay this Decision" (redesign "One Balance", X1; WOW plan V2), in its own chunk: ReplayButton imports this file only
@@ -55,18 +57,11 @@ function dwell(step: ReplayStep, r: ReplayData): number {
 
 const VAULT = deploymentConfig(deployments)?.vault ?? null;
 
-/** The upstream error, one line of it, as the machine says it. */
-function messageOf(e: unknown): string {
-  const m = (e as { shortMessage?: string; message?: string } | null)?.shortMessage ?? (e as Error | null)?.message ?? String(e);
-  const line = m.split("\n")[0] ?? m;
-  return line.length > 200 ? `${line.slice(0, 199)}…` : line;
-}
-
 function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-type State = { phase: "reading" } | { phase: "error"; message: string } | { phase: "ready"; replay: ReplayData };
+type State = { phase: "reading" } | { phase: "no-vault" } | ({ phase: "error" } & RpcFailure) | { phase: "ready"; replay: ReplayData };
 
 /** A 32-byte hash in groups of four after a hanging 0x, drawn for the eye, read out once in full. */
 function HashGroups({ hash }: { hash: string }) {
@@ -309,7 +304,7 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
     let live = true;
     setState({ phase: "reading" });
     if (!VAULT) {
-      setState({ phase: "error", message: "No vault is recorded in this build's deployments table." });
+      setState({ phase: "no-vault" });
       return;
     }
     readReplay(createLedgerClient() as unknown as ReplayClient, txHash, VAULT, logIndex).then(
@@ -319,7 +314,7 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
         setStep(still ? last : 0);
         setPlaying(!still);
       },
-      (e) => live && setState({ phase: "error", message: messageOf(e) }),
+      (e) => live && setState({ phase: "error", ...rpcFailure(e) }),
     );
     return () => {
       live = false;
@@ -458,21 +453,24 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
         <p data-replay-reading="" className="px-5 py-4 text-sm text-ink-2">
           Reading the transaction and its receipt from Base…
         </p>
+      ) : state.phase === "no-vault" ? (
+        <p role="alert" className="px-5 py-4 text-sm text-ink-2">
+          No vault is recorded in this build&apos;s deployments table, so there is nothing to replay.
+        </p>
       ) : state.phase === "error" ? (
-        <div role="alert" className="flex flex-col gap-2 px-5 py-4">
-          <p className="text-base font-medium text-ink">The replay could not read this Decision from Base.</p>
-          <p className="text-sm text-ink-2">Nothing was replayed. Try again, or open the transaction on Basescan.</p>
-          <p className="font-mono text-[12px] text-ink-2" style={{ overflowWrap: "anywhere" }}>
-            {state.message}
-          </p>
-          <p className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <button type="button" onClick={() => setAttempt((n) => n + 1)} className={BUTTON}>
-              Retry
-            </button>
-            <a href={basescanDecision(txHash)} target="_blank" rel="noopener noreferrer" className="tap text-sm font-medium">
-              Basescan<span aria-hidden="true"> ↗</span>
-            </a>
-          </p>
+        <div className="px-5 py-4">
+          <RpcErrorCard
+            title="The replay could not read this Decision from Base."
+            note="Nothing was replayed; the Decision is still on Basescan."
+            message={state.message}
+            code={state.code}
+            onRetry={() => setAttempt((n) => n + 1)}
+            links={
+              <a href={basescanDecision(txHash)} target="_blank" rel="noopener noreferrer" className="tap text-sm font-medium">
+                The transaction on Basescan<span aria-hidden="true"> ↗</span>
+              </a>
+            }
+          />
         </div>
       ) : (
         <ol ref={list} key={run} data-replay-steps="" aria-label="Replay steps" className="m-0 list-none p-0">

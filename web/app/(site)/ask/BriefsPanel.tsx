@@ -7,6 +7,7 @@ import type { ProofClient } from "@/app/(site)/proof/load";
 import type { TeamInputs } from "@/app/(site)/proof/team";
 import { HIDDEN_BRIEFS } from "@/content/ask-hidden";
 import { useJournal, type JournalView } from "@/components/ledger/useJournal";
+import { RpcErrorCard } from "@/components/ui/RpcErrorCard";
 import {
   briefAnswers,
   readBriefs,
@@ -22,7 +23,8 @@ import {
   type WeighingSources,
 } from "@/lib/chain/inbox";
 import { readJournal, type JournalRead } from "@/lib/chain/ledger";
-import { errorText, type LedgerClient } from "@/lib/chain/load";
+import type { LedgerClient } from "@/lib/chain/load";
+import { rpcFailure, type RpcFailure } from "@/lib/chain/rpc-error";
 import { fetchBriefsSnapshotJson } from "@/lib/chain/snapshot";
 import { BriefCounters, BriefFeed } from "./BriefFeed";
 import { CountNotice, countNotice } from "./CountNotice";
@@ -31,7 +33,7 @@ import { traceTeamReader, type TeamReader } from "./team-set";
 type Read =
   | { state: "reading" }
   | { state: "read"; briefs: Brief[]; complete: boolean; head: bigint; fromSnapshot: BriefRead["fromSnapshot"] }
-  | { state: "error"; message: string };
+  | ({ state: "error" } & RpcFailure);
 
 /** The journal as the feed reads it: the agent's answer to each brief once the branch is read. */
 function journalSource(view: JournalView, briefs: readonly Brief[]): JournalSource {
@@ -90,7 +92,7 @@ export function BriefsPanel({
     readBriefs(client, { inbox: inbox.inbox, deployTx: inbox.deployTx, signal: controller.signal, snapshot: committed.current })
       .then((r) => setRead({ state: "read", briefs: r.briefs, complete: r.complete, head: r.head, fromSnapshot: r.fromSnapshot }))
       .catch((e: unknown) => {
-        if (!controller.signal.aborted) setRead({ state: "error", message: errorText(e) });
+        if (!controller.signal.aborted) setRead({ state: "error", ...rpcFailure(e) });
       });
     return () => controller.abort();
     // briefsSnapshot is called once, on the first run: a new function does not fetch the file again.
@@ -121,8 +123,8 @@ export function BriefsPanel({
     if (read.state !== "read") return;
     const controller = new AbortController();
     const { briefs, head, complete } = read;
-    const fail = (set: (s: { state: "error"; message: string }) => void) => (e: unknown) => {
-      if (!controller.signal.aborted) set({ state: "error", message: errorText(e) });
+    const fail = (set: (s: { state: "error" } & RpcFailure) => void) => (e: unknown) => {
+      if (!controller.signal.aborted) set({ state: "error", ...rpcFailure(e) });
     };
     if (briefs.length === 0) {
       setVerdicts({ state: "read", byBrief: new Map(), complete: true });
@@ -163,14 +165,25 @@ export function BriefsPanel({
       Read again
     </button>
   );
-  const sourceFailed = journal.state === "error" || verdictsFailed;
+  // A failed verdicts read has its own card and Retry; a partial one, or a failed journal, takes "Read again" here.
+  const sourceFailed = journal.state === "error" || (verdicts.state === "read" && !verdicts.complete);
   return (
     <div className="flex flex-col gap-8">
       {notice ? <CountNotice notice={notice} counts={counts} onRetry={retry} /> : <BriefCounters counts={counts} failed={read.state === "error" ? "not read" : read.state === "read" && !read.complete ? "incomplete" : false} />}
       {read.state === "reading" ? <p className="m-0 text-[15px] text-ink-2">Reading briefs from Base…</p> : null}
-      {read.state === "error" || (read.state === "read" && !read.complete) ? (
+      {read.state === "error" ? (
+        <RpcErrorCard
+          data-briefs-error=""
+          title="The briefs could not be read from Base."
+          note="No counter has a number and no brief is shown."
+          message={read.message}
+          code={read.code}
+          onRetry={retry}
+        />
+      ) : null}
+      {read.state === "read" && !read.complete ? (
         <p className="m-0 flex flex-wrap items-center gap-3 text-[15px] text-refuse">
-          {read.state === "error" ? `The briefs could not be read: ${read.message}` : "Some blocks could not be read, so briefs may be missing."}
+          Some blocks could not be read, so briefs may be missing.
           {again}
         </p>
       ) : null}
@@ -188,12 +201,22 @@ export function BriefsPanel({
               The agent&apos;s journal stops verifying at {journal.failure.file} line {journal.failure.line}, so Claude persuaded has no number.
             </p>
           ) : null}
-          {verdicts.state === "error" ? <p className="m-0">The vault&apos;s Decisions could not be read, so no verdict is shown: {verdicts.message}</p> : null}
+
           {verdicts.state === "read" && !verdicts.complete ? (
             <p className="m-0">Some of the vault&apos;s Decisions could not be read, so vault allowed and vault refused have no number.</p>
           ) : null}
           {sourceFailed && read.state === "read" && read.complete ? <p className="m-0 mt-1.5">{again}</p> : null}
         </div>
+      ) : null}
+      {verdicts.state === "error" ? (
+        <RpcErrorCard
+          data-verdicts-error=""
+          title="The vault's Decisions could not be read from Base."
+          note="No verdict is shown, and vault allowed and vault refused have no number."
+          message={verdicts.message}
+          code={verdicts.code}
+          onRetry={retry}
+        />
       ) : null}
       {sources ? <BriefFeed items={weighings(sources)} complete={read.state === "read" && read.complete} fresh={fresh} onPrinted={printed} /> : null}
     </div>
