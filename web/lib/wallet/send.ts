@@ -22,6 +22,9 @@ const codeOf = (e: unknown): number | undefined => {
   return undefined;
 };
 
+/** Whether the wallet's user declined the request (EIP-1193 code 4001). */
+export const declinedInWallet = (e: unknown) => codeOf(e) === 4001;
+
 /** A short sentence for a wallet or viem error. */
 export function walletErrorText(e: unknown): string {
   if (codeOf(e) === 4001) return "You declined the request in your wallet.";
