@@ -148,7 +148,8 @@ export function railDrawing(m: RailModel, width: number, size: number, p: RailPa
     // label the line has no room for goes under it, centred on its node, the labels there kept apart in one row, or
     // one row each when one row cannot hold them.
     const at = (v: number) => Math.round(((v - m.from) / (m.to - m.from)) * width);
-    const xs = m.nodes.map((n) => Math.min(Math.max(at(n.at), TICK.w / 2), width - TICK.w / 2));
+    // A node at either end keeps its hero square whole on the rail.
+    const xs = m.nodes.map((n) => Math.min(Math.max(at(n.at), HERO / 2), width - HERO / 2));
     const lineAt = capH + CLEAR + TICK.h / 2 - 4;
     rects.push({ x: xs[0]!, y: lineAt, w: xs.at(-1)! - xs[0]!, h: 1, fill: p.baseline });
     m.nodes.forEach((n, i) => {

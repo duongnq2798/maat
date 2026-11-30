@@ -122,6 +122,8 @@ export type Artifact =
   | {
       kind: "terminal";
       command: string[];
+      /** The run's first line, shortened as the docs shorten it: drawn where the terminal is wide enough for it. */
+      intent: string;
       lines: string[];
       trimmed: string;
       hero: string;
@@ -171,6 +173,8 @@ export interface BannerModel {
   promise: string | null;
   chips: string[];
   proofLine: string | null;
+  /** The chip that only repeats the proof line: it stands aside while the proof line is drawn. */
+  proofChip: string | null;
   footer: string;
   footerKind: FooterKind;
   rail: RailModel;
@@ -425,6 +429,7 @@ function thanksgiving(c: Captures): BannerModel {
     promise: f.quote(QUOTES.noSession),
     chips: chips(CHIPS.thanksgiving, (chip) => (chip === "RATIONALE HASH" ? has("PASS hash") : chip === "JOURNAL ROW" ? has("PASS anchor") : true)),
     proofLine: proof,
+    proofChip: null,
     footer: f.quote(FOOTERS.trade),
     footerKind: "trade",
     rail: weekRail(f, d.txHash),
@@ -485,6 +490,7 @@ function verifyBanner(c: Captures): BannerModel {
       (chip) => (chip === "ONE FILE" ? has.oneFile : chip === "NODE BUILT-INS ONLY" ? has.builtins : chip === "NO KEY, NO WALLET" ? has.noKey : true),
     ),
     proofLine: null,
+    proofChip: null,
     footer: f.quote(FOOTERS.trade),
     footerKind: "trade",
     rail: {
@@ -501,6 +507,7 @@ function verifyBanner(c: Captures): BannerModel {
     artifact: {
       kind: "terminal",
       command: [`$ node verify.mjs --tx ${shortHash(d.txHash)}`, `    --rpc ${usage.rpc} --journal ${dayName}`],
+      intent,
       lines: [v.lines[1]!, ...checks],
       trimmed: LABEL.trimmed,
       hero: LABEL.pass,
@@ -528,6 +535,7 @@ function whatMaatIs(c: Captures): BannerModel {
     promise: f.quote(QUOTES.prices),
     chips: [...CHIPS.whatMaatIs],
     proofLine: f.quote(QUOTES.mechanism),
+    proofChip: null,
     footer: f.quote(FOOTERS.trade),
     footerKind: "trade",
     rail,
@@ -591,6 +599,7 @@ function askOpen(c: Captures): BannerModel {
     promise: invitation.slice(cut + 1),
     chips: [...CHIPS.ask],
     proofLine: null,
+    proofChip: null,
     footer: f.quote(FOOTERS.trade),
     footerKind: "trade",
     // The rail is the exchange in time: the brief on Base, then the public reply. Its caption is the recount.
@@ -623,6 +632,9 @@ function askOpen(c: Captures): BannerModel {
   };
 }
 
+/** B4's chip for the captured check-timestamp.mjs run, which its proof line prints in full. */
+const CHIP_CHECK_TIMESTAMP = CHIPS.stamp[3];
+
 function preregStamp(c: Captures): BannerModel {
   const f = new Facts();
   const { t, pass } = checkStamp(c);
@@ -644,8 +656,9 @@ function preregStamp(c: Captures): BannerModel {
     headline: HEADLINES.stampA,
     headlineTier: "H",
     promise: f.quote(QUOTES.sayNo),
-    chips: chips(CHIPS.stamp, (chip) => (chip === "CHECK-TIMESTAMP PASS" ? pass : true)),
+    chips: chips(CHIPS.stamp, (chip) => (chip === CHIP_CHECK_TIMESTAMP ? pass : true)),
     proofLine: proof,
+    proofChip: proof ? CHIP_CHECK_TIMESTAMP : null,
     footer: f.quote(FOOTERS.eval),
     footerKind: "eval",
     rail: {
@@ -696,6 +709,7 @@ function successAndRefused(c: Captures): BannerModel {
     promise: f.quote(QUOTES.mechanism),
     chips: [...CHIPS.split],
     proofLine: null,
+    proofChip: null,
     footer: f.quote(FOOTERS.trade),
     footerKind: "trade",
     rail: weekRail(f, d.txHash),
@@ -738,6 +752,7 @@ function recount(c: Captures): BannerModel {
     promise: f.quote(QUOTES.everyAnswer),
     chips: [],
     proofLine: null,
+    proofChip: null,
     footer: f.quote(FOOTERS.data),
     footerKind: "data",
     rail: {

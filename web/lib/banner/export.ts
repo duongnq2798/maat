@@ -51,13 +51,13 @@ export interface BannerFiles {
   pages: PageFiles[];
 }
 
-type Sharp = typeof import("sharp");
+type Sharp = (typeof import("sharp"))["default"];
 let sharpModule: Sharp | undefined;
 /** sharp, which next installs (an optional dependency of it): only the export uses it, never a test. */
 async function sharp(): Promise<Sharp> {
   if (sharpModule) return sharpModule;
   try {
-    sharpModule = (await import("sharp")).default as unknown as Sharp;
+    sharpModule = (await import("sharp")).default;
     return sharpModule;
   } catch {
     throw new Error("sharp is not installed: run npm ci in web/ (next installs it)");

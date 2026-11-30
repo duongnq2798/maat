@@ -24,7 +24,8 @@ export const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 /** The folder of the byte-copied journal rows and the captured runs the tests read. */
 export const FIXTURE_DIR = join(REPO_ROOT, "web/test/fixtures/banner");
 
-const read = (rel: string) => readFileSync(join(REPO_ROOT, rel), "utf8");
+/** A committed text file, its line ends as git stores them (a Windows checkout may hold CRLF). */
+const read = (rel: string) => readFileSync(join(REPO_ROOT, rel), "utf8").replace(/\r\n/g, "\n");
 
 /** One vault Decision as content/recorded-decisions.ts records it, decoded by the site's own decoder. */
 export interface RecordedDecision {

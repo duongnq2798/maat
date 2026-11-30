@@ -10,9 +10,14 @@ export interface Quote {
   text: string;
   /** The committed file the text is quoted from, word for word. */
   source: string;
+  /**
+   * Set when only this part is the source's own words (any case): the rest is the banner's wording of the same fact.
+   * test/banner-truth.test.ts finds the whole text, or this phrase, in the source.
+   */
+  phrase?: string;
 }
 
-const q = (text: string, source: string): Quote => ({ text, source });
+const q = (text: string, source: string, phrase?: string): Quote => (phrase === undefined ? { text, source } : { text, source, phrase });
 
 /** The model lines a banner quotes. docs/brand/lexicon.md retires "The model may advise. The contract decides.". */
 export const QUOTES = {
@@ -29,7 +34,8 @@ export const QUOTES = {
 export const FOOTERS = {
   trade: q(TRADE_FOOTER, "web/lib/card/model.ts"),
   data: q(GAP_FOOTER, "web/lib/card/gap.ts"),
-  eval: q("Base fork. Not traction, not users.", "docs/security/fork-evals/README.md"),
+  /** The label design.md 2.4 gives an eval image; the README says the stamp is "not traction". */
+  eval: q("Base fork. Not traction, not users.", "docs/security/fork-evals/README.md", "not traction"),
 } as const;
 export type FooterKind = keyof typeof FOOTERS;
 
@@ -55,7 +61,7 @@ export const HEADLINES = {
 
 /** The promise under a headline that is not a quote. verify-by-hand.mdx calls verify.mjs "one file of Node.js built-ins". */
 export const PROMISES = {
-  verify: q("One file of Node.js built-ins re-checks a Decision from Base.", "web/content/docs/guides/verify-by-hand.mdx"),
+  verify: q("One file of Node.js built-ins re-checks a Decision from Base.", "web/content/docs/guides/verify-by-hand.mdx", "one file of Node.js built-ins"),
 } as const;
 
 /** The caps labels and fixed words of the parts. No digit in any of them. */
