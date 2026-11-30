@@ -327,6 +327,24 @@ describe("/ask once it is open", () => {
     },
   });
 
+  it("fills the box from a link's #brief= fragment, says so, and sends nothing until a wallet is picked", async () => {
+    // Built from code points, so this file holds no invisible character: U+202E reverses the text that follows it.
+    const rlo = String.fromCodePoint(0x202e);
+    window.history.replaceState(null, "", `/ask#brief=${encodeURIComponent(`Hold more USDC${rlo} before the weekend?`)}`);
+    try {
+      const { requests } = setup();
+      await waitFor(() => expect(box().value).toBe(`Hold more USDC${String.fromCodePoint(0xfffd)} before the weekend?`));
+      expect(document.querySelector("[data-brief-from-link]")).toHaveTextContent(
+        "Filled in from the link you opened. Read it first: nothing is sent until you pick a wallet and approve it there.",
+      );
+      expect(requests).toEqual([]);
+      write("Hold more USDC before the weekend?");
+      expect(document.querySelector("[data-brief-from-link]")).toBeNull();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("reads the Builder Code, shows the feed as text, and sends a brief whose calldata ends with the suffix", async () => {
     const { requests } = setup();
     expect(screen.queryByText("The inbox is not open yet.")).toBeNull();

@@ -100,6 +100,27 @@ export function plainBriefText(text: string): string {
   return text.replace(UNSAFE, REPLACEMENT);
 }
 
+/** What a brief link's fragment starts with: /ask#brief=<the text, percent-encoded>. */
+export const BRIEF_FRAGMENT = "#brief=";
+/** The longest fragment /ask reads a brief from. A 280-byte brief, percent-encoded, is at most 840 characters. */
+const MAX_FRAGMENT = 2048;
+
+/**
+ * The brief a link to /ask carries in its fragment, as the maat plugin's MCP tool draft_brief writes it, or null. A
+ * fragment stays in the browser: no request sends it to a server. The text comes back through plainBriefText, so a
+ * link cannot put hidden or reordered text in the box.
+ */
+export function briefFromFragment(hash: string): string | null {
+  if (!hash.startsWith(BRIEF_FRAGMENT) || hash.length > MAX_FRAGMENT) return null;
+  let text: string;
+  try {
+    text = decodeURIComponent(hash.slice(BRIEF_FRAGMENT.length));
+  } catch {
+    return null;
+  }
+  return text === "" ? null : plainBriefText(text);
+}
+
 /** One Brief event. `text` is the decoded string as sent: show it only through plainBriefText, as text. */
 export interface Brief {
   id: number;

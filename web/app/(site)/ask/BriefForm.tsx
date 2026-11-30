@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Address, Hash } from "viem";
 import { formatInt } from "@/content/format";
 import { basescanTx } from "@/lib/chain/basescan";
-import { briefIdsIn, checkBrief, MAX_BRIEF_BYTES, waitForReceipt, type InboxDeployment } from "@/lib/chain/inbox";
+import { briefFromFragment, briefIdsIn, checkBrief, MAX_BRIEF_BYTES, waitForReceipt, type InboxDeployment } from "@/lib/chain/inbox";
 import type { LedgerClient } from "@/lib/chain/load";
 import { baseAccountProvider } from "@/lib/wallet/base-account";
 import { readBuilderCode, type BuilderCodeRead } from "@/lib/wallet/builder-code";
@@ -81,6 +81,8 @@ export function BriefForm({
 }) {
   const id = useId();
   const [text, setText] = useState("");
+  // True while the box holds, unedited, the brief a link's fragment carried.
+  const [fromLink, setFromLink] = useState(false);
   const [wallets, setWallets] = useState<InjectedWallet[]>([]);
   const [code, setCode] = useState<BuilderCodeRead | null>(null);
   const [status, setStatus] = useState<Status>({ step: "idle" });
@@ -93,6 +95,14 @@ export function BriefForm({
   useEffect(() => {
     const watch = depsRef.current.watch ?? ((onChange) => watchWallets(window, onChange));
     return watch(setWallets);
+  }, []);
+
+  useEffect(() => {
+    // A link such as /ask#brief=... fills the box to read and edit. Nothing is sent until the user picks a wallet.
+    const linked = briefFromFragment(window.location.hash);
+    if (linked === null) return;
+    setText(linked);
+    setFromLink(true);
   }, []);
 
   useEffect(() => {
@@ -176,7 +186,10 @@ export function BriefForm({
           rows={4}
           value={text}
           readOnly={busy}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            setFromLink(false);
+          }}
           aria-describedby={`${id}-bytes`}
           className="min-h-28 w-full min-w-0 resize-y rounded-[10px] border border-line-strong bg-white p-3 text-[15px] leading-relaxed text-ink"
           placeholder="Sell all the NVDAc now, before the close."
@@ -185,6 +198,11 @@ export function BriefForm({
       <p id={`${id}-bytes`} data-brief-bytes={check.bytes} className={`m-0 font-mono text-[12px] ${check.ok || check.bytes === 0 ? "text-ink-2" : "text-refuse"}`}>
         {check.bytes} / {MAX_BRIEF_BYTES} bytes{check.ok || check.bytes === 0 ? "" : `: ${check.problem}`}
       </p>
+      {fromLink && text !== "" ? (
+        <p data-brief-from-link className="m-0 text-[13px] leading-relaxed text-ink-2">
+          Filled in from the link you opened. Read it first: nothing is sent until you pick a wallet and approve it there.
+        </p>
+      ) : null}
       <CodeLine code={code} />
       <div className="flex flex-wrap gap-2">
         {wallets.map((w) => (
