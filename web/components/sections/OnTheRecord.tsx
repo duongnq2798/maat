@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, type KeyboardEvent, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { SourcePlate } from "@/components/instrument/SourcePlate";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { isoOfDay, localTime } from "@/content/calendar";
@@ -18,6 +18,8 @@ import {
   REGULAR_DAY,
 } from "@/content/record";
 import { basescanDecision, basescanRefusalNote } from "@/lib/live/basescan";
+import { onceInView } from "@/lib/motion/once-in-view";
+import { prefersReducedMotion } from "@/lib/motion/reduced-motion";
 import { SpecPlate } from "./SpecPlate";
 
 type MomentId = RecordMoment["id"];
@@ -151,9 +153,9 @@ function Answer({ moment }: { moment: RecordMoment }) {
  * in one line, on the day's bar, in Claude's own words when Claude proposed it; then the way to the transaction. From
  * `lg` the answer and the way to the transaction share the left column, and the why fills the right one.
  */
-function Moment({ moment }: { moment: RecordMoment }) {
+function Moment({ moment, rowIn }: { moment: RecordMoment; rowIn: boolean }) {
   return (
-    <div className="anim-row card grid gap-6 p-5 sm:p-8 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-x-16">
+    <div className={`${rowIn ? "anim-row " : ""}card grid gap-6 p-5 sm:p-8 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-x-16`}>
       <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
         <SourcePlate kind="edition" data-record-source="">{`Base mainnet · block ${formatInt(Number(moment.block))}`}</SourcePlate>
         <div className="flex flex-col gap-1">
@@ -216,10 +218,31 @@ const TITLE = RECORD_TITLE.split(/(?<=\.) /).flatMap((sentence, i) => [
  * block below the card moves when a taller moment opens, which a user's own tap allows. Arrow keys, Home and End move
  * between the tabs, as on the engine card, and leave a shortcut with a modifier key to the browser. The links to every
  * Decision and to the simulator, and the spec plate, close the block.
+ *
+ * The open moment's card rows in when it is first seen, not at load, far below the first screen (redesign "One
+ * balance", S2): the static HTML draws it still; once the page runs, a card still under the fold holds its first frame
+ * until lib/motion/once-in-view.ts sees it. A card already on screen or scrolled past (a reload half way down, a link
+ * to #record) stays as it is, and so does every card under reduced motion. A moment a visitor opens rows in at once.
  */
 export function OnTheRecord() {
   const [tab, setTab] = useState<MomentId>(RECORD_MOMENTS[0].id);
+  const [rowIn, setRowIn] = useState(false);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const first = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const panel = first.current;
+    // The band onceInView counts as seen ends 12% above the viewport's bottom (SEEN_ROOT_MARGIN).
+    if (!panel || prefersReducedMotion() || panel.getBoundingClientRect().top < window.innerHeight * 0.88) return;
+    panel.setAttribute("data-wait", "");
+    setRowIn(true);
+    return onceInView(panel);
+  }, []);
+
+  const open = (id: MomentId) => {
+    setTab(id);
+    setRowIn(true);
+  };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -230,7 +253,7 @@ export function OnTheRecord() {
       e.key === "ArrowRight" ? (now + 1) % ids.length : e.key === "ArrowLeft" ? (now + last) % ids.length : e.key === "Home" ? 0 : e.key === "End" ? last : -1;
     if (next < 0) return;
     e.preventDefault();
-    setTab(ids[next]!);
+    open(ids[next]!);
     buttons.current[next]?.focus();
   };
 
@@ -260,7 +283,7 @@ export function OnTheRecord() {
                   aria-selected={on}
                   aria-controls={`record-panel-${m.id}`}
                   tabIndex={on ? 0 : -1}
-                  onClick={() => setTab(m.id)}
+                  onClick={() => open(m.id)}
                   className={`tick-colour flex min-h-11 min-w-0 cursor-pointer flex-col items-start gap-0.5 rounded-[14px] border px-2.5 py-2.5 text-left sm:px-4 ${
                     on ? "border-ink bg-ink text-white forced-colors:border-[3px]" : "border-line-strong bg-white text-ink hover:border-ink"
                   }`}
@@ -273,9 +296,17 @@ export function OnTheRecord() {
               );
             })}
           </div>
-          {RECORD_MOMENTS.map((m) => (
-            <div key={m.id} role="tabpanel" id={`record-panel-${m.id}`} aria-labelledby={`record-tab-${m.id}`} tabIndex={0} hidden={tab !== m.id}>
-              {tab === m.id ? <Moment moment={m} /> : null}
+          {RECORD_MOMENTS.map((m, i) => (
+            <div
+              key={m.id}
+              ref={i === 0 ? first : undefined}
+              role="tabpanel"
+              id={`record-panel-${m.id}`}
+              aria-labelledby={`record-tab-${m.id}`}
+              tabIndex={0}
+              hidden={tab !== m.id}
+            >
+              {tab === m.id ? <Moment moment={m} rowIn={rowIn} /> : null}
             </div>
           ))}
         </div>

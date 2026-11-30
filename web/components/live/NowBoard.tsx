@@ -16,7 +16,7 @@ import type { LiveSnapshot, TokenReading } from "@/lib/live/snapshot";
 import { DEFAULT_LIMITS, type TokenVerdict } from "@/lib/live/verdict";
 import { sessionLine } from "@/lib/live/week";
 import { AgentNote } from "./AgentNote";
-import { BlockLink, FAILED, LiveAnnouncer, LivePill, NotLiveWhy, READING, ReadButton, Sep, type ShownState, useRetry } from "./LiveStatus";
+import { BlockLink, FAILED, isFresh, LiveAnnouncer, LivePill, NotLiveWhy, READING, ReadButton, Sep, type ShownState, useRetry } from "./LiveStatus";
 import { MarketWeek, type SessionLineView, type WeekDecisionsView } from "./MarketWeek";
 import { useLiveSnapshot } from "./useLiveSnapshot";
 import { TONE, VerdictLine, type VerdictTone } from "./VerdictLine";
@@ -127,7 +127,7 @@ function Status({ state, refreshing, onRetry, onRefresh }: StatusProps) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
       <p className="m-0 min-w-0 flex-1 basis-[22rem]">
-        <LivePill live={live} />{" "}
+        <LivePill live={live} fresh={isFresh(state, refreshing)} />{" "}
         {live ? <BlockLink n={snapshot.block}>{`Base block ${formatBlock(snapshot.block)}`}</BlockLink> : <NotLiveWhy state={state} />}
         <Sep />
         <span className="whitespace-nowrap font-mono text-[12px]">

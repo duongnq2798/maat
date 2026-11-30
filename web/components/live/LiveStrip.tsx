@@ -15,6 +15,7 @@ import { buyLead, buyLineText, lineGloss, OTHER_CHECKS, REFUSED } from "@/lib/li
 import {
   BlockLink,
   FAILED,
+  isFresh,
   LiveAnnouncer,
   LivePill,
   NotLiveWhy,
@@ -110,11 +111,12 @@ function BuyLine({ state, className }: { state: ShownState; className?: string }
 interface BodyProps {
   state: LiveState;
   refreshing: boolean;
+  hold: boolean;
   onRetry: (e: MouseEvent<HTMLButtonElement>) => void;
 }
 
 /** The strip's one <p>: its rows are block spans (spec 3.5). */
-function Body({ state, refreshing, onRetry }: BodyProps) {
+function Body({ state, refreshing, hold, onRetry }: BodyProps) {
   switch (state.status) {
     case "reading":
       return (
@@ -152,9 +154,9 @@ function Body({ state, refreshing, onRetry }: BodyProps) {
             <BuyLine state={state} className="readout-verdict" />
           </span>
           <span className="block">
-            <LivePill live palette="chassis" />{" "}
+            <LivePill live fresh={isFresh(state, refreshing, hold)} palette="chassis" />{" "}
             <BlockLink n={snapshot.block} label={`Base block ${block}`} palette="chassis">
-              Base block <Digits value={block} className="readout-figure readout-digits" />
+              Base block <Digits value={block} className="readout-figure" />
             </BlockLink>
             <Sep />
             <span className="whitespace-nowrap font-mono text-[12px]">{formatEt(snapshot.timestamp)}</span>
@@ -243,7 +245,7 @@ function Strip({ live }: { live: LiveSnapshotValue }) {
       <Weighing state={state} refreshing={refreshing} />
       <LiveAnnouncer state={state} sentence={buySentence} />
       <Keys state={state} refreshing={refreshing} hold={hold} onRefresh={refresh} scanLine={scanLine} />
-      <Body state={state} refreshing={refreshing} onRetry={onRetry} />
+      <Body state={state} refreshing={refreshing} hold={hold} onRetry={onRetry} />
       <noscript>
         <p className="m-0">
           The live line needs JavaScript.{" "}

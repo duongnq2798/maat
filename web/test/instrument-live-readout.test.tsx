@@ -234,8 +234,10 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
     // The live line carries the class; a muted line, on a reading that is not live, keeps the strip's own size.
     await mount({ timestamp: SAT }, SAT + 14);
     expect(strip().querySelector("[data-verdict-line]")!.className.split(" ")).toContain("readout-verdict");
-    expect(css).toMatch(/\.readout-digits\s*\{\s*animation:\s*wght-settle var\(--t-flip\) var\(--ease-instrument\) both;\s*\}/);
-    expect(css).toMatch(/@keyframes wght-settle\s*\{\s*from\s*\{\s*font-weight:\s*300;\s*\}\s*\}/);
+    // Redesign "One balance", H4: the block number had two signals for one event, a weight settling from 300 and the
+    // digits' roll. The roll stays; the weight, which the compositor cannot run, is gone.
+    expect(css).not.toMatch(/wght-settle|readout-digits/);
+    expect(strip().querySelector("[data-digits]")?.className).toBe("digits readout-figure");
     expect(css).toMatch(/\.readout-scan\s*\{[^}]*position:\s*absolute;[^}]*height:\s*1px;[^}]*visibility:\s*hidden;[^}]*\}/);
   });
 

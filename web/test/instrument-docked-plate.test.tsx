@@ -7,20 +7,22 @@ import { DockedPlate } from "@/components/instrument/DockedPlate";
 const classes = (el: Element) => el.getAttribute("class")!.split(" ");
 
 describe("the docked plate, unlit (spec 2026-11-23 section 7.5, amendment A6)", () => {
-  it("links /now with an unlit lamp and the words Live on / and /now", () => {
+  // The landing's second pass (redesign "One balance"): an unlit lamp, a grey dot that never lights, read as broken. The
+  // plate is a way to the live page, so it names where it goes and ends on an arrow, with no lamp.
+  it("links /now in words that say where it goes, an arrow after them, and no lamp", () => {
     render(<DockedPlate />);
-    const plate = screen.getByRole("link", { name: "Live on / and /now" });
+    const plate = screen.getByRole("link", { name: "Live readings on /now" });
     expect(plate).toHaveAttribute("href", "/now");
     expect(plate).toHaveAttribute("data-docked-plate", "unlit");
     expect(classes(plate)).toEqual(expect.arrayContaining(["inline-flex", "min-h-11", "text-label"]));
-    const lamp = plate.querySelector("[data-lamp]")!;
-    expect(lamp).toHaveAttribute("data-lamp", "reading");
-    expect(lamp.textContent).toBe("");
+    expect(plate.querySelector("[data-lamp]")).toBeNull();
+    expect(plate.textContent).toBe("Live readings on /now→");
+    expect(plate.lastElementChild).toHaveAttribute("aria-hidden", "true");
   });
 
   it("takes the display classes it is given in place of inline-flex", () => {
     render(<DockedPlate className="mr-2 hidden md:inline-flex" />);
-    const c = classes(screen.getByRole("link", { name: "Live on / and /now" }));
+    const c = classes(screen.getByRole("link", { name: "Live readings on /now" }));
     expect(c).toEqual(expect.arrayContaining(["mr-2", "hidden", "md:inline-flex"]));
     expect(c).not.toContain("inline-flex");
   });

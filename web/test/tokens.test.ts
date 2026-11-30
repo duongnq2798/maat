@@ -47,6 +47,23 @@ describe("motion (spec §2.3)", () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*animation:\s*none\s*!important/);
   });
 
+  // Redesign "One balance", M5 (premium-product-ui: every transition becomes a 120 ms crossfade, nothing moves, colour
+  // still changes, information is never removed). No animation runs, so each part shows its base style, its final frame,
+  // at once (e2e/landing-weighing.spec.ts and e2e/ledger.spec.ts pin that); only colour and opacity transition, over the
+  // 120 ms tick, where they used to cut.
+  it("under reduced motion, crossfades colour and opacity over 120 ms and moves nothing", () => {
+    const reduce = /@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?)\n\}/.exec(css)![1]!;
+    const all = /\*,\s*\*::before,\s*\*::after\s*\{([^}]*)\}/.exec(reduce)![1]!;
+    expect(all).toMatch(/animation:\s*none\s*!important;/);
+    expect(all).toMatch(/transition-property:\s*color, background-color, border-color, opacity\s*!important;/);
+    expect(all).toMatch(/transition-duration:\s*var\(--t-tick\)\s*!important;/);
+    expect(all).toMatch(/transition-delay:\s*0s\s*!important;/);
+    expect(all).not.toMatch(/transition:\s*none/);
+    expect(css).toMatch(/--t-tick:\s*120ms;/);
+    // Only the scroll and the rule above: no part gets a motion of its own back.
+    expect(reduce.replace(/\/\*[\s\S]*?\*\//g, "").match(/\{/g)).toHaveLength(2);
+  });
+
   it("never parks content at opacity 0 outside @keyframes", () => {
     const outsideKeyframes = css.replace(/@keyframes[^{]+\{(?:[^{}]*\{[^}]*\})*[^}]*\}/g, "");
     expect(outsideKeyframes).not.toMatch(/opacity:\s*0\s*[;}]/);
