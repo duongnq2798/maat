@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Address } from "viem";
 import { describe, expect, it } from "vitest";
-import { PREVIEW_IDLE, PREVIEW_NOT_A_TRADE, PreviewForm } from "@/app/(site)/ask/PreviewForm";
+import { PREVIEW_IDLE, previewNotATrade, PreviewForm } from "@/app/(site)/ask/PreviewForm";
+import { numberWord } from "@/content/format";
 import { FACTS } from "@/content/facts";
 import { REASONS, type ReasonCode } from "@/content/reasons";
 import type { LedgerClient } from "@/lib/chain/load";
@@ -75,7 +76,7 @@ describe("the free preview on /ask weighs the vault's answer on the Balance (M1)
     expect(stamp.style.getPropertyValue("--tip-at")).toBe(`${tipAtMs(marks)}ms`);
     const d = reasonDisplay("MARKET_CLOSED");
     expect(status).toHaveTextContent(`${d.label}. ${d.meaning}`);
-    expect(status).not.toHaveTextContent(PREVIEW_NOT_A_TRADE);
+    expect(status.querySelector("[data-preview-not-a-trade]")).toBeNull();
 
     // V1's label, word for word, with the eth_call's block on Basescan.
     const p = status.querySelector("[data-preview-plate]")!;
@@ -107,7 +108,9 @@ describe("the free preview on /ask weighs the vault's answer on the Balance (M1)
     await answered("OK");
     expect(ticks()).toEqual(Array(N).fill("SKIP"));
     expect(figure()).toHaveAttribute("data-preview-figure", "allowed");
-    expect(within(form()).getByRole("status")).toHaveTextContent(PREVIEW_NOT_A_TRADE);
+    expect(within(form()).getByRole("status")).toHaveTextContent(previewNotATrade("SUPPLY"));
+    // The count is the facts' own, spelt out: no number typed by hand.
+    expect(previewNotATrade("SUPPLY")).toContain(`the ${numberWord(N).toLowerCase()} trade checks do not run`);
   });
 
   it("keeps the beam level and names no verdict when the vault could not be asked", async () => {
