@@ -2,12 +2,14 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import type { Address, Hash } from "viem";
+import { Balance } from "@/components/instrument/Balance";
 import { Lamp, type LampState } from "@/components/instrument/Lamp";
 import { formatInt } from "@/content/format";
 import { basescanTx } from "@/lib/chain/basescan";
 import { briefFromFragment, briefIdsIn, checkBrief, MAX_BRIEF_BYTES, waitForReceipt, type InboxDeployment, type ReceiptWait } from "@/lib/chain/inbox";
 import type { LedgerClient } from "@/lib/chain/load";
 import { baseAccountProvider } from "@/lib/wallet/base-account";
+import { weighMarks } from "@/lib/live/weigh";
 import { readBuilderCode, type BuilderCodeRead } from "@/lib/wallet/builder-code";
 import { watchWallets, type Eip1193Provider, type InjectedWallet } from "@/lib/wallet/eip6963";
 import { suffixIn } from "@/lib/wallet/suffix";
@@ -82,10 +84,36 @@ export const LATE_SEND = "Base may still include the first one: sending again se
 export const NO_WALLET = "No browser wallet announced itself. Base Account needs no extension.";
 
 /**
- * The height of a .pill-dark button (app/globals.css): 14 px of padding above and below a 15 px line at the page's 1.5,
- * so the wallets' row is as tall with its note as with a wallet's button.
+ * The height of a Send button on .pill-dark (app/globals.css): 14 px of padding above and below its 17 px label at the
+ * page's 1.5, so the wallets' row is as tall with its note as with a wallet's button.
  */
-const PILL_HEIGHT = "50.5px";
+const PILL_HEIGHT = "53.5px";
+
+/**
+ * The Send buttons' look (premium-product-ui 2.2: the signature action looks like the product's main object): the full
+ * column, up to 28rem, with a label at the lead's 17 px, the label centred after its face. The width cap is inline, so no
+ * new rule reaches the stylesheet the landing shares.
+ */
+const SEND = "w-full cursor-pointer justify-center text-[17px] disabled:cursor-not-allowed disabled:opacity-50";
+const SEND_WIDTH = { maxWidth: "28rem" } as const;
+
+/** Nine unlit ticks: the Balance before anything is weighed. */
+const UNWEIGHED = weighMarks("OK", false);
+
+/**
+ * The face every Send button wears (redesign "One balance", the signature): the Balance, level, with every tick unlit,
+ * because sending a brief weighs nothing. The vault weighs only an intent, and only once Claude adopts the brief into
+ * one; the feed then draws that Decision's weighing on the brief. So the face never lights a tick or tips the beam,
+ * whatever the phase: the rail under the buttons follows the chain. On the dark button it is drawn in the Readout's
+ * inverse tone. aria-hidden, as every Balance: the button's name is its label.
+ */
+export function SendFace({ tone }: { tone: "ink" | "inverse" }) {
+  return (
+    <span data-send-face="" className="flex shrink-0">
+      <Balance verdict="reading" checks={UNWEIGHED} size={24} tone={tone} />
+    </span>
+  );
+}
 
 type Via = { kind: "injected"; wallet: InjectedWallet } | { kind: "base-account" };
 
@@ -293,7 +321,7 @@ export function BriefForm({
       <div className="flex flex-col items-start gap-2">
         {/* The browser wallets' row, or the line that says none announced itself, at a pill's height either way, so
             nothing under it moves when a wallet announces itself after the first paint (CLS 0, review of 30 Nov). */}
-        <div className="flex flex-wrap items-center gap-2" style={{ minHeight: PILL_HEIGHT }}>
+        <div className="flex w-full flex-wrap items-center gap-2" style={{ ...SEND_WIDTH, minHeight: PILL_HEIGHT }}>
           {wallets.length > 0 ? (
             wallets.map((w) => (
               <button
@@ -302,8 +330,9 @@ export function BriefForm({
                 disabled={busy || !check.ok}
                 aria-describedby={why ? whyId : busy ? `${id}-status` : undefined}
                 onClick={() => void send({ kind: "injected", wallet: w })}
-                className="pill-dark cursor-pointer border-0 disabled:cursor-not-allowed disabled:opacity-50"
+                className={`pill-dark border-0 ${SEND}`}
               >
+                <SendFace tone="inverse" />
                 Send with {w.info.name}
               </button>
             ))
@@ -313,13 +342,19 @@ export function BriefForm({
             </p>
           )}
         </div>
+        {/* Base Account is the one Send button, so the main action, until a browser wallet announces itself; then it is
+            the second way, outlined. Both looks keep the outline's 1 px border, transparent on the dark one, so the swap
+            moves nothing. */}
         <button
           type="button"
           disabled={busy || !check.ok}
           aria-describedby={why ? whyId : busy ? `${id}-status` : undefined}
           onClick={() => void send({ kind: "base-account" })}
-          className="pill-line cursor-pointer bg-white disabled:cursor-not-allowed disabled:opacity-50"
+          data-send-look={wallets.length > 0 ? "second" : "main"}
+          style={wallets.length > 0 ? SEND_WIDTH : { ...SEND_WIDTH, borderColor: "transparent" }}
+          className={wallets.length > 0 ? `pill-line bg-white ${SEND}` : `pill-dark border ${SEND}`}
         >
+          <SendFace tone={wallets.length > 0 ? "ink" : "inverse"} />
           Send with Base Account
         </button>
       </div>
