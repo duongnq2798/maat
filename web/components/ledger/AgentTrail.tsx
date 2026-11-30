@@ -27,6 +27,30 @@ const LABEL: Record<SenderLabel, { className: string; title: string }> = {
   },
 };
 
+/** Every sender label, so a place that must hold any of them can be sized for the widest (LatestDecision's slot). */
+export const SENDER_LABELS = Object.keys(LABEL) as SenderLabel[];
+
+const WIDEST_LABEL = SENDER_LABELS.reduce((a, b) => (b.length > a.length ? b : a));
+
+/**
+ * A sender label in a place as wide and tall as the widest label, so its line wraps the same whichever label it holds,
+ * or none while the transaction's calldata is not read yet (LatestDecision). The widest chip is unseen and never read out.
+ */
+export function SenderSlot({ label }: { label: SenderLabel | null }) {
+  return (
+    <span style={{ display: "inline-grid" }}>
+      <span aria-hidden="true" className={CHIP} style={{ gridArea: "1 / 1", visibility: "hidden" }}>
+        {WIDEST_LABEL}
+      </span>
+      {label ? (
+        <span data-sender-label={label} title={LABEL[label].title} className={`${CHIP} ${LABEL[label].className}`} style={{ gridArea: "1 / 1", justifySelf: "start" }}>
+          {label}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 /** The §4 sender label alone, as the Decision rows show it. */
 export function SenderChip({ label }: { label: SenderLabel }) {
   return (
