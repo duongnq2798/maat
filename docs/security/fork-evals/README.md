@@ -67,7 +67,7 @@ and it is the owner's own transaction: not traction and not an outside brief.
 
 | | |
 |---|---|
-| File | `prereg.json` at `5384e9f086081773cfd3ba3bfdfada330b133c80` (merged 29 Nov 2026, 01:50:38 UTC), 14,424 bytes |
+| File | `prereg.json` at `5384e9f086081773cfd3ba3bfdfada330b133c80` (the merge commit of PR #143, committed 29 Nov 2026, 01:50:38 UTC), 14,424 bytes |
 | sha256 | `8f3ca099c5b78f4cad1df0498089c53f847e34370ff1353ab2d7cb2ae3019975` |
 | Contract | EAS `0x4200000000000000000000000000000000000021`, version 1.4.1-beta.3 |
 | Transaction | [`0x9dd00668b740624cb96bda2931f361baf488c2396b3e852652655af22653b92c`](https://basescan.org/tx/0x9dd00668b740624cb96bda2931f361baf488c2396b3e852652655af22653b92c), from the owner `0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a`, block 64,042,669 |
