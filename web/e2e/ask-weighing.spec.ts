@@ -389,24 +389,27 @@ test.describe("/ask's feed in print (redesign 2026-11-30, M3, L4, M4)", () => {
     });
   }
 
-  test("shows a dashed card with one way to the form when the inbox has no brief", async ({ page }) => {
-    const errors = collectErrors(page);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await installChain(page, { ...chain(), briefs: [] });
-    await page.goto("/ask");
+  for (const width of [360, 390, 768, 1440]) {
+    test(`shows a dashed card with one way to the form when the inbox has no brief, at ${width} px`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
+      await installChain(page, { ...chain(), briefs: [] });
+      await page.goto("/ask");
 
-    const card = page.locator("[data-feed-empty]");
-    await expect(card).toBeVisible({ timeout: 15_000 });
-    await expect(card).toContainText("No brief yet.");
-    await expect(page.getByRole("list", { name: "Briefs" })).toHaveCount(0);
-    for (const id of ["count-briefs", "count-team-briefs"]) await expect(page.getByTestId(id)).toHaveText("0");
-    await card.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: "test-results/screens/ask-feed-empty-390.png" });
-    const { violations } = await new AxeBuilder({ page }).include("[data-feed-empty]").analyze();
-    expect(violations.map((v) => v.id)).toEqual([]);
-    await card.getByRole("link", { name: "Write the first one" }).click();
-    await expect(page.getByLabel("Your brief")).toBeFocused();
-    await expect(page.getByRole("heading", { name: "Send a brief" })).toBeInViewport();
-    expect(errors).toEqual([]);
-  });
+      const card = page.locator("[data-feed-empty]");
+      await expect(card).toBeVisible({ timeout: 15_000 });
+      await expect(card).toContainText("No brief yet.");
+      await expect(page.getByRole("list", { name: "Briefs" })).toHaveCount(0);
+      for (const id of ["count-briefs", "count-team-briefs"]) await expect(page.getByTestId(id)).toHaveText("0");
+      expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+      await card.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/screens/ask-feed-empty-${width}.png` });
+      const { violations } = await new AxeBuilder({ page }).include("[data-feed-empty]").analyze();
+      expect(violations.map((v) => v.id)).toEqual([]);
+      await card.getByRole("link", { name: "Write the first one" }).click();
+      await expect(page.getByLabel("Your brief")).toBeFocused();
+      await expect(page.getByRole("heading", { name: "Send a brief" })).toBeInViewport();
+      expect(errors).toEqual([]);
+    });
+  }
 });
