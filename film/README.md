@@ -394,12 +394,14 @@ The landing's film band, `#film` under the hero after "On the record" (`web/comp
 | `maat-film.en.vtt` | The captions track: the voice-over's 16 lines from `narration.json`, in 19 cues at the cut's times, on the top line of the picture, written by `vtt.mjs` |
 | `maat-film.on-screen.en.vtt` | The on-screen text track: the cut's 18 burned-in captions and the words of its title and end cards, 20 cues at the cut's times, written by `vtt.mjs` |
 
-The player has `preload="none"` and no autoplay, so a visitor's browser fetches the poster on arrival and no byte of
-the cut before play, and nothing on the band loads from a third party (`checkExport` in `web/lib/check-out.ts` and
-`web/e2e/film.spec.ts` check both). `web/test/film-band.test.tsx` checks the four files: the cut's codec, size, weight
-and index, the poster's size and weight, that the captions are what `vtt.mjs` writes from `narration.json` over the
-beat plan's shots, and that every on-screen cue says the words of its caption in `captions.json`, with only the
-placeholders filled.
+The player has `preload="none"` and no autoplay, so a visitor's browser fetches no byte of the cut before play. The
+poster waits too: the static HTML names none, and `web/components/sections/FilmPoster.tsx` gives the player its poster
+once it is within a screen of view, so a visitor who never scrolls that far fetches none of it. Nothing on the band
+loads from a third party. `checkExport` in `web/lib/check-out.ts` and `web/e2e/film.spec.ts` check all three, and
+`web/test/film-band.test.tsx` checks when the poster arrives. That test also checks the four files: the cut's codec,
+size, weight and index, the poster's size and weight, that the captions are what `vtt.mjs` writes from `narration.json`
+over the beat plan's shots, and that every on-screen cue says the words of its caption in `captions.json`, with only
+the placeholders filled.
 
 ### The two text tracks
 
