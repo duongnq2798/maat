@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { formatInt } from "@/content/format";
+import { REASON_LABEL, REASONS } from "@/content/reasons";
 import { basescanDecision } from "@/lib/chain/basescan";
 import type { DecisionTrail, MainnetDecision, SenderLabel } from "@/lib/chain/ledger";
 import { reasonDisplay } from "@/lib/chain/reason";
 import { basescanRefusalNote } from "@/lib/live/basescan";
-import { SenderChip } from "./AgentTrail";
+import { SENDER_LABELS, SenderChip } from "./AgentTrail";
 import { Shim, ShimLine } from "./Shim";
 
 /** Where the Decisions list starts on /ledger; the card's jump link points at it. */
@@ -53,6 +54,7 @@ export function LatestDecision({
   status,
   block = null,
   template = false,
+  sender: templateSender,
 }: {
   decision: MainnetDecision;
   trail?: DecisionTrail;
@@ -62,9 +64,11 @@ export function LatestDecision({
   /** The head block of the read, for the "read" line. */
   block?: bigint | null;
   template?: boolean;
+  /** The template's sender label (LatestSlot draws the widest). */
+  sender?: SenderLabel;
 }) {
   const reason = reasonDisplay(d.reason);
-  const sender = senderOf(d, trail);
+  const sender = templateSender ?? senderOf(d, trail);
   const name = status === "recorded" ? "Newest recorded" : "Latest Decision";
   const all = (
     <>
@@ -98,8 +102,9 @@ export function LatestDecision({
         {sender ? <SenderChip label={sender} /> : null}
       </p>
       {/* The time is one text node and the link sits at the line's end, so the link stays put when "block N" turns into
-          the block's time as Base gives it (a layout shift otherwise). */}
-      <p className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-[12px] text-ink-2">
+          the block's time as Base gives it (a layout shift otherwise). The line is capped, so on a wide screen the link
+          stays near the time it belongs to. */}
+      <p className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-[12px] text-ink-2" style={{ maxWidth: "36rem" }}>
         <span>{d.timestamp !== null ? `${d.timeLabel} ET` : d.timeLabel}</span>
         {template ? (
           <span>
@@ -116,37 +121,48 @@ export function LatestDecision({
   );
 }
 
-/** The card's shape while Base is read: the card's border, and a placeholder where each of its lines goes. */
+/**
+ * The card's shape while Base is read: the card's border, and a placeholder on each of its lines, spaced as the card
+ * spaces them (the jump link, the source line, the Decision with its verdict, code and sender, the time, the note).
+ */
 function LatestShim() {
   return (
-    <div aria-hidden="true" data-latest-placeholder="" className="flex flex-col gap-1.5 rounded-xl border border-line bg-bg px-5 py-4">
+    <div aria-hidden="true" data-latest-placeholder="" className="rounded-xl border border-line bg-bg px-5 py-4">
       <span className="flex items-center justify-between text-sm">
         <Shim ch={14} />
         <Shim ch={12} />
       </span>
-      <ShimLine lineClass="text-xs" width="16rem" />
-      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-base">
+      <ShimLine lineClass="mt-1 text-xs" width="16rem" />
+      <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-base">
         <Shim ch={16} />
-        <Shim ch={14} />
+        <Shim ch={18} />
+        <Shim ch={13} />
+        <Shim ch={6} />
       </span>
-      <ShimLine lineClass="text-[12px]" width="10rem" />
+      <ShimLine lineClass="mt-1.5 text-[12px]" width="10rem" />
+      <ShimLine lineClass="mt-1.5 text-xs" width="85%" />
     </div>
   );
 }
 
+/** The refusal whose badge and code take the most room, and the widest sender label: the slot holds either. */
+const WIDEST_REASON = REASONS.reduce((a, b) => (REASON_LABEL[b].length + b.length > REASON_LABEL[a].length + a.length ? b : a));
+const WIDEST_SENDER = SENDER_LABELS.reduce((a, b) => (b.length > a.length ? b : a));
+
 /**
  * The card's place on /ledger, the same size from the first paint on. `template` (the newest Decision this build
- * records) is laid out under the card, invisible, never announced and never focused, so the place is as tall as a
- * card with every line; the card, or its placeholder before Base answers, fills it. A newer Decision that needs fewer
- * lines leaves the card a little taller than its text, and nothing under it moves.
+ * records) is laid out under the card, invisible, never announced and never focused, as a refusal with the widest
+ * badge, code and sender label, so the place is as tall as any card with every line: a newer Decision read from Base,
+ * a refusal of another reason sent by another sender included, moves nothing under it. The card, or its placeholder
+ * before Base answers, sits at the top of the place, as tall as its own lines.
  */
 export function LatestSlot({ template, count, children }: { template: MainnetDecision; count: number; children: ReactNode | null }) {
   return (
     <div data-latest-slot="" className="grid">
       <div aria-hidden="true" inert style={{ gridArea: "1 / 1", visibility: "hidden" }}>
-        <LatestDecision decision={template} count={count} status="confirming" template />
+        <LatestDecision decision={{ ...template, allowed: false, reason: WIDEST_REASON }} count={count} status="confirming" template sender={WIDEST_SENDER} />
       </div>
-      <div className="grid" style={{ gridArea: "1 / 1" }}>
+      <div className="grid" style={{ gridArea: "1 / 1", alignSelf: "start" }}>
         {children ?? <LatestShim />}
       </div>
     </div>

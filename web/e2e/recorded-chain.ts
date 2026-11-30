@@ -2,9 +2,11 @@ import { getAddress, type Address, type Hash, type Hex } from "viem";
 import addresses from "../content/generated/base-addresses.json" with { type: "json" };
 import deployments from "../content/generated/deployments.json" with { type: "json" };
 import snapshot from "../content/generated/decisions-snapshot.json" with { type: "json" };
+import type { RefusalCode } from "../content/reasons";
 import { MAINNET_DECISIONS } from "../content/recorded-decisions";
 import { deploymentConfig } from "../lib/chain/config";
 import txs from "../test/fixtures/decision-txs.json" with { type: "json" };
+import { decisionLog } from "../test/helpers/fake-ledger";
 import type { FakeScenario } from "./fake-rpc";
 
 // The Base mainnet vault as this build records it, for the fake RPC of e2e/fake-rpc.ts: the committed snapshot's logs
@@ -104,5 +106,24 @@ export function recordedScenario(over: Partial<FakeScenario> = {}): FakeScenario
       [CREDIT.toLowerCase()]: { debt: 0n, healthFactor: 2n ** 256n - 1n, suppliedOf: 0n },
     },
     ...over,
+  };
+}
+
+/**
+ * The recorded vault and one newer Decision read from Base after the record: a refusal for `reason` of a GOOGLc buy,
+ * sent by the executor (with the calldata of the newest recorded executor transaction), 100 blocks under the head. For
+ * a spec that a newer Decision than the record's lands on /ledger without moving anything.
+ */
+export function withNewerRefusal(s: FakeScenario, reason: RefusalCode): FakeScenario {
+  const block = s.head - 100n;
+  const log = decisionLog(9001, block, { reason, token: GOOGLC, amount: 4_680_000n });
+  const input = Object.values(txs.txs).filter((t) => t.from.toLowerCase() !== txs.owner.toLowerCase()).at(-1)!.input as Hex;
+  const hash = log.transactionHash.toLowerCase();
+  return {
+    ...s,
+    logs: [...s.logs, log],
+    times: { ...s.times, [block.toString()]: timeOf(block) },
+    receipts: { ...s.receipts, [hash]: { block, gasUsed: 60_000n } },
+    txs: { ...s.txs, [hash]: { from: AGENT, to: RECORDED_VAULT, input } },
   };
 }

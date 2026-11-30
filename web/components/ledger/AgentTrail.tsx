@@ -26,6 +26,9 @@ const LABEL: Record<SenderLabel, { className: string; title: string }> = {
   },
 };
 
+/** Every sender label, so a place that must hold any of them can be sized for the widest (LatestDecision's slot). */
+export const SENDER_LABELS = Object.keys(LABEL) as SenderLabel[];
+
 /** The §4 sender label alone, as the Decision rows show it. */
 export function SenderChip({ label }: { label: SenderLabel }) {
   return (
