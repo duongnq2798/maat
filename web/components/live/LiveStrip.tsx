@@ -189,10 +189,11 @@ interface KeysProps {
 
 /**
  * The bezel keys, outside the <p> (spec 6.1, amendment A7) and right over it, under the Weighing: the scan line, then
- * the read age and the RPC host once a reading is shown (its place kept until then), then Pause in every state, and
- * Weigh again in every state but a failed read. Weigh again reads Base at the new head at once: the market line and
- * the vault's preview, which the Weighing draws again from its first frame (WOW plan V1). While that read, or the
- * page's first, is in flight it says "Weighing…" and waits, so the keys keep their places when the answer lands.
+ * the read age and the RPC host once a reading is shown (its place kept until then), then Weigh again once a reading
+ * is shown, and Pause in every state, last, so it never moves when Weigh again appears beside it. Weigh again reads
+ * Base at the new head at once: the market line and the vault's preview, which the Weighing draws again from its first
+ * frame (WOW plan V1). While that read is in flight it says "Weighing…" and waits, at the width of "Weigh again"
+ * (app/globals.css, .weigh-grid).
  */
 function Keys({ state, refreshing, hold, onRefresh, scanLine }: KeysProps) {
   const shown = state.status === "reading" || state.status === "error" ? null : state;
@@ -200,27 +201,25 @@ function Keys({ state, refreshing, hold, onRefresh, scanLine }: KeysProps) {
     <ReadoutKeys>
       <span ref={scanLine} aria-hidden="true" data-scan="" className="readout-scan" />
       <span data-read-age="">
-        {shown === null ? null : (
-          <>
-            {hold ? "paused" : `read ${formatAge(shown.ageMs / 1000)} ago`} · {new URL(shown.reading.snapshot.endpoint).host}
-          </>
-        )}
+        {shown === null
+          ? null
+          : `${hold ? "paused" : `read ${formatAge(shown.ageMs / 1000)} ago`} · ${new URL(shown.reading.snapshot.endpoint).host}`}
       </span>
       <span className="ml-auto flex items-center gap-2">
-        <HoldKey />
-        {state.status === "error" ? null : (
+        {shown === null ? null : (
           <button
             type="button"
             data-refresh-key=""
-            aria-disabled={refreshing || shown === null || undefined}
+            aria-disabled={refreshing || undefined}
             onClick={() => {
-              if (!refreshing && shown !== null) onRefresh();
+              if (!refreshing) onRefresh();
             }}
             className={KEY_CLASS}
           >
-            {refreshing || shown === null ? "Weighing…" : "Weigh again"}
+            {refreshing ? "Weighing…" : "Weigh again"}
           </button>
         )}
+        <HoldKey />
       </span>
     </ReadoutKeys>
   );

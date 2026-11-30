@@ -801,10 +801,10 @@
     flex-basis: 100%;
     min-height: 1lh;
   }
-  /* "Weighing…" is two characters shorter than "Weigh again": the key keeps the longer label's width (11 mono
-     characters, their 0.12em tracking, px-2 and the border), so neither it nor Pause moves when the label changes. */
+  /* "Weighing…" is two characters shorter than "Weigh again": both labels take one width, the longer one's (11 mono
+     characters, their 0.12em tracking, px-2 and the border) and 2 px, so the key does not move when its label changes. */
   .weigh-grid [data-refresh-key] {
-    min-width: calc(11ch + 1.32em + 18px);
+    min-width: calc(11ch + 1.32em + 20px);
   }
   @media (min-width: 40rem) {
     .weigh-grid {

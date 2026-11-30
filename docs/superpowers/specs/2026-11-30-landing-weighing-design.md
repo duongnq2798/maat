@@ -29,7 +29,7 @@ Balance, the scale the engine card already uses.
   (`REASON_LABEL`, as wherever a person reads one): "Refused · CONCENTRATION" with "Too much in one stock".
 - **Weigh again** (it was "Read again") reads Base at the new head and shows the first frame until the new answer
   lands. A new answer with another reason replays the weighing; a new block with the same answer moves only the block
-  number. While a read is in flight, the page's first included, the key says "Weighing…" and waits.
+  number. While the read it asked for is in flight, the key says "Weighing…" and waits, at the width of "Weigh again".
 - **If the vault does not answer** (the call fails, or its answer is not a Reason), the window keeps the market line
   and the caption says "the vault did not answer". It never guesses a verdict.
 - **Under reduced motion** the final frame shows at once. The base style is that final frame (the engine's rule since
@@ -89,10 +89,10 @@ The beam tips at 140 + 160 × (ticks lit) ms: 620 ms at check 4, the moment the 
   - Where the window is wide enough for the keys beside the Balance (from sm up to the hero's two columns at 62.5rem,
     and from xl), they sit under the caption, beside the figure.
   - Elsewhere they span the window under the Weighing. The read age has a row of its own there, one line tall even
-    while nothing is read, and the refresh key is on screen from the first paint ("Weighing…"), so the keys are the
-    same height in every state and the line starts at the same y. From 62.5rem to 80rem the caption keeps 66 px, its
-    tallest answer (four rows and the stamp's border, at 1000 px), so the keys under it do not move either.
-  - The refresh key keeps the width of "Weigh again" while it says "Weighing…", so neither it nor Pause moves.
+    while nothing is read, so the keys are the same height in every state and the line starts at the same y. From
+    62.5rem to 80rem the caption keeps 66 px, its tallest answer (four rows and the stamp's border, at 1000 px), so
+    the keys under it do not move either.
+  - Pause is the last key: Weigh again appears before it once a reading is shown, so Pause never moves.
   - The line and its keys always sit together (judge rehearsal m5), the keys right over the line.
 - **Reserves.** `STRIP_RESERVE` comes from `e2e/instrument-states.spec.ts`, whose frames now also pin what the
   Weighing shows. The tallest frame is still the three-refusal one, at 398, 188, 292 and 190 px. With 8 px for the

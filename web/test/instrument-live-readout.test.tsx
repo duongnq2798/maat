@@ -130,19 +130,17 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
     expect(rows()[0]).toHaveTextContent("Right now, a buy would be:");
   });
 
-  it("shows unlit ghost segments, no lamp, Pause, and Weighing… waiting, while the first read is in flight", async () => {
+  it("shows unlit ghost segments, and no lamp or key but Pause, while the first read is in flight", async () => {
     await mount({ timestamp: SAT }, SAT + 14, { hold: true });
     expect(strip()).toHaveAttribute("data-live-strip", "reading");
     expect(strip().querySelector("[data-ghost]")).toHaveAttribute("data-ghost", "88,888,888");
     expect(rows()[0]).toHaveTextContent("Reading Base mainnet…");
-    expect(strip().querySelector("[data-digits], [data-lamp]")).toBeNull();
+    expect(strip().querySelector("[data-digits], [data-lamp], [data-refresh-key]")).toBeNull();
     expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
-    // Redesign H2: the keys keep their places when the answer lands. The first read weighs too, so its key waits, and
-    // the read age keeps its row, empty until a reading is shown.
-    const key = screen.getByRole("button", { name: "Weighing…" });
-    expect(key).toHaveAttribute("data-refresh-key");
-    expect(key).toHaveAttribute("aria-disabled", "true");
+    // Redesign H2: the read age keeps its place, empty until a reading is shown, and Pause is the keys' last, so
+    // nothing moves when Weigh again appears before it.
     expect(strip().querySelector("[data-read-age]")).toBeEmptyDOMElement();
+    expect(strip().querySelector("[data-readout-keys] button:last-of-type")).toHaveAccessibleName("Pause");
   });
 
   it("keeps Pause in the error state, next to the line's Retry, with no Weigh again", async () => {
@@ -157,6 +155,8 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
   it("writes the read age and the RPC host on the bezel, says paused while paused, and Weigh again reads at once", async () => {
     const fake = await mount({ timestamp: SAT }, SAT + 14);
     expect(readAge()).toBe(`read 0 s ago · ${HOST}`);
+    // Pause last: Weigh again appears before it, so Pause does not move when the first reading lands (redesign H2).
+    expect([...strip().querySelectorAll("[data-readout-keys] button")].map((b) => b.textContent)).toEqual(["Weigh again", "Pause"]);
     await advance(5_000);
     expect(readAge()).toBe(`read 5 s ago · ${HOST}`);
     const pause = screen.getByRole("button", { name: "Pause" });
