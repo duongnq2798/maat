@@ -53,7 +53,7 @@ export function Weighing({ state, refreshing }: { state: LiveState; refreshing: 
       <div
         data-weigh-caption=""
         data-weigh={reason ?? (failed ? "failed" : "reading")}
-        className="flex min-w-0 flex-col items-start gap-1 font-mono text-[11px] leading-4 text-lcd-2 sm:min-h-[34px] sm:flex-row sm:flex-wrap sm:content-start sm:items-center sm:gap-x-3 sm:gap-y-0"
+        className="flex min-w-0 flex-col items-start gap-1 font-mono text-[11px] leading-4 text-lcd-2 sm:flex-row sm:flex-wrap sm:content-start sm:items-center sm:gap-x-3 sm:gap-y-0"
       >
         <span data-weigh-intent="" className="max-sm:sr-only">
           {WEIGH_LABEL}

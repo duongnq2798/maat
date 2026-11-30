@@ -150,23 +150,24 @@ for (const [width, height] of [
   [360, 780],
   [390, 844],
   [768, 1024],
+  [1024, 900],
   [1440, 900],
 ] as const) {
   test(`at ${width}x${height} nothing on the page moves when the first reading lands (CLS 0)`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.addInitScript(() => {
-      const w = window as unknown as { __shifts: number[] };
+      const w = window as unknown as { __shifts: (Node | null)[][] };
       w.__shifts = [];
       new PerformanceObserver((list) => {
-        for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
-          if (!e.hadRecentInput) w.__shifts.push(e.value);
+        for (const e of list.getEntries() as unknown as { hadRecentInput: boolean; sources: { node?: Node | null }[] }[]) {
+          if (!e.hadRecentInput) w.__shifts.push(e.sources.map((s) => s.node ?? null));
         }
       }).observe({ type: "layout-shift", buffered: true });
     });
     const rpc = await weekend(page, width, height, { hold: true });
     await expectNoVerdict(page);
     await page.evaluate(() => document.fonts.ready);
-    const before = await page.evaluate(() => (window as unknown as { __shifts: number[] }).__shifts.length);
+    const before = await page.evaluate(() => (window as unknown as { __shifts: unknown[] }).__shifts.length);
     rpc.release();
     await expect(caption(page)).toHaveAttribute("data-weigh", "MARKET_CLOSED");
     await expect(strip(page)).toHaveAttribute("data-live-strip", "live");
@@ -180,7 +181,25 @@ for (const [width, height] of [
       ),
     );
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    expect(await page.evaluate((n) => (window as unknown as { __shifts: number[] }).__shifts.slice(n), before)).toEqual([]);
+    // What moved, by element. The engine card's column is left out: the vault card reads the vault on its own (its
+    // footer says so), and on this fake, which answers no log query, that read fails and its footer grows a line.
+    const moved = await page.evaluate((n) => {
+      const strip = document.querySelector("#top [data-live-strip]")!;
+      let column: Element = document.querySelector("#top [data-vault-card]")!;
+      while (column.parentElement !== null && !column.parentElement.contains(strip)) column = column.parentElement;
+      const name = (node: Node | null) => {
+        const el = node instanceof Element ? node : (node?.parentElement ?? null);
+        if (el === null) return "a removed node";
+        const data = [...el.attributes].filter((a) => a.name.startsWith("data-")).map((a) => `[${a.name}]`);
+        return `${el.tagName.toLowerCase()}${data.join("")} "${(el.textContent ?? "").trim().slice(0, 40)}"`;
+      };
+      return (window as unknown as { __shifts: (Node | null)[][] }).__shifts
+        .slice(n)
+        .flat()
+        .filter((node) => node === null || !column.contains(node))
+        .map(name);
+    }, before);
+    expect(moved).toEqual([]);
   });
 }
 

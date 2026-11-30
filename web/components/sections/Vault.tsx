@@ -206,7 +206,7 @@ export function VaultCard() {
               verdict={plateOf(latest) === "refused" ? "refused" : "allowed"}
               checks={weighMarks(latest.reason, latest.action === "BUY" || latest.action === "SELL")}
               size={64}
-              className="col-start-2 sm:row-[1/span_2]"
+              className="sm:[grid-area:1/2/span_2]"
             />
           </div>
           <div className="mx-3 mt-4">

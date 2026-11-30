@@ -786,9 +786,12 @@
     grid-column: 1;
     grid-row: 1;
   }
+  /* 66 px: the tallest answer, four 16 px rows and the stamp's border, where the keys span the window under it from
+     62.5rem (at 1000 px); a reading in flight keeps that room, so the keys do not move when the answer lands. */
   .weigh-grid > [data-weigh-caption] {
     grid-column: 2;
     grid-row: 1;
+    min-height: 66px;
   }
   .weigh-grid .balance {
     width: 64px;
@@ -797,6 +800,11 @@
   .weigh-grid [data-read-age] {
     flex-basis: 100%;
     min-height: 1lh;
+  }
+  /* "Weighing…" is two characters shorter than "Weigh again": the key keeps the longer label's width (11 mono
+     characters, their 0.12em tracking, px-2 and the border), so neither it nor Pause moves when the label changes. */
+  .weigh-grid [data-refresh-key] {
+    min-width: calc(11ch + 1.32em + 18px);
   }
   @media (min-width: 40rem) {
     .weigh-grid {
@@ -809,6 +817,9 @@
     }
     .weigh-grid > [data-weigh-figure] {
       grid-row: 1 / span 2;
+    }
+    .weigh-grid > [data-weigh-caption] {
+      min-height: 34px;
     }
     .weigh-grid > [data-readout-keys] {
       grid-column: 2;
