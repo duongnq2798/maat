@@ -334,7 +334,7 @@ Everything above is the story. Everything below is the evidence and the manual.
 
 A track entry should be judged against what the track asked for, gaps included. The quest page describes the track as
 "Build agents that research, earn or trade around tokenized stocks in novel ways." It lists four ideas. Where Maat
-stands on each, as of 2026-11-28:
+stands on each, as of 2026-11-30:
 
 | Idea (quest page) | What Maat does | Status | Where |
 | --- | --- | --- | --- |

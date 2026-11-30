@@ -6,9 +6,12 @@ import { intentText, recordedRows } from "@/components/sections/vault-rows";
 import { USDC_DECIMALS } from "@/content/b20-nav";
 import { decisionPage, decisionNumber } from "@/content/decision-pages";
 import { FACTS } from "@/content/facts";
+import { formatInt } from "@/content/format";
 import addresses from "@/content/generated/base-addresses.json";
+import snapshot from "@/content/generated/decisions-snapshot.json";
 import deployments from "@/content/generated/deployments.json";
 import { MAINNET_DECISIONS, RECORDED_DECIMALS } from "@/content/recorded-decisions";
+import { REASONS } from "@/content/reasons";
 import { deploymentConfig } from "@/lib/chain/config";
 import { decodeVaultLogs, type DecisionEvent } from "@/lib/chain/events";
 import { decisionIntent, toMainnetDecisions } from "@/lib/chain/ledger";
@@ -120,5 +123,85 @@ describe("the cap change before it, as Base gives it", () => {
     const text = call?.blob.status === "v1" ? call.blob.fields.t : "";
     expect(text).toContain(`${txs.caps.after / 100}% cap`);
     expect(text).toContain(SYMBOL);
+  });
+});
+
+describe("the README and the docs that tell the first sell", () => {
+  const prose = (path: string) => readFileSync(path, "utf8").replace(/[ \t]*\n[ \t]*/g, " ");
+  const README = prose("../README.md");
+  const NOT_CLAIMED = prose("content/docs/security/not-claimed.mdx");
+  const LOOP = prose("content/docs/concepts/treasury-loop.mdx");
+  const WORD = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+  const word = (n: number) => WORD[n]!;
+
+  const qty = formatUnits(SELL.amount, DECIMALS);
+  const usdc = formatUnits(BigInt(SWAP.received.units), USDC_DECIMALS);
+  const [sellDate, sellTime] = utc(LOG.blockTime);
+  const [capDate, capTime] = utc(txs.caps.blockTime);
+  const [snapDate, snapTime] = utc(txs.snapshot.blockTime);
+  /** "30 November", as the README's story names a day. */
+  const dayMonth = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+  const [after, before] = [txs.caps.after / 100, txs.caps.before / 100];
+  const call = decodeExecuteInput(txs.txs[SELL_TX as keyof typeof txs.txs].input as `0x${string}`);
+  const blob = call?.blob.status === "v1" ? call.blob.fields : null;
+  const [, cash, target] = blob!.t.match(/Cash weight ([\d.]+%) is [\d.]+ points under the ([\d.]+%) target/)!;
+  const [, weight, cap, usd] = blob!.t.match(/at ([\d.]+%) and above its ([\d.]+%) cap, so selling about (\$[\d.]+)/)!;
+
+  const decisions = toMainnetDecisions(decodeVaultLogs(RECORDED.map((l) => ({ ...l, topics: [...l.topics] }))), {
+    blockTimes: Object.fromEntries(RECORDED.map((l) => [l.blockNumber, l.blockTime])),
+    gasUsed: {},
+    decimals: RECORDED_DECIMALS,
+    usdc: USDC,
+  });
+  const senderOf = (txHash: string) => RECORDED.find((l) => l.transactionHash === txHash)!.sender;
+  const agent = decisions.filter((d) => senderOf(d.txHash) === "agent");
+  const probes = decisions.filter((d) => senderOf(d.txHash) === "probe").length;
+  const count = (action: string, allowed?: boolean) => agent.filter((d) => d.action === action && (allowed === undefined || d.allowed === allowed)).length;
+
+  it("read the snapshot's block and time as Base gives them, with no Decision after the sell", () => {
+    expect(Number(snapshot.block)).toBe(txs.snapshot.block);
+    expect(snapshot.blockHash).toBe(txs.snapshot.blockHash);
+    expect(txs.snapshot.blockTime).toBeGreaterThan(LOG.blockTime);
+    expect(Number(LOG.blockNumber)).toBe(Math.max(...RECORDED.map((l) => Number(l.blockNumber))));
+    // Every Decision so far is a buy or a sell: nothing supplied, borrowed or repaid.
+    expect(decisions.every((d) => d.action === "BUY" || d.action === "SELL")).toBe(true);
+    expect(cap).toBe(`${after}%`);
+  });
+
+  it("tell the sell in the README with its amounts, Claude's figures, the cap and the record's block", () => {
+    expect(README).toContain(`From ${capTime.slice(0, 5)} UTC on ${dayMonth(capDate)} each stock's cap was ${after}% of the vault's equity, down from the deploy default of ${before}%`);
+    expect(README).toContain(`Claude read cash at ${cash} against its ${target} target and ${SYMBOL} at ${weight}, above its cap, and proposed selling about ${usd} of ${SYMBOL}.`);
+    expect(README).toContain(`the vault swapped ${qty} ${SYMBOL} for ${usdc} USDC ([tx](https://basescan.org/tx/${SELL_TX}#eventlog))`);
+    expect(README).toContain(`up to block ${formatInt(txs.snapshot.block)} (${snapTime.slice(0, 5)} UTC on ${dayMonth(snapDate)}), it had emitted ${word(RECORDED.length)} \`Decision\` events`);
+    const sell = decisions.find((d) => d.txHash === SELL_TX)!;
+    expect(README).toContain(`| ${sell.timeLabel} | Maat's agent, Claude's proposal | SELL ${qty} ${SYMBOL} | Allowed · All checks passed (OK) |`);
+    const code = SELL.reason === "OK" ? 0 : REASONS.indexOf(SELL.reason) + 1;
+    expect(README).toContain(`| ${formatInt(Number(LOG.blockNumber))} | ${sellDate} ${sellTime} | The agent; Claude, live round \`${blob!.r}\` | \`SELL\` ${SYMBOL}, ${formatInt(Number(SELL.amount))} | ${code} | ${usdc} USDC |`);
+    expect(README).toContain(`as read from Base up to block ${formatInt(txs.snapshot.block)} (${snapTime} UTC on ${snapDate})`);
+    expect(README).toContain(`above its cap, ${after}% of the vault's equity since ${dayMonth(capDate)}`);
+    expect(README).toContain(`${after}% on the live vault since ${capDate}, ${before}% by default`);
+    expect(README).toContain(`its sell of ${qty} ${SYMBOL}, then above the ${after}% cap, was allowed: one sell so far ([the ${word(RECORDED.length)} Decisions]`);
+    expect(README).toContain(`no stock above ${before}% of net equity after a buy`);
+    expect(README).toContain(`lowered each stock's cap to ${after}% through that timelock; it took effect on ${capDate}.`);
+    expect(README).toContain(`stands on each, as of ${capDate}:`);
+  });
+
+  it("count the live record in the README from the record", () => {
+    expect(README).toContain(
+      `up to block ${formatInt(txs.snapshot.block)} (${snapTime.slice(0, 5)} UTC on ${dayMonth(snapDate)}), ${word(count("BUY", false))} refused buy, ${word(count("BUY", true))} allowed buys and ${word(count("SELL", true))} allowed sell from Claude, plus ${word(probes)} probes.`,
+    );
+    expect(README).toContain(
+      `its record up to block ${formatInt(txs.snapshot.block)} (${snapTime.slice(0, 5)} UTC on ${snapDate}) was ${word(agent.length)} \`Decision\` events from Claude's proposals, ${word(count("BUY"))} buys and ${word(count("SELL"))} sell, and ${word(probes)} probes`,
+    );
+  });
+
+  it("tell the sell in What Maat does not claim, and the live cap in the treasury loop", () => {
+    expect(NOT_CLAIMED).toContain(`On ${sellDate} at ${sellTime.slice(0, 5)} UTC the vault allowed the agent's first sell, ${qty} ${SYMBOL} that Claude proposed to bring cash back toward its ${target} target`);
+    expect(NOT_CLAIMED).toContain(`Apart from those ${word(agent.length + probes)}, all the execution evidence`);
+    expect(NOT_CLAIMED).toContain(
+      `On ${sellDate} at ${sellTime.slice(0, 5)} UTC (block \`${LOG.blockNumber}\`) the vault allowed the agent's first sell: Claude proposed selling ${qty} ${SYMBOL} to bring cash back toward its ${target} target, and the vault swapped it for ${usdc} USDC`,
+    );
+    expect(NOT_CLAIMED).toContain(`records all ${word(RECORDED.length)}, with the ${word(probes)} probes`);
+    expect(LOOP).toContain(`<Fact name="mandate.maxWeightBps" /> (${after}% on Maat's live vault since ${capDate})`);
   });
 });
