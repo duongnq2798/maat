@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
 import { Balance } from "@/components/instrument/Balance";
+import { REASON_LABEL } from "@/content/reasons";
+import { basescanBlock } from "@/lib/live/basescan";
 import type { LiveState } from "@/lib/live/freshness";
 import { formatBlock } from "@/lib/live/format";
 import { WEIGH_INTENT } from "@/lib/live/snapshot";
@@ -21,18 +23,21 @@ const UNLIT = weighMarks("OK", false);
  * answer, on one CSS schedule that the `weighing` class starts (app/globals.css), so a film capture can step it.
  *
  * It is two direct children of the Readout, which places them (.weigh-grid): the figure, aria-hidden, and the caption,
- * which says it all in words. The intent leads the caption from sm; below sm, where the caption is narrow, it sits
- * under the Balance and the caption keeps it for screen readers. Until an answer is on screen (the first read, a read
- * the visitor asked for with "Weigh again", or no answer at all) the beam is level, every tick is unlit, and the caption
- * names no verdict. A new answer with another reason replays the weighing; a new block with the same answer moves only
- * the block number. The base style is the final frame, so reduced motion shows it at once.
+ * which says it all in words: the stamp, then when the market opens for MARKET_CLOSED or the refusal's plain words for
+ * any other, then the plate, whose block number links to Basescan. The intent leads the caption from sm; below sm,
+ * where the caption is narrow, it sits under the Balance and the caption keeps it for screen readers. Until an answer
+ * is on screen (the first read, a read the visitor asked for with "Weigh again", or no answer at all) the beam is
+ * level, every tick is unlit, and the caption names no verdict. A new answer with another reason replays the
+ * weighing; a new block with the same answer moves only the block number. The base style is the final frame, so
+ * reduced motion shows it at once.
  */
 export function Weighing({ state, refreshing }: { state: LiveState; refreshing: boolean }) {
   const shown = state.status === "reading" || state.status === "error" || refreshing ? null : state.reading.snapshot;
   const reason = shown?.preview ?? null;
   const marks = reason === null ? UNLIT : weighMarks(reason);
   const tip = { "--tip-at": `${tipAtMs(marks)}ms` } as CSSProperties;
-  const failed = shown !== null || state.status === "error";
+  // A read in flight is reading Base, never a failure: Retry after a failed first read says "reading Base…" too.
+  const failed = !refreshing && (shown !== null || state.status === "error");
   return (
     <>
       <div
@@ -48,7 +53,7 @@ export function Weighing({ state, refreshing }: { state: LiveState; refreshing: 
       <div
         data-weigh-caption=""
         data-weigh={reason ?? (failed ? "failed" : "reading")}
-        className="flex min-w-0 flex-col items-start gap-1 font-mono text-[11px] leading-4 text-lcd-2 sm:min-h-[34px] sm:flex-row sm:flex-wrap sm:content-start sm:items-center sm:gap-x-3 sm:gap-y-0"
+        className="font-mono text-[11px] leading-4 text-lcd-2"
       >
         <span data-weigh-intent="" className="max-sm:sr-only">
           {WEIGH_LABEL}
@@ -71,11 +76,25 @@ export function Weighing({ state, refreshing }: { state: LiveState; refreshing: 
                 <span aria-hidden="true" className="weigh-hatch h-2 w-4 rounded-[2px]" />
                 {opensText(shown!.timestamp)}
               </span>
-            ) : null}
-            {/* The label wraps only between its parts, never inside the block number or "not a Decision". */}
-            <span data-weigh-plate="" className="sm:basis-full">
-              PREVIEW · eth_call at <span className="whitespace-nowrap">block {formatBlock(shown!.block)}</span> ·{" "}
-              <span className="whitespace-nowrap">not a Decision</span>
+            ) : reason === "OK" ? null : (
+              // A refusal in plain words too, as wherever a person reads one (spec 2026-11-20 section 3): in session the
+              // vault can refuse at a check the line under it does not run, such as check 9, CONCENTRATION.
+              <span data-weigh-why="">{REASON_LABEL[reason]}</span>
+            )}
+            {/* The label wraps only between its words, never inside the block number or "not a Decision". The block
+                number is the eth_call's block on Basescan, with a 44 px target (.tap) that moves nothing. */}
+            <span data-weigh-plate="">
+              PREVIEW · eth_call at block{" "}
+              <a
+                href={basescanBlock(shown!.block)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Block ${formatBlock(shown!.block)} on Basescan`}
+                className="tap whitespace-nowrap text-pass-lit"
+              >
+                {formatBlock(shown!.block)}
+              </a>{" "}
+              · <span className="whitespace-nowrap">not a Decision</span>
             </span>
           </>
         )}
