@@ -349,6 +349,10 @@ test.describe("/ask's first screen, with the switch on", () => {
         }
         expect((await edges(why)).bottom).toBeLessThanOrEqual(height);
         expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+        // The lines under the form keep the page's 720 px measure: none runs the card's full width on a desktop.
+        for (const line of [page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`), page.locator("[data-ask-notice]"), page.locator("[data-ask-what]")]) {
+          expect((await line.boundingBox())!.width).toBeLessThanOrEqual(720);
+        }
         await page.screenshot({ path: `test-results/screens/ask-fold-${width}x${height}${wallet ? "-wallet" : ""}.png` });
         expect(errors).toEqual([]);
       });
