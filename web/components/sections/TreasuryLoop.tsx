@@ -46,13 +46,15 @@ export function TreasuryLoop() {
             ))}
           </ol>
         </div>
-        {/* The label names the list. Below lg the names start at the left edge and wrap there, so a phone's last row is
-            never spread across the width; from lg they share the label's row and spread across it. */}
-        <div className="flex flex-col gap-4 border-t border-line py-[26px] lg:flex-row lg:items-end lg:justify-between">
+        {/* The label names the list, and stands as one item of the row: the list draws no box of its own (`contents`),
+            so the label and the names share one baseline. Below lg they start at the left edge and wrap there, so a
+            phone's last row is never spread across the width; from lg the eight spread evenly across the row, as the
+            stack's band did. The list keeps its role and name (e2e/smoke.spec.ts checks both in a real browser). */}
+        <div className="flex flex-wrap items-baseline gap-x-8 gap-y-3 border-t border-line py-[26px] lg:justify-between">
           <p id="built-on" className="m-0 font-mono text-xs text-ink-2">
             Built on
           </p>
-          <ul aria-labelledby="built-on" className="m-0 flex flex-1 list-none flex-wrap gap-x-8 gap-y-3 p-0 lg:justify-between">
+          <ul aria-labelledby="built-on" className="contents">
             {STACK.map((name) => (
               <li key={name} className="text-[17px] font-semibold tracking-[-0.02em] text-ink-body">
                 {name}
