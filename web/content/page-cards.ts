@@ -9,6 +9,10 @@ import { SITE } from "../lib/site";
  * A card shows the page's h1 and one line of its lead, word for word (test/page-og.test.ts reads both from the page's
  * source), and no figure, count or verdict: a static image cannot follow the chain, so it claims nothing that could go
  * stale.
+ *
+ * /gap-index is the one page whose card shows a figure: its largest gap, from the committed edition files, which a later
+ * read of the chain cannot change (lib/card/gap-og.ts, brand/gap-og.tsx). Its text card here is what its route draws
+ * while no published edition has measured a gap.
  */
 
 /** The pages with a card of their own, in the order the site's pages are listed. */
