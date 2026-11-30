@@ -765,11 +765,12 @@
    the figure, starts the whole schedule: each tick lights on the rows' cadence above, the beam tips at --tip-at (the
    failing check's tick, lib/live/weigh.ts tipAtMs), and the plate stamps once the beam has swung. A film capture can
    pause every animation and step its currentTime.
-   The figure and its caption share the window's first row, and the reading spans the window under them, so the
-   Balance never moves when a reading lands: the reading grows down into the room the reserve leaves under it. Where
-   the window is wide enough for the bezel keys beside the Balance (from sm to the hero's two columns at 62.5rem, and
-   from xl), the keys sit under the caption, beside the figure, and the reading follows them; elsewhere the keys close
-   the window under the reading. The Balance is 64 px everywhere. */
+   The figure and its caption share the window's first row; the bezel keys come next and the reading last, in DOM
+   order, so neither the Balance nor the keys move when a reading lands: the reading grows down into the room the
+   reserve leaves under it. Where the window is wide enough for the keys beside the Balance (from sm to the hero's two
+   columns at 62.5rem, and from xl), they sit under the caption, beside the figure; elsewhere they span the window,
+   with the read age on a row of its own, one line tall even while it is empty, so the reading starts at the same y in
+   every state (redesign "One balance", H2). The Balance is 64 px everywhere. */
 @layer components {
   .weigh-grid {
     display: grid;
@@ -785,17 +786,48 @@
     grid-column: 1;
     grid-row: 1;
   }
+  /* The caption: a column below sm, rows of 16 px from sm (the stamp takes no more, so nothing beside it moves when it
+     prints). 64 px: the tallest answer, four rows, where the keys span the window under it from 62.5rem (at 1000 px);
+     a reading in flight keeps that room, so the keys do not move when the answer lands. */
   .weigh-grid > [data-weigh-caption] {
     grid-column: 2;
     grid-row: 1;
+    min-height: 64px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
   }
   .weigh-grid .balance {
     width: 64px;
     height: 64px;
   }
+  /* The keys sit at the window's right edge, Pause last, so a key that appears before it moves nothing. */
+  .weigh-grid > [data-readout-keys] {
+    justify-content: flex-end;
+  }
+  .weigh-grid [data-read-age] {
+    flex-basis: 100%;
+    min-height: 1lh;
+  }
+  /* "Weighing…" is two characters shorter than "Weigh again": both labels take one width, the longer one's (11 mono
+     characters, their 0.12em tracking, px-2 and the border) and 2 px, so the key does not move when its label changes. */
+  .weigh-grid [data-refresh-key] {
+    min-width: calc(11ch + 1.32em + 20px);
+  }
   @media (min-width: 40rem) {
     .weigh-grid {
       column-gap: 16px;
+    }
+    .weigh-grid > [data-weigh-caption] {
+      flex-flow: row wrap;
+      align-content: start;
+      align-items: center;
+      gap: 0 12px;
+    }
+    .weigh-grid [data-weigh-plate] {
+      flex-basis: 100%;
     }
   }
   @media (min-width: 40rem) and (max-width: 62.4375rem), (min-width: 80rem) {
@@ -805,15 +837,18 @@
     .weigh-grid > [data-weigh-figure] {
       grid-row: 1 / span 2;
     }
+    .weigh-grid > [data-weigh-caption] {
+      min-height: 34px;
+    }
     .weigh-grid > [data-readout-keys] {
       grid-column: 2;
-      grid-row: 2;
     }
-    .weigh-grid > p {
-      grid-row: 3;
+    .weigh-grid [data-read-age] {
+      flex: 1;
     }
   }
   .weigh-stamp {
+    margin-block: -1px;
     animation: stamp 500ms cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--tip-at) + var(--t-weigh)) both;
   }
   .weigh-hatch {

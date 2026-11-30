@@ -2,6 +2,8 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Balance } from "@/components/instrument/Balance";
 import { WEIGH_FAILED, WEIGH_LABEL, WEIGH_READING, Weighing } from "@/components/live/Weighing";
+import { REASON_LABEL } from "@/content/reasons";
+import { basescanBlock } from "@/lib/live/basescan";
 import type { LiveState } from "@/lib/live/freshness";
 import { formatBlock } from "@/lib/live/format";
 import { BLOCK, readingAt, SAT } from "./helpers/fake-reader";
@@ -32,7 +34,7 @@ function expectNoAnswer(w: ReturnType<typeof weigh>, words: string, data: string
   expect(w.caption()).toHaveAttribute("data-weigh", data);
   expect(w.caption()).toHaveTextContent(`${WEIGH_LABEL}${words}`);
   expect(w.caption().textContent).not.toMatch(/Refused|Allowed|PREVIEW|block|opens/);
-  expect(w.container.querySelector("[data-weigh-verdict], [data-weigh-plate], [data-weigh-opens]")).toBeNull();
+  expect(w.container.querySelector("[data-weigh-verdict], [data-weigh-plate], [data-weigh-opens], [data-weigh-why], a")).toBeNull();
 }
 
 describe("the Weighing (WOW plan V1)", () => {
@@ -51,6 +53,10 @@ describe("the Weighing (WOW plan V1)", () => {
 
   it("shows no verdict while a read the visitor asked for is in flight", () => {
     expectNoAnswer(weigh(live("live"), true), WEIGH_READING, "reading");
+  });
+
+  it("says reading Base…, not that the vault did not answer, while Retry reads again after a failed first read", () => {
+    expectNoAnswer(weigh({ status: "error", message: "both public RPCs failed" }, true), WEIGH_READING, "reading");
   });
 
   it("says the vault did not answer when the read failed, or when the vault alone did not answer", () => {
@@ -77,6 +83,37 @@ describe("the Weighing (WOW plan V1)", () => {
     expect(w.caption().querySelector("[data-weigh-plate]")!.textContent).toBe(
       `PREVIEW · eth_call at block ${formatBlock(BLOCK)} · not a Decision`,
     );
+    // The hatch says when the market opens, so the refusal's plain words are not repeated beside it.
+    expect(w.caption().querySelector("[data-weigh-why]")).toBeNull();
+  });
+
+  it("links the plate's block number, the eth_call's block, to Basescan in a new tab (redesign H2)", () => {
+    const w = weigh(live("live"));
+    const links = w.caption().querySelectorAll("a");
+    expect(links).toHaveLength(1);
+    const link = links[0]!;
+    expect(link.closest("[data-weigh-plate]")).not.toBeNull();
+    expect(link).toHaveAttribute("href", basescanBlock(BLOCK));
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(link).toHaveTextContent(formatBlock(BLOCK));
+    // Its name holds the words it shows (WCAG 2.5.3), and says where it goes.
+    expect(link).toHaveAccessibleName(`Block ${formatBlock(BLOCK)} on Basescan`);
+    // Only the number keeps its line: the plate may break between "block" and the number, never inside either.
+    expect(link).toHaveClass("whitespace-nowrap");
+    expect(link.closest("[data-weigh-plate]")!.textContent).toContain(`at block ${link.textContent} · not`);
+  });
+
+  it("weighs a refusal past the market checks in plain words too: CONCENTRATION lights 01 to 08 and tips at check 09", () => {
+    // What the vault answered on a fork of Base moved into Monday's session (2026-11-30, 10:00 ET), since the 25% caps.
+    const w = weigh(live("live", readingAt(SAT, { preview: "CONCENTRATION" })));
+    expect(w.svg()).toHaveAttribute("data-verdict", "refused");
+    expect(w.ticks()).toEqual([...Array(8).fill("PASS"), "FAIL"]);
+    expect(w.figure().style.getPropertyValue("--tip-at")).toBe("1420ms");
+    expect(w.caption().querySelector("[data-weigh-verdict]")).toHaveTextContent("Refused · CONCENTRATION");
+    expect(w.caption().querySelector("[data-weigh-why]")).toHaveTextContent(REASON_LABEL.CONCENTRATION);
+    expect(REASON_LABEL.CONCENTRATION).toBe("Too much in one stock");
+    expect(w.caption().querySelector("[data-weigh-opens]")).toBeNull();
   });
 
   it("weighs an allowed intent: all nine lit, the beam level, no next open", () => {
@@ -85,7 +122,7 @@ describe("the Weighing (WOW plan V1)", () => {
     expect(w.ticks()).toEqual(Array(9).fill("PASS"));
     expect(w.figure().style.getPropertyValue("--tip-at")).toBe("1580ms");
     expect(w.caption().querySelector("[data-weigh-verdict]")).toHaveTextContent("Allowed · OK");
-    expect(w.caption().querySelector("[data-weigh-opens]")).toBeNull();
+    expect(w.caption().querySelector("[data-weigh-opens], [data-weigh-why]")).toBeNull();
   });
 
   it("keeps the last answer, with its own block, while the line is not live", () => {
