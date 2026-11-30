@@ -29,6 +29,15 @@ const SUFFIX_CHECK: Record<SuffixCheck, string> = {
   unread: "Its calldata could not be read to check the Builder Code suffix.",
 };
 
+/** What the wallets' row says while no browser wallet has announced itself (EIP-6963). Two lines at most from 360 px. */
+export const NO_WALLET = "No browser wallet announced itself. Base Account needs no extension.";
+
+/**
+ * The height of a .pill-dark button (app/globals.css): 14 px of padding above and below a 15 px line at the page's 1.5,
+ * so the wallets' row is as tall with its note as with a wallet's button.
+ */
+const PILL_HEIGHT = "50.5px";
+
 type Via = { kind: "injected"; wallet: InjectedWallet } | { kind: "base-account" };
 
 export interface BriefFormDeps {
@@ -45,9 +54,21 @@ function TxLink({ hash }: { hash: Hash }) {
   );
 }
 
-/** One line on the Builder Code: read from the vault's first Decision, or why not, in which case the brief goes without. */
+/**
+ * One line on the Builder Code: read from the vault's first Decision, or why not, in which case the brief goes without.
+ * While it is read, the line already says what the code is for, with "…" in the code's place, so it keeps its height
+ * when the code comes and nothing under it moves (CLS 0, review of 30 Nov).
+ */
 function CodeLine({ code }: { code: BuilderCodeRead | null }) {
-  if (code === null) return <p className="m-0 max-w-[720px] text-[13px] text-ink-2">Reading the Builder Code from the vault&apos;s first Decision…</p>;
+  if (code === null) {
+    return (
+      <p data-builder-code-reading="" className="m-0 max-w-[720px] text-[13px] text-ink-2">
+        Builder Code <span className="font-mono text-ink">…</span>, being read from the vault&apos;s first Decision. A browser wallet puts it at the end
+        of the brief&apos;s calldata (ERC-8021). Base Account is asked to add it through the dataSuffix capability, and may leave it out. Once the
+        brief is included, the page checks the calldata.
+      </p>
+    );
+  }
   if (code.state === "unavailable") {
     return (
       <p data-builder-code="none" className="m-0 max-w-[720px] text-[13px] text-ink-2">
@@ -189,19 +210,29 @@ export function BriefForm({
       <p id={`${id}-bytes`} data-brief-bytes={check.bytes} className={`m-0 font-mono text-[12px] ${check.ok || check.bytes === 0 ? "text-ink-2" : "text-refuse"}`}>
         {check.bytes} / {MAX_BRIEF_BYTES} bytes{check.ok || check.bytes === 0 ? "" : `: ${check.problem}`}
       </p>
-      <div className="flex flex-wrap gap-2">
-        {wallets.map((w) => (
-          <button
-            key={w.info.uuid}
-            type="button"
-            disabled={busy || !check.ok}
-            aria-describedby={why ? whyId : busy ? `${id}-status` : undefined}
-            onClick={() => void send({ kind: "injected", wallet: w })}
-            className="pill-dark cursor-pointer border-0 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Send with {w.info.name}
-          </button>
-        ))}
+      <div className="flex flex-col items-start gap-2">
+        {/* The browser wallets' row, or the line that says none announced itself, at a pill's height either way, so
+            nothing under it moves when a wallet announces itself after the first paint (CLS 0, review of 30 Nov). */}
+        <div className="flex flex-wrap items-center gap-2" style={{ minHeight: PILL_HEIGHT }}>
+          {wallets.length > 0 ? (
+            wallets.map((w) => (
+              <button
+                key={w.info.uuid}
+                type="button"
+                disabled={busy || !check.ok}
+                aria-describedby={why ? whyId : busy ? `${id}-status` : undefined}
+                onClick={() => void send({ kind: "injected", wallet: w })}
+                className="pill-dark cursor-pointer border-0 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Send with {w.info.name}
+              </button>
+            ))
+          ) : (
+            <p data-no-wallet="" className="m-0 text-[13px] text-ink-2">
+              {NO_WALLET}
+            </p>
+          )}
+        </div>
         <button
           type="button"
           disabled={busy || !check.ok}
@@ -242,9 +273,6 @@ export function BriefForm({
             </p>
           ) : null}
         </div>
-        {wallets.length === 0 ? (
-          <p className="m-0 text-[13px] text-ink-2">No browser wallet announced itself on this page. Base Account works without an extension.</p>
-        ) : null}
       </div>
       <CodeLine code={code} />
     </div>
