@@ -1,0 +1,136 @@
+import { render, screen, within } from "@testing-library/react";
+import { keccak256 } from "viem";
+import { describe, expect, it, vi } from "vitest";
+import DecisionPageView, { generateMetadata, generateStaticParams } from "@/app/(site)/ledger/[n]/page";
+import { DecisionTimeline } from "@/components/ledger/DecisionTimeline";
+import { DECISION_ORDER, decisionNumber } from "@/content/decision-numbers";
+import { DECISION_PAGES, decisionHeading, decisionOgImage, decisionPage, decisionPath, hashGroups } from "@/content/decision-pages";
+import { formatInt } from "@/content/format";
+import { HERO_REASON_NEXT, HERO_REASON_TX, heroReason } from "@/content/hero-reason";
+import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
+import { basescanDecision } from "@/lib/chain/basescan";
+import { decodeExecuteInput } from "@/lib/chain/rationale";
+import txs from "./fixtures/decision-txs.json";
+
+vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new Error("NEXT_NOT_FOUND");
+  },
+}));
+
+const view = async (n: string) => render(await DecisionPageView({ params: Promise.resolve({ n }) }));
+
+describe("the recorded Decisions' pages, /ledger/<n>", () => {
+  it("number every recorded Decision from 1, oldest first by block, then by log index", () => {
+    expect(DECISION_PAGES.map((p) => p.n)).toEqual(MAINNET_DECISIONS.value.map((_, i) => i + 1));
+    for (let i = 1; i < DECISION_ORDER.length; i++) {
+      const [a, b] = [DECISION_ORDER[i - 1]!, DECISION_ORDER[i]!];
+      const after = BigInt(b.blockNumber) > BigInt(a.blockNumber) || (b.blockNumber === a.blockNumber && b.logIndex > a.logIndex);
+      expect(after, `${a.transactionHash} before ${b.transactionHash}`).toBe(true);
+    }
+    // The same set as the record, each once; the record's own order cannot move a page.
+    expect(new Set(DECISION_PAGES.map((p) => p.log.transactionHash))).toEqual(new Set(MAINNET_DECISIONS.value.map((l) => l.transactionHash)));
+    for (const p of DECISION_PAGES) expect(decisionNumber(p.log.transactionHash.toUpperCase().replace("0X", "0x"))).toBe(p.n);
+    expect(decisionNumber(`0x${"00".repeat(32)}`)).toBeNull();
+    expect(generateStaticParams()).toEqual(DECISION_PAGES.map((p) => ({ n: String(p.n) })));
+    expect(decisionPage(0)).toBeUndefined();
+    expect(decisionPage(DECISION_PAGES.length + 1)).toBeUndefined();
+  });
+
+  it("take each sender label exactly as the record holds it", () => {
+    for (const p of DECISION_PAGES) {
+      expect(p.sender).toBe(p.log.sender);
+      expect(["owner, by hand", "probe", "agent"]).toContain(p.sender);
+    }
+  });
+
+  it("decode only the committed calldata, which is Base's as the fixture copied it, its blob hashing to the logged rationale hash", () => {
+    expect(Object.keys(RECORDED_CALLDATA)).toEqual(MAINNET_DECISIONS.value.map((l) => l.transactionHash));
+    const fixture = txs.txs as Record<string, { from: string; input: string }>;
+    for (const p of DECISION_PAGES) {
+      const tx = RECORDED_CALLDATA[p.log.transactionHash]!;
+      const copied = fixture[p.log.transactionHash] ?? fixture[p.log.transactionHash.toLowerCase()]!;
+      expect(tx.input).toBe(copied.input);
+      expect(tx.from.toLowerCase()).toBe(copied.from.toLowerCase());
+      const call = decodeExecuteInput(tx.input)!;
+      if (call.blob.status === "v1") expect(keccak256(new TextEncoder().encode(call.blob.text))).toBe(p.row.rationaleHash);
+    }
+  });
+
+  it("give Claude's sentence only where the calldata carries one a model wrote: the agent's Decisions", () => {
+    for (const p of DECISION_PAGES) expect(p.claude !== null, `Decision ${p.n}, ${p.sender}`).toBe(p.sender === "agent");
+    // The hero quotes two of them; the pages carry the same words.
+    for (const hero of [HERO_REASON_TX, HERO_REASON_NEXT]) {
+      const page = DECISION_PAGES.find((p) => p.log.transactionHash === hero.txHash)!;
+      expect(page.claude).toEqual({ text: heroReason(hero.input).text, model: heroReason(hero.input).model });
+    }
+  });
+
+  it("show the Decision, its sender, block, time, whole hash in groups and Basescan link, labelled as recorded", async () => {
+    const p = DECISION_PAGES.find((d) => d.sender === "agent" && d.row.allowed)!;
+    const { container } = await view(String(p.n));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(decisionHeading(p));
+    expect(container.querySelector("[data-recorded]")).toHaveTextContent("Recorded with this build from Base mainnet. This page does not read Base");
+    const facts = screen.getByRole("heading", { level: 2, name: "The Decision" }).parentElement!;
+    expect(within(facts).getByText("agent")).toHaveAttribute("data-sender-label", "agent");
+    expect(facts).toHaveTextContent(`${formatInt(Number(p.log.blockNumber))} · log ${formatInt(p.log.logIndex)}`);
+    expect(facts).toHaveTextContent(`${p.row.timeLabel} ET`);
+    expect(facts).toHaveTextContent(`0x ${hashGroups(p.log.transactionHash).join(" ")}`);
+    expect(hashGroups(p.log.transactionHash).join("")).toBe(p.log.transactionHash.slice(2));
+    expect(within(facts).getByText(p.log.transactionHash)).toHaveClass("sr-only");
+    expect(within(facts).getByRole("link", { name: /Basescan/ })).toHaveAttribute("href", basescanDecision(p.log.transactionHash));
+    expect(container.querySelector("[data-claude-reason]")).toHaveTextContent(p.claude!.text);
+    expect(screen.getByRole("link", { name: "Every Decision on the ledger" })).toHaveAttribute("href", "/ledger#decisions");
+  });
+
+  it("say nothing in Claude's name on a Decision the owner sent by hand or a probe", async () => {
+    for (const p of DECISION_PAGES.filter((d) => d.sender !== "agent")) {
+      const { container, unmount } = await view(String(p.n));
+      expect(container.querySelector("[data-claude-reason]")).toBeNull();
+      expect(screen.queryByRole("heading", { name: "Claude's reason" })).toBeNull();
+      expect(within(screen.getByRole("heading", { level: 2, name: "The Decision" }).parentElement!).getByText(p.sender)).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("link the Decisions before and after, and stop at both ends", async () => {
+    const first = await view("1");
+    const nav = () => screen.getByRole("navigation", { name: "Recorded Decisions" });
+    expect(within(nav()).queryByText(/← Decision/)).toBeNull();
+    expect(within(nav()).getByRole("link", { name: "Decision 2 →" })).toHaveAttribute("href", decisionPath(2));
+    first.unmount();
+    const last = DECISION_PAGES.length;
+    await view(String(last));
+    expect(within(nav()).getByRole("link", { name: `← Decision ${last - 1}` })).toHaveAttribute("href", decisionPath(last - 1));
+    expect(within(nav()).queryByText(/Decision \d+ →/)).toBeNull();
+  });
+
+  it("are not found for a number the record does not hold", async () => {
+    for (const n of ["0", String(DECISION_PAGES.length + 1), "01", "1.5", "x"]) await expect(view(n)).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  it("name their own card and canonical URL in their metadata", async () => {
+    const p = DECISION_PAGES[2]!;
+    const meta = await generateMetadata({ params: Promise.resolve({ n: String(p.n) }) });
+    expect(meta.alternates?.canonical).toBe(`/ledger/${p.n}`);
+    expect(meta.openGraph?.images).toEqual([decisionOgImage(p)]);
+    expect(decisionOgImage(p).url).toBe(`/og/ledger/${p.n}.png`);
+    expect(String(meta.title)).toContain(decisionHeading(p));
+    expect(meta.description).toContain(`Sender: ${p.sender}.`);
+  });
+});
+
+describe("/ledger's rows", () => {
+  it("link a recorded Decision to its page, and a Decision read after the record to its own row by its hash, never by a query string", () => {
+    const recorded = DECISION_PAGES[0]!.row;
+    const live = { ...recorded, key: `0x${"ab".repeat(32)}:1`, txHash: `0x${"ab".repeat(32)}` as const };
+    render(<DecisionTimeline decisions={[live, recorded]} rationales={new Map()} rationaleState="read" reason={null} onReason={() => {}} scanning={false} />);
+    const [liveRow, recordedRow] = within(screen.getByRole("list", { name: "Mainnet decisions" })).getAllByRole("listitem");
+    expect(within(recordedRow!).getByRole("link", { name: "Recorded Decision 1, its own page" })).toHaveAttribute("href", "/ledger/1");
+    const own = within(liveRow!).getByRole("link", { name: /Link to this Decision/ });
+    expect(own).toHaveAttribute("href", `#${live.txHash}`);
+    expect(liveRow).toHaveAttribute("id", live.txHash);
+    for (const a of screen.getAllByRole("link")) expect(a.getAttribute("href")).not.toContain("?");
+  });
+});

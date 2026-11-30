@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Hash, Hex } from "viem";
+import { decisionNumber, decisionPath } from "@/content/decision-numbers";
 import { formatInt } from "@/content/format";
 import type { RefusalCode } from "@/content/reasons";
 import { basescanDecision } from "@/lib/chain/basescan";
@@ -135,16 +136,35 @@ function SinceLine({ since }: { since: Since | null }) {
   );
 }
 
+/**
+ * Where a row links for a Decision of its own: the page of a Decision this build records (/ledger/<n>), or, for one
+ * read from Base after the record, the row itself, by its transaction hash in the fragment (never a query string).
+ */
+function OwnLink({ d }: { d: MainnetDecision }) {
+  const n = decisionNumber(d.txHash);
+  return n === null ? (
+    <a href={`#${d.txHash}`} aria-label={`Link to this Decision, transaction ${d.txHash.slice(0, 10)}…`} className="tap">
+      Link<span aria-hidden="true"> #</span>
+    </a>
+  ) : (
+    <a href={decisionPath(n)} aria-label={`Recorded Decision ${formatInt(n)}, its own page`} className="tap">
+      Decision {formatInt(n)}
+      <span aria-hidden="true"> →</span>
+    </a>
+  );
+}
+
 function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key: string) => void }) {
   const { d, trail, txState, isNew, fresh, onPrinted } = props;
   const reason = reasonDisplay(d.reason);
   return (
     <TapeRow
+      id={d.txHash}
       verdict={d.allowed ? "allowed" : "refused"}
       fresh={fresh}
       onPrinted={fresh ? () => onPrinted(d.key) : undefined}
       // border-l-0: the row keeps its look inside the card, without the tape's verdict rule; TapeRow brings the print-in.
-      className="grid gap-x-6 gap-y-2 border-b border-l-0 border-line-soft px-5 py-4 md:grid-cols-[150px_minmax(0,1fr)_auto]"
+      className="grid scroll-mt-20 gap-x-6 gap-y-2 border-b border-l-0 border-line-soft px-5 py-4 md:grid-cols-[150px_minmax(0,1fr)_auto]"
     >
       <div className="flex flex-wrap content-start items-center gap-x-3 gap-y-1.5 font-mono text-[13px] text-ink-2">
         <span>
@@ -182,6 +202,7 @@ function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key
         <a href={basescanDecision(d.txHash)} aria-label={`Transaction ${d.txHash.slice(0, 10)}… on Basescan`} className="tap">
           Basescan<span aria-hidden="true"> ↗</span>
         </a>
+        <OwnLink d={d} />
       </div>
     </TapeRow>
   );
@@ -221,6 +242,18 @@ export function DecisionTimeline({
   confirming?: bigint | null;
 }) {
   const [verdict, setVerdict] = useState<Verdict>("all");
+  // A link to a row (/ledger#0x…) lands before the rows are read from Base, so the browser finds no target: once the
+  // row is drawn, the page scrolls to it, once.
+  const landed = useRef(false);
+  useEffect(() => {
+    if (landed.current) return;
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (!/^0x[0-9a-fA-F]{64}$/.test(id)) return;
+    const row = document.getElementById(id);
+    if (!row) return;
+    landed.current = true;
+    row.scrollIntoView({ block: "start" });
+  }, [decisions]);
   const [shown, setShown] = useState(PAGE);
   // New rows whose print-in has ended: a filter or a tab that shows them again never prints them twice.
   const [printed, setPrinted] = useState<ReadonlySet<string>>(() => new Set());
