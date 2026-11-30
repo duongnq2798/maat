@@ -2,11 +2,11 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { getAddress, type Hash, type Hex } from "viem";
 import { DECISION_PAGES } from "../content/decision-pages";
-import type { RefusalCode } from "../content/reasons";
+import type { ReasonCode } from "../content/reasons";
 import addresses from "../content/generated/base-addresses.json" with { type: "json" };
 import { basescanDecision } from "../lib/chain/basescan";
 import { decodeExecuteInput } from "../lib/chain/rationale";
-import { REPLAY_PLATE } from "../lib/chain/replay";
+import { LIST_PASSED, REPLAY_PLATE } from "../lib/chain/replay";
 import { NOT_A_TRADE_DOCS, NOT_A_TRADE_LINK } from "../lib/live/action-checks";
 import { decisionLog } from "../test/helpers/fake-ledger";
 import { installFakeChain, type FakeScenario } from "./fake-rpc";
@@ -46,14 +46,17 @@ function tamperedScenario(): FakeScenario {
  * whose logged rationaleHash is the keccak256 of the blob its calldata carries, as the agent's are. `reason` and
  * `action` are what its log says.
  */
-function liveScenario(reason: RefusalCode = "CONCENTRATION", action: "BUY" | "WITHDRAW_COLLATERAL" = "BUY"): { scenario: FakeScenario; hash: Hash } {
-  const s = withNewerRefusal(recordedScenario(), reason);
+function liveScenario(
+  reason: ReasonCode = "CONCENTRATION",
+  action: "BUY" | "WITHDRAW_COLLATERAL" | "PAY_EXPENSE" = "BUY",
+): { scenario: FakeScenario; hash: Hash } {
+  const s = withNewerRefusal(recordedScenario(), reason === "OK" ? "CONCENTRATION" : reason);
   const live = s.logs.at(-1)!;
   const input = s.txs![live.transactionHash.toLowerCase()]!.input;
   const log = decisionLog(9001, BigInt(live.blockNumber), {
     action,
     reason,
-    token: getAddress(addresses.find((a) => a.name === "GOOGLC")!.value),
+    token: getAddress(addresses.find((a) => a.name === (action === "PAY_EXPENSE" ? "USDC" : "GOOGLC"))!.value),
     amount: 4_680_000n,
     rationaleHash: decodeExecuteInput(input)!.blobHash!,
   });
@@ -81,6 +84,33 @@ function checksFit(dialog: Locator) {
       line: line.scrollWidth - line.clientWidth,
       past: [...line.querySelectorAll<HTMLElement>(":scope > span > span")].filter((p) => p.getBoundingClientRect().right > right + 0.5).map((p) => p.textContent),
     };
+  });
+}
+
+/**
+ * The parts of the checks line that wrap and leave one word alone on their last line ("lights ·" under "PAY_EXPENSE is
+ * not a trade, so no tick"): none, with text-wrap: pretty. A word is what a plain space ends; the dot after a part
+ * hangs on its last word by a no-break space, so "lights ·" counts as one.
+ */
+function loneLastWords(dialog: Locator) {
+  return dialog.evaluate((d) => {
+    const line = d.querySelector<HTMLElement>("[data-replay-checks]")!;
+    return [...line.querySelectorAll<HTMLElement>(":scope > span > span")]
+      .filter((p) => {
+        const text = p.firstChild!;
+        const range = document.createRange();
+        const tops: number[] = [];
+        let at = 0;
+        for (const word of text.textContent!.split(" ")) {
+          range.setStart(text, at);
+          range.setEnd(text, at + word.length);
+          tops.push(Math.round(range.getBoundingClientRect().top));
+          at += word.length + 1;
+        }
+        const last = tops.at(-1)!;
+        return new Set(tops).size > 1 && tops.filter((t) => t === last).length === 1;
+      })
+      .map((p) => p.textContent);
   });
 }
 
@@ -262,12 +292,38 @@ test.describe("Replay this Decision", () => {
         if (action === "BUY") await expect(docs).toHaveCount(0);
         else await expect(docs).toHaveAttribute("href", NOT_A_TRADE_DOCS);
         expect(await checksFit(dialog)).toEqual({ dialog: 0, line: 0, past: [] });
+        expect(await loneLastWords(dialog)).toEqual([]);
         expect(await measureFit(page)).toEqual({ overflow: 0, clipped: [] });
         const { violations } = await new AxeBuilder({ page }).include("dialog").analyze();
         expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
         expect(errors).toEqual([]);
       });
     }
+  });
+
+  test.describe("at 360 px", () => {
+    test.use({ viewport: { width: 360, height: 740 } });
+
+    test("an allowed PAY_EXPENSE says its own list passed, never the nine's verdict, and no part ends on one word", async ({ page }) => {
+      await quietJournal(page);
+      const { scenario, hash } = liveScenario("OK", "PAY_EXPENSE");
+      await installFakeChain(page, scenario);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const errors = collectErrors(page);
+      await page.goto(`/ledger#${hash}`);
+      const dialog = page.getByRole("dialog", { name: "Replay this Decision" });
+      await expect(dialog).toBeVisible({ timeout: 30_000 });
+      await expect(dialog.locator("[data-replay-checks]")).toHaveText(
+        `PAY_EXPENSE is not a trade, so no tick lights · the vault checks it by its own list, which shares 08 Size limits with a trade · ${LIST_PASSED}`,
+      );
+      await expect(dialog.locator("[data-replay-stamp]")).toHaveText("Allowed · OK");
+      await page.evaluate(() => document.fonts.ready);
+      expect(await checksFit(dialog)).toEqual({ dialog: 0, line: 0, past: [] });
+      expect(await loneLastWords(dialog)).toEqual([]);
+      const { violations } = await new AxeBuilder({ page }).include("dialog").analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+      expect(errors).toEqual([]);
+    });
   });
 
   test("when Base does not answer, it says so, and Retry reads again", async ({ page }) => {

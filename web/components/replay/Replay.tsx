@@ -238,11 +238,12 @@ function ChecksStep({ r, play }: { r: ReplayData; play: boolean }) {
         <p data-replay-checks="" className="font-mono text-[12px] text-ink-body">
           {/* Each part is an inline block: the line breaks between parts first, so a run such as 05-09 and its words
               stay together, and a part wider than the line (a WITHDRAW_COLLATERAL's at 320 px) wraps inside itself
-              instead of running past the dialog's edge. The dot after a part is in its block, after a no-break space,
-              so a dot never starts a line or stands on one alone. */}
+              instead of running past the dialog's edge, with text-wrap: pretty so its last line never holds one word.
+              The dot after a part is in its block, after a no-break space, so a dot never starts a line or stands on
+              one alone. */}
           {parts.map((part, i) => (
             <span key={part}>
-              <span className="inline-block">{i < parts.length - 1 ? `${part} ·` : part}</span>
+              <span className="inline-block text-pretty">{i < parts.length - 1 ? `${part} ·` : part}</span>
               {i < parts.length - 1 ? " " : null}
             </span>
           ))}

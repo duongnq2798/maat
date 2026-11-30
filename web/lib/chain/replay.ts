@@ -2,7 +2,8 @@ import { getAddress, type Address, type Hash, type Hex } from "viem";
 import { CHECK_LABELS, type CheckMark } from "@/content/engine";
 import { numberWord } from "@/content/format";
 import { REASON_LABEL, type ReasonCode } from "@/content/reasons";
-import { ACTION_CHECKS, byOwnList, notATrade, type OtherAction } from "@/lib/live/action-checks";
+import { byOwnList, notATrade } from "@/lib/live/action-checks";
+import { ACTION_CHECKS, type OtherAction } from "@/lib/live/action-checks-table";
 import { isTrade, weighMarks } from "@/lib/live/weigh";
 import type { CachedLog } from "./cache";
 import { decodeVaultLogs, type DecisionEvent } from "./events";
@@ -158,10 +159,17 @@ export function checkList(checks: readonly number[]): string {
 }
 
 /**
+ * An allowed payment or credit action's verdict: every check on its own list passed. Never "All checks passed" under a
+ * step titled with the nine, where it would read as all nine passing for an action that shares some or none of them.
+ */
+export const LIST_PASSED = "every check on its list passed";
+
+/**
  * The ticks in words, one part each: "01-03 passed", "04 Market session failed", "05-09 not reached". A trade the vault
  * refused outside the checks says so after the checks it ran or did not reach, so a trade refused before its first
  * check never reads as one that runs none of them. An action other than a trade lights no tick, and its parts say
- * which of the nine its own list shares with a trade (lib/live/action-checks.ts ACTION_CHECKS), then its verdict.
+ * which of the nine its own list shares with a trade (lib/live/action-checks-table.ts ACTION_CHECKS), then its verdict
+ * on that list (LIST_PASSED, or the refusal's label).
  */
 export function checksLine(r: Pick<Replay, "decision" | "marks">): string[] {
   const n = r.marks.length;
@@ -172,7 +180,7 @@ export function checksLine(r: Pick<Replay, "decision" | "marks">): string[] {
       always.length === 0
         ? `which shares none of the ${numberWord(n).toLowerCase()}`
         : `which shares ${checkList(always)} with a trade${withDebt ? `, and ${checkList(withDebt)} while debt is open` : ""}`;
-    return [notATrade(d.action), `${byOwnList("it")}, ${shares}`, d.reason === "OK" ? REASON_LABEL.OK.toLowerCase() : `refused: ${REASON_LABEL[d.reason]}`];
+    return [notATrade(d.action), `${byOwnList("it")}, ${shares}`, d.reason === "OK" ? LIST_PASSED : `refused: ${REASON_LABEL[d.reason]}`];
   }
   const passed = r.marks.filter((m) => m === "PASS").length;
   const fail = r.marks.indexOf("FAIL");
