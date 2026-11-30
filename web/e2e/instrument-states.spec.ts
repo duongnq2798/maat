@@ -72,10 +72,12 @@ interface Frame {
   words: readonly string[];
   /** The reason codes the verdict line tags, in basket order. */
   tags?: readonly string[];
+  /** What the Weighing shows (its caption's data-weigh): the vault's answer for BUY NVDAc $1, or no answer yet. */
+  weigh: string;
 }
 
 const FRAMES: readonly Frame[] = [
-  { name: "reading", clock: WEEKEND_TS + 5, scenario: "weekend", hold: true, state: "reading", words: [READING] },
+  { name: "reading", clock: WEEKEND_TS + 5, scenario: "weekend", hold: true, state: "reading", words: [READING], weigh: "reading" },
   {
     name: "live-weekend",
     clock: WEEKEND_TS + 5,
@@ -83,6 +85,7 @@ const FRAMES: readonly Frame[] = [
     state: "live",
     words: ["LIVE", "Right now, a buy would be:", "Refused · Market closed", "10:00 ET"],
     tags: ["MARKET_CLOSED"],
+    weigh: "MARKET_CLOSED",
   },
   {
     name: "live-session",
@@ -90,14 +93,17 @@ const FRAMES: readonly Frame[] = [
     scenario: { results: passAll(), open: true },
     state: "live",
     words: ["LIVE", "Right now, a buy would pass the market checks:", "(NVIDIA, a B20 token on Base)", "The vault runs the other checks on a real trade"],
+    weigh: "OK",
   },
   {
     name: "live-three-refusals",
     clock: SESSION_TS + 5,
-    scenario: { results: threeRefusals(), open: true },
+    // NVDAc's feed is the stale one, so the vault's own answer for BUY NVDAc $1 is check 5's.
+    scenario: { results: threeRefusals(), open: true, preview: "FEED_STALE" },
     state: "live",
     words: ["LIVE", "Right now, a buy would be:", "Refused for", "pool vs Chainlink", "· limit 100"],
     tags: ["FEED_STALE", "MULTIPLIER_COOLDOWN", "PREMIUM_TOO_HIGH"],
+    weigh: "FEED_STALE",
   },
   {
     name: "stale",
@@ -110,6 +116,7 @@ const FRAMES: readonly Frame[] = [
     },
     state: "stale",
     words: ["NOT LIVE", "last read block", "the RPC did not answer since", "At the last read, a buy would be:"],
+    weigh: "MARKET_CLOSED",
   },
   {
     name: "behind",
@@ -117,8 +124,9 @@ const FRAMES: readonly Frame[] = [
     scenario: "weekend",
     state: "behind",
     words: ["NOT LIVE", "behind your clock", "At the last read, a buy would be:"],
+    weigh: "MARKET_CLOSED",
   },
-  { name: "error", clock: WEEKEND_TS + 5, scenario: "down", state: "error", words: [FAILED, "Retry"] },
+  { name: "error", clock: WEEKEND_TS + 5, scenario: "down", state: "error", words: [FAILED, "Retry"], weigh: "failed" },
 ];
 
 /** Console errors with the URL each is logged against, so the 503s a frame asks for can be told from real errors. */
@@ -146,6 +154,7 @@ for (const frame of FRAMES) {
       await frame.then?.(page, rpc);
       await expect(s).toHaveAttribute("data-live-strip", frame.state);
       for (const w of frame.words) await expect(s).toContainText(w);
+      await expect(s.locator("[data-weigh-caption]")).toHaveAttribute("data-weigh", frame.weigh);
       if (frame.tags !== undefined) {
         const tags = s.locator("[data-reason-tag]");
         await expect(tags).toHaveCount(frame.tags.length);
