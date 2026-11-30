@@ -53,6 +53,37 @@ test("the tabs of a window move with ArrowRight, End and Home", async ({ page })
   await expect(firstWindow(page).getByRole("tabpanel")).toBeVisible();
 });
 
+// The page opens on its edition's largest gap (components/gap/LeadGap.tsx), above the list of what the index measures,
+// so on a phone the chart is in the first screen rather than after the definitions.
+test("at 390 x 844 the lead figure's chart is in the first screen, above the list of what the index measures", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const plot = (await page.locator("figure[data-lead-gap] svg[role=img]").boundingBox())!;
+  const list = (await page.locator("main p.lead + ul").boundingBox())!;
+  expect(plot.height).toBeGreaterThan(100);
+  expect(plot.y + plot.height).toBeLessThanOrEqual(844);
+  expect(plot.y + plot.height).toBeLessThanOrEqual(list.y);
+});
+
+test("the lead figure's link opens its token's tab in its window, from a click and from the address bar", async ({ page }) => {
+  await open(page);
+  const link = page.locator("figure[data-lead-gap] figcaption a");
+  const href = (await link.getAttribute("href"))!;
+  const [, windowId, symbol] = /^#gap-panel-(\d{4}-\d{2}-\d{2})-(\w+)$/.exec(href)!;
+  const section = page.locator(`section[data-window="${windowId}"]`);
+  await expect(section.locator('[data-token-tabs="tabs"]')).toHaveCount(1);
+  await link.click();
+  const tab = section.getByRole("tab", { name: symbol! });
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await expect(tab).toBeFocused();
+  await expect(section.getByRole("tabpanel")).toHaveAttribute("id", href.slice(1));
+  await expect(section.locator("h3").first()).toBeInViewport();
+
+  await page.goto(`/gap-index${href}`, { waitUntil: "networkidle" });
+  await expect(section.getByRole("tab", { name: symbol! })).toHaveAttribute("aria-selected", "true");
+  await expect(section.getByRole("tabpanel")).toBeInViewport();
+});
+
 test("the table view opens", async ({ page }) => {
   await open(page);
   const details = firstWindow(page).getByRole("tabpanel").locator("details").first();
