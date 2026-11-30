@@ -359,7 +359,7 @@ Claude Code 2.1.328, each time from an empty Claude Code config:
 
 - **What it downloads.** A marketplace is a whole git repository, so `marketplace add` makes a shallow clone of this
   one: 1,015 files, 28.7 MB, 9.5 MB of it git data. Claude Code then copies only the plugin's folder into its plugin
-  cache: 10 files and 138 KB, and 12 files and 163 KB once the MCP server was in it. Adding
+  cache: 10 files and 138 KB, and 12 files and 164 KB once the MCP server was in it. Adding
   `--sparse .claude-plugin skills/maat-market-guard` to `marketplace add` checks out only those two folders: 50 files,
   0.5 MB.
 - **How long it took.** On a Windows 10 PC busy with other work, five runs of the two commands took 13 to 86 seconds

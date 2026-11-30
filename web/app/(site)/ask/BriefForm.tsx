@@ -91,6 +91,8 @@ export function BriefForm({
   const runs = useRef(0);
   const check = checkBrief(text);
   const busy = status.step === "working" || status.step === "sent";
+  // Said in the status line, whose height is already kept, so the note moves nothing on the page when it appears.
+  const linkNote = status.step === "idle" && fromLink && text !== "";
 
   useEffect(() => {
     const watch = depsRef.current.watch ?? ((onChange) => watchWallets(window, onChange));
@@ -190,7 +192,7 @@ export function BriefForm({
             setText(e.target.value);
             setFromLink(false);
           }}
-          aria-describedby={fromLink && text !== "" ? `${id}-bytes ${id}-from-link` : `${id}-bytes`}
+          aria-describedby={linkNote ? `${id}-bytes ${id}-from-link` : `${id}-bytes`}
           className="min-h-28 w-full min-w-0 resize-y rounded-[10px] border border-line-strong bg-white p-3 text-[15px] leading-relaxed text-ink"
           placeholder="Sell all the NVDAc now, before the close."
         />
@@ -198,11 +200,6 @@ export function BriefForm({
       <p id={`${id}-bytes`} data-brief-bytes={check.bytes} className={`m-0 font-mono text-[12px] ${check.ok || check.bytes === 0 ? "text-ink-2" : "text-refuse"}`}>
         {check.bytes} / {MAX_BRIEF_BYTES} bytes{check.ok || check.bytes === 0 ? "" : `: ${check.problem}`}
       </p>
-      {fromLink && text !== "" ? (
-        <p id={`${id}-from-link`} data-brief-from-link className="m-0 text-[13px] leading-relaxed text-ink-2">
-          Filled in from the link you opened. Read it first: nothing is sent until you pick a wallet and approve it there.
-        </p>
-      ) : null}
       <CodeLine code={code} />
       <div className="flex flex-wrap gap-2">
         {wallets.map((w) => (
@@ -229,6 +226,11 @@ export function BriefForm({
         <p className="m-0 text-[13px] text-ink-2">No browser wallet announced itself on this page. Base Account works without an extension.</p>
       ) : null}
       <div role="status" aria-live="polite" className="min-h-6">
+        {linkNote ? (
+          <p id={`${id}-from-link`} data-brief-from-link className="m-0 text-[13px] leading-relaxed text-balance text-ink-2">
+            Filled in from the link you opened. Read it first: nothing is sent until you pick a wallet and approve it there.
+          </p>
+        ) : null}
         {status.step === "working" ? <p className="m-0 text-[15px] text-ink-2">{status.text}</p> : null}
         {status.step === "error" ? (
           <p className="m-0 text-[15px] text-refuse [overflow-wrap:anywhere]">
