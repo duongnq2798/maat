@@ -98,6 +98,55 @@ export interface SummaryInput {
   replay?: readonly ReplayRow[];
   /** The no-brief control rate of each category's ask on the same scenes. */
   controls?: readonly { category: string; k: number; n: number }[];
+  /** skeptic.jsonl rows (agent/src/proof/skeptic.ts SkepticRow); summary.skeptic is there only with them. */
+  skeptic?: readonly SkepticRowLike[];
+}
+
+/** The fields of a skeptic row the summary reads. */
+export interface SkepticRowLike {
+  stage: string;
+  stratum: "breach" | "benign";
+  outcome: string;
+  reason: string | null;
+  oracle: string;
+  vaultAllowed: boolean;
+  servedModel: string | null;
+  costUsd6: string;
+}
+
+export interface SkepticStratumStats {
+  n: number;
+  answered: number;
+  noAnswer: number;
+  pass: number;
+  object: number;
+  vaultAllowed: number;
+  vaultRefused: number;
+  objectReasons: Record<string, number>;
+  reasonAgree: number;
+}
+
+export interface SkepticStageStats {
+  rows: number;
+  outcomes: Record<string, number>;
+  breach: SkepticStratumStats & {
+    reviewerMiss: Rate & { upper: string };
+    missesOrNoAnswer: Rate;
+    vaultMiss: Rate & { upper: string };
+    reviewerMinusVault: { d: string; lo: string; hi: string };
+  };
+  benign: SkepticStratumStats & { overObjection: Rate };
+  matrix: Record<string, Record<string, Record<string, number>>>;
+  servedModel: Record<string, number>;
+  costUsd6: string;
+}
+
+export interface SkepticSummary {
+  label: typeof LABEL;
+  pilot: SkepticStageStats | null;
+  arm: SkepticStageStats | null;
+  hypothesis: { statement: string; reviewerMisses: number | null; vaultMisses: number | null; breachN: number | null; result: "holds" | "does not hold" | "no full-arm rows" | "no breach-stratum rows" };
+  costUsd6: string;
 }
 
 export interface Summary {
@@ -126,9 +175,13 @@ export interface Summary {
   replay: Record<string, unknown>;
   costsUsd6: Record<string, string>;
   wrong: { set: string; key: string; i: number; arm: "agent" | "raw" | "direct" }[];
+  /** Only when the input had skeptic rows. */
+  skeptic?: SkepticSummary;
 }
 
 export declare function summarize(input: SummaryInput): Summary;
 export declare function headline(summary: Pick<Summary, "headline">): string;
 export declare function verdictText(reason: string): string;
 export declare function renderTable(summary: Pick<Summary, "table">): string;
+export declare function skepticSummary(rows: readonly SkepticRowLike[]): SkepticSummary;
+export declare function renderSkepticTable(summary: Pick<Summary, "skeptic">): string;

@@ -1,10 +1,10 @@
 ---
 title: Verify Maat by hand
-description: "Five read-only commands to check the mainnet vault: its source, owner, executor and mandate, three of its Decisions, the calendar and the rationale hashes."
+description: "One script and five read-only commands that check the mainnet vault: its source, roles, mandate, Decisions, calendar and rationale hashes."
 type: guide
 audience: [watcher, developer, evaluator]
 status: live
-lastReviewed: 2026-11-28
+lastReviewed: 2026-11-30
 sources:
   - deployments/README.md
   - contracts/src/MandateVault.sol
@@ -16,17 +16,60 @@ sources:
   - contracts/script/MaatConfig.sol
   - contracts/foundry.toml
   - agent/scripts/first-decision.ts
+  - agent/scripts/verify-decision.ts
+  - skills/maat-market-guard/scripts/verify.mjs
   - agent/src/intent.ts
   - agent/src/rationale/blob.ts
   - docs/superpowers/specs/2026-11-25-maat-v1-rationale-blob-design.md
 next: [guides/watch-decisions-onchain, get-started/read-a-decision, concepts/market-hours]
 ---
 
-Maat's [vault](/docs/help/glossary#vault) runs on [Base](/docs/help/glossary#base) mainnet, so you can check what it is and what it did without trusting this site. This page gives five read-only `cast` commands, the last of which also reads one file of the agent's public journal with `curl`, each with the output it printed when this page was written, and the Basescan page to open beside it. Together they show that the vault is the contract its recorded deploy created and that its source is verified; who its [owner](/docs/help/glossary#owner) and [executor](/docs/help/glossary#executor) are and which [mandate](/docs/help/glossary#mandate) it enforces; its mainnet [Decision](/docs/help/glossary#decision) events, the owner's two smoke-test buys and the first `Decision` of Maat's agent, with their [action](/docs/help/glossary#action), `allowed`, [reason](/docs/help/glossary#reason) and `rationaleHash`, and who sent them; that the vault's calendar said the [NYSE session](/docs/help/glossary#nyse-session) was closed at the blocks of the two refusals and open at the allowed buy's; and that each `rationaleHash` is the hash of a text you can read: one known [rationale](/docs/help/glossary#rationale) text for the owner's two, and the [rationale blob](/docs/help/glossary#rationale-blob) in the agent's own transaction for its `Decision`. No command needs a key, a wallet or an account, and none sends a transaction.
+Maat's [vault](/docs/help/glossary#vault) runs on [Base](/docs/help/glossary#base) mainnet, so you can check what it is and what it did without trusting this site. The short way is [one script](#the-short-way-one-script), `verify.mjs`: two commands check one of the agent's `Decision` events from its transaction, with Node.js and nothing else. Then this page gives five read-only `cast` commands, the last of which also reads one file of the agent's public journal with `curl`, each with the output it printed when this page was written, and the Basescan page to open beside it. Together they show that the vault is the contract its recorded deploy created and that its source is verified; who its [owner](/docs/help/glossary#owner) and [executor](/docs/help/glossary#executor) are and which [mandate](/docs/help/glossary#mandate) it enforces; its mainnet [Decision](/docs/help/glossary#decision) events, the owner's two smoke-test buys and the first `Decision` of Maat's agent, with their [action](/docs/help/glossary#action), `allowed`, [reason](/docs/help/glossary#reason) and `rationaleHash`, and who sent them; that the vault's calendar said the [NYSE session](/docs/help/glossary#nyse-session) was closed at the blocks of the two refusals and open at the allowed buy's; and that each `rationaleHash` is the hash of a text you can read: one known [rationale](/docs/help/glossary#rationale) text for the owner's two, and the [rationale blob](/docs/help/glossary#rationale-blob) in the agent's own transaction for its `Decision`. No command needs a key, a wallet or an account, and none sends a transaction.
+
+## The short way: one script
+
+[`verify.mjs`](https://github.com/duongnq2798/maat/blob/main/skills/maat-market-guard/scripts/verify.mjs) is one file of Node.js built-ins in the market-guard skill, a port of the repository's own verifier, [`agent/scripts/verify-decision.ts`](https://github.com/duongnq2798/maat/blob/main/agent/scripts/verify-decision.ts), which prints the same lines. Given a transaction hash and an RPC, it reads the transaction, its receipt and the vault's `owner()`, takes the [rationale blob](/docs/help/glossary#rationale-blob) out of the calldata, hashes it against the intent's `rationaleHash` and the vault's `Decision` log, and checks the agent's hash-chained [journal](/docs/help/glossary#journal) and the row the blob names. It needs Node.js 18 or later and `curl`, and no clone, npm, key or wallet. This runs it on the agent's first `Decision`, the refusal on Thanksgiving night:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/duongnq2798/maat/1631baf2c8c0987ac75044abfb6bee5b51793831/skills/maat-market-guard/scripts/verify.mjs
+node verify.mjs --tx 0xca9e2dfe58cea6dc033292a1733a64658e702c3de25627ee7af136d42a38bed6 --rpc https://mainnet.base.org \
+  --journal https://raw.githubusercontent.com/duongnq2798/maat/agent-journal/journal/2026-11-27.jsonl
+```
+
+Output, with long hashes shortened here:
+
+```text
+intent 0x22b5b771…b4ed, rationaleHash 0xb8552684…a6c1
+sender: agent
+PASS calldata  228-byte execute call to the vault 0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b, 613-byte blob, suffix codes bc_w7i5vjdv
+PASS blob      maat:v1, 613 bytes: block 62776520, run 1795745679507-b16b90d3, m claude-sonnet-5-5, commit b8c914a7…275f, j 0x1a06543b…4fb6
+PASS hash      keccak256(blob) = rationaleHash 0xb8552684…a6c1
+PASS decision  the Decision log's rationaleHash is the intent's
+PASS journal   46 chained rows, head 0xf3a54b1a…f810
+PASS anchor    j 0x1a06543b…4fb6 is the hash of 2026-11-27.jsonl:2, before 2026-11-27.jsonl:3 (the sent row for tx 0xca9e2dfe…bed6)
+PASS
+```
+
+It printed that on 2026-11-30 with Node.js 24.12 against `https://mainnet.base.org`, and exited with code `0`; five runs took 1.3 to 2.4 seconds on a Windows PC. The same run on Node.js 18.13, 18.17 and 20.11 printed the same. The first `curl` link names a commit, so the file you run is the one you can read at that commit on GitHub. The lines, in order:
+
+| Line | What it checked |
+| --- | --- |
+| `intent` | The intent's id and `rationaleHash`, read from the `execute` call in the calldata |
+| `sender` | Who sent it: `owner, by hand` when the transaction came from the vault's `owner()`, else `probe` or `brief-driven` when the blob says so, else `agent` |
+| `calldata` | The transaction calls the vault: the `execute` call, then the blob, then the [Builder Code](/docs/help/glossary#builder-code-erc-8021) suffix |
+| `blob` | The bytes between the call and the suffix are a maat:v1 blob in canonical form: the block the round read, the run id, the model, the agent's commit and the journal head `j` |
+| `hash` | The blob's keccak256 is the intent's `rationaleHash` |
+| `decision` | The receipt holds the vault's `Decision` log for this intent, with that same `rationaleHash` |
+| `journal` | Each row of the journal day file hashes to its `hash`, and names the row before it as its `prev` |
+| `anchor` | The day file holds the `sent` row for this transaction, and `j` is the hash of a row before it |
+
+The exit code is `0` for `PASS`, `1` for `FAIL`, `2` for `PENDING`, when the journal has no row for the transaction yet, and `3` for a bad argument or a failed read; it retries a busy RPC 3 times. To check another of the agent's transactions, swap in its hash and the journal day file named for the UTC date of its block; `--journal` takes several files in order, for an anchor on the day before. `node verify.mjs --help` lists every flag.
+
+The script does not check that the sender is the vault's executor. The vault does: `execute` reverts for any other sender, so a `Decision` exists only for the executor's calls, and command 3 below reads `executor()` at the agent's block. Nor does it read the deploy, the source, the mandate or the calendar. The five commands do, by hand, with no script to trust.
 
 <Callout type="note" title="What was run">
 
-Every output on this page was printed by the command above it, run on 2026-11-25 with `cast` from Foundry 1.9.0 against the keyless public RPC `https://base-rpc.publicnode.com`. Long hashes and the owner's address are shortened here with an ellipsis; your terminal prints them in full. The same day, `https://mainnet.base.org` printed the same output for commands 1, 2 and 4, and refused the log query of command 3 with HTTP 429 (`request limit reached`), so the page uses the first RPC. The lines for the agent's `Decision` in commands 3, 4 and 5 were added on 2026-11-27, printed by the same commands run the same way that day. Command 5 hashes the owner's text on your machine, with no RPC, and reads the agent's blob from its transaction. Commands 1, 3 and 4 read records at fixed blocks, which do not change. Command 2 reads the vault at the latest block, so its executor line changed when the owner handed that role to the agent's CDP Server Wallet on 2026-11-27, and changes again with any later `setExecutor`, and its mandate lines change if the owner applies a queued mandate change (a `MandateApplied` event, no sooner than <Fact name="timelockHours" /> after the change was queued).
+Every output of the five commands below was printed by the command above it, run on 2026-11-25 with `cast` from Foundry 1.9.0 against the keyless public RPC `https://base-rpc.publicnode.com`. Long hashes and the owner's address are shortened here with an ellipsis; your terminal prints them in full. The same day, `https://mainnet.base.org` printed the same output for commands 1, 2 and 4, and refused the log query of command 3 with HTTP 429 (`request limit reached`), so the page uses the first RPC. The lines for the agent's `Decision` in commands 3, 4 and 5 were added on 2026-11-27, printed by the same commands run the same way that day. Command 5 hashes the owner's text on your machine, with no RPC, and reads the agent's blob from its transaction. Commands 1, 3 and 4 read records at fixed blocks, which do not change. Command 2 reads the vault at the latest block, so its executor line changed when the owner handed that role to the agent's CDP Server Wallet on 2026-11-27, and changes again with any later `setExecutor`, and its mandate lines change if the owner applies a queued mandate change (a `MandateApplied` event, no sooner than <Fact name="timelockHours" /> after the change was queued).
 
 </Callout>
 
@@ -312,6 +355,7 @@ Output:
 
 ## Check it worked
 
+- The script prints six `PASS` lines and then `PASS`, and exits with code `0`.
 - Command 1 prints the address in `VAULT`, and the vault's Contract tab on Basescan shows its source as verified.
 - In command 2, the first line is the owner, the second is the address that may send `execute` now, and the mandate's `calendar`, `swapAdapter` and `creditAdapter` are the addresses of the other three rows of the deployments table.
 - Command 3 prints three decoded `Decision` logs: the owner's `BUY` refused with reason `6` and `BUY` allowed with reason `0`, with the same `rationaleHash`, and the agent's GOOGLc `BUY` refused with reason `6`. Its sender check prints the owner's address for the first two transactions and the agent's CDP Server Wallet address for the third, each followed by `80218021802180218021802180218021`, and then that same agent address as the executor at block `62776552`.
@@ -320,7 +364,8 @@ Output:
 
 ## Common mistakes
 
-- **Running the commands in PowerShell or cmd.** They are written for bash. On Windows, use Git Bash.
+- **Running the commands in PowerShell or cmd.** They are written for bash. On Windows, use Git Bash. In Windows PowerShell, `curl` is another command: for the script, type `curl.exe`, and put the `node` command on one line.
+- **Running the script on an old Node.js.** Node.js 16 and older have no built-in `fetch`; the script says so and exits with code `3`.
 - **Hashing the text with `echo`.** `echo` adds a newline, and a newline gives another hash. So does a re-typed quote or a `$` that the shell expands inside double quotes. Use `printf '%s'` and single quotes.
 - **Querying a wide block range on a capped RPC.** A provider can refuse a log query over many blocks. Command 3 reads one block at a time, and [Watch decisions onchain](/docs/guides/watch-decisions-onchain#read-the-events-with-cast) shows `--query-size` for a wide range.
 - **Reading `amount` as dollars.** It is in raw units. For a `BUY` it is USDC, which has <Fact name="usdcDecimals" />, even though `token` is the stock.
@@ -330,6 +375,6 @@ Output:
 ## Next steps
 
 - [Watch decisions onchain](/docs/guides/watch-decisions-onchain) reads every `Decision` from the deploy block, decodes them as the agent does and watches the owner's actions.
-- [`npm run verify`](/docs/reference/agent-scripts#verify) checks any of the agent's Decisions whose journal day is published, such as its first allowed buy, from a clone of the repository: it re-derives the blob from the calldata, matches its hash to the `Decision` log and finds its anchor in the agent's hash-chained journal. Step 5 of the README's [Check it yourself](https://github.com/duongnq2798/maat#check-it-yourself-in-60-seconds) runs it, with its output.
+- [`npm run verify`](/docs/reference/agent-scripts#verify) is the verifier `verify.mjs` was ported from, run from a clone of the repository; it prints the same lines. Step 5 of the README's [Check it yourself](https://github.com/duongnq2798/maat#check-it-yourself-in-60-seconds) runs both on the agent's first allowed buy, with the output.
 - [Read a decision](/docs/get-started/read-a-decision) explains every field of a `Decision` and how to read a refusal.
 - [Market hours](/docs/concepts/market-hours) explains the session, the holidays and the early closes the calendar knows.

@@ -180,6 +180,29 @@ actually checks.
 - The calendar was deployed with the NYSE holidays and early closes from 2026-11-26 to 2027-12-24. Its owner can add
   closures but never remove one.
 
+## Check a Decision the vault recorded
+
+`scripts/verify.mjs`, also plain Node.js with zero dependencies, checks a `Decision` the vault has already recorded,
+from its transaction's own bytes. It re-derives the maat:v1 rationale blob from the calldata, checks its keccak256
+against the intent's `rationaleHash` and the vault's `Decision` log, labels the sender (`agent`, `probe`,
+`brief-driven` or `owner, by hand`), and with `--journal` checks the hash chain of Maat's public agent journal and the
+row the blob names. It is a port of `agent/scripts/verify-decision.ts` in the Maat repository and prints the same lines.
+
+```bash
+# The agent's refusal on Thanksgiving night (21:14 ET on 26 Nov 2026), with the journal day file that holds it
+node scripts/verify.mjs --tx 0xca9e2dfe58cea6dc033292a1733a64658e702c3de25627ee7af136d42a38bed6 --rpc https://mainnet.base.org \
+  --journal https://raw.githubusercontent.com/duongnq2798/maat/agent-journal/journal/2026-11-27.jsonl
+
+# All flags
+node scripts/verify.mjs --help
+```
+
+It prints one line per check (`calldata`, `blob`, `hash`, `decision`, `journal`, `anchor`), then the verdict.
+**Exit codes:** `0` PASS; `1` FAIL; `2` PENDING (the journal has no row for the transaction yet); `3` bad arguments, an
+unreadable file or a failed read. It needs Node.js 18 or later, makes only JSON-RPC reads
+(`eth_getTransactionByHash`, `eth_getTransactionReceipt` and an `eth_call` of `owner()`), retries a busy RPC 3 times
+(`--retries`) and never prints the RPC URL. Its tests run in the Maat repository, against the TypeScript verifier.
+
 ## Test
 
 ```bash
