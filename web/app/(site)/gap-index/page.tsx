@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Command, commandParts } from "@/components/gap/Command";
 import { GapWindow } from "@/components/gap/GapWindow";
+import { LeadGap } from "@/components/gap/LeadGap";
 import { BlockLink, INLINE_LINK } from "@/components/gap/WindowTable";
 import { DockedPlate } from "@/components/instrument/DockedPlate";
 import { Footer } from "@/components/sections/Footer";
@@ -9,8 +10,8 @@ import { Nav } from "@/components/sections/Nav";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { B20_DECIMALS, NAV_TOKENS } from "@/content/b20-nav";
 import { formatInt } from "@/content/format";
-import { etDateTime, PUBLISHED, SPOT_NOT_TWAP } from "@/content/gap-index";
-import { pageOgImage } from "@/content/page-cards";
+import { etDateTime, LEAD_GAP, PUBLISHED, SPOT_NOT_TWAP } from "@/content/gap-index";
+import { gapIndexOgImage } from "@/lib/card/gap-og";
 import { DECISION_TOPIC } from "@/lib/gap/decisions";
 import { ANSWER_UPDATED_TOPIC, SWAP_TOPIC } from "@/lib/gap/decode";
 import { BUCKET_SEC, LOOKBACK_SEC } from "@/lib/gap/measure";
@@ -22,7 +23,8 @@ const HEADING = "Weekend Gap Index";
 const TITLE = `${HEADING} · ${SITE.name}`;
 const DESCRIPTION = `For each closed NYSE window: how long the Chainlink feeds of the ${NAV_TOKENS.length} B20 stocks on Base went without an update, and the Aerodrome swaps and gaps meanwhile.`;
 
-// Its own card (content/page-cards.ts), drawn at build time by app/og/gap-index.png/route.ts; the landing's image stays the landing's.
+// Its own card, drawn at build time by app/og/gap-index.png/route.ts: the gap the page opens on (lib/card/gap-og.ts). The
+// landing's image stays the landing's.
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
@@ -34,7 +36,7 @@ export const metadata: Metadata = {
     title: TITLE,
     description: DESCRIPTION,
     locale: "en_US",
-    images: [pageOgImage("/gap-index")],
+    images: [gapIndexOgImage()],
   },
   twitter: {
     card: "summary_large_image",
@@ -42,7 +44,7 @@ export const metadata: Metadata = {
     creator: SITE.xHandle,
     title: TITLE,
     description: DESCRIPTION,
-    images: [pageOgImage("/gap-index")],
+    images: [gapIndexOgImage()],
   },
 };
 
@@ -294,6 +296,8 @@ export default function GapIndexPage() {
       <main id="main" tabIndex={-1} className="outline-none">
         <div className="wrap flex flex-col gap-6 pb-16 pt-8 sm:pt-14 md:pb-20">
           <h1 className="m-0 text-[clamp(40px,5.4vw,72px)] font-semibold leading-none tracking-[-0.045em]">{HEADING}</h1>
+          {/* The chart first, then what the index measures: the edition's largest gap, as its link preview shows it. */}
+          {LEAD_GAP ? <LeadGap lead={LEAD_GAP} /> : null}
           <div className="flex max-w-[820px] flex-col gap-5">
             <p className="lead">
               When NYSE is closed, the Chainlink feeds that price B20 stocks on Base hold their last answer, while the
