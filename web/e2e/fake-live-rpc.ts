@@ -4,6 +4,7 @@ import { type Hex, MULTICALL3, NAV_TOKENS } from "../content/b20-nav";
 import { type CallResult, decodeAggregate3, decodeObserve, encodeAggregate3Result, SELECTORS, word } from "../lib/live/abi";
 import { twapPrice8 } from "../lib/live/price";
 import { LIVE_RPCS } from "../lib/live/rpc";
+import { REASONS, type ReasonCode } from "../content/reasons";
 
 /**
  * A fake Base for the e2e specs: both keyless RPC hosts the browser calls (LIVE_RPCS) answer from the recorded
@@ -21,7 +22,7 @@ export const WEEKEND_TS = Date.UTC(2026, 10, 21, 15, 0, 0) / 1000;
  * What the fake answers: the recorded reading at a weekend timestamp or as recorded (in session), both RPCs failing with
  * HTTP 503, or the multicall results given with what a deployed MarketCalendar says of their block (`open`).
  */
-export type Scenario = "weekend" | "session" | "down" | { results: CallResult[]; open: boolean };
+export type Scenario = "weekend" | "session" | "down" | { results: CallResult[]; open: boolean; preview?: ReasonCode };
 
 /** The recorded multicall results, with the block-number word kept and the timestamp word set to `timestamp`. */
 export function fixtureResults(timestamp: number = SESSION_TS): CallResult[] {
@@ -68,6 +69,15 @@ function calendarOpen(s: Exclude<Scenario, "down">): boolean {
   return s.open;
 }
 
+/**
+ * What the vault's previewIntent answers at the scenario's block (the landing's Weighing): MARKET_CLOSED while the NYSE
+ * is closed and OK in session, unless the scenario gives a reason.
+ */
+function previewReason(s: Exclude<Scenario, "down">): ReasonCode {
+  if (typeof s === "object" && s.preview !== undefined) return s.preview;
+  return calendarOpen(s) ? "OK" : "MARKET_CLOSED";
+}
+
 // The public RPCs answer with CORS open; so does the fake, so the browser reads its answers.
 const CORS = { "access-control-allow-origin": "*" };
 
@@ -91,8 +101,8 @@ export interface LiveRpc {
 
 /**
  * Routes both hosts of LIVE_RPCS to the fake. An eth_call to Multicall3's aggregate3 gets the scenario's results; an
- * isOpen call to a MarketCalendar (once deployments name one) gets the scenario's session; anything else gets a
- * JSON-RPC error. "down" answers HTTP 503 on both hosts. With `hold`, every request waits for `release()`, so a spec
+ * isOpen call to a MarketCalendar (once deployments name one) gets the scenario's session; the vault's previewIntent
+ * gets previewReason; anything else gets a JSON-RPC error. "down" answers HTTP 503 on both hosts. With `hold`, every request waits for `release()`, so a spec
  * can look at the page while it is still reading.
  */
 export async function routeLiveRpc(page: Page, scenario: Scenario, opts: { hold?: boolean } = {}): Promise<LiveRpc> {
@@ -129,6 +139,10 @@ export async function routeLiveRpc(page: Page, scenario: Scenario, opts: { hold?
       await reply({ error: { code: -32601, message: `the fake RPC answers eth_call only, not ${rpc.method}` } });
     } else if (multicall) {
       await reply({ result: encodeAggregate3Result(results(s)) });
+    } else if (data.startsWith(SELECTORS.previewIntent)) {
+      // MandateVault.previewIntent(Intent) returns its Reason as a uint8 word: 0 for OK, then enum order.
+      const reason = previewReason(s);
+      await reply({ result: `0x${word(reason === "OK" ? 0n : BigInt(REASONS.indexOf(reason) + 1))}` });
     } else if (data.startsWith(SELECTORS.isOpen)) {
       // isOpen(uint256 ts, uint8 mode), as MarketCalendar.isOpen(uint256, SessionMode) encodes: the scenario's session.
       await reply({ result: `0x${word(calendarOpen(s) ? 1n : 0n)}` });

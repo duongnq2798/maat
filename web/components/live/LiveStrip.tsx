@@ -28,6 +28,7 @@ import {
 } from "./LiveStatus";
 import { LiveSnapshotProvider, type LiveSnapshotValue, useLive, useLiveIfAny } from "./LiveSnapshotProvider";
 import { VerdictLine } from "./VerdictLine";
+import { Weighing } from "./Weighing";
 
 /** The unlit block number while the first read is in flight: the shape of a block in the 60 millions. */
 const GHOST_BLOCK = "88,888,888";
@@ -184,7 +185,9 @@ interface KeysProps {
 
 /**
  * The bezel keys, outside the <p> (spec 6.1, amendment A7) and right under it: the scan line, then the read age and the RPC host once
- * a reading is shown, then Pause in every state, and Read again once a reading is shown.
+ * a reading is shown, then Pause in every state, and Weigh again once a reading is shown. Weigh again reads Base at
+ * the new head at once: the market line and the vault's preview, which the Weighing draws again from its first frame
+ * (WOW plan V1).
  */
 function Keys({ state, refreshing, hold, onRefresh, scanLine }: KeysProps) {
   const shown = state.status === "reading" || state.status === "error" ? null : state;
@@ -208,7 +211,7 @@ function Keys({ state, refreshing, hold, onRefresh, scanLine }: KeysProps) {
             }}
             className={KEY_CLASS}
           >
-            {refreshing ? "Reading…" : "Read again"}
+            {refreshing ? "Weighing…" : "Weigh again"}
           </button>
         )}
       </span>
@@ -230,8 +233,9 @@ function Strip({ live }: { live: LiveSnapshotValue }) {
       tabIndex={-1}
       data-live-strip={state.status}
       reserve={STRIP_RESERVE}
-      className="relative flex flex-col justify-start gap-2 pt-2 pb-2 text-[13px] leading-5 sm:justify-center"
+      className="weigh-grid relative pt-2 pb-2 text-[13px] leading-5"
     >
+      <Weighing state={state} refreshing={refreshing} />
       <LiveAnnouncer state={state} sentence={buySentence} />
       <Body state={state} refreshing={refreshing} onRetry={onRetry} />
       <Keys state={state} refreshing={refreshing} hold={hold} onRefresh={refresh} scanLine={scanLine} />

@@ -3,7 +3,7 @@
 import { type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 import { classify, type LiveState, type Reading, REFRESH_MS } from "@/lib/live/freshness";
 import { createReader, LIVE_RPCS, type LiveReader, RpcError } from "@/lib/live/rpc";
-import { type LiveSnapshot, readSnapshot } from "@/lib/live/snapshot";
+import { type LiveSnapshot, readSnapshot, vaultAddress } from "@/lib/live/snapshot";
 import { headline, judgeToken, sessionAt } from "@/lib/live/verdict";
 
 export interface LiveSnapshotOptions {
@@ -22,6 +22,11 @@ export interface LiveSnapshotOptions {
    * last read started `refreshMs` ago or more. Default true.
    */
   active?: boolean;
+  /**
+   * Also ask the mainnet vault, at each reading's block, what it would answer to WEIGH_INTENT (previewIntent): the
+   * landing's Weighing reads it. Default false, so /now reads the market alone.
+   */
+  weigh?: boolean;
 }
 
 /** How often the age and the stale state move on without a new read. */
@@ -109,7 +114,7 @@ export function useLiveSnapshot(opts: LiveSnapshotOptions = {}): {
     // One read, as the next state to show. It never throws.
     const attempt = async (): Promise<SetStateAction<Seen>> => {
       try {
-        const snapshot = await readSnapshot(reader());
+        const snapshot = await readSnapshot(reader(), { vault: options.current.weigh ? vaultAddress() : null });
         // Both clocks as the answer arrived: the age runs from them, and the head's lag is fixed by the wall clock then.
         const at = { nowMs: now(), wallSec: wall() };
         return { last: judge(snapshot, at), failed: false, refreshing: false, ...at };
