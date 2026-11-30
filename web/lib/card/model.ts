@@ -9,7 +9,7 @@ import { clockLabel, dayLabel, formatInt } from "@/content/format";
 import { reasonText, type ReasonCode, type RefusalCode } from "@/content/reasons";
 import { vaultAbi } from "@/lib/chain/abi";
 import { decodeVaultLogs, type DecisionEvent } from "@/lib/chain/events";
-import { decisionTrails, formatUsd6, toMainnetDecisions, type DecisionTrail, type MainnetDecision, type TxInput } from "@/lib/chain/ledger";
+import { decisionIntent, decisionTrails, formatUsd6, toMainnetDecisions, type DecisionTrail, type MainnetDecision, type TxInput } from "@/lib/chain/ledger";
 import { plainBriefText } from "@/lib/chain/inbox";
 import { shortAddress } from "@/lib/chain/tokens";
 import { SITE } from "@/lib/site";
@@ -418,7 +418,7 @@ export function cardModel(read: CardRead, hidden: readonly number[] = HIDDEN_BRI
     allowed: d.allowed,
     reason: d.reason,
     balance: { verdict: d.allowed ? "allowed" : "refused", ticks: balanceTicks(d.action, d.reason) },
-    intent: `${d.action} · ${d.symbol} · ${d.amountLabel}`,
+    intent: decisionIntent(d),
     bill,
     sender: trail.label ?? (trail.call ? "sender unknown" : "sender not labeled"),
     rationale,

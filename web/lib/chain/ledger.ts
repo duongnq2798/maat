@@ -14,6 +14,19 @@ export const GRACE_PERIOD_SEC = 7 * 86_400;
 /** BUY, BORROW, REPAY and PAY_EXPENSE carry USDC; the rest carry raw stock units (contracts/src/Types.sol, Intent). */
 const USDC_AMOUNT: ReadonlySet<ActionName> = new Set(["BUY", "BORROW", "REPAY", "PAY_EXPENSE"]);
 
+/** Whether a Decision's `amount` counts USDC units (6 decimals) rather than its token's own units. */
+export const amountInUsdc = (action: ActionName): boolean => USDC_AMOUNT.has(action);
+
+/**
+ * A Decision's action and amount with its token named once, as every surface prints it: "BUY · NVDAc · $20.00", but
+ * "SELL · 0.0039 AAPLc", because an amount in the token's own units already names it. `sep` goes after the action and
+ * `before` before the amount, so the landing's card and /now read "BUY NVDAc · $20.00" (" ", " · ") and a Decision's
+ * page "BUY NVDAc $20.00" (" ", " ").
+ */
+export function decisionIntent(d: Pick<MainnetDecision, "action" | "symbol" | "amountLabel">, sep = " · ", before = sep): string {
+  return d.amountLabel.endsWith(` ${d.symbol}`) ? `${d.action}${sep}${d.amountLabel}` : `${d.action}${sep}${d.symbol}${before}${d.amountLabel}`;
+}
+
 /** One Decision event as the timeline shows it. */
 export interface MainnetDecision {
   key: string;

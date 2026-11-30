@@ -116,6 +116,14 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
                 </span>{" "}
                 <code className="font-mono text-[11px] text-ink-2">{reason.code}</code>
               </Fact>
+              <Fact term="Amount">
+                <span data-amount="" className="font-mono text-[13px]">
+                  {p.amount.text}
+                </span>
+                <span data-amount-units="" className="mt-1 block text-xs text-ink-2">
+                  {formatInt(Number(p.amount.units))} units in the log, at {p.amount.decimals} decimals
+                </span>
+              </Fact>
               <Fact term="Sent by">
                 <SenderChip label={p.sender} />
                 <span data-sender-gloss="" className="mt-1 block text-xs text-ink-2">

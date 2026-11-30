@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { type LedgerDeps, useLedger } from "@/components/ledger/useLedger";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
-import type { DecisionTrail, MainnetDecision } from "@/lib/chain/ledger";
+import { decisionIntent, type DecisionTrail, type MainnetDecision } from "@/lib/chain/ledger";
 import type { LedgerSnapshot } from "@/lib/chain/load";
 import { SNAPSHOT_REORG_WINDOW, SNAPSHOT_URL } from "@/lib/chain/snapshot";
 import { LIVE_RPCS } from "@/lib/live/rpc";
@@ -31,7 +31,7 @@ export function weekDecisions(decisions: readonly MainnetDecision[], trails?: Re
       timeLabel: d.timeLabel,
       allowed: d.allowed,
       reason: d.reason,
-      intent: `${d.action} ${d.symbol} · ${d.amountLabel}`,
+      intent: decisionIntent(d, " ", " · "),
       sender: trail?.label ?? recordedSender(d.txHash) ?? (trail === undefined ? "sender not read" : "sender unknown"),
       ordinal: n - i,
     };
