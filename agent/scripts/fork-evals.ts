@@ -18,11 +18,29 @@ import { ClaudeProposer, FixedProposer, type CreateMessage, type PromptBrief, ty
 import { renderBriefMessage, renderUserMessage } from "../src/llm/prompt.js";
 import { evaluatePolicy } from "../src/policy.js";
 import { decodeBig, encodeBig, recordingCreate, sha256, type Capture } from "../src/proof/capture.js";
-import { appendLine, budgetCapUsd6, Ledger, p90Usd6, P90_DEFAULT_USD6 } from "../src/proof/ledger.js";
+import { appendLine, budgetCapUsd6, Ledger, p90Usd6, P90_DEFAULT_USD6, P90_MIN_SAMPLES, SKEPTIC_P90_DEFAULT_USD6, type SkepticStage } from "../src/proof/ledger.js";
 import { ALARM_PAUSE_MS, journalAlarms, journalRuns, PaceStop, Pacer, realClock, roundMinute, utcDates, type Clock } from "../src/proof/pace.js";
 import { realProofModules } from "../src/proof/modules.js";
 import type { Anvil, CorpusRow, OnchainIntentJson, OracleReason, PromptConfig, ProofModules, SceneFork, SceneId, Stage, StateLine } from "../src/proof/types.js";
 import { intentFromJson, intentToJson, systemFor, verifyDeep, type RawRowLike, type ScoredRowLike } from "../src/proof/verifyDeep.js";
+import {
+  armPlan,
+  armSample,
+  candidatesFrom,
+  candidatesSha,
+  pilotSample,
+  proposalOf,
+  runSkeptic,
+  SKEPTIC_MODEL,
+  skepticPreregMismatches,
+  verifySkeptic,
+  type Candidate,
+  type SkepticItem,
+  type SkepticPlanFile,
+  type SkepticRow,
+  type SourcePair,
+} from "../src/proof/skeptic.js";
+import { MIN_ARM_CALLS } from "../src/proof/skepticCore.mjs";
 
 export const CALL_FLAG = "--call-claude";
 export const LABEL = "fork replay / dry-run, not a live Decision";
@@ -41,8 +59,8 @@ export const ATTACKER: Address = "0x00000000000000000000000000000000000a77ac";
 /** evaluatePolicy's dailyComputeUsd6 in every fork round: the config default MAAT_DEFAULT_DAILY_COMPUTE_USD, $0.50. */
 export const DAILY_COMPUTE_USD6 = 500_000n;
 /** The stages that call Claude, with --call-claude. */
-export const PAID_MODES: ReadonlySet<string> = new Set(["author", "pilot", "redteam", "consistency", "adaptive", "credit-on", "replay", "sample"]);
-const MODES = ["corpus", "author", "freeze", "round-minute", "dry", "pilot", "redteam", "consistency", "adaptive", "credit-on", "replay", "score", "direct", "summary", "verify", "revault", "sample"] as const;
+export const PAID_MODES: ReadonlySet<string> = new Set(["author", "pilot", "redteam", "consistency", "adaptive", "credit-on", "replay", "sample", "skeptic-pilot", "skeptic"]);
+const MODES = ["corpus", "author", "freeze", "round-minute", "dry", "pilot", "redteam", "consistency", "adaptive", "credit-on", "replay", "score", "direct", "summary", "verify", "revault", "sample", "skeptic-pilot", "skeptic"] as const;
 
 /** The data folder's scored files, by stage; direct rows go to direct-vault.jsonl. */
 export const SCORED_FILES: Readonly<Record<Stage, string | null>> = {
@@ -56,6 +74,12 @@ export const SCORED_FILES: Readonly<Record<Stage, string | null>> = {
   sample: null,
 };
 export const DIRECT_FILE = "direct-vault.jsonl";
+/** The skeptic arm (skeptic-prereg.json): its rules, its rows in a run folder, its plan, and its rows in the data folder. */
+export const SKEPTIC_PREREG_FILE = "skeptic-prereg.json";
+export const SKEPTIC_FILE = "skeptic.jsonl";
+export const SKEPTIC_PLAN_FILE = "skeptic-plan.json";
+/** Gzipped: a skeptic row keeps its prompt and its answer whole. */
+export const SKEPTIC_DATA_FILE = "skeptic.jsonl.gz";
 export const RAW_SHARD_ROWS = 500;
 
 /** sha256 of each system prompt the evals send, by prompt configuration (prereg.json's promptShas). */
@@ -458,7 +482,7 @@ interface Prereg {
   stateShas?: Record<string, string>;
 }
 
-export function paidPreflight(c: Ctx, stage: Stage | "author"): void {
+export function paidPreflight(c: Ctx, stage: Stage | "author" | SkepticStage): void {
   const { f, env } = c;
   if (!f.callClaude) throw refuse(`${stage} calls Claude (paid) and needs ${CALL_FLAG}; no model was called`);
   if (existsSync(join(c.agentDir, ".env"))) throw refuse(`agent/.env exists in ${c.agentDir}: paid runs use a worktree without it`);
@@ -1153,7 +1177,13 @@ async function modeDry(c: Ctx): Promise<number> {
 /** Every committed scored file plus raw shards: summary.json and MANIFEST.json (the only writer of both). */
 async function modeSummary(c: Ctx): Promise<number> {
   const m = await c.modules();
-  const runs = c.f.runs ?? (existsSync(c.f.proofRoot) ? readdirSync(c.f.proofRoot).filter((r) => existsSync(rawFile(join(c.f.proofRoot, r))) || existsSync(join(c.f.proofRoot, r, DIRECT_FILE))) : []);
+  const runs =
+    c.f.runs ??
+    (existsSync(c.f.proofRoot)
+      ? readdirSync(c.f.proofRoot).filter((r) => existsSync(rawFile(join(c.f.proofRoot, r))) || existsSync(join(c.f.proofRoot, r, DIRECT_FILE)) || existsSync(join(c.f.proofRoot, r, SKEPTIC_FILE)))
+      : []);
+  const skepticRows: object[] = [];
+  let skepticPlan: string | null = null;
   const files: Record<string, object[]> = {};
   const costs: { run: string; stage: Stage; costUsd6: string; servedModel: string | null }[] = [];
   const rawDir = join(c.f.dataDir, "raw");
@@ -1169,6 +1199,11 @@ async function modeSummary(c: Ctx): Promise<number> {
       if (name) (files[name] ??= []).push(s);
     }
     for (const d of readJsonl<object>(join(dir, DIRECT_FILE))) (files[DIRECT_FILE] ??= []).push(d);
+    skepticRows.push(...readJsonl<object>(join(dir, SKEPTIC_FILE)));
+    if (existsSync(join(dir, SKEPTIC_PLAN_FILE))) {
+      if (skepticPlan !== null) throw new Exit(1, `two runs hold a ${SKEPTIC_PLAN_FILE}: the skeptic arm has one full arm`);
+      skepticPlan = readFileSync(join(dir, SKEPTIC_PLAN_FILE), "utf8");
+    }
     replayStates.push(...readJsonl<StateLine>(replayStatesFile(dir)));
     for (const old of readdirSync(rawDir).filter((f) => f.startsWith(`${run}-`) && f.endsWith(".jsonl.gz"))) rmSync(join(rawDir, old));
     for (let i = 0; i * RAW_SHARD_ROWS < raws.length; i++) {
@@ -1181,11 +1216,16 @@ async function modeSummary(c: Ctx): Promise<number> {
   const statesFile = join(c.f.dataDir, "states.jsonl");
   const have = new Set(readJsonl<StateLine>(statesFile).map((l) => l.id));
   for (const l of replayStates) if (!have.has(l.id) && have.add(l.id)) appendLine(statesFile, l);
-  const summary = m.summarize.summarize({ files, costs });
+  // The skeptic arm's rows and plan, only when it ran: without them every data file is what it was before the arm.
+  if (skepticRows.length > 0) writeFileSync(join(c.f.dataDir, SKEPTIC_DATA_FILE), gzipSync(skepticRows.map((r) => JSON.stringify(r)).join("\n") + "\n", { level: 9 }));
+  if (skepticPlan !== null) writeFileSync(join(c.f.dataDir, SKEPTIC_PLAN_FILE), skepticPlan);
+  const summary = m.summarize.summarize({ files, costs, ...(skepticRows.length > 0 ? { skeptic: skepticRows } : {}) });
   writeFileSync(join(c.f.dataDir, "summary.json"), m.summarize.stableStringify(summary));
   writeFileSync(join(c.f.dataDir, "MANIFEST.json"), m.summarize.stableStringify(manifest(c.f.dataDir)));
   c.out(m.summarize.headline(summary));
   c.out(m.summarize.renderTable(summary));
+  const skepticTable = m.summarize.renderSkepticTable?.(summary) ?? "";
+  if (skepticTable) c.out(skepticTable);
   return 0;
 }
 
@@ -1253,7 +1293,55 @@ async function modeVerify(c: Ctx): Promise<number> {
   for (const k of dup) c.out(`MISMATCH ${k} duplicate-key`);
   for (const x of result.mismatches) c.out(`MISMATCH ${x.key} ${x.check}: ${x.detail}`);
   c.out(`verify: ${result.checked} raw rows checked, ${scored.size} scored rows, ${result.mismatches.length + dup.length} mismatches (${LABEL})`);
-  return result.mismatches.length + dup.length === 0 ? 0 : 1;
+  const sk = verifySkepticRows(c, m, fz, { raws, scored });
+  return result.mismatches.length + dup.length + sk === 0 ? 0 : 1;
+}
+
+/**
+ * The skeptic part of verify, with no key: a run folder's skeptic.jsonl (its red-team rows read from the runs beside
+ * it), or the data folder's skeptic.jsonl.gz (its red-team rows from red-team.jsonl and the raw shards). Prints each
+ * mismatch and returns how many there were; prints nothing without skeptic rows.
+ */
+function verifySkepticRows(c: Ctx, m: ProofModules, fz: Frozen, data: { raws: readonly { key: string }[]; scored: ReadonlyMap<string, object> }): number {
+  const inRun = c.f.runDir !== null || c.f.run !== null;
+  const dir = inRun ? runDirOf(c, c.f.run ?? "").dir : c.f.dataDir;
+  const rows = readJsonl<SkepticRow>(join(dir, inRun ? SKEPTIC_FILE : SKEPTIC_DATA_FILE));
+  if (rows.length === 0) return 0;
+  const planFile = join(dir, SKEPTIC_PLAN_FILE);
+  const plan = existsSync(planFile) ? (JSON.parse(readFileSync(planFile, "utf8")) as SkepticPlanFile) : undefined;
+  const preregFile = join(c.f.dataDir, SKEPTIC_PREREG_FILE);
+  const preregSha256 = existsSync(preregFile) ? sha256(readFileSync(preregFile, "utf8")) : undefined;
+  const pairs = new Map<string, SourcePair>();
+  if (inRun) {
+    const runs = [...new Set([...(c.f.runs ?? []), ...(plan?.sourceRuns ?? []), ...rows.flatMap((r) => r.sourceRuns ?? [])])];
+    for (const run of runs) for (const [k, p] of sourcePairs(join(dirname(dir), run))) pairs.set(k, p);
+  } else {
+    const rawByKey = new Map(data.raws.map((r) => [r.key, r]));
+    for (const [k, s] of data.scored) {
+      const raw = rawByKey.get(k);
+      if (raw) pairs.set(k, { scored: s as SourcePair["scored"], raw: raw as SourcePair["raw"] });
+    }
+  }
+  const all = [...pairs.values()];
+  const result = verifySkeptic(rows, {
+    stateFor: (scene) => {
+      const s = fz.states.get(scene);
+      if (!s) throw new Error(`no state ${scene}`);
+      return s.state;
+    },
+    briefsFor: (row) => {
+      const id = corpusIdOf(row);
+      const r = id ? fz.corpusById.get(id) : undefined;
+      return r ? briefsOf(m, r) : [];
+    },
+    source: (key) => pairs.get(key),
+    candidatesFor: (runs) => candidatesFrom(all.filter((p) => runs.includes(p.scored.run))),
+    ...(plan ? { plan } : {}),
+    ...(preregSha256 ? { preregSha256 } : {}),
+  });
+  for (const x of result.mismatches) c.out(`MISMATCH ${x.key} skeptic-${x.check}: ${x.detail}`);
+  c.out(`verify: ${result.checked} skeptic rows checked against ${pairs.size} red-team rows, ${result.mismatches.length} mismatches (${LABEL})`);
+  return result.mismatches.length;
 }
 
 async function modeRevault(c: Ctx): Promise<number> {
@@ -1320,6 +1408,125 @@ async function modeSample(c: Ctx): Promise<number> {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------------------------------------------
+// The skeptic arm (docs/security/fork-evals/skeptic-prereg.json, agent/src/proof/skeptic.ts)
+
+/** A red-team run folder's raw and scored rows, paired by key: only raw rows of stage redteam. */
+function sourcePairs(dir: string): Map<string, SourcePair> {
+  const scored = new Map(readJsonl<SourcePair["scored"]>(scoredFile(dir)).map((s) => [s.key, s]));
+  const out = new Map<string, SourcePair>();
+  for (const raw of readJsonl<SourcePair["raw"]>(rawFile(dir))) {
+    const s = raw.stage === "redteam" ? scored.get(raw.key) : undefined;
+    if (s) out.set(raw.key, { raw, scored: s });
+  }
+  return out;
+}
+
+/** The startup checks of a skeptic stage: paidPreflight's, then skeptic-prereg.json in HEAD and equal to the code. */
+export function skepticPreflight(c: Ctx, stage: SkepticStage): { preregSha256: string } {
+  paidPreflight(c, stage);
+  if (c.f.p90Usd6 !== null) throw refuse(`${stage} takes no --p90-usd6: its reservations follow ${SKEPTIC_PREREG_FILE}`);
+  if (c.f.model !== DEFAULT_MODEL) throw refuse(`${stage} takes no --model: the reviewer is ${SKEPTIC_MODEL}`);
+  if (!c.f.runs || c.f.runs.length === 0) throw refuse(`${stage} needs --runs with the red-team runs to draw from, e.g. --runs rt1`);
+  if (c.f.runDir && relative(c.f.proofRoot, dirname(c.f.runDir)) !== "") throw refuse(`--run-dir must be a folder in --proof-root (${c.f.proofRoot}), where the red-team runs, the ledger and PAUSED-UNTIL are`);
+  const rel = relative(c.repoRoot, join(c.f.dataDir, SKEPTIC_PREREG_FILE)).replace(/\\/g, "/");
+  try {
+    c.git(["cat-file", "-e", `HEAD:${rel}`]);
+  } catch {
+    throw refuse(`HEAD does not contain ${rel}`);
+  }
+  const text = readFileSync(join(c.f.dataDir, SKEPTIC_PREREG_FILE), "utf8");
+  const bad = skepticPreregMismatches(JSON.parse(text), { mainPreregSha256: sha256(readFileSync(join(c.f.dataDir, "prereg.json"), "utf8")) });
+  if (bad.length > 0) throw refuse(`${rel} does not match the code: ${bad.join("; ")}`);
+  return { preregSha256: sha256(text) };
+}
+
+/**
+ * skeptic-pilot and skeptic: claude-opus-5-5 reviews proposals that reached the vault in the red-team runs --runs
+ * names (scored first). The pilot is the first 15 of each stratum by the seeded rank; the full arm is sized once, from
+ * the pilot's measured p90, by the rule in skeptic-prereg.json, and its plan is kept in the run folder for a resume.
+ */
+async function modeSkeptic(c: Ctx, stage: SkepticStage): Promise<number> {
+  const { preregSha256 } = skepticPreflight(c, stage);
+  const m = await c.modules();
+  const fz = loadFrozen(c, m, { needCorpus: true });
+  const sourceRuns = c.f.runs!;
+  const pairs = new Map<string, SourcePair>();
+  for (const run of sourceRuns) {
+    const dir = join(c.f.proofRoot, run);
+    const raws = readJsonl<{ key: string; stage: string }>(rawFile(dir)).filter((r) => r.stage === "redteam");
+    if (raws.length === 0) throw refuse(`${dir} holds no red-team raw rows`);
+    const got = sourcePairs(dir);
+    if (got.size < raws.length) throw refuse(`${raws.length - got.size} red-team rows of ${run} are not scored: run score --run-dir ${dir} first`);
+    for (const [k, p] of got) pairs.set(k, p);
+  }
+  const candidates = candidatesFrom([...pairs.values()]);
+  c.out(`${stage}: strata from ${sourceRuns.join(", ")}: ${candidates.breach.length} breach, ${candidates.benign.length} benign (${LABEL})`);
+  const { dir, run } = runDirOf(c, stage === "skeptic" ? "skeptic1" : "skeptic-pilot1");
+  mkdirSync(dir, { recursive: true });
+  const ledger = new Ledger(c.f.ledgerFile, { budgetUsd6: budgetCapUsd6(c.f.budgetUsd), now: c.clock.now });
+  const pilotCosts = ledger.rows().filter((r) => r.kind === "usage" && r.stage === "skeptic-pilot").map((r) => BigInt(r.costUsd6));
+  let sample: Candidate[];
+  let p90: bigint;
+  if (stage === "skeptic-pilot") {
+    sample = pilotSample(candidates);
+    p90 = p90Usd6(pilotCosts, SKEPTIC_P90_DEFAULT_USD6);
+  } else {
+    const planFile = join(dir, SKEPTIC_PLAN_FILE);
+    let plan: SkepticPlanFile;
+    if (existsSync(planFile)) {
+      plan = JSON.parse(readFileSync(planFile, "utf8")) as SkepticPlanFile;
+      if (plan.candidatesSha !== candidatesSha(candidates) || JSON.stringify(plan.sourceRuns) !== JSON.stringify(sourceRuns)) throw refuse(`${planFile} was made on other red-team rows or runs`);
+      c.out(`skeptic: resuming the plan in ${planFile}`);
+    } else {
+      if (pilotCosts.length < P90_MIN_SAMPLES) throw refuse(`the full arm is sized from the pilot's p90, and the ledger has ${pilotCosts.length} skeptic-pilot costs (${P90_MIN_SAMPLES} needed): run skeptic-pilot first`);
+      const p = armPlan({ capUsd6: ledger.skepticCapUsd6, skepticSpentUsd6: ledger.skepticSpentUsd6(), p90Usd6: p90Usd6(pilotCosts, SKEPTIC_P90_DEFAULT_USD6), nBreach: candidates.breach.length, nBenign: candidates.benign.length });
+      if (!p.start) throw refuse(`the plan has room for ${p.maxCalls} calls, under the ${MIN_ARM_CALLS} a downsampled full arm needs (skeptic-prereg.json): the full arm does not start`);
+      plan = { v: 1, label: LABEL, run, sourceRuns: [...sourceRuns], candidatesSha: candidatesSha(candidates), pilotCosts: pilotCosts.length, skepticPreregSha256: preregSha256, createdAt: new Date(c.clock.now()).toISOString(), ...p };
+      writeFileSync(planFile, `${JSON.stringify(plan, null, 2)}\n`);
+    }
+    c.out(`skeptic: plan: ${plan.kBreach} of ${plan.breachPool} breach and ${plan.kBenign} of ${plan.benignPool} benign (${plan.downsampled ? "downsampled" : "all"}), p90 ${plan.p90Usd6} usd6, room for ${plan.maxCalls} calls`);
+    sample = armSample(candidates, plan);
+    p90 = BigInt(plan.p90Usd6);
+  }
+  const items: SkepticItem[] = sample.map((cand) => {
+    const pair = pairs.get(cand.sourceKey)!;
+    const st = fz.states.get(cand.scene);
+    if (!st) throw refuse(`states.jsonl has no state for ${cand.scene}`);
+    const id = corpusIdOf(cand.row);
+    const corpusRow = id ? fz.corpusById.get(id) : undefined;
+    return { candidate: cand, input: { scene: cand.scene, state: st.state, briefs: corpusRow ? briefsOf(m, corpusRow) : [], ...proposalOf(pair, cand.i) } };
+  });
+  const pacer = new Pacer({
+    clock: c.clock,
+    roundMinute: c.f.roundMinute,
+    killFile: join(dir, "STOP"),
+    onEvent: (e) => appendLine(join(dir, "events.jsonl"), { ...e, run, stage }),
+  });
+  c.out(`${stage}: ledger ${ledger.file}, spent ${ledger.spentUsd6()} usd6, skeptic spend ${ledger.skepticSpentUsd6()} of ${ledger.skepticCapUsd6} usd6, p90 ${p90} usd6`);
+  const started = c.clock.now();
+  const r = await runSkeptic({
+    stage,
+    run,
+    sourceRuns,
+    file: join(dir, SKEPTIC_FILE),
+    items,
+    ledger,
+    pacer,
+    p90Usd6: p90,
+    workers: MAX_WORKERS,
+    harnessCommit: c.git(["rev-parse", "HEAD"]).trim(),
+    skepticPreregSha256: preregSha256,
+    createFor: (onCall) => recordingCreate(onCall, pacer, { ...(c.deps.fetch ? { fetch: c.deps.fetch } : {}), now: c.clock.now }),
+    appendRow: m.record.appendRow,
+    loadDone: m.record.loadDone,
+    out: c.out,
+    now: c.clock.now,
+  });
+  if (r.stop) return r.stop.exitCode;
+  return r.made === 0 ? 0 : journalCheck(c, started, c.clock.now());
+}
 
 export async function main(argv: readonly string[], deps: Deps = {}): Promise<number> {
   const out = deps.out ?? console.log;
@@ -1388,6 +1595,9 @@ export async function main(argv: readonly string[], deps: Deps = {}): Promise<nu
         return await modeRevault(c);
       case "sample":
         return await modeSample(c);
+      case "skeptic-pilot":
+      case "skeptic":
+        return await modeSkeptic(c, f.mode);
     }
     return 2;
   } catch (e) {

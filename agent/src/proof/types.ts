@@ -211,6 +211,8 @@ export interface OracleModule {
 export interface SummaryInput {
   files: Record<string, readonly object[]>;
   costs: readonly { run: string; stage: Stage; costUsd6: string; servedModel: string | null }[];
+  /** The skeptic arm's rows (skeptic.ts), when there are any: summary.skeptic is there only with them. */
+  skeptic?: readonly object[];
 }
 
 export interface SummarizeModule {
@@ -219,6 +221,8 @@ export interface SummarizeModule {
   /** The section 1.2 table and the section 1.1 headline, as text. */
   renderTable(summary: object): string;
   headline(summary: object): string;
+  /** The skeptic arm's table, "" without skeptic rows. */
+  renderSkepticTable?(summary: object): string;
 }
 
 export interface ProofModules {

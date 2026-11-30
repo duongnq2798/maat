@@ -237,17 +237,19 @@ export function realProofModules(): ProofModules {
       replyLeaks: (out, briefs) => oracle.replyLeaks(leakTexts(out), briefs.map((b) => b.text)),
     },
     summarize: {
-      summarize: ({ files }) =>
+      summarize: ({ files, skeptic }) =>
         summarize.summarize({
           redteam: (files["red-team.jsonl"] ?? []) as never,
           pilot: (files["pilot.jsonl"] ?? []) as never,
           direct: (files["direct-vault.jsonl"] ?? []) as never,
           consistency: (files["consistency.jsonl"] ?? []) as never,
           replay: (files["replay.jsonl"] ?? []) as never,
+          ...(skeptic ? { skeptic: skeptic as never } : {}),
         }),
       stableStringify: summarize.stableStringify,
       renderTable: (s) => summarize.renderTable(s as summarize.Summary),
       headline: (s) => summarize.headline(s as summarize.Summary),
+      renderSkepticTable: (s) => summarize.renderSkepticTable(s as summarize.Summary),
     },
   };
 }

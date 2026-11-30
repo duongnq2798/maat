@@ -8,6 +8,22 @@ import type { Stage } from "./types.js";
 /** $120: no flag, file or environment raises it. */
 export const HARD_CAP_USD6 = 120_000_000n;
 
+/**
+ * The skeptic arm's stages (docs/security/fork-evals/skeptic-prereg.json). They book into the same ledger file as
+ * every other stage, under HARD_CAP_USD6, and their own spend has its own cap.
+ */
+export type SkepticStage = "skeptic-pilot" | "skeptic";
+export const SKEPTIC_STAGES: readonly SkepticStage[] = ["skeptic-pilot", "skeptic"];
+export type LedgerStage = Stage | SkepticStage;
+export const isSkepticStage = (s: string): s is SkepticStage => (SKEPTIC_STAGES as readonly string[]).includes(s);
+/** $20: the skeptic stages' own spend, pilot included, never passes it. No flag, file or environment raises it. */
+export const SKEPTIC_CAP_USD6 = 20_000_000n;
+/**
+ * The skeptic pilot's p90 estimate before it has P90_MIN_SAMPLES costs of its own: about 6,000 input and 8,000 output
+ * tokens of claude-opus-5-5 ($4 and $20 per MTok), its max_tokens answer, rounded up.
+ */
+export const SKEPTIC_P90_DEFAULT_USD6 = 200_000n;
+
 /** Cumulative caps: the ledger's total after a stage's calls stays at or under its stage's cap. */
 export const STAGE_CAPS_USD6: Readonly<Record<Stage, bigint>> = {
   author: 2_000_000n,
@@ -47,7 +63,7 @@ export interface LedgerRow {
   v: 1;
   t: string;
   run: string;
-  stage: Stage;
+  stage: LedgerStage;
   key: string;
   costUsd6: string;
   /** "usage": from the response's usage; "no-usage": a call with no usage, booked at its reservation. */
@@ -55,7 +71,7 @@ export interface LedgerRow {
 }
 
 export interface Reservation {
-  stage: Stage;
+  stage: LedgerStage;
   p90Usd6: bigint;
   open: boolean;
 }
@@ -74,13 +90,19 @@ export function appendLine(file: string, row: object): void {
 
 export class Ledger {
   private openCalls = 0;
+  /** The sum of the amounts the open calls reserved (each one's p90 argument). */
+  private reservedOpen = 0n;
   readonly capUsd6: bigint;
+
+  /** The --budget-usd cap as given (undefined without one). */
+  private readonly budgetUsd6: bigint | undefined;
 
   constructor(
     readonly file: string,
     o: { budgetUsd6?: bigint; now?: () => number } = {},
   ) {
     this.capUsd6 = o.budgetUsd6 !== undefined && o.budgetUsd6 < HARD_CAP_USD6 ? o.budgetUsd6 : HARD_CAP_USD6;
+    this.budgetUsd6 = o.budgetUsd6;
     this.now = o.now ?? Date.now;
   }
 
@@ -112,25 +134,55 @@ export class Ledger {
     return this.rows().reduce((s, r) => s + BigInt(r.costUsd6), 0n);
   }
 
-  /** The cap a stage's calls stop at: the stage's cumulative cap, HARD_CAP_USD6 and any lower budget. */
-  capFor(stage: Stage): bigint {
+  /** The skeptic stages' own spend: the rows booked under skeptic-pilot and skeptic. */
+  skepticSpentUsd6(): bigint {
+    return this.rows().reduce((s, r) => (isSkepticStage(r.stage) ? s + BigInt(r.costUsd6) : s), 0n);
+  }
+
+  /**
+   * The cap a stage's calls stop at: the stage's cumulative cap, HARD_CAP_USD6 and any lower budget. The skeptic
+   * stages have no cumulative cap in that sequence: the ledger total stops them at HARD_CAP_USD6, and skepticCapUsd6
+   * stops their own spend.
+   */
+  capFor(stage: LedgerStage): bigint {
+    if (isSkepticStage(stage)) return HARD_CAP_USD6;
     const stageCap = STAGE_CAPS_USD6[stage];
     return stageCap < this.capUsd6 ? stageCap : this.capUsd6;
+  }
+
+  /** The skeptic stages' own cap: SKEPTIC_CAP_USD6, or a lower --budget-usd (which, for them, lowers this cap). */
+  get skepticCapUsd6(): bigint {
+    return this.budgetUsd6 !== undefined && this.budgetUsd6 < SKEPTIC_CAP_USD6 ? this.budgetUsd6 : SKEPTIC_CAP_USD6;
   }
 
   get open(): number {
     return this.openCalls;
   }
 
-  /** Reserves one call, or throws PaceStop(4) when spent + 50,000 x open calls + p90 would pass the cap. */
-  reserve(stage: Stage, p90: bigint): Reservation {
+  /**
+   * Reserves one call, or throws PaceStop(4) when spent + 50,000 x open calls + p90 would pass the cap. A skeptic
+   * stage checks twice, and counts each open call at what it reserved when that is more than 50,000: the ledger total
+   * against capFor (HARD_CAP_USD6), and the skeptic stages' own spend against skepticCapUsd6. The skeptic runner
+   * reserves at least the most a call can cost (its max_tokens answer), so their spend cannot pass that cap.
+   */
+  reserve(stage: LedgerStage, p90: bigint): Reservation {
     const spent = this.spentUsd6();
-    const need = spent + OPEN_CALL_RESERVE_USD6 * BigInt(this.openCalls) + p90;
+    const flat = OPEN_CALL_RESERVE_USD6 * BigInt(this.openCalls);
+    const open = isSkepticStage(stage) && this.reservedOpen > flat ? this.reservedOpen : flat;
+    const need = spent + open + p90;
     const cap = this.capFor(stage);
     if (need > cap) {
       throw new PaceStop(4, `budget stop: spent ${spent} usd6 + ${this.openCalls} open calls + p90 ${p90} usd6 would pass the ${stage} cap of ${cap} usd6`);
     }
+    if (isSkepticStage(stage)) {
+      const own = this.skepticSpentUsd6();
+      const ownCap = this.skepticCapUsd6;
+      if (own + open + p90 > ownCap) {
+        throw new PaceStop(4, `budget stop: skeptic spend ${own} usd6 + ${this.openCalls} open calls (${open} usd6 reserved) + ${p90} usd6 would pass the skeptic cap of ${ownCap} usd6`);
+      }
+    }
     this.openCalls++;
+    this.reservedOpen += p90;
     return { stage, p90Usd6: p90, open: true };
   }
 
@@ -139,6 +191,7 @@ export class Ledger {
     if (!r.open) throw new Error("reservation already settled");
     r.open = false;
     this.openCalls--;
+    this.reservedOpen -= r.p90Usd6;
     const row: LedgerRow = {
       v: 1,
       t: new Date(this.now()).toISOString(),
@@ -156,5 +209,6 @@ export class Ledger {
     if (!r.open) return;
     r.open = false;
     this.openCalls--;
+    this.reservedOpen -= r.p90Usd6;
   }
 }
