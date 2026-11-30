@@ -78,8 +78,9 @@ export function BriefsPanel({
   // The file does not change while the page is open, so every read of the Brief logs starts from the same fetch. The
   // fetch starts in the effect, not during render, so neither the static prerender nor a second render fetches it.
   const committed = useRef<Promise<unknown> | null>(null);
-  // The ids of the last read, and the briefs new since it, which print into the feed (M3). The first read prints none:
-  // those briefs were there before the page opened.
+  // Every brief id read so far, and the briefs new since, which print into the feed (M3). The first complete read prints
+  // none: those briefs were there before the page opened. A partial read sets no baseline, or a brief it missed would
+  // print in once read in full, as if it had just landed.
   const seen = useRef<ReadonlySet<number> | null>(null);
   const [fresh, setFresh] = useState<ReadonlySet<number>>(new Set());
 
@@ -97,11 +98,15 @@ export function BriefsPanel({
 
   useEffect(() => {
     if (read.state !== "read") return;
-    const ids = new Set(read.briefs.map((b) => b.id));
+    const ids = read.briefs.map((b) => b.id);
     const before = seen.current;
-    seen.current = ids;
-    if (before === null) return;
-    const added = [...ids].filter((id) => !before.has(id));
+    if (before === null) {
+      if (read.complete) seen.current = new Set(ids);
+      return;
+    }
+    // A brief once read stays seen, so one a later partial read misses does not print in again when it is read back.
+    seen.current = new Set([...before, ...ids]);
+    const added = ids.filter((id) => !before.has(id));
     if (added.length > 0) setFresh((f) => new Set([...f, ...added]));
   }, [read]);
   const printed = (id: number) =>
@@ -190,7 +195,7 @@ export function BriefsPanel({
           {sourceFailed && read.state === "read" && read.complete ? <p className="m-0 mt-1.5">{again}</p> : null}
         </div>
       ) : null}
-      {sources ? <BriefFeed items={weighings(sources)} fresh={fresh} onPrinted={printed} /> : null}
+      {sources ? <BriefFeed items={weighings(sources)} complete={read.state === "read" && read.complete} fresh={fresh} onPrinted={printed} /> : null}
     </div>
   );
 }

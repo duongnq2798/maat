@@ -161,6 +161,51 @@ describe("a brief that lands while the page is open", () => {
     });
     expect(document.querySelectorAll("[data-fresh]")).toHaveLength(0);
   });
+
+  it("prints none when the first read is partial and the next reads them in full, and the partial read asks for no first brief", async () => {
+    const chain: ProofChain = {
+      chainId: 8453,
+      head: DEPLOY + 1_000n,
+      headTime: 1_795_619_778n,
+      inbox: INBOX,
+      deployTx: INBOX_TX,
+      deployBlock: DEPLOY,
+      briefs: [
+        { id: 1, from: ALICE, text: "first", block: DEPLOY + 1n },
+        { id: 2, from: ALICE, text: "second", block: DEPLOY + 2n },
+      ],
+      uids: {},
+      attestations: {},
+      vault: { address: VAULT, owner: OWNER, executor: OWNER, payees: [OWNER] },
+      txs: plainSends(PROOF_SENDS, DEPLOY),
+      // The blocks that hold both briefs fail, so the first read is partial and finds none.
+      failLogs: [{ from: DEPLOY + 1n, to: DEPLOY + 2n, address: INBOX }],
+    };
+    const client = proofChainClient(chain);
+    render(
+      <BriefsPanel
+        inbox={{ inbox: INBOX, deployTx: INBOX_TX }}
+        vault={VAULT}
+        deployments={DEPLOYMENTS}
+        client={client as LedgerClient}
+        reloadKey={0}
+        journal={async () => ({ state: "absent" })}
+        team={traceTeamReader(client, DEPLOYMENTS, () => ({ snapshot: null, storage: null }))}
+        briefsSnapshot={async () => null}
+      />,
+    );
+    await waitFor(() => expect(screen.getByText("Some blocks could not be read, so briefs may be missing.")).toBeInTheDocument(), { timeout: 10_000 });
+    // Briefs may be missing, so the feed does not say there is none, nor ask for the first one.
+    expect(document.querySelector("[data-feed-empty]")).toBeNull();
+    expect(screen.queryByText("No brief yet.")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Write the first one" })).toBeNull();
+
+    chain.failLogs = [];
+    fireEvent.click(screen.getByRole("button", { name: "Read again" }));
+    await waitFor(() => expect(document.querySelectorAll("[data-brief-id]")).toHaveLength(2), { timeout: 10_000 });
+    // Both were on Base before the page opened: neither prints in.
+    expect(document.querySelectorAll("[data-fresh]")).toHaveLength(0);
+  });
 });
 
 describe("a count rolls from … to its number", () => {

@@ -79,18 +79,22 @@ function printed(done: () => void) {
  * Nothing in the feed is a link, not even the sender or the Decision. The brief has already been through
  * plainBriefText; it stands in its own frame, "Brief text, as sent", in the machine's mono, and dir="auto" keeps a
  * right-to-left brief from reordering the text around it. A brief in `fresh`, one that landed while the page is open,
- * prints in with the Tape's print; `onPrinted` hears when it has.
+ * prints in with the Tape's print; `onPrinted` hears when it has. With no brief, the empty card asks for the first one
+ * only when the Brief logs were read in full (`complete`): after a partial read, the line above already says briefs may
+ * be missing, and the feed shows nothing.
  */
 export function BriefFeed({
   items,
+  complete = true,
   fresh,
   onPrinted,
 }: {
   items: readonly Weighing[];
+  complete?: boolean;
   fresh?: ReadonlySet<number>;
   onPrinted?: (id: number) => void;
 }) {
-  if (items.length === 0) return <NoBrief />;
+  if (items.length === 0) return complete ? <NoBrief /> : null;
   return (
     <ol aria-label="Briefs" className="m-0 flex list-none flex-col p-0">
       {items.map((w) => {
