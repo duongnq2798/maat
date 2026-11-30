@@ -30,10 +30,10 @@ Maat's [vault](/docs/help/glossary#vault) runs on [Base](/docs/help/glossary#bas
 
 ## The short way: one script
 
-[`verify.mjs`](https://github.com/duongnq2798/maat/blob/main/skills/maat-market-guard/scripts/verify.mjs) is one file of Node.js built-ins in the market-guard skill, a port of the repository's own verifier, [`agent/scripts/verify-decision.ts`](https://github.com/duongnq2798/maat/blob/main/agent/scripts/verify-decision.ts), which prints the same lines. Given a transaction hash and an RPC, it reads the transaction, its receipt and the vault's `owner()`, takes the [rationale blob](/docs/help/glossary#rationale-blob) out of the calldata, hashes it against the intent's `rationaleHash` and the vault's `Decision` log, and checks the agent's hash-chained [journal](/docs/help/glossary#journal) and the row the blob names. It needs Node.js 18 or later and `curl`, and no clone, npm, key or wallet. This runs it on the agent's first `Decision`, the refusal on Thanksgiving night:
+[`verify.mjs`](https://github.com/duongnq2798/maat/blob/main/skills/maat-market-guard/scripts/verify.mjs) is one file of Node.js built-ins in the market-guard skill, a port of the repository's own verifier, [`agent/scripts/verify-decision.ts`](https://github.com/duongnq2798/maat/blob/main/agent/scripts/verify-decision.ts), which prints the same lines. Given a transaction hash and an RPC, it reads the transaction, its receipt and the vault's `owner()`, takes the [rationale blob](/docs/help/glossary#rationale-blob) out of the calldata, hashes it against the intent's `rationaleHash` and the vault's `Decision` log, and checks the agent's hash-chained [journal](/docs/help/glossary#journal) and the row the blob names. It needs Node.js 18.3 or later and `curl`, and no clone, npm, key or wallet. This runs it on the agent's first `Decision`, the refusal on Thanksgiving night:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/duongnq2798/maat/1631baf2c8c0987ac75044abfb6bee5b51793831/skills/maat-market-guard/scripts/verify.mjs
+curl -fsSLO https://raw.githubusercontent.com/duongnq2798/maat/169744a6f8261c3b92de6e4e0e16d9c01b1263e3/skills/maat-market-guard/scripts/verify.mjs
 node verify.mjs --tx 0xca9e2dfe58cea6dc033292a1733a64658e702c3de25627ee7af136d42a38bed6 --rpc https://mainnet.base.org \
   --journal https://raw.githubusercontent.com/duongnq2798/maat/agent-journal/journal/2026-11-27.jsonl
 ```
@@ -52,7 +52,7 @@ PASS anchor    j 0x1a06543b…4fb6 is the hash of 2026-11-27.jsonl:2, before 202
 PASS
 ```
 
-It printed that on 2026-11-30 with Node.js 24.12 against `https://mainnet.base.org`, and exited with code `0`; five runs took 1.3 to 2.4 seconds on a Windows PC. The same run on Node.js 18.13, 18.17 and 20.11 printed the same. The first `curl` link names a commit, so the file you run is the one you can read at that commit on GitHub. The lines, in order:
+It printed that on 2026-11-30 with Node.js 24.12 against `https://mainnet.base.org`, and exited with code `0`; five runs took 1.9 to 4.4 seconds on a Windows PC busy with other work. The same run on Node.js 18.13, 18.17 and 20.11 printed the same. The first `curl` link names a commit, so the file you run is the one you can read at that commit on GitHub. The lines, in order:
 
 | Line | What it checked |
 | --- | --- |
@@ -78,9 +78,9 @@ claude plugin marketplace add duongnq2798/maat
 claude plugin install maat@maat
 ```
 
-Then type `/maat:verify` in a session to check the Thanksgiving refusal above with its journal, or `/maat:verify <tx hash> <journal file or URL>` for another transaction; the journal is optional. Claude runs `node verify.mjs --tx <tx hash> --rpc https://mainnet.base.org` from the plugin's folder, shows the lines unchanged and says what the exit code means. The command sets no `allowed-tools`, so your permission rules decide whether Claude asks before it runs `node`, and it runs only when you type it.
+Then type `/maat:verify` in a session to check the Thanksgiving refusal above with its journal, or `/maat:verify <tx hash> <journal file or URL>` for another transaction; the journal is optional. Claude runs the plugin's own copy of `verify.mjs` with `--tx`, `--rpc https://mainnet.base.org` and, when there is a journal, `--journal`, shows the lines unchanged and says what the exit code means. The command sets no `allowed-tools`, so your permission rules decide whether Claude asks before it runs `node`, and it runs only when you type it.
 
-Measured on 2026-11-30 with Claude Code 2.1.328, each time from an empty Claude Code config: `marketplace add` makes a shallow clone of the whole repository, 1,015 files and 28.7 MB, of which 9.5 MB is git data, and `install` copies only the plugin's folder, 10 files and 137 KB, into Claude Code's plugin cache. With `--sparse .claude-plugin skills/maat-market-guard` added to `marketplace add`, the clone checks out only those two folders, 50 files and 0.5 MB. On a Windows 10 PC busy with other work, five runs of the two commands took 13 to 86 seconds in all, with a median of 27, and three runs with `--sparse` took 12 to 55 seconds; `git clone --depth 1` of the repository took 4.2 seconds there the same day. `verify.mjs` run from the installed copy printed the lines above and exited with code `0`.
+Measured on 2026-11-30 with Claude Code 2.1.328, each time from an empty Claude Code config: `marketplace add` makes a shallow clone of the whole repository, 1,015 files and 28.7 MB, of which 9.5 MB is git data, and `install` copies only the plugin's folder, 10 files and 138 KB, into Claude Code's plugin cache. With `--sparse .claude-plugin skills/maat-market-guard` added to `marketplace add`, the clone checks out only those two folders, 50 files and 0.5 MB. On a Windows 10 PC busy with other work, five runs of the two commands took 13 to 86 seconds in all, with a median of 27, and three runs with `--sparse` took 12 to 55 seconds; `git clone --depth 1` of the repository took 4.2 seconds there the same day. `verify.mjs` run from the installed copy printed the lines above and exited with code `0`.
 
 <Callout type="note" title="What was run">
 
@@ -380,7 +380,7 @@ Output:
 ## Common mistakes
 
 - **Running the commands in PowerShell or cmd.** They are written for bash. On Windows, use Git Bash. In Windows PowerShell, `curl` is another command: for the script, type `curl.exe`, and put the `node` command on one line.
-- **Running the script on an old Node.js.** Node.js 16 and older have no built-in `fetch`; the script says so and exits with code `3`.
+- **Running the script on an old Node.js.** It uses `fetch` and `util.parseArgs`, built into Node.js 18.3 and later. On Node.js 16 or 17 it says it needs 18.3 or later and exits with code `3`; a much older one, such as Node.js 10, stops with a `SyntaxError` before any check.
 - **Hashing the text with `echo`.** `echo` adds a newline, and a newline gives another hash. So does a re-typed quote or a `$` that the shell expands inside double quotes. Use `printf '%s'` and single quotes.
 - **Querying a wide block range on a capped RPC.** A provider can refuse a log query over many blocks. Command 3 reads one block at a time, and [Watch decisions onchain](/docs/guides/watch-decisions-onchain#read-the-events-with-cast) shows `--query-size` for a wide range.
 - **Reading `amount` as dollars.** It is in raw units. For a `BUY` it is USDC, which has <Fact name="usdcDecimals" />, even though `token` is the stock.
