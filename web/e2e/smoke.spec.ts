@@ -160,6 +160,41 @@ for (const width of [375, 1440]) {
   });
 }
 
+// The stack closes the treasury loop (redesign "One balance", Q8). Its label is one item of the names' row: one
+// baseline, and the same space before the first name as between the names, evenly spread from lg (PR #172 review).
+// The list draws no box of its own, so this also checks that a real browser keeps its role and name.
+for (const width of [390, 1024, 1440]) {
+  test(`Built on reads as one row on one baseline, a list named Built on, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    const list = page.getByRole("list", { name: "Built on" });
+    await expect(list.getByRole("listitem")).toHaveCount(7);
+    const row = await page.evaluate(() => {
+      const label = document.getElementById("built-on")!;
+      const items = [label, ...document.querySelectorAll('[aria-labelledby="built-on"] > li')];
+      const labelBottom = label.getBoundingClientRect().bottom;
+      return items
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          // The baseline of the item's text: a zero-height inline-block appended to it sits on it.
+          const probe = document.createElement("span");
+          probe.style.display = "inline-block";
+          el.append(probe);
+          const baseline = probe.getBoundingClientRect().bottom;
+          probe.remove();
+          return { left: r.left, right: r.right, top: r.top, baseline };
+        })
+        .filter((b) => b.top < labelBottom);
+    });
+    for (const b of row) expect(Math.abs(b.baseline - row[0]!.baseline), "one baseline").toBeLessThan(1);
+    const gaps = row.slice(1).map((b, i) => b.left - row[i]!.right);
+    expect(gaps.length).toBeGreaterThan(1);
+    expect(Math.max(...gaps) - Math.min(...gaps), `gaps ${gaps.map((g) => g.toFixed(1)).join(", ")}`).toBeLessThanOrEqual(1);
+    if (width >= 1024) expect(row, "one row from lg").toHaveLength(8);
+  });
+}
+
 // The fork run's ledger left the landing for /ledger, under the mainnet ledger (spec 2026-11-27 section 3).
 test("the fork ledger filters, on /ledger", async ({ page }) => {
   await page.goto("/ledger#fork");
