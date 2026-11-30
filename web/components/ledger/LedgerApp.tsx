@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { DecisionsPerDayChart } from "@/components/charts/DecisionsPerDayChart";
 import { HealthFactorChart } from "@/components/charts/HealthFactorChart";
 import { RefusalsByReasonChart } from "@/components/charts/RefusalsByReasonChart";
@@ -126,6 +126,17 @@ export function LedgerApp({ initial, facts = null, look }: { initial: "waiting" 
   // asked again when a refresh brings more blobs.
   const blobs = snapshot ? [...snapshot.trails.values()].filter((t) => t.call?.blob.status === "v1").length : 0;
   const journal = useJournal(roundsOpened || blobs > 0, blobs);
+  // Retry and "Read again" take their own button away: the strip that follows takes focus, so a keyboard stays in place.
+  const retried = useRef(false);
+  const retry = () => {
+    retried.current = true;
+    state.retry();
+  };
+  const takeFocus = (el: HTMLElement | null) => {
+    if (!el || !retried.current) return;
+    retried.current = false;
+    el.focus();
+  };
   const openTab = (t: TrailTab) => {
     setTab(t);
     if (t === "rounds") setRoundsOpened(true);
@@ -210,7 +221,7 @@ export function LedgerApp({ initial, facts = null, look }: { initial: "waiting" 
 
       {phase === "waiting" ? <WaitingStrip /> : null}
       {state.mode === "error" ? (
-        <ErrorStrip message={state.message} vault={state.vault ?? facts?.vault} recordedBlock={RECORDED_NEWEST_BLOCK} onRetry={state.retry} />
+        <ErrorStrip message={state.message} vault={state.vault ?? facts?.vault} recordedBlock={RECORDED_NEWEST_BLOCK} onRetry={retry} focusRef={takeFocus} />
       ) : null}
       {phase === "reading" || phase === "read" ? (
         <LedgerStrip
@@ -219,7 +230,8 @@ export function LedgerApp({ initial, facts = null, look }: { initial: "waiting" 
           read={snapshot}
           loading={state.mode === "mainnet" && state.loading}
           refreshError={state.mode === "mainnet" ? state.refreshError : null}
-          onRetry={state.retry}
+          onRetry={retry}
+          focusRef={takeFocus}
         />
       ) : null}
 
@@ -277,6 +289,7 @@ export function LedgerApp({ initial, facts = null, look }: { initial: "waiting" 
         <MandatePanel
           treasury={snapshot?.treasury ?? null}
           pending={snapshot?.summary.pending ?? []}
+          source={phase === "waiting" ? "configured" : phase === "reading" ? "reading" : "not-read"}
           unread={phase === "reading" ? "Shown once Base is read." : phase === "error" ? NOT_READ : null}
         />
       </Block>
