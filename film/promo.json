@@ -1,0 +1,29 @@
+{
+  "rule": "The promo's words, word for word: each line is the exact text sent to ElevenLabs text-to-speech with timestamps, and its character timings time the karaoke caption burned in over the shot (lib/karaoke.mjs), so the caption is the voice. A line, a card's text and a placeholder's words carry no number typed in by hand: a number is a {placeholder} filled from a source (lib/sources.mjs), and web/test/film-captions.test.ts fails on a digit or a spelled-out number. In a sentence the AI is Claude, or Maat's agent, never Maat. A line spoken over a shot that waits for another branch is voiced in the local dry run only, over a slate labelled PLACEHOLDER.",
+  "voice": {
+    "rule": "The film's voice (.superpowers/film/v1-voiced-2026-11-27/clips/choice.json): Matilda on eleven_v3 with the film's settings, so the promo sounds like the film. The text sent is the line itself, with no tag added.",
+    "name": "Matilda",
+    "voiceId": "XrExE9yKIg1WjnnlVkGX",
+    "model": "eleven_v3",
+    "settings": { "stability": 0.0, "similarity_boost": 0.8, "use_speaker_boost": true, "speed": 1.0 },
+    "outputFormat": "mp3_44100_128"
+  },
+  "lines": {
+    "thanksgiving": "Thanksgiving. Claude proposed a buy, expecting a no. The vault said no.",
+    "replay": "Replay it from the raw bytes: Claude's words, the hash the vault logged, and every check in order.",
+    "basescan": "Basescan says Success: a no is recorded, not reverted.",
+    "ask": "Now brief Maat's agent yourself. The vault weighs what it proposes.",
+    "end": "Every trade is weighed."
+  },
+  "cards": {
+    "end": {
+      "signOff": "Every trade is weighed.",
+      "url": "maatonbase.xyz/ask",
+      "disclosure": "Voice and music: AI-generated with ElevenLabs"
+    },
+    "placeholder": {
+      "tag": "PLACEHOLDER",
+      "note": "Local dry run only. This slot is never posted."
+    }
+  }
+}

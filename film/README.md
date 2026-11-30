@@ -124,7 +124,8 @@ carries their words, the builder line among them, for as long as each card is on
 | `narration.json` | The voice-over, word for word, each line under the shot it is spoken over, with its times in that shot |
 | `txs.json` | The transactions of beats 5 to 7, by hash, and what each receipt must show; beat 7's stand-ins and its cutoff ([Beat 7: the rule](#beat-7-the-rule)) |
 | `input/` | Where the owner drops the two Basescan clips; git ignores everything in it but its README |
-| `lib/` | The beat plan, the caption sources, the cards, the frame style and measures (`frame.mjs`), the tx decoder, the journal reader (`journal.mjs`, beat 7's reply), the ffmpeg argument builder and the WebVTT writer (`vtt.mjs`) |
+| `lib/` | The beat plan, the caption sources, the cards, the frame style and measures (`frame.mjs`), the tx decoder, the journal reader (`journal.mjs`, beat 7's reply), the ffmpeg argument builder and the WebVTT writer (`vtt.mjs`); for the promo, its plan (`promo.mjs`), the stepper (`stepper.mjs`), the type cards (`kinetic.mjs`), the karaoke captions (`karaoke.mjs`), the no-slideshow gate (`freeze.mjs`), the never-in-frame rules (`forbidden.mjs`) and the ElevenLabs calls (`eleven.mjs`) |
+| `promo.json`, `promo/` | The promo's words, and its four commands ([The promo](#the-promo)) |
 
 ## Commands
 
@@ -154,8 +155,8 @@ for example to assemble again without capturing again.
 The tests run with the website's unit tests (`npm test` in `web/`) and its Playwright tests (`npm run e2e`), or alone:
 
 ```bash
-cd web && npx vitest run test/film-beats.test.ts test/film-captions.test.ts test/film-txcards.test.ts test/film-ffmpeg.test.ts test/film-identity.test.ts
-cd web && npx playwright test e2e/film-cards.spec.ts --project=chromium
+cd web && npx vitest run test/film-beats.test.ts test/film-captions.test.ts test/film-txcards.test.ts test/film-ffmpeg.test.ts test/film-identity.test.ts test/film-promo.test.ts
+cd web && npx playwright test e2e/film-cards.spec.ts e2e/film-promo-cards.spec.ts --project=chromium
 ```
 
 The Playwright spec opens no site: it writes the cards to local files and checks, in both cuts, that no caption the
@@ -279,6 +280,107 @@ label and `/ask`'s brief-to-Decision map):
 - when the journal has the brief's row, its `adopted` flag is `true`.
 
 The verdict step then says what ties it to the brief: "brief-driven, adopts brief #N", and "sent by" the executor.
+
+## The promo
+
+On Thanksgiving, Claude proposed a buy it expected the vault to refuse, and the vault refused it. The promo opens on
+that recorded Decision, then makes one point: every trade is weighed. It runs 22 to 30 s, cut 9:16 at 1080x1920 first,
+because people watch it on a phone, and 16:9 at 1920x1080 second. It uses the film's tools, not a second pipeline,
+with four additions: frame-exact capture, type cards, a voice whose own timings drive the captions, and a gate against
+slideshows.
+
+| Shot | Bars at 96 BPM | Screen | Line, voiced word for word and burned in as karaoke |
+| --- | --- | --- | --- |
+| Thanksgiving | 3 (7.5 s) | The fallback, with no weighing yet: the landing's "On the record", Thanksgiving tab, where the recorded Decision prints in, then a slow push toward its verdict. A hook waits for the Decision's own page (`feat/ledger-decision-pages`, `feat/ledger-replay`) | "Thanksgiving. Claude proposed a buy, expecting a no. The vault said no." |
+| Replay | 3 (7.5 s) | Hook: the replay from the raw bytes (`feat/ledger-replay`) | "Replay it from the raw bytes: Claude's words, the hash the vault logged, and every check in order." |
+| Basescan | 2 (5 s) | An owner recording, `film/input/basescan-success-note.*`, once `fix/basescan-success-note` is live | "Basescan says Success: a no is recorded, not reverted." |
+| Ask | 2 (5 s) | Hook: a brief weighed on /ask (`feat/ask-weigh`) | "Now brief Maat's agent yourself. The vault weighs what it proposes." |
+| End card | 2 (5 s) | The mark, "Every trade is weighed.", maatonbase.xyz/ask, the footer and the AI disclosure | "Every trade is weighed.", set in type, with no caption over it |
+
+A hook names what it waits for and is never ready until a later PR gives it a path, the selector that says it is
+ready, and its framing in `lib/promo.mjs`. Until then a local dry run films a slate labelled PLACEHOLDER in its slot,
+and `--final` stops: no frame is made up, and a posted cut never shows a slate.
+
+**Frame-exact capture.** The site moves only with CSS and WAAPI animations on its own tokens. `lib/stepper.mjs` pauses
+every animation on the page and sets its `currentTime` to the film's clock before each screenshot, and Playwright's
+fake clock moves the page's timers by the same step, so a shot films the same frames on every run and at any machine
+load. A shot stops filming once every animation has ended and holds its last frame; a slow push-in (zoompan,
+smoothstep, read from frames twice the format's size, at most 6% so the phone layout's text never reaches the frame's
+edge) runs over the hold, the end card's too. The push makes a held frame look like motion to freezedetect, so the
+gate below counts held frames on their own. A page shot's `openAt` starts its film clock a few frames into the
+page's print-in, so the cut never opens on a blank page. Both cuts are captured at twice the format's pixels. The
+capture stops when a line of a page's text would be cut by the frame's top or the caption panel's at any moment of the
+push.
+
+**Close enough to read.** A push stays small, so a shot is brought closer another way. A page shot can be filmed at a
+smaller CSS viewport of the format's shape (`viewport`), and the site then lays itself out at that size. The 16:9
+Thanksgiving shot films the desktop layout at 1024x576 CSS px, 1.875 times closer than at 1920 px, at a pixel ratio of
+3.75, so the screenshot keeps its 3840x2160 pixels. An owner recording is cut to a region of it (`crop`, fractions of
+its width and height) before it is fitted to the format. `reads` names the words a page shot is about. The capture
+stops when one of them is under 25 px tall in the 9:16 frame or 29 px in the 16:9 one, which is about 9 px on the
+screen each cut is watched on: a phone held upright, and X's desktop timeline.
+
+**Type cards.** HTML in the site's Geist, moving on the site's motion tokens, which `lib/kinetic.mjs` reads from
+`web/app/globals.css`, and stepped like a page. They carry words only. A number would come from a source, and
+`web/test/film-captions.test.ts` fails on a digit or a number spelled out in `promo.json`, the shots' titles or the
+hooks: a count, a teen, a ten, an ordinal, or a word like half or twice. `web/e2e/film-promo-cards.spec.ts` steps the
+end card and every slate the plan can show in Chromium in both cuts: frame 0 holds the print-in, the same frame reads
+the same twice, every word has landed when the animations end, the end card fits the frame, and each slate ends above
+the panel, the plan's longest title over its longest hook too.
+
+**Voice and captions.** Each line is sent to ElevenLabs text-to-speech with timestamps exactly as `promo.json` writes
+it, in the film's voice. Its character timings time the karaoke caption that libass burns in, so the caption is the
+voice, and no speech-to-text runs. A line must end before the dissolve into the next shot, or the render stops. The
+captions sit on one steady panel in the film's chassis across the bottom of the frame (from 1430 px in 9:16, where a
+phone app draws its controls anyway, and from 860 px in 16:9), under every voiced shot, and it fades with the dissolve
+into the end card: no page text shows beside a caption, and nothing blinks between two lines. `lib/karaoke.mjs` breaks
+each line into the fewest even lines, after punctuation where it can, measured with Geist SemiBold's own glyph widths
+read from the font file, and libass draws them without wrapping on its own.
+
+**Never in frame.** An RPC host, an ANTc row, a GitHub button or link, a file path or a username. The capture reads
+every sixth frame's visible text, labels and links, and the last frame's, and stops on a match. The promo's frame style
+drops the site's nav bar, which carries the GitHub button and which a push would slice at the top of a 16:9 frame. An
+owner recording has no page text for these rules to read. Its owner steps are in `film/input/README.md`, the report
+warns that it was not checked, and `--final` takes it only from a capture run with `--clip-reviewed`, which says the
+owner looked at every frame of it.
+
+**The no-slideshow gate.** It reads the picture before the captions are burned in, since a caption filling in word by
+word would hide a still frame, and fails a cut on any one of three readings:
+
+- freezedetect at n=0.001 and d=0.5 s, the audit's settings, on the picture encoded without its push-ins: more than
+  35% frozen fails. The picture as cut, pushes included, is measured and reported beside it, never on its own, since a
+  4% push keeps freezedetect at 0% on a held still;
+- the held frames, counted from the capture: each shot's frames after its animations ended, and a recording's after it
+  ran out, when a hold lasts at least freezedetect's half second. More than 35% of the cut held fails;
+- frame 0, read with signalstats: a luma spread under 40 is a plain page, and many players and X show a video's first
+  frame as its poster.
+
+The report gives each reading, the finished cut's freezedetect share, and each shot's. Measured with freezedetect on
+30 Nov 2026, the 100 s film on the landing (`web/public/film/maat-film-720p.mp4`, unchanged) is 81.1 s of 100.0 s
+frozen, 81.0% in 27 spans: it would fail this gate.
+
+The commands, from the repository root. The capture and the assembly cost nothing; only `voice.mjs` spends credits:
+
+```bash
+node film/promo/capture.mjs --work <dir>/work [--site http://localhost:4305 --fake-rpc weekend] [--final [--clip-reviewed]]
+node --env-file=<the owner's ElevenLabs env file> film/promo/voice.mjs --out <dir>/audio --max-credits 6000
+node film/promo/assemble.mjs --work <dir>/work --audio <dir>/audio --out <dir> [--final]
+node film/promo/freeze.mjs <any video>
+```
+
+- `--fake-rpc weekend` films a local build (`npx serve out` in `web/`): Base answers from `web/e2e/fake-live-rpc.ts`,
+  as in the e2e specs, and every other request outside the site is blocked, so a dry run calls no public RPC.
+- `voice.mjs` reads what is left of the plan before its first call and after its last (again 45 s later, since music
+  reaches the counter late), stops before any call that would take the folder's calls past `--max-credits`, logs each
+  call to `api-log.jsonl` and writes `credits.json`. `--lines=` with no line makes only the music: one Eleven Music bed
+  from a composition plan whose intro, middle and outro fall on the cut's bars. The key is passed with
+  `--env-file` only, never on a command line, and nothing written holds it.
+- `assemble.mjs` writes `maat-promo-9x16.mp4`, `maat-promo-16x9.mp4`, a contact sheet of one frame a second per cut,
+  key frames, and `report.json`, with the gate, the lines' fit, the loudness (two-pass loudnorm to -16 LUFS, -1.5 dBTP)
+  and the credits. It exits 1 when a cut fails any of the gate's readings; with `--final` it encodes no such cut.
+
+Everything they write holds audio, so it goes outside the repository (a folder under `.superpowers/`, which git
+ignores), never in `film/`.
 
 ## On the landing
 
