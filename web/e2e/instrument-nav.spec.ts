@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { TRY_LINK } from "../content/hero";
 import { SELECTORS } from "../lib/live/abi";
 import { LIVE_RPCS } from "../lib/live/rpc";
 import { routeLiveRpc, WEEKEND_TS } from "./fake-live-rpc";
@@ -93,12 +94,13 @@ for (const [width, height] of [
   });
 }
 
-// The nav links pages only, so the hero's own link to the simulator stands in for any link to a section of the landing.
+// The nav links pages only, so the hero's own link to the simulator stands in for any link to a section of the landing:
+// a text link under the steps since spec 2026-11-30 (landing "brief the agent first"), matched by its whole name.
 for (const width of [1024, 1440]) {
   test(`from lg, at ${width} px, an in-page link lands its section below the pinned bar`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await liveWeekend(page, width);
-    await page.locator("#top").getByRole("link", { name: "Try to make it say no" }).click();
+    await page.locator("#top").getByRole("link", { name: TRY_LINK.label, exact: true }).click();
     await expect(page).toHaveURL(/#try$/);
     const navBottom = await navBar(page).evaluate((el) => el.getBoundingClientRect().bottom);
     const sectionTop = await page.locator("#try").evaluate((el) => el.getBoundingClientRect().top);
