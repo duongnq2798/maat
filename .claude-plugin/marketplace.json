@@ -4,12 +4,12 @@
     "name": "Maat",
     "url": "https://maatonbase.xyz"
   },
-  "description": "Maat's read-only tools for agents that trade tokenized US stocks on Base: the market guard and the Decision verifier.",
+  "description": "Maat's tools for agents that trade tokenized US stocks on Base: the market guard, the Decision verifier and an MCP server. They read the chain or draft a brief for your own wallet to sign, and send nothing.",
   "plugins": [
     {
       "name": "maat",
       "source": "./skills/maat-market-guard",
-      "description": "Ask Maat's vault on Base, read-only, whether the NYSE is open and whether it would accept a trade now, and check a Decision it recorded with /maat:verify. No key, no wallet, no transaction.",
+      "description": "Ask Maat's vault on Base, read-only, whether the NYSE is open and whether it would accept a trade now, check a Decision it recorded with /maat:verify, and draft a brief to its agent for your own wallet to sign, through four MCP tools. No key or wallet; it sends no transaction.",
       "category": "blockchain",
       "tags": ["base", "onchain", "tokenized-stocks", "read-only", "verifier"]
     }
