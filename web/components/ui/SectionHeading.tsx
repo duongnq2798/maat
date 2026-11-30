@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
 
 interface Props {
-  eyebrow: string;
+  /**
+   * A mono caps label over the title. Since the landing's second pass (redesign "One balance", Q8, 30 Nov) the landing
+   * keeps about three: a section whose title already says what it is goes without one.
+   */
+  eyebrow?: string;
   title: ReactNode;
   lead?: ReactNode;
   /** "split": eyebrow and title left, lead right (stacks when narrow). "stack": all in one column. */
@@ -12,7 +16,7 @@ interface Props {
 export function SectionHeading({ eyebrow, title, lead, layout = "stack", id }: Props) {
   const head = (
     <>
-      <span className="eyebrow">{eyebrow}</span>
+      {eyebrow ? <span className="eyebrow">{eyebrow}</span> : null}
       <h2 id={id} className="h2">
         {title}
       </h2>

@@ -40,7 +40,7 @@ export function AgentBuilders() {
         <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,360px),1fr))] gap-3 p-0">
           {CHECKS.map((c) => (
             <li key={c.name} className="card flex flex-col gap-3 p-[22px]">
-              <span className="font-mono text-xs font-semibold text-accent">{c.name.toUpperCase()}</span>
+              <span className="font-mono text-xs font-semibold text-accent">{c.name}</span>
               <code className="block font-mono text-[13px] leading-normal text-ink-body [overflow-wrap:anywhere]">{c.command}</code>
               <p className="m-0 text-sm leading-[1.55] text-ink-2">{c.body}</p>
             </li>

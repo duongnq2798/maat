@@ -54,9 +54,15 @@ export function RefusalGroups({ total }: { total: number }) {
       >
         {open ? "Show the groups only" : `Show all ${total}`}
       </button>
-      <div data-refusals={open ? "all" : "groups"} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] items-start gap-4">
+      {/* One card, a row per group (the redesign "One balance", Q8): the five groups read as one list, with no ragged
+          row of cards at any width. From md the group's title and count take the left column, its refusals the right. */}
+      <div data-refusals={open ? "all" : "groups"} className="card px-5 md:px-7">
         {REASON_GROUPS.map((g, i) => (
-          <div key={g.title} data-group={g.title} className="card flex flex-col gap-3.5 p-[22px]">
+          <div
+            key={g.title}
+            data-group={g.title}
+            className="grid items-baseline gap-x-8 gap-y-3 border-b border-line-soft py-[18px] last:border-b-0 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]"
+          >
             <div className="flex items-baseline justify-between gap-3">
               <h3 className="m-0 text-base font-semibold tracking-[-0.02em]">{g.title}</h3>
               <span className="font-mono text-xs text-ink-2">{g.codes.length}</span>

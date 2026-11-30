@@ -50,13 +50,12 @@ export function Problem() {
       <SectionHeading
         id="problem-title"
         layout="split"
-        eyebrow="The problem"
         title="Tokenized stocks trade 24/7. Their prices don't."
         lead="An agent that only reads a DEX price will buy on a Saturday, chase a pool that drifted from fair value, or trade through a stock split. Maat turns each trap into a rule the contract enforces."
       />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-5">
         <ProblemCard
-          tag="01 · MARKET HOURS"
+          tag="01 · Market hours"
           code="MARKET_CLOSED"
           title="The price feed sleeps every weekend."
           body="The vault reads the NYSE calendar onchain, holidays and early closes included. No session, no trade."
@@ -64,7 +63,7 @@ export function Problem() {
           <WeekChart />
         </ProblemCard>
         <ProblemCard
-          tag="02 · PREMIUM"
+          tag="02 · Premium"
           code="PREMIUM_TOO_HIGH"
           title="The pool can drift from fair value."
           body={`Each trade compares a ${m.twapWindowSec / 60}-minute Aerodrome TWAP with Chainlink. We measured these premiums in session before setting the limit.`}
@@ -81,7 +80,7 @@ export function Problem() {
           </div>
         </ProblemCard>
         <ProblemCard
-          tag="03 · CORPORATE ACTIONS"
+          tag="03 · Corporate actions"
           code="MULTIPLIER_COOLDOWN"
           title="A split quietly changes the math."
           body={`When the B20 multiplier moves, the vault records it and pauses that token for ${cooldownH} hours while prices settle.`}
