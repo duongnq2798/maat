@@ -28,11 +28,17 @@ export function tickPath(i: number): string {
 }
 
 export interface BalanceProps {
-  verdict: Verdict;
+  /** The verdict, or "reading" while none is known: the beam level, as for an allowed trade, and no word of either. */
+  verdict: Verdict | "reading";
   /** One mark per check, in check order: PASS, FAIL or SKIP. There are always FACTS.checksPerTrade of them. */
   checks: readonly CheckMark[];
   /** Rendered width and height in px. */
   size?: number;
+  /**
+   * "inverse" draws the post, the crossbar, the hangers and the order in lcd, with dark unlit ticks, for the landing's
+   * dark Readout window (app/globals.css, .balance[data-tone="inverse"]). The default is MARK's ink on the faceplate.
+   */
+  tone?: "ink" | "inverse";
   className?: string;
 }
 
@@ -42,7 +48,7 @@ export interface BalanceProps {
  * that final frame, so the static HTML and reduced motion show the truth. aria-hidden: the verdict is in words elsewhere,
  * and the ticks are paths, not list items.
  */
-export function Balance({ verdict, checks, size = 120, className }: BalanceProps) {
+export function Balance({ verdict, checks, size = 120, tone = "ink", className }: BalanceProps) {
   if (checks.length !== FACTS.checksPerTrade.value) {
     throw new Error(`the Balance needs one mark per check: ${FACTS.checksPerTrade.value}, got ${checks.length}`);
   }
@@ -56,6 +62,7 @@ export function Balance({ verdict, checks, size = 120, className }: BalanceProps
       aria-hidden="true"
       focusable="false"
       data-verdict={verdict}
+      data-tone={tone === "inverse" ? tone : undefined}
       className={className ? `balance ${className}` : "balance"}
     >
       <path d={BALANCE.post} fill="none" stroke={PALETTE.ink} strokeWidth={MARK.beamWidth} strokeLinecap="round" />

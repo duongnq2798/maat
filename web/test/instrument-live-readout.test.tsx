@@ -49,14 +49,18 @@ afterEach(() => {
 });
 
 describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; spec 2026-11-27 section 1)", () => {
-  it("keeps the strip's DOM: announcer, one <p> of two block rows led by the labelled verdict, the bezel keys, then the noscript", async () => {
+  it("keeps the strip's DOM: the Weighing's figure and caption, announcer, one <p> of two block rows led by the labelled verdict, the bezel keys, then the noscript", async () => {
     await mount({ timestamp: SAT }, SAT + 14);
     const s = strip();
     expect(s).toHaveAttribute("data-readout");
     expect(s).toHaveAttribute("data-live-strip", "live");
     expect(s).toHaveAttribute("tabindex", "-1");
-    expect([...s.children].map((c) => c.tagName)).toEqual(["SPAN", "P", "DIV", "NOSCRIPT"]);
-    expect(s.children[2]).toHaveAttribute("data-readout-keys");
+    expect([...s.children].map((c) => c.tagName)).toEqual(["DIV", "DIV", "SPAN", "P", "DIV", "NOSCRIPT"]);
+    // WOW plan V1: the Weighing comes first, its figure hidden from screen readers and its caption in words.
+    expect(s.children[0]).toHaveAttribute("data-weigh-figure");
+    expect(s.children[0]).toHaveAttribute("aria-hidden", "true");
+    expect(s.children[1]).toHaveAttribute("data-weigh", "MARKET_CLOSED");
+    expect(s.children[4]).toHaveAttribute("data-readout-keys");
     expect(rows()).toHaveLength(2);
     for (const row of rows()) expect(row.className.split(" ")).toContain("block");
     // The labelled verdict leads (culture plan Q5), then the block it was read at, its time and the way to /now.
@@ -134,7 +138,7 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
     expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
   });
 
-  it("keeps Pause in the error state, next to the line's Retry, with no Read again", async () => {
+  it("keeps Pause in the error state, next to the line's Retry, with no Weigh again", async () => {
     await mount("down", SAT + 14);
     expect(strip()).toHaveAttribute("data-live-strip", "error");
     expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
@@ -142,7 +146,7 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
     expect(strip().querySelector("[data-refresh-key], [data-read-age]")).toBeNull();
   });
 
-  it("writes the read age and the RPC host on the bezel, says paused while paused, and Read again reads at once", async () => {
+  it("writes the read age and the RPC host on the bezel, says paused while paused, and Weigh again reads at once", async () => {
     const fake = await mount({ timestamp: SAT }, SAT + 14);
     expect(readAge()).toBe(`read 0 s ago · ${HOST}`);
     await advance(5_000);
@@ -153,15 +157,15 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
     fireEvent.click(pause);
     fake.hold();
     const again = strip().querySelector<HTMLButtonElement>("[data-refresh-key]")!;
-    expect(again).toHaveTextContent("Read again");
+    expect(again).toHaveTextContent("Weigh again");
     fireEvent.click(again);
-    expect(again).toHaveTextContent("Reading…");
+    expect(again).toHaveTextContent("Weighing…");
     expect(again).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(again);
     expect(fake.multicalls()).toBe(2);
     fake.release({ timestamp: SAT });
     await advance(0);
-    expect(again).toHaveTextContent("Read again");
+    expect(again).toHaveTextContent("Weigh again");
     expect(again).not.toHaveAttribute("aria-disabled");
     expect(readAge()).toBe(`read 0 s ago · ${HOST}`);
   });
@@ -179,7 +183,7 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
     expect(fake.multicalls()).toBe(2);
     expect(animate).toHaveBeenCalledTimes(1);
     expect(animate.mock.contexts[0]).toBe(scanLine);
-    // Paused: no read starts, and a reading that Read again asks for lands on screen without a scan.
+    // Paused: no read starts, and a reading that Weigh again asks for lands on screen without a scan.
     const pause = screen.getByRole("button", { name: "Pause" });
     fireEvent.click(pause);
     await advance(30_000);

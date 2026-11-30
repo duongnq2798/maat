@@ -1,8 +1,16 @@
 "use client";
 
-import { type KeyboardEvent, useRef, useState } from "react";
-import { DecisionEngine } from "@/components/DecisionEngine";
+import { type KeyboardEvent, lazy, Suspense, useRef, useState } from "react";
 import { VaultCard } from "./Vault";
+
+/**
+ * The fork run's card, in a chunk of its own that loads when the visitor shows intent: a pointer over the tab, focus on
+ * it, or the tab opening. The landing's first load does not carry it (WOW plan V1: measured on a production build of
+ * main at 5384e9f0, drawing it only once its tab opens cuts the HTML by 943 B gzipped, and loading it then cuts the
+ * scripts by 1,375 B more).
+ */
+const loadEngine = () => import("@/components/DecisionEngine");
+const DecisionEngine = lazy(() => loadEngine().then((m) => ({ default: m.DecisionEngine })));
 
 /**
  * The engine card's two faces: the mainnet vault first, then the scripted fork run, named for when it ran and what it was
@@ -16,8 +24,10 @@ type TabId = (typeof TABS)[number]["id"];
 
 /**
  * The hero's right column: a tab row over the engine card. It opens on the mainnet vault; the fork run is one tab away.
- * Both panels are in the HTML, the inactive one hidden, so a reader without JavaScript still gets the mainnet face and
- * the replay's default moment stays in the export. Arrow keys, Home and End move between the tabs.
+ * Both tab panels are in the HTML, the inactive one hidden, but the fork run is drawn only while its tab is open (WOW
+ * plan V1): the static HTML holds its empty, labelled panel, so a reader without JavaScript gets the mainnet face and
+ * the landing does not pay for a card nobody opened. Opening the tab draws the replay from its first frame. Arrow keys,
+ * Home and End move between the tabs.
  */
 export function HeroCard() {
   const [tab, setTab] = useState<TabId>("mainnet");
@@ -52,6 +62,8 @@ export function HeroCard() {
               aria-controls={`engine-panel-${t.id}`}
               tabIndex={on ? 0 : -1}
               onClick={() => setTab(t.id)}
+              onPointerEnter={t.id === "fork" ? loadEngine : undefined}
+              onFocus={t.id === "fork" ? loadEngine : undefined}
               // .tap (app/globals.css) draws a 44 px target around the 36 px tab, so the pill keeps its size.
               className={`tap min-h-9 cursor-pointer rounded-full border-0 px-3.5 py-2 text-xs font-medium ${
                 on
@@ -66,7 +78,13 @@ export function HeroCard() {
       </div>
       {TABS.map((t) => (
         <div key={t.id} role="tabpanel" id={`engine-panel-${t.id}`} aria-labelledby={`engine-tab-${t.id}`} hidden={tab !== t.id}>
-          {t.id === "mainnet" ? <VaultCard /> : <DecisionEngine />}
+          {t.id === "mainnet" ? (
+            <VaultCard />
+          ) : tab === t.id ? (
+            <Suspense fallback={null}>
+              <DecisionEngine />
+            </Suspense>
+          ) : null}
         </div>
       ))}
     </div>

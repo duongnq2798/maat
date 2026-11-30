@@ -89,7 +89,7 @@ describe("the engine card, verdict first (spec 2026-11-23 sections 3.6 and 6.1)"
     );
   });
 
-  it("ends the intro inside 2.2 s: the ticks on the rows' schedule, the beam from 620 ms on the needle spring", () => {
+  it("ends the intro inside 2.2 s: the ticks on the rows' schedule, the beam from 620 ms (no --tip-at) on the needle spring", () => {
     const ui = setup();
     const rowDelays = within(ui.list())
       .getAllByRole("listitem")
@@ -99,12 +99,12 @@ describe("the engine card, verdict first (spec 2026-11-23 sections 3.6 and 6.1)"
     );
     expect(tickDelays).toEqual(rowDelays.map((ms, i) => [i + 2, ms]));
     expect(css).toMatch(/\.weighing \.balance-tick\s*\{\s*animation:\s*tick-lit var\(--t-tick\) var\(--ease-instrument\) both;\s*\}/);
-    expect(css).toMatch(/\.weighing \.balance-beam\s*\{\s*animation:\s*beam-tip var\(--t-weigh\) var\(--ease-needle\) 620ms both;\s*\}/);
+    expect(css).toMatch(/\.weighing \.balance-beam\s*\{\s*animation:\s*beam-tip var\(--t-weigh\) var\(--ease-needle\) var\(--tip-at, 620ms\) both;\s*\}/);
     expect(css).toMatch(
-      /\.weighing \.balance-pan\[data-pan="feather"\]\s*\{\s*animation:\s*pan-feather var\(--t-weigh\) var\(--ease-needle\) 620ms both;\s*\}/,
+      /\.weighing \.balance-pan\[data-pan="feather"\]\s*\{\s*animation:\s*pan-feather var\(--t-weigh\) var\(--ease-needle\) var\(--tip-at, 620ms\) both;\s*\}/,
     );
     expect(css).toMatch(
-      /\.weighing \.balance-pan\[data-pan="order"\]\s*\{\s*animation:\s*pan-order var\(--t-weigh\) var\(--ease-needle\) 620ms both;\s*\}/,
+      /\.weighing \.balance-pan\[data-pan="order"\]\s*\{\s*animation:\s*pan-order var\(--t-weigh\) var\(--ease-needle\) var\(--tip-at, 620ms\) both;\s*\}/,
     );
     expect(css).toMatch(/@keyframes beam-tip\s*\{\s*from\s*\{\s*rotate:\s*var\(--tilt-from\);\s*\}\s*\}/);
     expect(css).toMatch(/\.weighing\[data-tilt-from="refused"\]\s*\{\s*--tilt-from:\s*-6deg;\s*\}/);

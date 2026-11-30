@@ -1,6 +1,8 @@
 import { type Hex, MULTICALL3, NAV_TOKENS } from "@/content/b20-nav";
+import { ACTIONS } from "@/content/decisions";
 import { FACTS } from "@/content/facts";
 import deployments from "@/content/generated/deployments.json";
+import { REASONS, type ReasonCode } from "@/content/reasons";
 import {
   type Call3, type CallResult, decodeAggregate3, decodeBool, decodeObserve, decodeRoundData, decodeUint,
   encodeAggregate3, encodeCall, encodeObserve, SELECTORS,
@@ -29,7 +31,18 @@ export interface LiveSnapshot {
   endpoint: string;
   calendar: CalendarReading;
   tokens: TokenReading[];
+  /**
+   * The vault's own answer at the same block to WEIGH_INTENT, from MandateVault.previewIntent: a preview, never a
+   * Decision. null when the read did not ask the vault, or the vault's call failed on every endpoint.
+   */
+  preview: ReasonCode | null;
 }
+
+/**
+ * The intent the landing weighs (WOW plan V1): a $1 BUY of the basket's first token, the size of the owner's probes
+ * (agent/src/probes.ts PROBE_USD).
+ */
+export const WEIGH_INTENT = { action: "BUY", symbol: FACTS.basket.value[0], usd: 1 } as const;
 
 const PER_TOKEN = 5;
 const REGULAR = 0n; // enum SessionMode in contracts/src/Types.sol
@@ -69,10 +82,35 @@ export function decodeSnapshot(results: CallResult[], twapWindowSec: number): { 
   return { block, timestamp: Number(timestamp), tokens };
 }
 
-/** The Base mainnet MarketCalendar of deployments/README.md, or null while its address cell is empty. */
-export function calendarAddress(rows: readonly { network: string; contract: string; address: string }[] = deployments): Hex | null {
-  const a = rows.find((r) => r.network === "Base mainnet" && r.contract === "MarketCalendar")?.address.trim() ?? "";
+type DeploymentRow = { network: string; contract: string; address: string };
+
+/** A Base mainnet contract's address in deployments/README.md, or null while its address cell is empty. */
+function deployedAt(contract: string, rows: readonly DeploymentRow[]): Hex | null {
+  const a = rows.find((r) => r.network === "Base mainnet" && r.contract === contract)?.address.trim() ?? "";
   return /^0x[0-9a-fA-F]{40}$/.test(a) ? (a as Hex) : null;
+}
+
+/** The Base mainnet MarketCalendar of deployments/README.md, or null while its address cell is empty. */
+export const calendarAddress = (rows: readonly DeploymentRow[] = deployments) => deployedAt("MarketCalendar", rows);
+
+/** The Base mainnet MandateVault of deployments/README.md, or null while its address cell is empty. */
+export const vaultAddress = (rows: readonly DeploymentRow[] = deployments) => deployedAt("MandateVault", rows);
+
+/**
+ * previewIntent(Intent) for WEIGH_INTENT: id, action, token, amount (USDC, 6 decimals), minOut, payee and rationaleHash,
+ * one word each. The id is zero: previewIntent never reads it.
+ */
+export function previewCall(): Hex {
+  const token = NAV_TOKENS.find((t) => t.symbol === WEIGH_INTENT.symbol)!.token;
+  return encodeCall(SELECTORS.previewIntent, 0n, BigInt(ACTIONS.indexOf(WEIGH_INTENT.action)), BigInt(token), BigInt(WEIGH_INTENT.usd * 1e6), 0n, 0n, 0n);
+}
+
+/** previewIntent's answer as a reason, or a throw when it is not one of enum Reason's, so the reader tries the next endpoint. */
+export function decodeReason(data: Hex): ReasonCode {
+  const n = decodeUint({ success: true, returnData: data });
+  const reason = n === 0n ? "OK" : n === null ? undefined : REASONS[Number(n) - 1];
+  if (reason === undefined) throw new Error("previewIntent gave no Reason");
+  return reason;
 }
 
 /** isOpen's answer, or a throw when it is not a bool word, so the reader tries the next endpoint. */
@@ -83,23 +121,36 @@ function decodeOpen(data: Hex): boolean {
 }
 
 /**
- * One reading: the multicall at latest, then a deployed MarketCalendar's isOpen at the same block. An answer that does
- * not decode counts as that endpoint's failure, so the reader tries the next one; the calendar call starts at the
- * endpoint that answered the multicall.
+ * One reading: the multicall at latest, then, at the same block and side by side, a deployed MarketCalendar's isOpen
+ * and, when `vault` is given, the vault's previewIntent of WEIGH_INTENT. An answer that does not decode counts as that
+ * endpoint's failure, so the reader tries the next one; both calls start at the endpoint that answered the multicall.
  */
-export async function readSnapshot(reader: LiveReader, opts: { twapWindowSec?: number; calendar?: Hex | null } = {}): Promise<LiveSnapshot> {
+export async function readSnapshot(
+  reader: LiveReader,
+  opts: { twapWindowSec?: number; calendar?: Hex | null; vault?: Hex | null } = {},
+): Promise<LiveSnapshot> {
   const window = opts.twapWindowSec ?? FACTS.mandate.value.twapWindowSec;
   const calendar = opts.calendar === undefined ? calendarAddress() : opts.calendar;
+  const vault = opts.vault ?? null;
   const decode = (data: Hex) => decodeSnapshot(decodeAggregate3(data), window);
   const { data, endpoint } = await reader.call({ to: MULTICALL3, data: encodeAggregate3(buildCalls(window)) }, "latest", { validate: decode });
   const s = decode(data);
-  if (calendar === null) return { ...s, endpoint, calendar: { source: "repo" } };
-  try {
-    const isOpen = { to: calendar, data: encodeCall(SELECTORS.isOpen, BigInt(s.timestamp), REGULAR) };
-    const open = await reader.call(isOpen, s.block, { validate: decodeOpen, first: endpoint });
-    return { ...s, endpoint, calendar: { source: "onchain", address: calendar, open: decodeOpen(open.data) } };
-  } catch {
-    // A failed calendar call must not discard the token readings; the caller counts open: null as closed.
-    return { ...s, endpoint, calendar: { source: "onchain", address: calendar, open: null } };
-  }
+  const at = { first: endpoint };
+  const [open, preview] = await Promise.all([
+    calendar === null
+      ? undefined
+      : reader
+          .call({ to: calendar, data: encodeCall(SELECTORS.isOpen, BigInt(s.timestamp), REGULAR) }, s.block, { validate: decodeOpen, ...at })
+          .then((r) => decodeOpen(r.data))
+          // A failed calendar call must not discard the token readings; the caller counts open: null as closed.
+          .catch(() => null),
+    vault === null
+      ? null
+      : reader
+          .call({ to: vault, data: previewCall() }, s.block, { validate: decodeReason, ...at })
+          .then((r) => decodeReason(r.data))
+          .catch(() => null),
+  ]);
+  const cal: CalendarReading = calendar === null ? { source: "repo" } : { source: "onchain", address: calendar, open: open ?? null };
+  return { ...s, endpoint, calendar: cal, preview };
 }
