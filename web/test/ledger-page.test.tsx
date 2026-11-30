@@ -498,6 +498,9 @@ describe("/ledger's latest Decision, near the top", () => {
     );
     expect(note.textContent).toBe(`${basescanRefusalNote("SIZE_LIMIT")} ${REVERT_WHY}`);
     expect(card.querySelectorAll("[data-latest-basescan-note]")).toHaveLength(1);
+    // The added sentence starts its own line, so the line above wraps as it did before (a font swap moves nothing more).
+    expect(note.querySelectorAll("br")).toHaveLength(1);
+    expect(note.lastChild!.textContent).toBe(REVERT_WHY);
     expect(card.textContent!.split("Basescan shows Success")).toHaveLength(2);
     const jump = within(card).getByRole("link", { name: /All 3 Decisions/ });
     expect(jump).toHaveAttribute("href", "#decisions");

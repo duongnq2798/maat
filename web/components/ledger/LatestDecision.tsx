@@ -17,7 +17,7 @@ export const DECISIONS_ID = "decisions";
 /**
  * What the card adds to the Basescan line every refusal carries (lib/live/basescan.ts basescanRefusalNote): why the
  * vault does not revert. A reverted transaction keeps no logs, so the refusal would leave no Decision log to read
- * (README, "a failed check does not revert"). One sentence in the same line, never a second note (redesign "One
+ * (README, "a failed check does not revert"). One more sentence in the same note, never a second note (redesign "One
  * Balance", X4); the rows, the Decision pages and the landing keep the line as it is.
  */
 export const REVERT_WHY = "A revert would leave no Decision log.";
@@ -137,8 +137,13 @@ export function LatestDecision({
         )}
       </p>
       {d.allowed || d.reason === "OK" ? null : (
+        // The added sentence starts a line of its own: it fits one line at any width in Geist and in the fallback face,
+        // so the line wraps where it did before and a font swap moves the card exactly as much as it did (measured at
+        // 141 widths from 320 to 1440 px, PR #168).
         <p data-latest-basescan-note="" className="mt-1.5 text-xs text-ink-2">
-          {`${basescanRefusalNote(widest?.noteReason ?? d.reason)} ${REVERT_WHY}`}
+          {`${basescanRefusalNote(widest?.noteReason ?? d.reason)} `}
+          <br />
+          {REVERT_WHY}
         </p>
       )}
     </div>
