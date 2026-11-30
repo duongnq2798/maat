@@ -41,21 +41,23 @@ const GHOST_BLOCK = "88,888,888";
  * rem so Tailwind sorts it between sm (40rem) and xl (80rem).
  *
  * Since 2026-11-27 (landing "explain in 10 seconds", section 1) the strip is one labelled line: the verdict a buy would
- * get, the block it was read at, and the bezel keys; the basket's lamps and the session moved to /now. Its tallest
- * frame is the three-refusal one: 310 px at 360, 152 px at 640, 220 px at 1000 and 154 px at 1280 to 1920 (the
- * weekend refusal a visitor sees most: 246, 116, 164 and 122). Chromium on Linux, in CI's run of the states spec (each
- * test logs its "readout-height"), and on Windows measure the same on 2026-11-27, so each reserve keeps only 8 px over
- * them for the engines no test measures, rounded up to 4 px: 320, 160, 228 and 164.
+ * get, the block it was read at, and the bezel keys; the basket's lamps and the session moved to /now. Since 2026-11-30
+ * (WOW plan V1) the Weighing opens the window: the Balance and its caption, the vault's own answer for one intent
+ * (components/live/Weighing.tsx). Its tallest frame is still the three-refusal one: 398 px at 360, 188 px at 640,
+ * 292 px at 1000 and 190 px at 1280 to 1920 (the weekend refusal a visitor sees most: 334, 152, 238 and 158), on
+ * Windows in the states spec (each test logs its "readout-height"). Each reserve keeps 8 px over them for the engines
+ * no test measures, rounded up to 4 px: 408, 196, 300 and 198. At 1440x900 both CTAs stay in the first screen: the
+ * hero's top padding gives back 16 px from xl (components/sections/Hero.tsx).
  *
- * The line and its keys always sit together, never with a blank band between them (judge rehearsal m5). Below sm they
- * sit at the top of the window and the room a shorter frame leaves is under the keys, so a phone's first screen shows
- * the label and the verdict right under the steps, with no dark band above them (review of PR #105). From sm the room
- * is smaller, and they sit in the middle of the window.
+ * The line and its keys always sit together, never with a blank band between them (judge rehearsal m5). The Weighing
+ * comes first and the line under it, so the Balance never moves when a reading lands; the room a shorter frame leaves
+ * is at the bottom of the window. Where the window is wide enough, the keys sit beside the Balance, under its caption,
+ * and the line right under them; elsewhere they close the window, right under the line (app/globals.css, .weigh-grid).
  *
  * Each value is a min-height, never a fixed height: a frame taller than its reserve, on a platform or a width no test
  * measures, grows the window and moves what is under it down instead of running over it.
  */
-export const STRIP_RESERVE = "min-h-[320px] sm:min-h-[160px] min-[62.5rem]:min-h-[228px] xl:min-h-[164px]";
+export const STRIP_RESERVE = "min-h-[408px] sm:min-h-[196px] min-[62.5rem]:min-h-[300px] xl:min-h-[198px]";
 
 /** Below sm the link takes a line of its own, so no separator is left hanging at the end of the line above it. */
 function NowLinkAfter() {

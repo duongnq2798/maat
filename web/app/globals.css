@@ -764,9 +764,12 @@
 /* The Weighing in the landing's Readout (components/live/Weighing.tsx, LiveStrip.tsx). One class flip, .weighing on
    the figure, starts the whole schedule: each tick lights on the rows' cadence above, the beam tips at --tip-at (the
    failing check's tick, lib/live/weigh.ts tipAtMs), and the plate stamps once the beam has swung. A film capture can
-   pause every animation and step its currentTime. Below sm the figure and its caption share the first row and the
-   reading spans the window under them; from sm the figure takes a column of its own and the caption sits under the
-   reading. The Balance is 64 px below sm and 80 px from sm. */
+   pause every animation and step its currentTime.
+   The figure and its caption share the window's first row, and the reading spans the window under them, so the
+   Balance never moves when a reading lands: the reading grows down into the room the reserve leaves under it. Where
+   the window is wide enough for the bezel keys beside the Balance (from sm to the hero's two columns at 62.5rem, and
+   from xl), the keys sit under the caption, beside the figure, and the reading follows them; elsewhere the keys close
+   the window under the reading. The Balance is 64 px everywhere. */
 @layer components {
   .weigh-grid {
     display: grid;
@@ -794,19 +797,20 @@
     .weigh-grid {
       column-gap: 16px;
     }
-    .weigh-grid > * {
-      grid-column: 2;
+  }
+  @media (min-width: 40rem) and (max-width: 62.4375rem), (min-width: 80rem) {
+    .weigh-grid {
+      row-gap: 4px;
     }
     .weigh-grid > [data-weigh-figure] {
-      grid-column: 1;
-      grid-row: 1 / span 3;
+      grid-row: 1 / span 2;
     }
-    .weigh-grid > [data-weigh-caption] {
+    .weigh-grid > [data-readout-keys] {
+      grid-column: 2;
       grid-row: 2;
     }
-    .weigh-grid .balance {
-      width: 80px;
-      height: 80px;
+    .weigh-grid > p {
+      grid-row: 3;
     }
   }
   .weigh-stamp {

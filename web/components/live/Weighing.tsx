@@ -20,8 +20,9 @@ const UNLIT = weighMarks("OK", false);
  * ticks of the checks it passed light 01 to k, the beam tips at the check that refused it, then the plate stamps the
  * answer, on one CSS schedule that the `weighing` class starts (app/globals.css), so a film capture can step it.
  *
- * It is two direct children of the Readout, which places them (.weigh-grid): the figure, aria-hidden, with the intent
- * under the Balance; and the caption, which says it all in words. Until an answer is on screen (the first read, a read
+ * It is two direct children of the Readout, which places them (.weigh-grid): the figure, aria-hidden, and the caption,
+ * which says it all in words. The intent leads the caption from sm; below sm, where the caption is narrow, it sits
+ * under the Balance and the caption keeps it for screen readers. Until an answer is on screen (the first read, a read
  * the visitor asked for with "Weigh again", or no answer at all) the beam is level, every tick is unlit, and the caption
  * names no verdict. A new answer with another reason replays the weighing; a new block with the same answer moves only
  * the block number. The base style is the final frame, so reduced motion shows it at once.
@@ -41,15 +42,17 @@ export function Weighing({ state, refreshing }: { state: LiveState; refreshing: 
         style={reason === null ? undefined : tip}
         className={reason === null ? "flex flex-col items-center gap-1" : "weighing flex flex-col items-center gap-1"}
       >
-        <Balance verdict={reason === null ? "reading" : reason === "OK" ? "allowed" : "refused"} checks={marks} tone="inverse" size={80} />
-        <span data-label={WEIGH_LABEL} className="balance-label font-mono text-[10px] leading-3 text-lcd-2" />
+        <Balance verdict={reason === null ? "reading" : reason === "OK" ? "allowed" : "refused"} checks={marks} tone="inverse" size={64} />
+        <span data-label={WEIGH_LABEL} className="balance-label font-mono text-[10px] leading-3 text-lcd-2 sm:hidden" />
       </div>
       <div
         data-weigh-caption=""
         data-weigh={reason ?? (failed ? "failed" : "reading")}
-        className="flex min-w-0 flex-col items-start gap-1 font-mono text-[11px] leading-4 text-lcd-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3"
+        className="flex min-w-0 flex-col items-start gap-1 font-mono text-[11px] leading-4 text-lcd-2 sm:min-h-[34px] sm:flex-row sm:flex-wrap sm:content-start sm:items-center sm:gap-x-3 sm:gap-y-0"
       >
-        <span className="sr-only">{WEIGH_LABEL}:</span>
+        <span data-weigh-intent="" className="max-sm:sr-only">
+          {WEIGH_LABEL}
+        </span>
         {reason === null ? (
           <span>{failed ? WEIGH_FAILED : WEIGH_READING}</span>
         ) : (
@@ -57,7 +60,7 @@ export function Weighing({ state, refreshing }: { state: LiveState; refreshing: 
             <span
               data-weigh-verdict={reason === "OK" ? "allowed" : "refused"}
               style={tip}
-              className={`weigh-stamp rounded-md border px-1.5 text-[12px] font-semibold leading-5 ${
+              className={`weigh-stamp rounded-md border px-1.5 text-[12px] font-semibold leading-4 ${
                 reason === "OK" ? "border-pass-lit text-pass-lit" : "border-refuse-lit text-refuse-lit"
               }`}
             >
