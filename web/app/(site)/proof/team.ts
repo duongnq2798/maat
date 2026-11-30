@@ -104,6 +104,12 @@ export interface TeamTrace {
   stops: HopStop[];
   /** What keeps the set from being complete at `block`. Any gap leaves the brief lines without a number. */
   gaps: string[];
+  /**
+   * The wallets among those gaps whose sends by `block` neither the logs nor web/content/proof-sends.ts all give: how
+   * many it sent and how many of them are missing. Each also has its sentence in `gaps`. A wallet delegated by EIP-7702
+   * is not here: its gap is that its sends cannot be checked at all.
+   */
+  missingSends: { wallet: string; sent: number; missing: number }[];
   /** What the rule's sources cannot show for a wallet. */
   notes: string[];
   /** The vault's logs taken from TeamInputs.vaultSeed, once each held its receipt, or null; `anchor` is its block. */
@@ -720,6 +726,7 @@ export async function traceTeam(rpc: Rpc, inputs: TeamInputs, block: bigint, sig
       notes: [] as string[],
       gaps: [] as string[],
       short: null as string | null,
+      missingSends: null as TeamTrace["missingSends"][number] | null,
     };
     const [code, nonce] = await Promise.all([rpc("eth_getCode", [w, tag]), rpc("eth_getTransactionCount", [w, tag])]);
     const bytecode = String(code).toLowerCase();
@@ -760,6 +767,7 @@ export async function traceTeam(rpc: Rpc, inputs: TeamInputs, block: bigint, sig
     const one = missing === 1;
     if (missing > 0) out.short = `${w} sent ${n} ${n === 1n ? "transaction" : "transactions"} by block ${fmt(block)} and ${missing} ${one ? "is" : "are"} missing`;
     if (missing > 0 && !delegated) {
+      out.missingSends = { wallet: w, sent: Number(n), missing };
       const sent = `${w} sent ${n} ${n === 1n ? "transaction" : "transactions"} by block ${fmt(block)}, and ${missing} ${one ? "is" : "are"} missing:`;
       out.gaps.push(
         logged.briefsComplete
@@ -788,7 +796,7 @@ export async function traceTeam(rpc: Rpc, inputs: TeamInputs, block: bigint, sig
   const walk = async (logged: LoggedSends) => {
     const members = new Map([...named].map(([a, m]) => [a, { ...m, why: [...m.why] }]));
     const addHop = addTo(members);
-    const out = { members, gaps: [] as string[], notes: [] as string[], short: null as string | null };
+    const out = { members, gaps: [] as string[], notes: [] as string[], short: null as string | null, missingSends: [] as TeamTrace["missingSends"] };
     for (let hop = 0; hop < MAX_HOPS; hop++) {
       const wallets = [...members.values()].filter((m) => m.hop === hop).map((m) => m.address);
       const results = await mapLimit(wallets, READ_WORKERS, fundingOf(logged));
@@ -799,6 +807,7 @@ export async function traceTeam(rpc: Rpc, inputs: TeamInputs, block: bigint, sig
         const r = results[i]!;
         out.notes.push(...r.notes);
         out.gaps.push(...r.gaps);
+        if (r.missingSends) out.missingSends.push(r.missingSends);
         out.short ??= r.short;
         funded.push(...r.funded);
         for (const { token, at } of r.approvals) {
@@ -839,6 +848,7 @@ export async function traceTeam(rpc: Rpc, inputs: TeamInputs, block: bigint, sig
     members: [...walked.members.values()],
     stops: [...stops.values()],
     gaps: [...gaps, ...walked.gaps],
+    missingSends: walked.missingSends,
     notes: walked.notes,
     seed: logged.seed,
     seedRejected: logged.seedRejected,

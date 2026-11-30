@@ -115,7 +115,7 @@ function RecordedCounts({
             The briefs could not be read: {read.message} {again}
           </p>
         )}
-        <ProofCounts count={null} verified={null} state="reading" />
+        <ProofCounts key="counts" count={null} verified={null} state="reading" />
       </div>
     );
   }
@@ -167,6 +167,7 @@ function RecordedCounts({
         </p>
       ) : null}
       <ProofCounts
+        key="counts"
         count={proof.count}
         verified={proof.verified}
         state={proof.complete ? "counted" : "incomplete"}
