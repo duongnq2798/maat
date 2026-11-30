@@ -322,6 +322,17 @@ test.describe("/ask's first screen, with the switch on", () => {
     for (const wallet of [false, true]) {
       test(`at ${width}x${height} the H1, the brief and every Send button sit in the first screen, ${wallet ? "with a browser wallet" : "with Base Account only"}`, async ({ page }) => {
         const errors = collectErrors(page);
+        // Every layout shift with no input before it, from the first paint on: a wallet that announces itself and the
+        // Builder Code once read must move nothing (review of 30 Nov).
+        await page.addInitScript(() => {
+          const w = window as unknown as { layoutShift: number };
+          w.layoutShift = 0;
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
+              if (!entry.hadRecentInput) w.layoutShift += entry.value;
+            }
+          }).observe({ type: "layout-shift", buffered: true });
+        });
         if (wallet) await installWallet(page);
         await installAskChain(page, chain(true));
         await page.setViewportSize({ width, height });
@@ -334,6 +345,10 @@ test.describe("/ask's first screen, with the switch on", () => {
         await expect(page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`)).toBeAttached();
         // Nothing has scrolled: the first screen is the page's top.
         expect(await page.evaluate(() => window.scrollY)).toBe(0);
+        // Nothing in the first screen moved while the page settled. Two frames, so the last shift is reported.
+        await page.evaluate(() => document.fonts.ready);
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        expect(await page.evaluate(() => (window as unknown as { layoutShift: number }).layoutShift)).toBe(0);
         const parts = [page.getByRole("heading", { level: 1, name: "Brief the agent" }), page.getByLabel("Your brief"), ...(await sends.all())];
         for (const part of parts) {
           const { top, bottom } = await edges(part);

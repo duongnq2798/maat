@@ -21,20 +21,27 @@ Balance, the scale the engine card already uses.
   - the ticks of the checks the intent passed light 01 to k, 160 ms apart;
   - the beam tips as the tick of the check that refused it lights;
   - the stamp prints the answer ("Refused · MARKET_CLOSED" or "Allowed · OK");
-  - the plate under it reads `PREVIEW · eth_call at block N · not a Decision`.
+  - the plate under it reads `PREVIEW · eth_call at block N · not a Decision`. N is the eth_call's block on Basescan,
+    a link with a 44 px target (redesign "One balance", H2).
 
   When the vault refuses for MARKET_CLOSED, a swatch in the refuse hatch says when the market opens next ("opens Mon
-  09:30 ET"), from the repo's copy of the contract's calendar.
+  09:30 ET"), from the repo's copy of the contract's calendar. Any other refusal is said in its plain words too
+  (`REASON_LABEL`, as wherever a person reads one): "Refused · CONCENTRATION" with "Too much in one stock".
 - **Weigh again** (it was "Read again") reads Base at the new head and shows the first frame until the new answer
   lands. A new answer with another reason replays the weighing; a new block with the same answer moves only the block
-  number.
+  number. While the read it asked for is in flight, the key says "Weighing…" and waits, at the width of "Weigh again".
 - **If the vault does not answer** (the call fails, or its answer is not a Reason), the window keeps the market line
   and the caption says "the vault did not answer". It never guesses a verdict.
 - **Under reduced motion** the final frame shows at once. The base style is that final frame (the engine's rule since
   2026-11-23, section 8), so the static HTML and reduced motion show the truth.
 
 The market is shut for about 81% of the week, so most live weighings tip at check 04, Market session: "no session, no
-trade". In a session an allowed preview lights all nine.
+trade". In a session an allowed preview lights all nine, but a session does not mean allowed. Since the reserve's 25%
+caps (applied 2026-11-30, 00:36 UTC), a base-anvil fork of Base moved into Monday's session (10:00 ET, block
+64,155,535) answered BUY NVDAc $1 with CONCENTRATION: checks 01 to 08 lit and the beam tipped at 09, while the line
+under it said a buy would pass the market checks. Both are true: the line runs the market checks, and the vault runs
+the others on a real trade. The caption's plain words ("Too much in one stock") keep the two from reading as a
+contradiction. No copy says what happens in session beyond what that frame shows.
 
 A preview is not a Decision: nothing is sent and nothing is logged. The plate says so in those words, and the window
 never counts a preview anywhere a Decision is counted.
@@ -76,12 +83,17 @@ The beam tips at 140 + 160 × (ticks lit) ms: 620 ms at check 4, the moment the 
 - **One CSS schedule.** The class `weighing` on the figure starts it: the ticks on the rows' cadence, the beam and pans
   at `--tip-at`, then the stamp after the beam's swing. A film capture can pause every animation and step its
   `currentTime`. The window remounts the figure only when the reason changes, so the schedule plays once per answer.
-- **Placement.** The Weighing opens the window, and the line ("Right now, a buy would be: …") follows it. The figure
-  never moves when a reading lands: the line grows down into the room the reserve leaves under it.
-  - Where the window is wide enough for the bezel keys beside the Balance (from sm up to the hero's two columns at
-    62.5rem, and from xl), the keys sit under the caption, beside the figure, and the line follows them.
-  - Elsewhere the keys close the window, under the line.
-  - The line and its keys always sit together (judge rehearsal m5).
+- **Placement.** The Weighing opens the window, the bezel keys follow it, and the line ("Right now, a buy would be:
+  …") comes last, so neither the figure nor the keys move when a reading lands: the line grows down into the room the
+  reserve leaves under it (redesign "One balance", H2: CLS 0).
+  - Where the window is wide enough for the keys beside the Balance (from sm up to the hero's two columns at 62.5rem,
+    and from xl), they sit under the caption, beside the figure.
+  - Elsewhere they span the window under the Weighing. The read age has a row of its own there, one line tall even
+    while nothing is read, so the keys are the same height in every state and the line starts at the same y. From
+    62.5rem to 80rem the caption keeps 66 px, its tallest answer (four rows and the stamp's border, at 1000 px), so
+    the keys under it do not move either.
+  - Pause is the last key: Weigh again appears before it once a reading is shown, so Pause never moves.
+  - The line and its keys always sit together (judge rehearsal m5), the keys right over the line.
 - **Reserves.** `STRIP_RESERVE` comes from `e2e/instrument-states.spec.ts`, whose frames now also pin what the
   Weighing shows. The tallest frame is still the three-refusal one, at 398, 188, 292 and 190 px. With 8 px for the
   engines no test measures, the reserves are 408, 196, 300 and 198 px (they were 320, 160, 228 and 164).
@@ -95,6 +107,10 @@ The mainnet face's latest Decision gets the same Balance, in ink and static, bes
 logged reason by the same rule: lit to the check that refused it, or all nine for an allowed trade, and none for a bill
 or a credit action. Its sender label ("probe", "agent", "owner, by hand" or "brief-driven") stays in the when-line,
 unchanged. The Balance is `aria-hidden`: the verdict plate under it says it in words.
+
+Below sm the Decision's line spans the card, and the Balance sits under it, beside the gloss and the when-line. A
+Balance beside the line there left it too little room: at 360 px "BUY GOOGLc · $1.00" broke after its "·". From sm the
+Balance sits beside the line. `e2e/landing-weighing.spec.ts` holds the line to one line at 320, 360 and 1440 px.
 
 ## The fork panel renders on click
 
@@ -113,7 +129,9 @@ This changes one point of 2026-11-28 ("The hero's hidden fork replay must stay i
   HTML and 1,375 B of linked script, and the engine moves to a chunk the landing does not link.
 - **Before:** `main` at `167bcd2` weighs 363,146 B on CI (html 31,137, js 178,482, css 12,741, fonts 140,786).
 - **After:** this branch weighs 363,597 B in a local build (html 30,588, js 179,108, css 13,115, fonts 140,786). That
-  is +451 B, 403 B inside the total, so the cap does not rise. CI's number is in the PR.
+  is +451 B, 403 B inside the total, so the cap does not rise.
+- **On CI:** the merge, `main` at `1d40fe9`, weighs 363,604 B (html 30,595, js 179,108, css 13,115, fonts 140,786),
+  456 B over `main` just before it (`a60d345`, 363,148 B) and 396 B inside the total.
 
 ## Tests
 
@@ -138,6 +156,10 @@ This changes one point of 2026-11-28 ("The hero's hidden fork replay must stay i
   - the reduced-motion final frame;
   - the schedule with motion;
   - Weigh again at a new head;
+  - no layout shift while the first reading lands, with motion, at 360, 390, 768, 1024 and 1440 px;
+  - the plate's Basescan link and its 44 px target;
+  - the in-session CONCENTRATION frame, in plain words, beside a line that says the market checks pass;
+  - the card's latest Decision on one line at 320, 360 and 1440 px;
   - axe at 390 and 1440.
 - Specs changed by this design:
   - the states spec pins the Weighing in every frame;
