@@ -43,8 +43,10 @@ export function LeadGap({ lead }: { lead: LargestGap }) {
             {row.symbol} in its window, with its blocks
           </a>
         </p>
-        <p data-lead-edition className="m-0 text-balance">
-          Edition {e.edition} · {e.title}
+        {/* On a phone the number and the title take a line each, so the title alone is what may wrap. */}
+        <p data-lead-edition className="m-0">
+          <span className="block sm:inline-block">Edition {e.edition}</span> <span className="hidden sm:inline-block">·</span>{" "}
+          <span className="block text-balance sm:inline-block">{e.title}</span>
         </p>
       </figcaption>
     </figure>
