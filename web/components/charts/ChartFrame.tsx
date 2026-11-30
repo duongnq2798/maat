@@ -7,7 +7,9 @@ export interface ChartTable {
 
 /**
  * A ledger chart's card: title, an optional note, then either the empty sentence or the chart, its key and a table
- * view (every value the marks show, reachable without hovering).
+ * view (every value the marks show, reachable without hovering). While `reading`, the chart is laid out from the data it
+ * was given but not shown, announced or focused, under a placeholder of the same size, so the card is the size it keeps
+ * once Base is read; `recorded` marks a chart drawn from the Decisions this build records rather than from Base.
  */
 export function ChartFrame({
   title,
@@ -16,6 +18,8 @@ export function ChartFrame({
   emptyText,
   legend,
   table,
+  reading = false,
+  recorded = false,
   children,
 }: {
   title: string;
@@ -24,15 +28,11 @@ export function ChartFrame({
   emptyText: string;
   legend?: ReactNode;
   table?: ChartTable;
+  reading?: boolean;
+  recorded?: boolean;
   children?: ReactNode;
 }) {
-  return (
-    <figure className="flex min-w-0 flex-col rounded-xl border border-line bg-bg p-5">
-      <figcaption>
-        <h3 className="text-sm font-semibold text-ink">{title}</h3>
-        {note ? <p className="mt-1 text-xs text-ink-2">{note}</p> : null}
-      </figcaption>
-      {isEmpty ? (
+  const body = isEmpty ? (
         <p className="mt-6 text-sm text-ink-2">{emptyText}</p>
       ) : (
         <>
@@ -72,6 +72,25 @@ export function ChartFrame({
             </details>
           ) : null}
         </>
+      );
+  return (
+    <figure className="flex min-w-0 flex-col rounded-xl border border-line bg-bg p-5">
+      <figcaption>
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <h3 className="text-sm font-semibold text-ink">{title}</h3>
+          {recorded ? <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-label">Recorded</span> : null}
+        </div>
+        {note ? <p className="mt-1 text-xs text-ink-2">{note}</p> : null}
+      </figcaption>
+      {reading ? (
+        <div data-chart-reading="" className="relative">
+          <div aria-hidden="true" inert style={{ visibility: "hidden" }}>
+            {body}
+          </div>
+          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 animate-pulse rounded bg-grid" style={{ top: 16 }} />
+        </div>
+      ) : (
+        body
       )}
     </figure>
   );

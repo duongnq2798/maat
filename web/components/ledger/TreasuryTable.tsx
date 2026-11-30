@@ -2,6 +2,7 @@ import { formatUsd6 } from "@/lib/chain/ledger";
 import type { Read, Treasury } from "@/lib/chain/treasury";
 import { weightBps } from "@/lib/chain/treasury";
 import { formatAge, formatBps, formatPrice8, formatQty } from "./format";
+import { ShimLine } from "./Shim";
 
 const NA = "unavailable";
 const show = <T,>(r: Read<T>, f: (v: T) => string) => (r.ok ? f(r.value) : NA);
@@ -97,4 +98,25 @@ export function TreasuryTable({ treasury }: { treasury: Treasury }) {
       </p>
     </div>
   );
+}
+
+/** How many lines the table's placeholder draws: its head, USDC and the stocks a vault lists at the deploy. */
+const PLACEHOLDER_LINES = 5;
+
+/** The table's place while Base is read: the card, with a placeholder line for its head and for each asset row. */
+export function TreasuryPlaceholder() {
+  return (
+    <div aria-hidden="true" data-treasury-placeholder="" className="card flex flex-col">
+      {Array.from({ length: PLACEHOLDER_LINES }, (_, i) => (
+        <span key={i} className="border-b border-line-soft px-5 py-3">
+          <ShimLine lineClass="text-[13px]" width={i === 0 ? "40%" : "70%"} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** What the Treasury block says when the vault's balances were not read: why, in the card's place. */
+export function TreasuryUnread({ why }: { why: string }) {
+  return <p className="card px-5 py-4 text-sm text-ink-2">{why}</p>;
 }
