@@ -13,7 +13,7 @@ const DESCRIPTION = "How Maat counts outside briefs to its AI agent, and the cou
 /** The build's deployments table: the static HTML shows the state the page settles on, before any chain read. */
 const initial = proofConfig(docsData.deployments);
 
-// A public page, indexed from the day it ships so the rule is on record before /ask opens; the nav links it later.
+// A public page, indexed from the day it ships so the rule was on record before /ask opened; the nav links it once /ask is open.
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
