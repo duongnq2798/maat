@@ -340,6 +340,39 @@ the session is open, or the deployed vault's `previewIntent` whether it would ac
 typed reason. Its `SKILL.md` is served at [`/skill.md`](https://maatonbase.xyz/skill.md). It is not yet submitted to
 BankrBot's skills repository.
 
+### Use it from Claude Code
+
+The same folder is a Claude Code plugin, `maat`, and this repository is its marketplace:
+[`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json) lists it, and
+[`plugin.json`](skills/maat-market-guard/.claude-plugin/plugin.json) is its manifest. It brings the market-guard skill,
+as `/maat:maat-market-guard`, and [`/maat:verify`](skills/maat-market-guard/commands/verify.md), which runs the
+folder's `verify.mjs` on a transaction you name, or with no arguments on the agent's Thanksgiving refusal and its
+journal. Both read Base through the public RPC, need no key or wallet, and send nothing.
+
+```bash
+claude plugin marketplace add duongnq2798/maat
+claude plugin install maat@maat
+```
+
+Or in one step, inside a session: `/plugin install maat --marketplace duongnq2798/maat`. Measured on 2026-11-30 with
+Claude Code 2.1.328, each time from an empty Claude Code config:
+
+- **What it downloads.** A marketplace is a whole git repository, so `marketplace add` makes a shallow clone of this
+  one: 1,015 files, 28.7 MB, 9.5 MB of it git data. Claude Code then copies only the plugin's folder, 10 files and
+  137 KB, into its plugin cache. Adding `--sparse .claude-plugin skills/maat-market-guard` to `marketplace add` checks
+  out only those two folders: 50 files, 0.5 MB.
+- **How long it took.** On a Windows 10 PC busy with other work, five runs of the two commands took 13 to 86 seconds
+  in all, with a median of 27; three runs with `--sparse` took 12 to 55 seconds. For comparison, `git clone --depth 1`
+  of this repository took 4.2 seconds on the same PC that day.
+- **What it costs a session.** `claude plugin details maat@maat` estimates that the plugin adds about 270 tokens to
+  every session, its skill's and command's descriptions, and about 3,200 each time the skill runs, or 500 each time
+  `/maat:verify` runs.
+
+`claude plugin validate .` passes with one warning: the plugin's manifest sets no version, on purpose, so Claude Code
+names each install after the commit of the plugin's folder and `claude plugin update maat@maat` picks up a change to
+it. `/maat:verify` sets no `allowed-tools`, so your own permission rules decide whether Claude asks before it runs
+`node`.
+
 ## Tested, in numbers
 
 A test count is worth only as much as the log behind it, so each CI figure here links the job that printed it, and
@@ -1060,6 +1093,8 @@ the owner's GitHub account.
 ## Where things are in this repository
 
 ```text
+.claude-plugin/            marketplace.json: this repository as a Claude Code plugin marketplace, whose one plugin,
+                           maat, is skills/maat-market-guard/
 .github/                   the CI workflow, its counting script and tests, the live fork workflow and its block
                            picker, Dependabot
 contracts/                 Foundry project (Solidity 0.8.28, via-IR, hardfork base:Cobalt)
@@ -1087,7 +1122,8 @@ deployments/               go-live.md, the owner's go-live runbook; README.md, t
 scripts/recount.mjs        rebuilds the brief and Decision lines of /proof from Base alone, with no dependency
 skills/maat-market-guard/  the read-only guard other agents call, in BankrBot's skills format: SKILL.md (served
                            at /skill.md), catalog.json, scripts/check.mjs and its offline selftest, and
-                           scripts/verify.mjs, which checks a recorded Decision with no dependency
+                           scripts/verify.mjs, which checks a recorded Decision with no dependency; also the
+                           Claude Code plugin maat, with .claude-plugin/plugin.json and commands/verify.md
 ops/journal/               the journal publisher the owner starts beside the agent: it appends the public fields
                            of the agent's journal to the public agent-journal branch every 15 min, never by force
 film/                      the demo film: captures the live site with Playwright, burns in captions whose numbers
