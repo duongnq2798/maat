@@ -1,0 +1,488 @@
+"use client";
+
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import type { Hash } from "viem";
+import { Balance } from "@/components/instrument/Balance";
+import { CHECK_LABELS } from "@/content/engine";
+import { FACTS } from "@/content/facts";
+import { formatInt, numberWord } from "@/content/format";
+import deployments from "@/content/generated/deployments.json";
+import { REASON_LABEL, REASONS } from "@/content/reasons";
+import { basescanDecision } from "@/lib/chain/basescan";
+import { deploymentConfig } from "@/lib/chain/config";
+import { checkRun, groupsOf, readReplay, REPLAY_STEPS, type Replay as ReplayData, type ReplayClient, type ReplayStep } from "@/lib/chain/replay";
+import { createLedgerClient } from "@/lib/chain/rpc";
+import { tipAtMs } from "@/lib/live/weigh";
+
+// "Replay this Decision" (redesign "One Balance", X1; WOW plan V2), in its own chunk: ReplayButton imports this file only
+// when a visitor asks for a replay, so /ledger, /ledger/<n> and the landing load none of it before then. The folder sits
+// outside the landing stylesheet's @source list (app/globals.css), so it uses only classes the site already has, with
+// the Tape's print, the Balance's .weighing schedule and the Weighing's stamp for its motion.
+
+export interface ReplayProps {
+  txHash: Hash;
+  /** The Decision's log index in its transaction, when the caller knows the row; else the receipt's first Decision. */
+  logIndex?: number;
+  onClose: () => void;
+}
+
+/** What the plate says above every replay, as V1's says PREVIEW: never a new Decision, every byte read now. */
+export const REPLAY_PLATE = "REPLAY · read from Base at view time · not a new Decision";
+
+const TITLE: Record<ReplayStep, string> = {
+  input: "The transaction's input",
+  blob: "The maat:v1 blob, decoded",
+  hash: "keccak256, in your browser",
+  checks: `The ${numberWord(FACTS.checksPerTrade.value)} checks`,
+  stamp: "The Decision, as the vault logged it",
+  basescan: "Check it on Basescan",
+};
+
+/** How long each step stays before the next prints, in ms; the checks wait for the beam to tip and settle. */
+function dwell(step: ReplayStep, r: ReplayData): number {
+  switch (step) {
+    case "input":
+      return 1_800;
+    case "blob":
+      return 2_600;
+    case "hash":
+      return 2_000;
+    case "checks":
+      return tipAtMs(r.marks) + 1_200;
+    case "stamp":
+      return 1_800;
+    case "basescan":
+      return 0;
+  }
+}
+
+const VAULT = deploymentConfig(deployments)?.vault ?? null;
+
+/** The upstream error, one line of it, as the machine says it. */
+function messageOf(e: unknown): string {
+  const m = (e as { shortMessage?: string; message?: string } | null)?.shortMessage ?? (e as Error | null)?.message ?? String(e);
+  const line = m.split("\n")[0] ?? m;
+  return line.length > 200 ? `${line.slice(0, 199)}…` : line;
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+type State = { phase: "reading" } | { phase: "error"; message: string } | { phase: "ready"; replay: ReplayData };
+
+/** A 32-byte hash in groups of four after a hanging 0x, drawn for the eye, read out once in full. */
+function HashGroups({ hash }: { hash: string }) {
+  return (
+    <span className="font-mono text-[12px] text-ink">
+      <span aria-hidden="true" style={{ display: "inline-grid", gridTemplateColumns: "auto minmax(0, 39ch)", columnGap: "1ch" }}>
+        <span>0x</span> <span>{groupsOf(hash).join(" ")}</span>
+      </span>
+      <span className="sr-only">{hash}</span>
+    </span>
+  );
+}
+
+function Pill({ tone, children }: { tone: "accent" | "refuse" | "plain"; children: ReactNode }) {
+  const colour = tone === "accent" ? "bg-accent-tint text-accent" : tone === "refuse" ? "bg-refuse-tint text-refuse" : "bg-surface-soft text-ink-2";
+  return <span className={`inline-block rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold ${colour}`}>{children}</span>;
+}
+
+/** Step 1: the input's bytes, split into the intent, the blob and the suffix, with the first bytes of each in hex. */
+function InputStep({ r }: { r: ReplayData }) {
+  const hex = r.input.slice(2);
+  const bytesAt = (from: number, n: number) => hex.slice(from * 2, (from + n) * 2);
+  const blob = r.call?.blob;
+  const parts = r.split
+    ? [
+        { key: "intent", label: "execute(Intent)", bytes: r.split.intent, colour: "var(--color-ink)" },
+        {
+          key: "blob",
+          label: blob?.status === "v1" ? "maat:v1 blob" : blob?.status === "none" ? "no blob" : "not a maat:v1 blob",
+          bytes: r.split.blob,
+          colour: "var(--color-accent)",
+        },
+        { key: "suffix", label: r.call?.codes ? "ERC-8021 suffix" : "no suffix", bytes: r.split.suffix, colour: "var(--color-line-strong)" },
+      ]
+    : [];
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-ink-body">
+        {formatInt(r.bytes)} bytes, as Base gave them to your browser (eth_getTransactionByHash).
+        {r.call ? null : " They are not a direct execute call, so they carry no blob this page reads."}
+      </p>
+      {r.split ? (
+        <>
+          <div aria-hidden="true" className="flex gap-1" style={{ height: 10 }}>
+            {parts
+              .filter((p) => p.bytes > 0)
+              .map((p) => (
+                <span key={p.key} data-input-part={p.key} className="rounded-md" style={{ flexGrow: p.bytes, flexBasis: 0, minWidth: 4, background: p.colour }} />
+              ))}
+          </div>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-ink-2">
+            {parts.map((p) => (
+              <li key={p.key} className="flex items-center gap-1.5">
+                <span aria-hidden="true" className="rounded-md" style={{ display: "inline-block", width: 10, height: 10, background: p.colour }} />
+                {p.label} · {formatInt(p.bytes)} B
+              </li>
+            ))}
+          </ul>
+          <p className="font-mono text-[11px] text-ink-2" style={{ overflowWrap: "anywhere" }}>
+            <span className="text-ink">0x{bytesAt(0, 4)}</span> = execute(Intent)
+            {r.split.blob > 0 ? (
+              <>
+                {" · the blob starts "}
+                <span className="text-ink">0x{bytesAt(r.split.intent, 8)}</span>
+                {blob?.status === "v1" ? <> = &quot;maat:v1:&quot;</> : null}
+              </>
+            ) : null}
+          </p>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** Step 2: what the bytes between the intent and the suffix say. */
+function BlobStep({ r }: { r: ReplayData }) {
+  const blob = r.call?.blob;
+  if (!blob || blob.status === "none") {
+    return (
+      <p className="text-sm text-ink-body">
+        The input ends after the intent and its suffix: it carries no blob. The vault still logged a rationaleHash; the text it commits to is not in this
+        transaction.
+      </p>
+    );
+  }
+  if (blob.status === "invalid") return <p className="text-sm text-ink-body">It starts with maat:v1: but breaks a rule: {blob.problem}.</p>;
+  if (blob.status === "foreign") return <p className="text-sm text-ink-body">{formatInt(blob.bytes)} bytes that are not a maat:v1 blob. Nothing is decoded from them.</p>;
+  const f = blob.fields;
+  const head = blob.text.length > 64 ? `${blob.text.slice(0, 63)}…` : blob.text;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="font-mono text-[11px] text-ink-2" style={{ overflowWrap: "anywhere" }}>
+        {head}
+      </p>
+      <blockquote data-replay-sentence="" className="border-l-2 border-line pl-3 text-base text-ink-body">
+        {f.t}
+      </blockquote>
+      <p className="text-xs text-ink-2">
+        {f.k === "probe"
+          ? "t, a probe's note (k is probe): a fixed-time check, written by no model."
+          : f.k === "bill"
+            ? "t, a compute bill's note (k is bill), written by code, not by a model."
+            : `t, the sentence, written by ${f.m}.`}{" "}
+        Built at block {formatInt(f.b)}.
+      </p>
+    </div>
+  );
+}
+
+/** Step 3: keccak256 of the blob's bytes, computed in this browser, against the rationaleHash the vault logged. */
+function HashStep({ r }: { r: ReplayData }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <dl className="flex flex-col gap-2">
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-xs text-ink-2">keccak256 of the blob, computed now</dt>
+          <dd>{r.blobHash ? <HashGroups hash={r.blobHash} /> : <span className="text-sm text-ink-2">No blob, so nothing to hash.</span>}</dd>
+        </div>
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-xs text-ink-2">rationaleHash in the Decision log</dt>
+          <dd>
+            <HashGroups hash={r.decision!.rationaleHash} />
+          </dd>
+        </div>
+      </dl>
+      <p data-replay-hash={r.check} className="flex flex-wrap items-center gap-2 text-sm text-ink-body">
+        {r.check === "match" ? (
+          <>
+            <Pill tone="accent">Match</Pill> The vault logged the hash of exactly these words.
+          </>
+        ) : r.check === "mismatch" ? (
+          <>
+            <Pill tone="refuse">Mismatch</Pill> These bytes do not hash to the rationaleHash the vault logged, so they are not the words it committed to.
+          </>
+        ) : (
+          <>
+            <Pill tone="plain">Nothing to compare</Pill> The transaction carries no blob.
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
+/** "01-03 passed · 04 Market session failed · 05-09 not reached", from the ticks. */
+function checksLine(r: ReplayData): string {
+  const n = r.marks.length;
+  const d = r.decision!;
+  if (r.marks.every((m) => m === "SKIP") && d.reason !== "VAULT_PAUSED") return `A ${d.action} runs none of the ${numberWord(n)} checks.`;
+  const passed = r.marks.filter((m) => m === "PASS").length;
+  const fail = r.marks.indexOf("FAIL");
+  const parts: string[] = [];
+  if (passed > 0) parts.push(`${checkRun(1, passed)} passed`);
+  if (fail >= 0) parts.push(`${checkRun(fail + 1, fail + 1)} ${CHECK_LABELS[fail]} failed`);
+  const reached = fail >= 0 ? fail + 1 : passed;
+  if (reached < n) parts.push(`${checkRun(reached + 1, n)} not reached`);
+  if (fail < 0 && d.reason !== "OK") parts.push(`refused outside the checks: ${REASON_LABEL[d.reason]}`);
+  return parts.join(" · ");
+}
+
+/** Step 4: the Balance weighs the Decision again, on V1's schedule: ticks light, the beam tips at the failing check. */
+function ChecksStep({ r, play }: { r: ReplayData; play: boolean }) {
+  const refused = !r.decision!.allowed;
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <div aria-hidden="true" className={play ? "weighing" : undefined} style={{ "--tip-at": `${tipAtMs(r.marks)}ms` } as CSSProperties}>
+        <Balance verdict={refused ? "refused" : "allowed"} checks={r.marks} size={88} />
+      </div>
+      <p data-replay-checks="" className="min-w-0 font-mono text-[12px] text-ink-body" style={{ flex: "1 1 14rem" }}>
+        {checksLine(r)}
+      </p>
+    </div>
+  );
+}
+
+/** Step 5: the stamp, the log's own fields, and why the receipt says Success. */
+function StampStep({ r, play }: { r: ReplayData; play: boolean }) {
+  const d = r.decision!;
+  const code = d.reason === "OK" ? 0 : REASONS.indexOf(d.reason) + 1;
+  return (
+    <div className="flex flex-col gap-2">
+      <p>
+        <span
+          data-replay-stamp={d.allowed ? "allowed" : "refused"}
+          className={`${play ? "weigh-stamp " : ""}inline-block rounded-lg px-2.5 py-1 text-xs font-semibold ${d.allowed ? "bg-accent-tint text-accent" : "bg-refuse-tint text-refuse"}`}
+          style={{ "--tip-at": "0ms" } as CSSProperties}
+        >
+          {d.allowed ? "Allowed" : "Refused"} · {d.reason}
+        </span>
+      </p>
+      <p className="font-mono text-[12px] text-ink-body">
+        Decision log {formatInt(d.logIndex)} of block {formatInt(Number(r.block))}: allowed={String(d.allowed)}, reason {code} = {d.reason}
+      </p>
+      <p data-replay-status={r.status} className="text-sm text-ink-body">
+        Receipt status {r.status === "success" ? "1" : "0"}
+        {r.status === "success"
+          ? d.allowed
+            ? ", so Basescan shows Success."
+            : ", so Basescan shows Success: the vault logs a refusal instead of reverting, and a revert would leave no Decision log."
+          : ": the transaction reverted."}
+      </p>
+    </div>
+  );
+}
+
+function BasescanStep({ r }: { r: ReplayData }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <a href={basescanDecision(r.txHash)} target="_blank" rel="noopener noreferrer" className="tap self-start text-sm font-medium">
+        The Decision log on Basescan<span aria-hidden="true"> ↗</span>
+      </a>
+      <p className="text-xs text-ink-2">Every step above is drawn from what Base answered your browser just now. Nothing was sent.</p>
+    </div>
+  );
+}
+
+const BUTTON =
+  "min-h-11 cursor-pointer rounded-full border border-line-strong bg-white px-[18px] py-2.5 text-sm font-medium text-ink hover:border-ink disabled:cursor-not-allowed disabled:opacity-50";
+
+/**
+ * The replay, in a modal dialog over the page, so nothing on the page moves when it opens or grows: the transaction's
+ * input, the blob decoded, keccak256 in the browser against the logged rationaleHash, the nine ticks on the Balance, the
+ * Decision's stamp and its Basescan Logs tab. Every step is in the dialog at its final size from the first answer on,
+ * hidden until it prints, so the dialog does not grow while it plays. Pause stops the timer and every animation inside
+ * the dialog (WAAPI), Step prints the next step, Restart plays it again. Under reduced motion it is a static list of
+ * every step, at once.
+ */
+export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [state, setState] = useState<State>({ phase: "reading" });
+  const [attempt, setAttempt] = useState(0);
+  const [run, setRun] = useState(0);
+  const [step, setStep] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [still] = useState(prefersReducedMotion);
+  const last = REPLAY_STEPS.length - 1;
+
+  useEffect(() => {
+    const d = dialog.current;
+    if (d && !d.open) d.showModal();
+    const closed = () => onClose();
+    d?.addEventListener("close", closed);
+    return () => d?.removeEventListener("close", closed);
+  }, [onClose]);
+
+  useEffect(() => {
+    let live = true;
+    setState({ phase: "reading" });
+    if (!VAULT) {
+      setState({ phase: "error", message: "No vault is recorded in this build's deployments table." });
+      return;
+    }
+    readReplay(createLedgerClient() as unknown as ReplayClient, txHash, VAULT, logIndex).then(
+      (replay) => {
+        if (!live) return;
+        setState({ phase: "ready", replay });
+        setStep(still ? last : 0);
+        setPlaying(!still);
+      },
+      (e) => live && setState({ phase: "error", message: messageOf(e) }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [txHash, logIndex, attempt, still, last]);
+
+  const replay = state.phase === "ready" ? state.replay : null;
+  useEffect(() => {
+    if (!replay || !playing) return;
+    if (step >= last) {
+      setPlaying(false);
+      return;
+    }
+    const timer = setTimeout(() => setStep((s) => Math.min(s + 1, last)), dwell(REPLAY_STEPS[step]!, replay));
+    return () => clearTimeout(timer);
+  }, [replay, playing, step, last, run]);
+
+  const animations = () => dialog.current?.getAnimations?.({ subtree: true }) ?? [];
+  const pause = () => {
+    setPlaying(false);
+    for (const a of animations()) a.pause();
+  };
+  const play = () => {
+    for (const a of animations()) a.play();
+    if (step >= last) restart();
+    else setPlaying(true);
+  };
+  const next = () => {
+    setPlaying(false);
+    for (const a of animations()) a.finish();
+    setStep((s) => Math.min(s + 1, last));
+  };
+  const restart = () => {
+    setRun((n) => n + 1);
+    setStep(0);
+    setPlaying(true);
+  };
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="replay-title"
+      aria-describedby="replay-plate"
+      data-replay={state.phase}
+      className="text-ink"
+      style={{
+        width: "min(100vw - 24px, 46rem)",
+        maxWidth: "none",
+        maxHeight: "calc(100dvh - 24px)",
+        margin: "max(12px, 4vh) auto auto",
+        padding: 0,
+        border: "1px solid var(--color-line)",
+        borderRadius: 12,
+        background: "var(--color-bg)",
+        overflow: "auto",
+      }}
+    >
+      <div className="flex flex-col gap-3 border-b border-line px-5 py-4">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h2 id="replay-title" className="text-lg font-semibold tracking-[-0.01em] text-ink">
+              Replay this Decision
+            </h2>
+            <p id="replay-plate" data-replay-plate="" className="font-mono text-[11px] text-ink-2">
+              {REPLAY_PLATE}
+            </p>
+          </div>
+          <button type="button" onClick={() => dialog.current?.close()} className={BUTTON}>
+            Close
+          </button>
+        </div>
+        {replay && !still ? (
+          <div role="group" aria-label="Replay controls" className="flex flex-wrap items-center gap-2">
+            {playing ? (
+              <button type="button" onClick={pause} className={BUTTON}>
+                Pause
+              </button>
+            ) : (
+              <button type="button" onClick={play} className={BUTTON}>
+                {step >= last ? "Play again" : "Play"}
+              </button>
+            )}
+            <button type="button" onClick={next} disabled={step >= last} className={BUTTON}>
+              Step
+            </button>
+            <button type="button" onClick={restart} className={BUTTON}>
+              Restart
+            </button>
+            <span className="font-mono text-[12px] text-ink-2">
+              Step {step + 1} of {REPLAY_STEPS.length}
+            </span>
+          </div>
+        ) : null}
+      </div>
+      <p aria-live="polite" className="sr-only">
+        {replay ? (still ? `Replay ready: ${REPLAY_STEPS.length} steps, all shown.` : `Step ${step + 1} of ${REPLAY_STEPS.length}: ${TITLE[REPLAY_STEPS[step]!]}`) : ""}
+      </p>
+      {state.phase === "reading" ? (
+        <p data-replay-reading="" className="px-5 py-4 text-sm text-ink-2">
+          Reading the transaction and its receipt from Base…
+        </p>
+      ) : state.phase === "error" ? (
+        <div role="alert" className="flex flex-col gap-2 px-5 py-4">
+          <p className="text-base font-medium text-ink">Base did not answer the replay.</p>
+          <p className="text-sm text-ink-2">Nothing was replayed. Try again, or open the transaction on Basescan.</p>
+          <p className="font-mono text-[12px] text-ink-2" style={{ overflowWrap: "anywhere" }}>
+            {state.message}
+          </p>
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button type="button" onClick={() => setAttempt((n) => n + 1)} className={BUTTON}>
+              Retry
+            </button>
+            <a href={basescanDecision(txHash)} target="_blank" rel="noopener noreferrer" className="tap text-sm font-medium">
+              Basescan<span aria-hidden="true"> ↗</span>
+            </a>
+          </p>
+        </div>
+      ) : (
+        <ol key={run} data-replay-steps="" aria-label="Replay steps" className="m-0 list-none p-0">
+          {REPLAY_STEPS.map((id, i) => {
+            const shown = i <= step;
+            const live = shown && !still;
+            return (
+              <li
+                key={id}
+                data-replay-step={id}
+                data-fresh={live ? "" : undefined}
+                aria-hidden={shown ? undefined : true}
+                className="tape-row flex flex-col gap-2 border-b border-l-0 border-line-soft px-5 py-4"
+                style={shown ? undefined : { visibility: "hidden" }}
+              >
+                <h3 className="flex items-baseline gap-3 text-sm font-semibold text-ink">
+                  <span className="font-mono text-[11px] text-ink-2">{String(i + 1).padStart(2, "0")}</span>
+                  {TITLE[id]}
+                </h3>
+                {id === "input" ? (
+                  <InputStep r={state.replay} />
+                ) : id === "blob" ? (
+                  <BlobStep r={state.replay} />
+                ) : id === "hash" ? (
+                  <HashStep r={state.replay} />
+                ) : id === "checks" ? (
+                  <ChecksStep r={state.replay} play={live} />
+                ) : id === "stamp" ? (
+                  <StampStep r={state.replay} play={live} />
+                ) : (
+                  <BasescanStep r={state.replay} />
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </dialog>
+  );
+}
