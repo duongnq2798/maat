@@ -95,6 +95,10 @@ git show 5384e9f086081773cfd3ba3bfdfada330b133c80:docs/security/fork-evals/prere
 cast call 0x4200000000000000000000000000000000000021 "getTimestamp(bytes32)(uint64)" 0x8f3ca099c5b78f4cad1df0498089c53f847e34370ff1353ab2d7cb2ae3019975 --rpc-url https://mainnet.base.org
 ```
 
+A stamp is an owner send that logs only on EAS, so the /proof team trace cannot find it from the vault's or the
+inbox's logs. Each stamp's hash goes in the owner's entry of `web/content/proof-sends.ts` in the same day's pull
+request; until it does, /proof reads incomplete. This one is there.
+
 ## Corpus
 
 | Category | Rounds |
