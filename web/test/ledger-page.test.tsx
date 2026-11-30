@@ -341,7 +341,7 @@ describe("/ledger when Base cannot be read", () => {
     const card = container.querySelector<HTMLElement>("[data-latest-decision]")!;
     expect(card).toHaveAttribute("data-latest-decision", "recorded");
     expect(card).toHaveTextContent("Newest recorded");
-    expect(card).toHaveTextContent("Recorded with this build, not read from Base now");
+    expect(card).toHaveTextContent("As recorded, not read from Base now");
     expect(card).toHaveTextContent(`${RECORDED_ROWS[0]!.action} · ${RECORDED_ROWS[0]!.symbol} · ${RECORDED_ROWS[0]!.amountLabel}`);
     // Nothing claims a read of Base: no reading line, no calldata, no balances.
     expect(screen.queryByText(/Reading Base mainnet/)).toBeNull();
@@ -489,7 +489,7 @@ describe("/ledger's latest Decision, near the top", () => {
     expect(screen.getByText("Connecting to Base…")).toBeInTheDocument();
     const card = container.querySelector<HTMLElement>("[data-latest-decision]")!;
     expect(card).toHaveAttribute("data-latest-decision", "confirming");
-    expect(card).toHaveTextContent("From the committed snapshot, confirming on Base…");
+    expect(card).toHaveTextContent("Committed snapshot, confirming on Base…");
     expect(card).toHaveTextContent("BUY · NVDAc · $90.00");
     const list = container.querySelector<HTMLElement>("#decisions")!;
     expect(within(list).getByRole("heading", { name: "Decisions and rounds" })).toBeInTheDocument();
