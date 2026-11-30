@@ -165,8 +165,9 @@ test("nothing scrolls sideways at 360 px with the band in view", async ({ page }
   expect(box.x + box.width).toBeLessThanOrEqual(360 - 16);
 });
 
-// 2026-11-30, "the film poster on view": the poster was the largest file the landing fetched on arrival. Now the first
-// screen fetches none of it; the player gets it once it is within a screen of view (FilmPoster's rootMargin), and once.
+// 2026-11-30, "the film poster on view": the poster, 52 KB, was the one image the landing fetched on arrival. Now the
+// first screen fetches none of it; the player gets it once it is within a screen of view (FilmPoster's rootMargin), and
+// once. Until then the player is an ink box, the body text's colour, never a white one.
 for (const vp of VIEWPORTS) {
   test(`at ${vp.width}x${vp.height} the poster waits until the player is within a screen of view, then loads once`, async ({
     page,
@@ -181,6 +182,11 @@ for (const vp of VIEWPORTS) {
     const video = page.locator("#film video");
     await expect(video).not.toHaveAttribute("poster");
     expect(urls).not.toContain(poster);
+    const [box, ink] = await video.evaluate((el) => [
+      getComputedStyle(el).backgroundColor,
+      getComputedStyle(document.body).color,
+    ]);
+    expect(box).toBe(ink);
 
     /** Puts the player's top edge `screens` screens below the bottom of the screen, at once. */
     const placeBelow = (screens: number) =>
