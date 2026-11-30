@@ -55,20 +55,23 @@ no", and the footer band drops the link.
 
 ## The first screen
 
-Measured with the fake RPC of `web/e2e/fake-live-rpc.ts` on a weekend reading, bottom edges in CSS px:
+Measured on local production builds with the fake RPC of `web/e2e/fake-live-rpc.ts` on a weekend reading, bottom
+edges in CSS px. "Before" is `main` at `362c3deb`, with the Weighing (#147) merged; "after" is this change on top of it.
 
 | | H1 | audience | CTA row | strip's Balance | live verdict line | steps |
 | --- | --- | --- | --- | --- | --- | --- |
-| 390x844, this change | 276 | 451 | 583 | (none) | 684 | 1,024 |
-| 390x844, with the Weighing (#147) | 276 | 451 | 583 | 672 | 772 | 1,112 |
-| 360x780, this change | 276 | 451 | 583 | (none) | 684 | 1,024 |
-| 360x780, with the Weighing (#147) | 276 | 451 | 583 | 672 | 782 | 1,112 |
-| 1440x900, this change | 386 | 529 | 601 | (none) | 699 | 878 |
-| 1440x900, with the Weighing (#147) | 370 | 513 | 585 | 678 | 730 | 896 |
+| 390x844, before | 276 | 451 | 1,112 | 644 | 744 | 555 |
+| 390x844, after | 276 | 451 | 583 | 672 | 772 | 1,112 |
+| 360x780, before | 276 | 451 | 1,112 | 644 | 754 | 555 |
+| 360x780, after | 276 | 451 | 583 | 672 | 782 | 1,112 |
+| 768x1024, before | 246 | 389 | 749 | 554 | 601 | 461 |
+| 768x1024, after | 246 | 389 | 461 | 554 | 601 | 749 |
+| 1440x900, before | 370 | 513 | 896 | 698 | 750 | 605 |
+| 1440x900, after | 370 | 513 | 585 | 678 | 730 | 896 |
 
-On a phone the steps leave the first screen; the CTA row, and with the Weighing its Balance and stamp, take their place.
-At 360x780 with the Weighing the live verdict line ends 2 px below the screen, so the fold test holds it at 390x844
-only. At 1440x900 the steps stay in the first screen.
+On a phone the steps leave the first screen; the CTA row, the Balance and its stamp take their place. At 360x780 the
+live verdict line ends 2 px below the screen, so the fold test holds it at 390x844 only. At 768x1024 and 1440x900 the
+steps stay in the first screen.
 
 ## Tests
 
@@ -84,5 +87,6 @@ only. At 1440x900 the steps stay in the first screen.
 
 ## Weight
 
-`web/e2e/weight.spec.ts` caps the landing at 364,000 B gzipped, and the redesign gave this lane 150 B of it. The pull
-request prints CI's measured change against `main`.
+`web/e2e/weight.spec.ts` caps the landing at 364,000 B gzipped, and the redesign gave this lane 150 B of it, for this
+change and the film poster's (#155) together. CI measured this change at +76 B against `main` at `362c3deb` (363,604 B
+to 363,680 B: HTML +65, JS +11); no CSS byte moved, since the markup reuses classes the landing already ships.
