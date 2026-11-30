@@ -1,6 +1,7 @@
 import { getAddress, type Address, type Hash, type Hex } from "viem";
-import type { CheckMark } from "@/content/engine";
-import type { ReasonCode } from "@/content/reasons";
+import { CHECK_LABELS, type CheckMark } from "@/content/engine";
+import { numberWord } from "@/content/format";
+import { REASON_LABEL, type ReasonCode } from "@/content/reasons";
 import { weighMarks } from "@/lib/live/weigh";
 import type { CachedLog } from "./cache";
 import { decodeVaultLogs, type DecisionEvent } from "./events";
@@ -142,4 +143,24 @@ export function checkRun(from: number, to: number): string {
 /** A 32-byte hash in groups of four after its 0x, as the Decision pages draw one, so two hashes compare by group. */
 export function groupsOf(hash: string): string[] {
   return hash.slice(2).match(/.{1,4}/g) ?? [];
+}
+
+/**
+ * The ticks in words, one part each: "01-03 passed", "04 Market session failed", "05-09 not reached". An action other
+ * than a trade runs none of the checks. A trade the vault refused outside the checks says so after the checks it ran or
+ * did not reach, so a trade refused before its first check never reads as one that runs none of them.
+ */
+export function checksLine(r: Pick<Replay, "decision" | "marks">): string[] {
+  const n = r.marks.length;
+  const d = r.decision!;
+  if (!isTrade(d.action)) return [`A ${d.action} runs none of the ${numberWord(n).toLowerCase()} checks.`];
+  const passed = r.marks.filter((m) => m === "PASS").length;
+  const fail = r.marks.indexOf("FAIL");
+  const parts: string[] = [];
+  if (passed > 0) parts.push(`${checkRun(1, passed)} passed`);
+  if (fail >= 0) parts.push(`${checkRun(fail + 1, fail + 1)} ${CHECK_LABELS[fail]} failed`);
+  const reached = fail >= 0 ? fail + 1 : passed;
+  if (reached < n) parts.push(`${checkRun(reached + 1, n)} not reached`);
+  if (fail < 0 && d.reason !== "OK") parts.push(`refused outside the checks: ${REASON_LABEL[d.reason]}`);
+  return parts;
 }

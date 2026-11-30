@@ -123,11 +123,19 @@ test.describe("Replay this Decision", () => {
     await expect(dialog.getByRole("link", { name: /The Decision log on Basescan/ })).toBeHidden();
     await controls.getByRole("button", { name: "Pause" }).click();
     const paused = await controls.textContent();
+    // The titles of the steps still to come read at AA while it plays.
+    const { violations } = await new AxeBuilder({ page }).include("dialog").analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     await page.waitForTimeout(3_500);
     expect(await controls.textContent()).toBe(paused);
     await controls.getByRole("button", { name: "Step" }).click();
     await expect(controls).not.toHaveText(paused!);
+    // Play resumes only what Pause held: a step already printed does not print again.
     await controls.getByRole("button", { name: "Play" }).click();
+    const reprinted = await dialog.evaluate((d) =>
+      d.querySelector('[data-replay-step="input"]')!.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length,
+    );
+    expect(reprinted).toBe(0);
     await expect(controls).toContainText("Step 6 of 6", { timeout: 20_000 });
     await expect(dialog.getByRole("link", { name: /The Decision log on Basescan/ })).toBeVisible();
     await expect(controls.getByRole("button", { name: "Step" })).toBeDisabled();
@@ -159,7 +167,7 @@ test.describe("Replay this Decision", () => {
     await page.goto(`/ledger/${agent.n}`);
     await page.getByRole("button", { name: "Replay this Decision" }).click();
     const dialog = page.getByRole("dialog", { name: "Replay this Decision" });
-    await expect(dialog.getByRole("alert")).toContainText("Base did not answer the replay.", { timeout: 20_000 });
+    await expect(dialog.getByRole("alert")).toContainText("The replay could not read this Decision from Base.", { timeout: 20_000 });
     await expect(dialog.getByRole("button", { name: "Retry" })).toBeVisible();
     await expect(dialog.locator("[data-replay-steps]")).toHaveCount(0);
   });

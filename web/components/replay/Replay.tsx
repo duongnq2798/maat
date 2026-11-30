@@ -4,14 +4,13 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { createPortal } from "react-dom";
 import type { Hash } from "viem";
 import { Balance } from "@/components/instrument/Balance";
-import { CHECK_LABELS } from "@/content/engine";
 import { FACTS } from "@/content/facts";
 import { formatInt, numberWord } from "@/content/format";
 import deployments from "@/content/generated/deployments.json";
-import { REASON_LABEL, REASONS } from "@/content/reasons";
+import { REASONS } from "@/content/reasons";
 import { basescanDecision } from "@/lib/chain/basescan";
 import { deploymentConfig } from "@/lib/chain/config";
-import { checkRun, groupsOf, readReplay, REPLAY_PLATE, REPLAY_STEPS, type Replay as ReplayData, type ReplayClient, type ReplayStep } from "@/lib/chain/replay";
+import { checksLine, groupsOf, readReplay, REPLAY_PLATE, REPLAY_STEPS, type Replay as ReplayData, type ReplayClient, type ReplayStep } from "@/lib/chain/replay";
 import { createLedgerClient } from "@/lib/chain/rpc";
 import { tipAtMs } from "@/lib/live/weigh";
 
@@ -145,11 +144,14 @@ function InputStep({ r }: { r: ReplayData }) {
 /** Step 2: what the bytes between the intent and the suffix say. */
 function BlobStep({ r }: { r: ReplayData }) {
   const blob = r.call?.blob;
-  if (!blob || blob.status === "none") {
+  if (!blob) {
+    return <p className="text-sm text-ink-body">The input is not a direct execute call, so this page reads no blob from it.</p>;
+  }
+  if (blob.status === "none") {
     return (
       <p className="text-sm text-ink-body">
-        The input ends after the intent and its suffix: it carries no blob. The vault still logged a rationaleHash; the text it commits to is not in this
-        transaction.
+        The input ends after the intent{r.call?.codes ? " and its suffix" : ""}: it carries no blob. The vault still logged a rationaleHash; the text it
+        commits to is not in this transaction.
       </p>
     );
   }
@@ -196,36 +198,20 @@ function HashStep({ r }: { r: ReplayData }) {
       <p data-replay-hash={r.check} className="flex flex-wrap items-center gap-2 text-sm text-ink-body">
         {r.check === "match" ? (
           <>
-            <Pill tone="accent">Match</Pill> The vault logged the hash of exactly these words.
+            <Pill tone="accent">Match</Pill> The vault logged the hash of exactly this blob, byte for byte.
           </>
         ) : r.check === "mismatch" ? (
           <>
-            <Pill tone="refuse">Mismatch</Pill> These bytes do not hash to the rationaleHash the vault logged, so they are not the words it committed to.
+            <Pill tone="refuse">Mismatch</Pill> This blob does not hash to the rationaleHash the vault logged, so it is not the text the vault committed to.
           </>
         ) : (
           <>
-            <Pill tone="plain">Nothing to compare</Pill> The transaction carries no blob.
+            <Pill tone="plain">Nothing to compare</Pill> {r.call ? "The transaction carries no blob." : "The page reads no blob from this input."}
           </>
         )}
       </p>
     </div>
   );
-}
-
-/** "01-03 passed", "04 Market session failed", "05-09 not reached": the ticks in words, one part each. */
-function checksLine(r: ReplayData): string[] {
-  const n = r.marks.length;
-  const d = r.decision!;
-  if (r.marks.every((m) => m === "SKIP") && d.reason !== "VAULT_PAUSED") return [`A ${d.action} runs none of the ${numberWord(n).toLowerCase()} checks.`];
-  const passed = r.marks.filter((m) => m === "PASS").length;
-  const fail = r.marks.indexOf("FAIL");
-  const parts: string[] = [];
-  if (passed > 0) parts.push(`${checkRun(1, passed)} passed`);
-  if (fail >= 0) parts.push(`${checkRun(fail + 1, fail + 1)} ${CHECK_LABELS[fail]} failed`);
-  const reached = fail >= 0 ? fail + 1 : passed;
-  if (reached < n) parts.push(`${checkRun(reached + 1, n)} not reached`);
-  if (fail < 0 && d.reason !== "OK") parts.push(`refused outside the checks: ${REASON_LABEL[d.reason]}`);
-  return parts;
 }
 
 /** Step 4: the Balance weighs the Decision again, on V1's schedule: ticks light, the beam tips at the failing check. */
@@ -352,12 +338,14 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
   }, [replay, playing, step, last, run]);
 
   const animations = () => dialog.current?.getAnimations?.({ subtree: true }) ?? [];
+  // Pause holds only what is still running, and Play resumes only what Pause held: play() on an animation that has
+  // finished rewinds it, which would print every step already shown again.
   const pause = () => {
     setPlaying(false);
-    for (const a of animations()) a.pause();
+    for (const a of animations()) if (a.playState === "running") a.pause();
   };
   const play = () => {
-    for (const a of animations()) a.play();
+    for (const a of animations()) if (a.playState === "paused") a.play();
     if (step >= last) restart();
     else setPlaying(true);
   };
@@ -391,6 +379,8 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
         borderRadius: 12,
         background: "var(--color-bg)",
         overflow: "auto",
+        // A swipe past the dialog's end on a phone stays in the dialog instead of scrolling the page under it.
+        overscrollBehavior: "contain",
       }}
     >
       {/* The backdrop dims the page enough that the dialog reads as one surface over it. A style element of the
@@ -446,7 +436,7 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
         </p>
       ) : state.phase === "error" ? (
         <div role="alert" className="flex flex-col gap-2 px-5 py-4">
-          <p className="text-base font-medium text-ink">Base did not answer the replay.</p>
+          <p className="text-base font-medium text-ink">The replay could not read this Decision from Base.</p>
           <p className="text-sm text-ink-2">Nothing was replayed. Try again, or open the transaction on Basescan.</p>
           <p className="font-mono text-[12px] text-ink-2" style={{ overflowWrap: "anywhere" }}>
             {state.message}
@@ -465,12 +455,13 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
           {REPLAY_STEPS.map((id, i) => {
             const shown = i <= step;
             const live = shown && !still;
-            // A step not yet shown keeps its title, dimmed, and the place of its body, so the list never grows while
-            // it plays; its body prints in with the Tape's print when its turn comes (padding-left 0 inline: the
-            // tape's 10 px indent is for rows with a rule, and this body has none).
+            // A step not yet shown keeps its title, quieter (ink-2 and medium weight, which still read at AA, where an
+            // opacity would not), and the place of its body, so the list never grows while it plays; its body prints in
+            // with the Tape's print when its turn comes (padding-left 0 inline: the tape's 10 px indent is for rows with
+            // a rule, and this body has none).
             return (
               <li key={id} data-replay-step={id} data-shown={shown ? "" : undefined} className="flex flex-col gap-2 border-b border-line-soft px-5 py-4">
-                <h3 className="flex items-baseline gap-3 text-sm font-semibold text-ink" style={shown ? undefined : { opacity: 0.4 }}>
+                <h3 className={`flex items-baseline gap-3 text-sm ${shown ? "font-semibold text-ink" : "font-medium text-ink-2"}`}>
                   <span className="font-mono text-[11px] text-ink-2">{String(i + 1).padStart(2, "0")}</span>
                   {TITLE[id]}
                   {shown ? null : <span className="sr-only"> (not yet shown)</span>}

@@ -99,7 +99,7 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
               {row.allowed ? "The vault allowed it: every check passed." : `The vault refused it. ${reason.meaning}`}
             </p>
             <p data-recorded="" className="max-w-[720px] text-sm text-ink-2">
-              Recorded with this build from Base mainnet. This page reads Base only when you replay the Decision: Basescan
+              Recorded with this build from Base mainnet. This page reads Base only when you replay the Decision. Basescan
               shows the transaction as Base has it.
             </p>
           </header>

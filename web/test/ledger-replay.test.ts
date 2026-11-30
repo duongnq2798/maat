@@ -4,8 +4,13 @@ import { DECISION_PAGES, type DecisionPage } from "@/content/decision-pages";
 import deployments from "@/content/generated/deployments.json";
 import { deploymentConfig } from "@/lib/chain/config";
 import { decodeExecuteInput, EXECUTE_BYTES } from "@/lib/chain/rationale";
-import { checkRun, groupsOf, readReplay, replayOf, REPLAY_STEPS, type ReplayClient } from "@/lib/chain/replay";
+import { CHECK_LABELS } from "@/content/engine";
+import { FACTS } from "@/content/facts";
+import { numberWord } from "@/content/format";
+import { REASON_LABEL, type ReasonCode } from "@/content/reasons";
+import { checkRun, checksLine, groupsOf, isTrade, readReplay, replayOf, REPLAY_STEPS, type ReplayClient } from "@/lib/chain/replay";
 import { weighMarks } from "@/lib/live/weigh";
+import type { ActionName } from "@/content/decisions";
 import txs from "./fixtures/decision-txs.json";
 
 // "Replay this Decision" (X1) builds every step from the two answers Base gives at view time: the transaction (its input)
@@ -150,5 +155,38 @@ describe("the replay's steps and labels", () => {
 
   it("groups a hash in fours after its 0x", () => {
     expect(groupsOf(`0x${"ab12".repeat(16)}`)).toEqual(Array(16).fill("ab12"));
+  });
+
+  /** The agent's replayed Decision as another action and reason would log it, with the ticks the replay draws for it. */
+  function as(action: ActionName, reason: ReasonCode) {
+    const { hash, tx, receipt } = answers(agent);
+    const r = replayOf(hash, tx, receipt, VAULT, agent.log.logIndex);
+    return checksLine({ decision: { ...r.decision!, action, reason, allowed: reason === "OK" }, marks: weighMarks(reason, isTrade(action)) });
+  }
+  const n = FACTS.checksPerTrade.value;
+  const all = checkRun(1, n);
+
+  it("says the checks a trade passed, the one it failed and the ones it never reached", () => {
+    expect(as("BUY", "MARKET_CLOSED")).toEqual([`${checkRun(1, 3)} passed`, `${checkRun(4, 4)} ${CHECK_LABELS[3]} failed`, `${checkRun(5, n)} not reached`]);
+    expect(as("SELL", "OK")).toEqual([`${all} passed`]);
+    expect(as("BUY", "INSUFFICIENT_BALANCE")).toEqual([
+      `${checkRun(1, 7)} passed`,
+      `${checkRun(8, n)} not reached`,
+      `refused outside the checks: ${REASON_LABEL.INSUFFICIENT_BALANCE}`,
+    ]);
+  });
+
+  it("never says a trade refused before its first check runs none of them", () => {
+    for (const reason of ["VAULT_PAUSED", "ACTION_NOT_SUPPORTED", "PAYEE_NOT_ALLOWED", "CREDIT_FAILED", "HEALTH_FACTOR_LOW", "DERISK_WINDOW"] as const) {
+      expect(as("BUY", reason), reason).toEqual([`${all} not reached`, `refused outside the checks: ${REASON_LABEL[reason]}`]);
+    }
+  });
+
+  it("says an action other than a trade runs none of the checks, whatever the vault answered", () => {
+    for (const action of ["SUPPLY", "WITHDRAW_COLLATERAL", "BORROW", "REPAY", "PAY_EXPENSE"] as const) {
+      for (const reason of ["OK", "VAULT_PAUSED", "PAYEE_NOT_ALLOWED"] as const) {
+        expect(as(action, reason)).toEqual([`A ${action} runs none of the ${numberWord(n).toLowerCase()} checks.`]);
+      }
+    }
   });
 });
