@@ -27,9 +27,10 @@ const FONT_TOLERANCE = 1_000;
  * the page's HTML plus every script, stylesheet and font it links, gzip -9. The rule: each number is the page's weight
  * on a production build of main at ff80235, plus 2%, rounded up to the next 1,000 B. A ratchet only moves down: a PR
  * that makes a page lighter may lower its numbers by the same rule, and raising one needs the owner's ruling. The
- * pages' recorded data (Decisions, briefs, the Gap Index edition) ships in their HTML and scripts, so the 2% leaves room
- * for some data refreshes, not for a new library; a new Gap Index window is far more than 2% of /gap-index.
- * Measured at ff80235, in B:
+ * pages' recorded data (Decisions, briefs, the Gap Index edition) ships in their HTML and scripts, so the 2% leaves
+ * room for some data refreshes, not for a new library; a new Gap Index window is far more than 2% of /gap-index.
+ * Measured at ff80235 on a local build, in B (CI's build of the same tree differs by under 40 B of HTML a page, and its
+ * numbers give the same ratchets):
  *   page        html     js       css     font     total
  *   /ask        9,805    345,361  13,104  140,786  509,056
  *   /ledger     23,039   332,288  13,104  140,786  509,217
