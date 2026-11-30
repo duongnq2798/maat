@@ -2,7 +2,6 @@ import { ThumbBar } from "@/components/instrument/ThumbBar";
 import { LiveSnapshotProvider } from "@/components/live/LiveSnapshotProvider";
 import { AgentBuilders } from "@/components/sections/AgentBuilders";
 import { AnnouncementBar } from "@/components/sections/AnnouncementBar";
-import { BuiltOn } from "@/components/sections/BuiltOn";
 import { Film } from "@/components/sections/Film";
 import { Footer } from "@/components/sections/Footer";
 import { Hero } from "@/components/sections/Hero";
@@ -25,8 +24,8 @@ import { THUMB_TRY } from "@/content/hero";
 // The order explains before it proves (spec 2026-11-27, landing "explain in 10 seconds", section 3): what Maat is, then
 // (since spec 2026-11-28, landing "a calmer first screen", section 2) three real answers of the vault to pick from, the
 // film, why it matters, how it works and who can reuse it, then the simulator and the reference (the refusals, the
-// mandate, the treasury loop). The stack it is built on closes the page, just above the footer. The fork test's ledger
-// is on /ledger, under the mainnet one.
+// mandate, the treasury loop). The stack it is built on closes the treasury loop's section, the last above the footer
+// (redesign "One balance", Q8). The fork test's ledger is on /ledger, under the mainnet one.
 export default function Page() {
   return (
     <LiveSnapshotProvider>
@@ -47,7 +46,6 @@ export default function Page() {
           <Refusals />
           <Mandate />
           <TreasuryLoop />
-          <BuiltOn />
         </main>
         <Footer onLanding />
         {/* The bar links /ask, as the hero's first CTA does, unless the owner's switch keeps /ask closed: then the simulator. */}

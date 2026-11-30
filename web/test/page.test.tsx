@@ -47,7 +47,8 @@ describe("landing page", () => {
   });
 
   // Spec 2026-11-27, landing "explain in 10 seconds", section 3: what Maat is, the film, why it matters, how it works and
-  // who can reuse it, then the simulator and the reference; the stack it is built on closes the page, above the footer.
+  // who can reuse it, then the simulator and the reference; the stack it is built on closes the treasury loop's section,
+  // the last above the footer (redesign "One balance", Q8).
   // Spec 2026-11-28, landing "a calmer first screen", section 2: the vault's real answers sit between the hero and the film.
   it("orders the sections to explain before they prove, the vault's real answers and then the film band under the hero", () => {
     const c = setup();
@@ -64,7 +65,6 @@ describe("landing page", () => {
       "reasons",
       "mandate",
       "loop-title",
-      "Built with",
     ]);
     expect(c.querySelector("#top")!.nextElementSibling).toBe(c.querySelector("#record"));
     expect(c.querySelector("#record")!.nextElementSibling).toBe(c.querySelector("#film"));
@@ -212,13 +212,13 @@ describe("landing page", () => {
     // README "Status": x402 was dropped for this season. On Base mainnet the vault has recorded buys only: supply and
     // borrow ran in fork tests. Paying is armed, not "not yet": every live round queues a PAY_EXPENSE once the unpaid
     // Claude bill reaches the minimum, so the label stays true when the first bill lands.
-    const labels = [...document.querySelectorAll("section[aria-labelledby=loop-title] li > span")].map((el) => el.textContent);
+    const labels = [...document.querySelectorAll("section[aria-labelledby=loop-title] ol > li > span")].map((el) => el.textContent);
     expect(labels).toEqual([
-      "01 · EARN · DROPPED",
-      "02 · BUY · LIVE",
-      "03 · SUPPLY · FORK ONLY",
-      "04 · BORROW · FORK ONLY",
-      "05 · PAY · ARMED",
+      "01 · Earn · dropped",
+      "02 · Buy · live",
+      "03 · Supply · fork only",
+      "04 · Borrow · fork only",
+      "05 · Pay · armed",
     ]);
     expect(screen.queryByText(/pays its own way/)).toBeNull();
     const runOnce = readFileSync("../agent/src/loop/runOnce.ts", "utf8");

@@ -209,7 +209,7 @@ export function Simulator({ vaultDeps }: { vaultDeps?: RealVaultDeps } = {}) {
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,440px),1fr))] items-start gap-6">
       <div className="card flex flex-col gap-7 p-[22px]">
         <fieldset className={FIELDSET}>
-          <legend className={LEGEND}>TOKEN · BUY</legend>
+          <legend className={LEGEND}>Token to buy</legend>
           <div className="flex flex-wrap gap-2">
             {TOKENS.map((t) => (
               <Chip key={t} on={s.intent.token === t} onClick={() => setIntent({ token: t })}>
@@ -220,7 +220,7 @@ export function Simulator({ vaultDeps }: { vaultDeps?: RealVaultDeps } = {}) {
         </fieldset>
 
         <fieldset className={FIELDSET}>
-          <legend className={LEGEND}>AMOUNT · USD</legend>
+          <legend className={LEGEND}>Amount in USD</legend>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex min-h-10 items-center rounded-full border border-line-strong bg-white pl-3.5 pr-2 focus-within:border-ink">
               <span aria-hidden="true" className="font-mono text-sm text-ink-2">
@@ -258,7 +258,7 @@ export function Simulator({ vaultDeps }: { vaultDeps?: RealVaultDeps } = {}) {
         </fieldset>
 
         <fieldset className={FIELDSET}>
-          <legend className={LEGEND}>MOMENT · NEW YORK TIME</legend>
+          <legend className={LEGEND}>Moment, New York time</legend>
           <div role="group" aria-label="Moment presets" className="flex flex-wrap gap-2">
             {PRESETS.map((p) => (
               <Chip key={p.id} on={s.etDay === p.etDay && s.intent.minute === p.minute} onClick={() => setMoment(p.etDay, p.minute)}>
@@ -332,14 +332,14 @@ export function Simulator({ vaultDeps }: { vaultDeps?: RealVaultDeps } = {}) {
       <div className="card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface-head px-5 py-4">
           <span className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs font-semibold">SIMULATOR</span>
+            <span className="font-mono text-xs font-semibold">Simulator</span>
             <DataBadge kind="simulated" />
           </span>
           <span className="font-mono text-[11px] text-ink-2">default mandate · not the contract</span>
         </div>
         <div className="flex flex-wrap items-end justify-between gap-3 px-5 pb-2 pt-5">
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="font-mono text-[11px] text-ink-2">INTENT</span>
+            <span className="font-mono text-[11px] text-ink-2">Intent</span>
             <span className="text-[26px] font-semibold tracking-[-0.035em] [overflow-wrap:anywhere]">
               {simIntentLabel(s.intent)}
             </span>
@@ -438,7 +438,7 @@ export function Simulator({ vaultDeps }: { vaultDeps?: RealVaultDeps } = {}) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             {/* The day's tape, spend and weights are the simulator's own sums: the simulated badge. */}
             <span className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[11px] text-ink-2">TODAY · {dayLabel(isoOfDay(s.etDay)).toUpperCase()}</span>
+              <span className="font-mono text-[11px] text-ink-2">Today · {dayLabel(isoOfDay(s.etDay))}</span>
               <DataBadge kind="simulated" />
             </span>
             <button
@@ -482,13 +482,13 @@ export function Simulator({ vaultDeps }: { vaultDeps?: RealVaultDeps } = {}) {
           )}
           <dl className="m-0 mt-4 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
             <div>
-              <dt className="font-mono text-[11px] text-ink-2">SPENT TODAY</dt>
+              <dt className="font-mono text-[11px] text-ink-2">Spent today</dt>
               <dd className="m-0 mt-1 font-mono text-sm font-semibold">
                 {formatUsd(summary.spent6)} of {formatUsd(FACTS.mandate.value.dailyCapUsd * USD6)}
               </dd>
             </div>
             <div>
-              <dt className="font-mono text-[11px] text-ink-2">WEIGHT · MAX {pct(FACTS.mandate.value.maxWeightBps)}</dt>
+              <dt className="font-mono text-[11px] text-ink-2">Weight · max {pct(FACTS.mandate.value.maxWeightBps)}</dt>
               <dd className="m-0 mt-1 font-mono text-sm">
                 {FACTS.basket.value.map((t) => `${t} ${pct(summary.weightBps[t])}`).join(" · ")}
               </dd>

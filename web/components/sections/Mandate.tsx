@@ -8,7 +8,6 @@ export function Mandate() {
     <section id="mandate" aria-labelledby="mandate-title" className="border-y border-line bg-surface-soft">
       <div className="wrap grid grid-cols-[repeat(auto-fit,minmax(min(100%,440px),1fr))] items-center gap-14 py-20 md:py-32">
         <div className="flex flex-col gap-5">
-          <span className="eyebrow">The mandate</span>
           <h2 id="mandate-title" className="h2">
             Rules the agent can&apos;t loosen.
           </h2>

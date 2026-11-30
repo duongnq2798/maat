@@ -13,7 +13,6 @@ export function Refusals() {
       <SectionHeading
         id="reasons-title"
         layout="split"
-        eyebrow="Refusals"
         title={`${numberWord(FACTS.refusalCount.value)} typed ways to say no.`}
         lead="A refusal is not an error log. It is a reason code inside the Decision event, readable by anyone, from a dashboard or another agent."
       />

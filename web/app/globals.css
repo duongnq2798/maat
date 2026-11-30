@@ -253,9 +253,6 @@
     -webkit-mask-image: radial-gradient(ellipse 70% 60% at 60% 40%, #000 30%, transparent 75%);
     mask-image: radial-gradient(ellipse 70% 60% at 60% 40%, #000 30%, transparent 75%);
   }
-  .hero-glow {
-    background: radial-gradient(closest-side, rgb(31 59 255 / 0.1), transparent);
-  }
   .skip-link {
     position: absolute;
     left: 16px;
