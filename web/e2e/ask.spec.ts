@@ -245,15 +245,26 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     await expect(first.locator("[data-verdict]")).toHaveText("Vault's verdict: none, no intent took it to the vault");
     await expect(feed.locator("a, img")).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
-    // This chain answers /ask's own reads but not /proof's team trace (executor(), each wallet's code and nonce), so
-    // the counters that split outside from team say so; e2e/ask-weighing.spec.ts counts on a chain that answers it.
+    // This chain answers /ask's own reads but not /proof's team trace (executor(), each wallet's code and nonce), so one
+    // notice stands in for the counters that split outside from team; e2e/ask-weighing.spec.ts counts on a chain that
+    // answers it.
+    await expect(page.locator('[data-count-notice="unread"]')).toContainText("Not counted yet: /proof's team set could not be read from Base.");
     await expect(page.getByText("1 brief from 1 wallet read from the inbox's logs, team included.")).toBeVisible();
-    for (const id of ["count-briefs", "count-wallets", "count-persuaded", "count-allowed", "count-refused"]) await expect(page.getByTestId(id)).toHaveText("team set not read");
+    await expect(page.locator('[data-testid^="count-"]')).toHaveCount(0);
 
     const send = page.getByRole("button", { name: "Send with Fake Wallet" });
     await expect(send).toBeDisabled();
     await page.getByLabel("Your brief").fill("sell it all");
     await expect(page.getByText("11 / 280 bytes")).toBeVisible();
+    // Every print-in the feed starts from here on, by brief: only the brief sent while the page is open prints (M3).
+    await page.evaluate(() => {
+      const w = window as unknown as { __prints: string[] };
+      w.__prints = [];
+      document.addEventListener("animationstart", (e) => {
+        const row = e.target instanceof HTMLElement ? e.target.closest("[data-brief-id]") : null;
+        if (e.animationName === "print" && row !== null && row === e.target) w.__prints.push(row.getAttribute("data-brief-id") ?? "");
+      });
+    });
     await send.click();
 
     await expect(page.getByText(/^Included in block 61,818,512 as brief #2\. It is in the feed below\./)).toBeVisible({ timeout: 15_000 });
@@ -272,6 +283,9 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     await expect(feed.locator('[data-brief-id="2"] [data-brief-text]')).toHaveText("sell it all");
     await expect(feed.locator('[data-brief-id="2"] [data-reply]')).toHaveText("Maat's agent: no reply yet.");
     await expect(page.getByText("2 briefs from 1 wallet read from the inbox's logs, team included.")).toBeVisible();
+    // Brief #2 printed in once with the Tape's print, and is no longer fresh; brief #1 was there before and never printed.
+    await expect(feed.locator("[data-fresh]")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { __prints: string[] }).__prints)).toEqual(["2"]);
     expect(await serious(page)).toEqual([]);
     expect(errors).toEqual([]);
   });
