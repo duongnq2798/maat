@@ -9,7 +9,7 @@ import { numberWord } from "@/content/format";
 import type { ReasonCode } from "@/content/reasons";
 import { basescanBlock } from "@/lib/live/basescan";
 import { formatBlock } from "@/lib/live/format";
-import { tipAtMs, weighMarks } from "@/lib/live/weigh";
+import { isTrade, tipAtMs, weighMarks } from "@/lib/live/weigh";
 import type { LedgerClient } from "@/lib/chain/load";
 import { errorText } from "@/lib/chain/load";
 import { amountUnit, parseAmount, previewIntent, previewTokens, tokenDecimals, vaultPayees } from "@/lib/chain/preview";
@@ -193,8 +193,6 @@ function PreviewWeighing({ answer }: { answer: Answer }) {
     </div>
   );
 }
-
-const isTrade = (action: ActionName) => action === "BUY" || action === "SELL";
 
 function PreviewAnswer({ reason, blockNumber, asked, action, tip }: { reason: ReasonCode; blockNumber: bigint; asked: string; action: ActionName; tip: CSSProperties }) {
   const d = reasonDisplay(reason);

@@ -1,8 +1,12 @@
 import { localTime, nextOpen, WEEKDAY_NAMES } from "@/content/calendar";
+import type { ActionName } from "@/content/decisions";
 import type { CheckMark } from "@/content/engine";
 import { FACTS } from "@/content/facts";
 import { clockLabel } from "@/content/format";
 import { REASON_AT, type ReasonAt, type ReasonCode } from "@/content/reasons";
+
+/** Whether `action` is a trade, a BUY or a SELL: the only actions the nine checks weigh (weighMarks' `trade`). */
+export const isTrade = (action: ActionName) => action === "BUY" || action === "SELL";
 
 /**
  * The nine ticks for a Decision or a preview: PASS for each check the trade passed, FAIL at the check that refused it,
