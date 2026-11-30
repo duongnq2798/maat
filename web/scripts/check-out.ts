@@ -65,6 +65,7 @@ const REQUIRED = [
   "md/docs.md",
   "skill.md",
   "reasons.json",
+  "wallet-plugin.md",
 ];
 
 const problems = REQUIRED.filter((f) => !existsSync(join(OUT, f))).map((f) => `missing out/${f}`);
