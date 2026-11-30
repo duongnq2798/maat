@@ -1,6 +1,6 @@
 import { Ruler } from "@/components/instrument/Ruler";
 import { LiveStrip } from "@/components/live/LiveStrip";
-import { HERO_AUDIENCE, HERO_CTAS, HERO_DEFINITION, HERO_STEPS } from "@/content/hero";
+import { HERO_AUDIENCE, HERO_DEFINITION, HERO_STEPS, heroCtas, TRY_LINK } from "@/content/hero";
 import { SITE } from "@/lib/site";
 import { HeroCard } from "./HeroCard";
 import { HeroNote } from "./HeroNote";
@@ -10,16 +10,19 @@ import { HeroReason } from "./HeroReason";
 const CTA_LOOK = ["pill-dark", "pill-line"] as const;
 
 /**
- * The landing's first screen (spec 2026-11-27, landing "explain in 10 seconds", section 1): under the tick ruler, the
- * H1, then what Maat is in one sentence, who it is for (linked to the builders' section), and the three steps of every
- * trade, each linked to How it works. Then the one live line, "Right now, a buy would be: ...", and both CTAs (52 px
- * and stacked on phones, 44 px in a row from sm). On the right, the engine card on its mainnet face holds the vault's
+ * The landing's first screen (spec 2026-11-27, landing "explain in 10 seconds", section 1, reordered by spec
+ * 2026-11-30, landing "brief the agent first"): under the tick ruler, the H1, then what Maat is in one sentence, who it
+ * is for (linked to the builders' section), and both CTAs, "Brief the agent" and the film (52 px and stacked on phones,
+ * 44 px in a row from sm), so a phone's first screen says how to start. Then the one live line, "Right now, a buy would
+ * be: ...", the three steps of every trade, each linked to How it works, and two text links, the simulator and the
+ * tests, which end the left column. On the right, the engine card on its mainnet face holds the vault's
  * latest Decision, dated, and under it the agent's last recorded round. Under both columns, from sm, one full-width row
  * quotes Claude's own reason for the first trade the vault allowed (HeroReason); below sm that row shows in How it works
  * instead (cold read of 2026-11-28, gap 6).
  *
  * Since 2026-11-28 (landing "a calmer first screen", section 1) the spec plate closes the "On the record" block right
- * under the hero (SpecPlate), so the left column ends on the CTAs and the link to the tests, with more air between its parts.
+ * under the hero (SpecPlate), so the left column ends on its own links (the CTAs and the link to the tests then, the two
+ * text links since 2026-11-30), with more air between its parts.
  * Since 2026-11-30 (WOW plan V1) the live window opens on the Weighing, so from xl the hero's top padding is 24 px, not
  * 40, and both CTAs stay in the 1440x900 first screen.
  */
@@ -43,6 +46,15 @@ export function Hero() {
             </a>
             {HERO_AUDIENCE.after}
           </p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            {heroCtas().map((cta, i) => (
+              <a key={cta.href} data-hero-cta="" className={`${CTA_LOOK[i]} min-h-[52px] justify-center sm:min-h-11`} href={cta.href}>
+                {cta.label}
+                {cta.arrow ? <span aria-hidden="true">{cta.arrow}</span> : null}
+              </a>
+            ))}
+          </div>
+          <LiveStrip />
           <ol
             data-hero-steps=""
             aria-label="How a trade is weighed"
@@ -62,19 +74,18 @@ export function Hero() {
               </li>
             ))}
           </ol>
-          <LiveStrip />
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            {HERO_CTAS.map((cta, i) => (
-              <a key={cta.href} data-hero-cta="" className={`${CTA_LOOK[i]} min-h-[52px] justify-center sm:min-h-11`} href={cta.href}>
-                {cta.label}
-              </a>
-            ))}
+          {/* 24 px between the rows when they wrap, so each link keeps its whole 44 px tap area. The quickstart runs the
+              tests offline, touching no chain, so the link says so, in the footer's words. */}
+          <div className="flex flex-wrap gap-6 text-[15px] font-medium">
+            <a href={TRY_LINK.href} className="tap">
+              {TRY_LINK.label}
+              <span aria-hidden="true">{` ${TRY_LINK.arrow}`}</span>
+            </a>
+            <a href={SITE.quickstartUrl} className="tap">
+              Run the tests in 5 minutes
+              <span aria-hidden="true"> →</span>
+            </a>
           </div>
-          {/* The quickstart runs the tests offline, touching no chain, so the link says so, in the footer's words. */}
-          <a href={SITE.quickstartUrl} className="tap self-start text-[15px] font-medium">
-            Run the tests in 5 minutes
-            <span aria-hidden="true"> →</span>
-          </a>
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <HeroCard />

@@ -195,13 +195,14 @@ describe("hero", () => {
     expect(screen.queryByText(SITE.description)).toBeNull();
     // Spec 2026-11-28 section 1: the spec plate left the hero for the foot of "On the record" (test/on-the-record.test.tsx).
     expect(screen.queryByText("CHECKS PER TRADE")).toBeNull();
-    // Spec 2026-11-27 section 1: the film first (its band follows "On the record" under the hero, spec 2026-11-28
-    // section 2), then the simulator.
+    // Spec 2026-11-30 (landing "brief the agent first"): /ask first, then the film (its band follows "On the record"
+    // under the hero, spec 2026-11-28 section 2); the simulator is a text link under the steps.
     const ctas = [...document.querySelectorAll<HTMLAnchorElement>("[data-hero-cta]")].map((a) => [a.textContent, a.getAttribute("href")]);
     expect(ctas).toEqual([
+      ["Brief the agent→", "/ask"],
       ["Watch the film (1:40)", "#film"],
-      ["Try to make it say no", "#try"],
     ]);
+    expect(screen.getByRole("link", { name: "Try to make it say no in the simulator" })).toHaveAttribute("href", "#try");
     expect(screen.queryByRole("link", { name: "See the vault's last decision" })).toBeNull();
     // The vault card opens the ledger instead.
     expect(screen.getByRole("link", { name: "Open the ledger" })).toHaveAttribute("href", "/ledger");

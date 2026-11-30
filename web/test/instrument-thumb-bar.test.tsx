@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { act, render } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Page from "@/app/(site)/page";
 import { ThumbBar, thumbLamp, thumbShown, thumbWord } from "@/components/instrument/ThumbBar";
 import { LiveSnapshotProvider } from "@/components/live/LiveSnapshotProvider";
 import { LiveStrip } from "@/components/live/LiveStrip";
+import { THUMB_TRY, TRY_LINK } from "@/content/hero";
 import { classify } from "@/lib/live/freshness";
 import type { LiveReader } from "@/lib/live/rpc";
 import { type Answer, advance, fakeReader, FRI, installLiveClocks, readingAt, SAT } from "./helpers/fake-reader";
@@ -70,31 +72,31 @@ afterEach(() => {
   FakeIO.all = [];
 });
 
-/** The landing's parts the bar knows: the strip, both CTAs, #try, the footer, then the bar, on one provider. */
-function Landing({ reader }: { reader: LiveReader }) {
+/** The landing's parts the bar knows: both CTAs, the strip, #try, the footer, then the bar, on one provider. */
+function Landing({ reader, bar = <ThumbBar /> }: { reader: LiveReader; bar?: ReactNode }) {
   return (
     <LiveSnapshotProvider reader={reader}>
+      <a data-hero-cta="" href="/ask">
+        Brief the agent
+      </a>
+      <a data-hero-cta="" href="#film">
+        Watch the film (1:40)
+      </a>
       <LiveStrip />
-      <a data-hero-cta="" href="/quickstart">
-        Run the tests in 5 minutes
-      </a>
-      <a data-hero-cta="" href="#try">
-        Try to make it say no
-      </a>
       <section id="try" />
       <footer />
-      <ThumbBar />
+      {bar}
     </LiveSnapshotProvider>
   );
 }
 
-async function mount(first: Answer = { timestamp: SAT }, wallSec = SAT + 14, observer = true) {
+async function mount(first: Answer = { timestamp: SAT }, wallSec = SAT + 14, observer = true, bar?: ReactNode) {
   if (observer) vi.stubGlobal("IntersectionObserver", FakeIO);
   vi.setSystemTime(wallSec * 1000);
   const fake = fakeReader(first);
-  const { container, unmount } = render(<Landing reader={fake.reader} />);
+  const { container, unmount } = render(<Landing reader={fake.reader} bar={bar} />);
   await advance(0);
-  const [verify, tryCta] = [...container.querySelectorAll("[data-hero-cta]")];
+  const [brief, film] = [...container.querySelectorAll("[data-hero-cta]")];
   return {
     fake,
     unmount,
@@ -102,8 +104,8 @@ async function mount(first: Answer = { timestamp: SAT }, wallSec = SAT + 14, obs
     io: () => FakeIO.all.find((o) => o.targets.some((t) => t.hasAttribute("data-hero-cta")))!,
     /** The observer that watches #try (and the footer). */
     pageIo: () => FakeIO.all.find((o) => o.targets.some((t) => t.id === "try"))!,
-    verify: verify!,
-    tryCta: tryCta!,
+    brief: brief!,
+    film: film!,
     section: container.querySelector("#try")!,
     footer: container.querySelector("footer")!,
     bar: () => container.querySelector<HTMLElement>("[data-thumb-bar]"),
@@ -112,8 +114,8 @@ async function mount(first: Answer = { timestamp: SAT }, wallSec = SAT + 14, obs
 
 /** Both CTAs scrolled out above the viewport. */
 function scrollPast(ui: Awaited<ReturnType<typeof mount>>) {
-  ui.io().report(ui.verify, false, -60);
-  ui.io().report(ui.tryCta, false, -8);
+  ui.io().report(ui.brief, false, -60);
+  ui.io().report(ui.film, false, -8);
 }
 
 describe("the ThumbBar (spec 2026-11-23 sections 6.2 and 11 item 12)", () => {
@@ -157,27 +159,44 @@ describe("the ThumbBar (spec 2026-11-23 sections 6.2 and 11 item 12)", () => {
   it("renders nothing until both hero CTAs have scrolled out above the viewport", async () => {
     const ui = await mount();
     expect(ui.bar()).toBeNull();
-    ui.io().report(ui.verify, false, -60);
+    ui.io().report(ui.brief, false, -60);
     expect(ui.bar()).toBeNull();
-    ui.io().report(ui.tryCta, false, -8);
+    ui.io().report(ui.film, false, -8);
     const bar = ui.bar()!;
     expect(bar).toHaveAttribute("data-thumb-bar", "shown");
     expect(bar).not.toHaveAttribute("inert");
+    // Spec 2026-11-30 (landing "brief the agent first"): the bar links /ask, as the hero's first CTA does.
     const link = bar.querySelector("a")!;
+    expect(link).toHaveAttribute("href", "/ask");
+    expect(link.textContent).toBe("Brief the agent");
+  });
+
+  it("links what the page passes: the simulator, on a landing whose switch keeps /ask closed", async () => {
+    const ui = await mount({ timestamp: SAT }, SAT + 14, true, <ThumbBar {...THUMB_TRY} />);
+    scrollPast(ui);
+    const link = ui.bar()!.querySelector("a")!;
     expect(link).toHaveAttribute("href", "#try");
-    expect(link).toHaveTextContent("Try to make it say no");
+    // The hero's simulator link, in words short enough for the bar, that still say it is the simulator, not the vault.
+    expect(THUMB_TRY.href).toBe(TRY_LINK.href);
+    expect(TRY_LINK.label).toMatch(/simulator/);
+    expect(link.textContent).toBe("Try the simulator");
+  });
+
+  it("is mounted by the landing with its own /ask link while the owner's switch has /ask open, else the simulator's", () => {
+    // The landing passes no props while /ask is open, so the defaults above hold.
+    expect(readFileSync("app/(site)/page.tsx", "utf8")).toContain("<ThumbBar {...(ASK_OPEN ? {} : THUMB_TRY)} />");
   });
 
   it("never shows for CTAs below the viewport, which the page has not reached yet", async () => {
     const ui = await mount();
-    ui.io().report(ui.verify, false, 900);
-    ui.io().report(ui.tryCta, false, 960);
+    ui.io().report(ui.brief, false, 900);
+    ui.io().report(ui.film, false, 960);
     expect(ui.bar()).toBeNull();
   });
 
   it("watches the CTAs on a root that reaches far below the screen, and #try and the footer on the screen", async () => {
     const ui = await mount();
-    expect(ui.io().targets).toEqual([ui.verify, ui.tryCta]);
+    expect(ui.io().targets).toEqual([ui.brief, ui.film]);
     expect(ui.io().options?.rootMargin).toBe("0px 0px 100000px 0px");
     expect(ui.pageIo().targets).toEqual([ui.section, ui.footer]);
     expect(ui.pageIo().options?.rootMargin).toBeUndefined();
@@ -187,22 +206,22 @@ describe("the ThumbBar (spec 2026-11-23 sections 6.2 and 11 item 12)", () => {
     const ui = await mount();
     const fold = window.innerHeight;
     // The first layout, as at 390x844: both CTAs just below the first screen, #try and the footer far below it.
-    ui.io().layout(ui.verify, fold + 33, fold + 85);
-    ui.io().layout(ui.tryCta, fold + 98, fold + 150);
+    ui.io().layout(ui.brief, fold + 33, fold + 85);
+    ui.io().layout(ui.film, fold + 98, fold + 150);
     ui.pageIo().layout(ui.section, fold + 6000, fold + 7000);
     ui.pageIo().layout(ui.footer, fold + 12_000, fold + 12_400);
     expect(ui.bar()).toBeNull();
     // One instant jump to #how, as a fragment link under reduced motion or find-in-page makes: no frame in between.
-    ui.io().layout(ui.verify, -3199, -3147);
-    ui.io().layout(ui.tryCta, -3134, -3082);
+    ui.io().layout(ui.brief, -3199, -3147);
+    ui.io().layout(ui.film, -3134, -3082);
     ui.pageIo().layout(ui.section, 2000, 3000);
     expect(ui.bar()).toHaveAttribute("data-thumb-bar", "shown");
     // One jump back to the hero, and one down again.
-    ui.io().layout(ui.verify, fold + 33, fold + 85);
-    ui.io().layout(ui.tryCta, fold + 98, fold + 150);
+    ui.io().layout(ui.brief, fold + 33, fold + 85);
+    ui.io().layout(ui.film, fold + 98, fold + 150);
     expect(ui.bar()).toHaveAttribute("data-thumb-bar", "hidden");
-    ui.io().layout(ui.verify, -3199, -3147);
-    ui.io().layout(ui.tryCta, -3134, -3082);
+    ui.io().layout(ui.brief, -3199, -3147);
+    ui.io().layout(ui.film, -3134, -3082);
     expect(ui.bar()).toHaveAttribute("data-thumb-bar", "shown");
   });
 

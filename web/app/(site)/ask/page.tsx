@@ -33,7 +33,7 @@ export default function AskPage() {
       <main id="main" tabIndex={-1} className="outline-none">
         <AskApp initial={initial} />
       </main>
-      <Footer />
+      <Footer ask={false} />
     </>
   );
 }
