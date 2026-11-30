@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Hero } from "@/components/sections/Hero";
 import { HeroNote, type RecordedNote } from "@/components/sections/HeroNote";
 import type { VaultStatus, VaultView } from "@/components/sections/VaultDecisions";
+import { CLAUDE_WORDS, quoted } from "@/components/ui/ClaudeWords";
 import { RECORDED_ROWS } from "@/components/sections/vault-rows";
 import agentNote from "@/content/generated/agent-note.json";
 import { HERO_CTAS, HERO_DEFINITION } from "@/content/hero";
@@ -93,7 +94,9 @@ describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
     // The note is newer than every Decision recorded in this build, so the static page quotes it.
     expect(note).toHaveAttribute("data-hero-note", "recorded");
     expect(note).toHaveTextContent(`Maat's agent, last round recorded in this build · ${agentNote.note.when}`);
-    expect(note.querySelector("blockquote")!.textContent).toBe(agentNote.note.summary);
+    expect(note.querySelector("blockquote")!.textContent).toBe(quoted(agentNote.note.summary));
+    // Claude's summary in Claude's words, the one look it has on every page.
+    expect(note.querySelector("blockquote")).toHaveClass(...CLAUDE_WORDS.split(" "));
     const line = within(note as HTMLElement).getByRole("link", { name: `journal/${agentNote.note.file} line ${agentNote.note.line}` });
     expect(line).toHaveAttribute("href", `${SITE.repoUrl}/blob/agent-journal/journal/${agentNote.note.file}#L${agentNote.note.line}`);
     expect(within(note as HTMLElement).getByRole("link", { name: "Newer rounds on /now" })).toHaveAttribute("href", "/now");
@@ -116,7 +119,7 @@ describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
       />,
     );
     expect(container.querySelector("b")).toBeNull();
-    expect(container.querySelector("blockquote")!.textContent).toBe("<b>no</b> trade");
+    expect(container.querySelector("blockquote")!.textContent).toBe(quoted("<b>no</b> trade"));
     unmount();
     expect(render(<HeroNote recorded={null} />).container).toBeEmptyDOMElement();
   });
@@ -158,7 +161,7 @@ describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
         const { container, unmount } = render(<HeroNote recorded={recorded} view={view(status, t)} />);
         const note = container.querySelector("[data-hero-note]")!;
         expect(note).toHaveAttribute("data-hero-note", "recorded");
-        expect(note.querySelector("blockquote")!.textContent).toBe(recorded.summary);
+        expect(note.querySelector("blockquote")!.textContent).toBe(quoted(recorded.summary));
         unmount();
       }
     });

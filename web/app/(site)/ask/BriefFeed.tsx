@@ -25,6 +25,9 @@ const VERDICT_TONE: Record<Weighing["verdicts"][number]["state"], string> = {
   none: "text-ink-2",
 };
 
+/** What leads a reply Maat's agent journaled: the reply itself is Claude's, quoted as Claude's words. */
+export const REPLY_LEAD = "Maat's agent replied, in Claude's words:";
+
 /** The id of the Send section's heading, which the empty feed's one action goes to. */
 export const SEND_TITLE = "send-title";
 
@@ -82,9 +85,9 @@ function printed(done: () => void) {
  * frame, "Brief text, as sent", and only through UntrustedText: the machine's mono, plainBriefText again, and a <bdi>
  * with dir="auto", so a right-to-left brief cannot reorder the text around it. Claude's reply, the one text in the feed
  * that Claude wrote, is quoted as Claude's words (ClaudeWords), as on every page. A brief in `fresh`, one that landed
- * while the page is open, prints in with the Tape's print; `onPrinted` hears when it has. With no brief, the empty card asks for the first one
- * only when the Brief logs were read in full (`complete`): after a partial read, the line above already says briefs may
- * be missing, and the feed shows nothing.
+ * while the page is open, prints in with the Tape's print; `onPrinted` hears when it has. With no brief, the empty card
+ * asks for the first one only when the Brief logs were read in full (`complete`): after a partial read, the line above
+ * already says briefs may be missing, and the feed shows nothing.
  */
 export function BriefFeed({
   items,
@@ -135,7 +138,7 @@ export function BriefFeed({
                 <p className="m-0">{w.reply.text}</p>
               ) : (
                 <>
-                  <p className="m-0">Maat&apos;s agent replied, in Claude&apos;s words:</p>
+                  <p className="m-0">{REPLY_LEAD}</p>
                   <ClaudeWords text={w.reply.quote} />
                 </>
               )}

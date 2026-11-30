@@ -4,7 +4,8 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent 
 import { getAddress, isAddress, type Address } from "viem";
 import { Balance } from "@/components/instrument/Balance";
 import { ACTIONS, type ActionName } from "@/content/decisions";
-import { formatInt } from "@/content/format";
+import { FACTS } from "@/content/facts";
+import { numberWord } from "@/content/format";
 import type { ReasonCode } from "@/content/reasons";
 import { basescanBlock } from "@/lib/live/basescan";
 import { formatBlock } from "@/lib/live/format";
@@ -27,8 +28,8 @@ const UNLIT = weighMarks("OK", false);
 /** What the Balance means, said once before the first answer, so the drawing that follows reads without a legend. */
 export const PREVIEW_IDLE = "The vault's answer weighs here: a tick lights for each check it passes, and the beam tips at the one that refuses.";
 
-/** Why no tick lights for an action other than BUY or SELL: the nine checks are a trade's (lib/live/weigh.ts weighMarks). */
-export const PREVIEW_NOT_A_TRADE = "Not a trade, so none of the nine trade checks runs and no tick lights.";
+/** Why no tick lights for an action other than BUY or SELL: the checks are a trade's (lib/live/weigh.ts weighMarks). */
+export const PREVIEW_NOT_A_TRADE = `Not a trade, so none of the ${numberWord(FACTS.checksPerTrade.value).toLowerCase()} trade checks runs and no tick lights.`;
 
 const FIELD = "min-h-10 w-full min-w-0 rounded-[10px] border border-line-strong bg-white px-3 font-mono text-sm text-ink";
 
@@ -158,20 +159,21 @@ export function PreviewForm({ vault, client }: { vault: Address | null; client: 
  * replays. Under it the plate says what it is, in V1's words: PREVIEW · eth_call at block N · not a Decision, the block
  * on Basescan. Before an answer, while the vault is asked, and when it could not be, the beam is level and every tick
  * unlit, and the words beside it never name a verdict. The figure is aria-hidden; the status line says it all in words.
- * The base style is the final frame, so reduced motion shows the answer at once.
+ * Below sm the words go under the Balance, so they keep the card's width; from sm they sit beside it. The base style is
+ * the final frame, so reduced motion shows the answer at once.
  */
 function PreviewWeighing({ answer }: { answer: Answer }) {
   const shown = answer.state === "answer" ? answer : null;
   const marks = shown === null ? UNLIT : weighMarks(shown.reason, shown.trade);
   const tip = { "--tip-at": `${tipAtMs(marks)}ms` } as CSSProperties;
   return (
-    <div className="flex items-start gap-4">
+    <div className="flex flex-col gap-4 sm:flex-row">
       <div
         key={shown === null ? "level" : shown.run}
         aria-hidden="true"
         data-preview-figure={shown === null ? "level" : shown.reason === "OK" ? "allowed" : "refused"}
         style={shown === null ? undefined : tip}
-        className={shown === null ? "flex shrink-0" : "weighing flex shrink-0"}
+        className={shown === null ? "flex shrink-0 self-start" : "weighing flex shrink-0 self-start"}
       >
         <Balance verdict={shown === null ? "reading" : shown.reason === "OK" ? "allowed" : "refused"} checks={marks} size={64} />
       </div>
@@ -191,7 +193,7 @@ function PreviewAnswer({ reason, blockNumber, asked, trade, tip }: { reason: Rea
   return (
     <div data-preview-reason={reason} className="flex flex-col gap-2">
       <p className="m-0 text-[15px] text-ink-2">
-        {asked}, at block {formatInt(Number(blockNumber))}: the vault {allowed ? "would allow it" : "would refuse it"}.
+        {asked}: the vault {allowed ? "would allow it" : "would refuse it"}.
       </p>
       {/* The stamp, as the landing's: it prints once the beam has swung (app/globals.css, .weigh-stamp). */}
       <span
