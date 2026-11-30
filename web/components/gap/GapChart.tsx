@@ -234,80 +234,93 @@ function TableView({ row, w }: { row: TokenRow; w: CompleteWindow }) {
 }
 
 /**
- * One token over one closed window, X style: the largest gap as the big value, the pool price as one line over a fill
- * that fades out, the feed as a thin step line, dashed where it held its answer, and a dot at the last pool point.
+ * The plot of one token over one closed window, X style: the pool price as one line over a fill that fades out, the
+ * feed as a thin step line, dashed where it held its answer, and a dot at the last pool point; then the window's two
+ * ends and the legend. `gradient` names the fill's gradient, so it must be unique on the page. GapChart draws it under
+ * its header, and /gap-index's lead figure (components/gap/LeadGap.tsx) draws it for the edition's largest gap.
+ */
+export function GapPlot({ row, window: w, gradient }: { row: TokenRow; window: CompleteWindow; gradient: string }) {
+  const geo = chartGeometry(row, w);
+  const color = tone(row);
+  if (!geo) {
+    return (
+      <p className="m-0 flex h-[120px] items-center justify-center rounded-xl border border-dashed border-line-strong px-4 text-center text-[13px] text-ink-2">
+        {NOTHING_TO_PLOT}
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={summary(row, w)}
+        className={`block h-[180px] w-full overflow-visible sm:h-[240px] ${color}`}
+      >
+        <defs>
+          <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="currentColor" stopOpacity="0.18" />
+            <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {geo.fill ? <path data-series="fill" d={geo.fill} fill={`url(#${gradient})`} stroke="none" /> : null}
+        <g className="text-ink-2" fill="none" stroke="currentColor" strokeWidth={1.25}>
+          {geo.solid ? <path data-series="feed" d={geo.solid} vectorEffect="non-scaling-stroke" /> : null}
+          {geo.dashed ? <path data-series="held" d={geo.dashed} strokeDasharray="6 5" vectorEffect="non-scaling-stroke" /> : null}
+        </g>
+        {geo.line ? (
+          <path
+            data-series="pool"
+            d={geo.line}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        ) : null}
+        {geo.last ? (
+          // A zero-length path with round caps and a non-scaling stroke stays a round dot in a stretched viewBox.
+          <g data-series="last" strokeLinecap="round">
+            <path d={`M${geo.last[0]} ${geo.last[1]}h0`} stroke="var(--color-bg)" strokeWidth="14" vectorEffect="non-scaling-stroke" />
+            <path d={`M${geo.last[0]} ${geo.last[1]}h0`} stroke="currentColor" strokeWidth="9" vectorEffect="non-scaling-stroke" />
+          </g>
+        ) : null}
+      </svg>
+      <div data-window-ends className="flex justify-between gap-4 font-mono text-[11px] text-ink-2">
+        <span>{w.closeLabel}</span>
+        <span className="text-right">{w.openLabel}</span>
+      </div>
+      <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0 text-[12px] text-ink-2 sm:flex-row sm:flex-wrap sm:gap-x-5">
+        {geo.line ? (
+          <li className="flex items-center gap-2">
+            <Key className={color} />
+            {POOL_KEY}
+          </li>
+        ) : null}
+        {geo.solid || geo.dashed ? (
+          <li className="flex items-center gap-2">
+            <Key dashed className="text-ink-2" />
+            {FEED_KEY}
+          </li>
+        ) : null}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * One token over one closed window: its header, with the largest gap as the big value, then its plot (GapPlot), what a
+ * gap compares, and the table view of every plotted point.
  */
 export function GapChart({ row, window: w }: { row: TokenRow; window: CompleteWindow }) {
   const geo = chartGeometry(row, w);
-  const gradient = `gap-fill-${w.id}-${row.symbol}`;
-  const color = tone(row);
   return (
     <div data-gap-chart={row.symbol} className="card flex min-w-0 flex-col gap-5 p-5 sm:p-7">
       <Header row={row} />
-      {geo ? (
-        <div className="flex flex-col gap-2">
-          <svg
-            viewBox={`0 0 ${W} ${H}`}
-            preserveAspectRatio="none"
-            role="img"
-            aria-label={summary(row, w)}
-            className={`block h-[180px] w-full overflow-visible sm:h-[240px] ${color}`}
-          >
-            <defs>
-              <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="currentColor" stopOpacity="0.18" />
-                <stop offset="1" stopColor="currentColor" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            {geo.fill ? <path data-series="fill" d={geo.fill} fill={`url(#${gradient})`} stroke="none" /> : null}
-            <g className="text-ink-2" fill="none" stroke="currentColor" strokeWidth={1.25}>
-              {geo.solid ? <path data-series="feed" d={geo.solid} vectorEffect="non-scaling-stroke" /> : null}
-              {geo.dashed ? <path data-series="held" d={geo.dashed} strokeDasharray="6 5" vectorEffect="non-scaling-stroke" /> : null}
-            </g>
-            {geo.line ? (
-              <path
-                data-series="pool"
-                d={geo.line}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            ) : null}
-            {geo.last ? (
-              // A zero-length path with round caps and a non-scaling stroke stays a round dot in a stretched viewBox.
-              <g data-series="last" strokeLinecap="round">
-                <path d={`M${geo.last[0]} ${geo.last[1]}h0`} stroke="var(--color-bg)" strokeWidth="14" vectorEffect="non-scaling-stroke" />
-                <path d={`M${geo.last[0]} ${geo.last[1]}h0`} stroke="currentColor" strokeWidth="9" vectorEffect="non-scaling-stroke" />
-              </g>
-            ) : null}
-          </svg>
-          <div data-window-ends className="flex justify-between gap-4 font-mono text-[11px] text-ink-2">
-            <span>{w.closeLabel}</span>
-            <span className="text-right">{w.openLabel}</span>
-          </div>
-          <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0 text-[12px] text-ink-2 sm:flex-row sm:flex-wrap sm:gap-x-5">
-            {geo.line ? (
-              <li className="flex items-center gap-2">
-                <Key className={color} />
-                {POOL_KEY}
-              </li>
-            ) : null}
-            {geo.solid || geo.dashed ? (
-              <li className="flex items-center gap-2">
-                <Key dashed className="text-ink-2" />
-                {FEED_KEY}
-              </li>
-            ) : null}
-          </ul>
-        </div>
-      ) : (
-        <p className="m-0 flex h-[120px] items-center justify-center rounded-xl border border-dashed border-line-strong px-4 text-center text-[13px] text-ink-2">
-          {NOTHING_TO_PLOT}
-        </p>
-      )}
+      <GapPlot row={row} window={w} gradient={`gap-fill-${w.id}-${row.symbol}`} />
       {row.largestGap ? (
         <p className="m-0 text-[13px] leading-relaxed text-ink-2">
           The gap compares {SPOT_NOT_TWAP}, with the answer the feed held.

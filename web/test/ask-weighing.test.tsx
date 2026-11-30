@@ -194,21 +194,21 @@ describe("weighingCounts: the counters, each brief counted once", () => {
     }
   });
 
-  it("says why a counter has no number when its source is missing", () => {
+  it("says why a counter has no number when its source is not published, and fails it when its read failed or came back partial", () => {
     expect(weighingCounts(sources({ journal: { state: "absent" } })).outside.persuaded).toEqual({ missing: "no journal yet" });
-    expect(weighingCounts(sources({ journal: { state: "error", message: "x" } })).team.persuaded).toEqual({ missing: "journal not read" });
-    expect(weighingCounts(sources({ journal: { ...read.journal, complete: false } })).outside.persuaded).toEqual({ missing: "incomplete" });
+    expect(weighingCounts(sources({ journal: { state: "error", message: "x" } })).team.persuaded).toEqual({ failed: "journal not read" });
+    expect(weighingCounts(sources({ journal: { ...read.journal, complete: false } })).outside.persuaded).toEqual({ failed: "incomplete" });
     expect(weighingCounts(sources({ journal: { state: "reading" } })).outside.persuaded).toEqual({ reading: true });
     const v = weighingCounts(sources({ verdicts: { state: "error", message: "x" } }));
-    expect([v.outside.allowed, v.outside.refused]).toEqual([{ missing: "not read" }, { missing: "not read" }]);
+    expect([v.outside.allowed, v.outside.refused]).toEqual([{ failed: "not read" }, { failed: "not read" }]);
     const partial = weighingCounts(sources({ verdicts: { ...read.verdicts, complete: false } }));
-    expect(partial.team.allowed).toEqual({ missing: "incomplete" });
+    expect(partial.team.allowed).toEqual({ failed: "incomplete" });
     // Without the team set, no line can be split, so no number of either line is given; the logs' totals still are.
     const t = weighingCounts(sources({ team: { state: "error", message: "x" } }));
-    expect(Object.values(t.outside)).toEqual(Array(5).fill({ missing: "team set not read" }));
-    expect(Object.values(t.team)).toEqual(Array(5).fill({ missing: "team set not read" }));
+    expect(Object.values(t.outside)).toEqual(Array(5).fill({ failed: "team set not read" }));
+    expect(Object.values(t.team)).toEqual(Array(5).fill({ failed: "team set not read" }));
     expect(t.all).toEqual({ briefs: 6, wallets: 4 });
-    expect(weighingCounts(sources({ team: { ...read.team, complete: false } })).outside.briefs).toEqual({ missing: "incomplete" });
+    expect(weighingCounts(sources({ team: { ...read.team, complete: false } })).outside.briefs).toEqual({ failed: "incomplete" });
     expect(weighingCounts(sources({ team: { state: "reading" } })).outside.briefs).toEqual({ reading: true });
   });
 });
@@ -342,6 +342,26 @@ describe("BriefCounters", () => {
     unmount();
     render(<BriefCounters counts={null} />);
     for (const el of screen.getAllByTestId(/^count-/)) expect(el).toHaveTextContent("…");
+  });
+
+  it("shows a dash, never an endless ellipsis, for a counter whose read failed, and names why for a screen reader", () => {
+    const { unmount } = render(<BriefCounters counts={weighingCounts(sources({ verdicts: { state: "error", message: "x" } }))} />);
+    for (const id of ["count-allowed", "count-refused", "count-team-allowed", "count-team-refused"]) {
+      const cell = screen.getByTestId(id);
+      expect(cell).toHaveAttribute("data-count-failed");
+      expect(cell.querySelector('[aria-hidden="true"]')).toHaveTextContent(/^—$/);
+      expect(cell.querySelector(".sr-only")).toHaveTextContent(/^not read$/);
+    }
+    expect(screen.getByTestId("count-briefs")).toHaveTextContent(/^5$/);
+    unmount();
+    // The Brief logs could not be read at all: every counter fails, none keeps "…".
+    render(<BriefCounters counts={null} failed />);
+    const cells = screen.getAllByTestId(/^count-/);
+    expect(cells).toHaveLength(10);
+    for (const el of cells) {
+      expect(el).not.toHaveTextContent("…");
+      expect(el).toHaveTextContent(/^—not read$/);
+    }
   });
 
   it("counts a hidden brief and says so", () => {

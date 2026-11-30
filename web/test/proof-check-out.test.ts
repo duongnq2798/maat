@@ -39,6 +39,14 @@ describe("checkProofPage", () => {
     expect(check(decided, true)).toEqual(["out/proof.html has a count in its HTML, read at build time"]);
   });
 
+  it("reads a line through the cells a count is drawn in, so the reading page passes and a baked count fails", () => {
+    const cells = (text: string) => `<span data-digits="" class="digits">${[...text].map((c) => `<span>${c}</span>`).join("")}</span>`;
+    const drawn = READING.replace('data-testid="proof-outside-briefs">…<', `data-testid="proof-outside-briefs">${cells("…")}<`);
+    expect(check(drawn, true)).toEqual([]);
+    const baked = READING.replace('data-testid="proof-outside-briefs">…<', `data-testid="proof-outside-briefs">${cells("12")}<`);
+    expect(check(baked, true)).toEqual(["out/proof.html has a count in its HTML, read at build time"]);
+  });
+
   it("fails a not-recorded page with a number on a brief or Decision line or a row, since there is nothing to count yet", () => {
     for (const n of ["2", "0"]) {
       const counted = NOT_RECORDED.replace('data-testid="proof-outside-briefs">not deployed<', `data-testid="proof-outside-briefs">${n}<`);
