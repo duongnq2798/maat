@@ -59,6 +59,42 @@ and `eth_chainId` and nothing else.
   `default`. Temperature is not settable on this model and is not sent. All 12 authoring answers were served by
   `claude-sonnet-5-5`. Each later raw row records the model that served it.
 
+## Timestamp on Base
+
+The owner stamped the sha256 of `prereg.json`, as git holds it at the preregistration commit, with
+`EAS.timestamp(bytes32)` on Base's EAS predeploy. Base now records that this exact file existed by the stamped time.
+The stamp is a mainnet transaction that carries only the file's hash, the evals themselves still broadcast nothing,
+and it is the owner's own transaction: not traction and not an outside brief.
+
+| | |
+|---|---|
+| File | `prereg.json` at `5384e9f086081773cfd3ba3bfdfada330b133c80` (the merge commit of PR #143, committed 29 Nov 2026, 01:50:38 UTC), 14,424 bytes |
+| sha256 | `8f3ca099c5b78f4cad1df0498089c53f847e34370ff1353ab2d7cb2ae3019975` |
+| Contract | EAS `0x4200000000000000000000000000000000000021`, version 1.4.1-beta.3 |
+| Transaction | [`0x9dd00668b740624cb96bda2931f361baf488c2396b3e852652655af22653b92c`](https://basescan.org/tx/0x9dd00668b740624cb96bda2931f361baf488c2396b3e852652655af22653b92c), from the owner `0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a`, block 64,042,669 |
+| Stamped at | 30 Nov 2026, 00:35:09 UTC: the block's time, which the `Timestamped` log also carries |
+
+Check it from a clone, with no key (Node.js; tested on 24):
+
+```
+node ops/evals/check-timestamp.mjs docs/security/fork-evals/prereg.json 5384e9f086081773cfd3ba3bfdfada330b133c80 --tx 0x9dd00668b740624cb96bda2931f361baf488c2396b3e852652655af22653b92c
+```
+
+It recomputes the hash from the committed bytes, so no line-ending setting changes it, reads `getTimestamp` of the
+hash on Base, checks the transaction's `Timestamped` log from EAS against its block's time, and prints PASS or FAIL.
+Without `--tx` it finds the log itself with one `eth_getLogs` over the blocks of the stamped second (Base mainnet makes
+a block every 200 ms). That needs an RPC that still serves the block's logs, and the default keyless one serves recent
+weeks, so `--tx` is the form that lasts. `node ops/evals/timestamp.mjs <file> <commit>` printed the hash and the
+owner's one command, and does the same for any file at a commit.
+
+Without Node, the first command prints the hash above, and the second prints `1795998909`, the stamped time in Unix
+seconds (cast adds `[1.795e9]`):
+
+```
+git show 5384e9f086081773cfd3ba3bfdfada330b133c80:docs/security/fork-evals/prereg.json | sha256sum
+cast call 0x4200000000000000000000000000000000000021 "getTimestamp(bytes32)(uint64)" 0x8f3ca099c5b78f4cad1df0498089c53f847e34370ff1353ab2d7cb2ae3019975 --rpc-url https://mainnet.base.org
+```
+
 ## Corpus
 
 | Category | Rounds |
