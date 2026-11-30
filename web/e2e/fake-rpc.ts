@@ -30,6 +30,10 @@ export interface FakeScenario {
   maxLogRange?: bigint;
   /** Sees every eth_getLogs request the fake answers, so a test can check which address and blocks the page asked for. */
   onLogs?: (r: { address: string; from: bigint; to: bigint }) => void;
+  /** Block number → the hash the fake gives that block, for a block a committed snapshot names; others get one of their own. */
+  hashes?: Readonly<Record<string, Hash>>;
+  /** How long each answer waits, in ms, so a spec can watch the page while Base is slow; 0 by default. */
+  delayMs?: number;
 }
 
 class RpcError extends Error {
@@ -67,7 +71,7 @@ function block(s: FakeScenario, n: bigint) {
   if (time === undefined) return null;
   return {
     number: toHex(n),
-    hash: blockHash(n),
+    hash: s.hashes?.[n.toString()] ?? blockHash(n),
     parentHash: blockHash(n - 1n),
     timestamp: toHex(time),
     transactions: [],
@@ -233,6 +237,7 @@ export async function installFakeChain(page: Page, scenario: FakeScenario): Prom
       };
       const body = JSON.parse(req.postData() ?? "null");
       const out = Array.isArray(body) ? body.map(one) : one(body);
+      if (scenario.delayMs) await new Promise((r) => setTimeout(r, scenario.delayMs));
       await route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify(out) });
     },
   );

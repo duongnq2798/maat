@@ -139,7 +139,8 @@ test.describe("/ledger as built, before Base answers", () => {
     const res = await page.request.get("/data/deployments.json");
     expect(await res.json()).toMatchObject({ vault: VAULT, deployTx: DEPLOY_TX });
     await page.goto("/ledger");
-    await expect(page.getByText(/Connecting to Base|Base could not be read/)).toBeVisible();
+    // The strip's first line, or the error's title once every RPC has failed (the charts then say "Not read: …").
+    await expect(page.getByText(/^(Connecting to Base…|Base could not be read)$/)).toBeVisible();
     await expect(page.getByText("Waiting for the mainnet deploy")).toHaveCount(0);
     // Every request it tried went to a Base RPC, and none left the browser.
     await expect.poll(() => stopped.length).toBeGreaterThan(0);
@@ -179,7 +180,8 @@ test.describe("/ledger reading a fake Base mainnet", () => {
     await page.goto("/ledger");
     const decisions = page.getByRole("list", { name: "Mainnet decisions" }).getByRole("listitem");
     await expect(decisions).toHaveCount(3);
-    await expect(page.getByText(/Reading Base mainnet/)).toContainText(`block ${Number(HEAD).toLocaleString("en-US")}`);
+    await expect(page.getByText("Reading Base mainnet")).toBeVisible();
+    await expect(page.locator("[data-strip-head]")).toContainText(`Head block ${Number(HEAD).toLocaleString("en-US")}`);
     await expect(decisions.first().getByRole("link", { name: /Basescan/ })).toHaveAttribute("href", `https://basescan.org/tx/${hash32(3)}#eventlog`);
     await expect(page.getByText("Hash verified", { exact: true })).toBeVisible();
     await expect(page.getByText("Hash mismatch", { exact: true })).toBeVisible();

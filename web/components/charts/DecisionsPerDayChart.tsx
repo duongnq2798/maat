@@ -14,7 +14,8 @@ const plural = (n: number, one: string) => `${formatInt(n)} ${one}${n === 1 ? ""
 const shortDay = (label: string) => label.replace(/^\S+\s/, "");
 
 /** Stacked columns, one per New York day: allowed decisions at the baseline, refused ones above. */
-export function DecisionsPerDayChart({ days }: { days: readonly DayCount[] }) {
+/** `reading` and `recorded` are ChartFrame's: laid out under a placeholder while Base is read, marked when drawn from the record. */
+export function DecisionsPerDayChart({ days, reading, recorded }: { days: readonly DayCount[]; reading?: boolean; recorded?: boolean }) {
   const allowed = days.reduce((n, d) => n + d.allowed, 0);
   const refused = days.reduce((n, d) => n + d.refused, 0);
   const ticks = countTicks(Math.max(0, ...days.map((d) => d.allowed + d.refused)));
@@ -27,6 +28,8 @@ export function DecisionsPerDayChart({ days }: { days: readonly DayCount[] }) {
   return (
     <ChartFrame
       title="Decisions per day"
+      reading={reading}
+      recorded={recorded}
       note="New York days, from the block time of each Decision event."
       isEmpty={days.length === 0}
       emptyText="No decisions yet."
