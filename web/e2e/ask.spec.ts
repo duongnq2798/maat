@@ -397,6 +397,9 @@ test.describe("/ask's send phases and its receipt, with the switch on", () => {
       const heading = page.getByRole("heading", { name: "Brief #2 is on Base" });
       await expect(heading).toBeFocused({ timeout: 15_000 });
       await expect(rail).toHaveAttribute("data-send-phase", "done");
+      // The done phase in the page: every lamp of the rail lit, and the receipt under it.
+      await rail.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/screens/ask-send-done-${width}.png` });
       const receipt = page.getByRole("region", { name: "Brief #2 is on Base" });
       await expect(receipt.locator("[data-receipt-base-time]")).toHaveText("2026-11-30 04:00:06 UTC");
       await expect(receipt.locator("[data-receipt-next] li")).toHaveCount(4);
