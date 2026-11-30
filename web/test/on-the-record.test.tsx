@@ -353,7 +353,7 @@ describe("On the record rows in when it is first seen", () => {
 
   const card = () => document.getElementById(`record-panel-${HOLIDAY.id}`)!.firstElementChild!;
 
-  it("draws the first card still in the static HTML, and still where the page cannot ask for motion (jsdom: reduced)", () => {
+  it("draws the first card still in the static HTML, and leaves it still when it is on screen at hydration", () => {
     const html = renderToString(<OnTheRecord />);
     expect(html).not.toContain("anim-row");
     expect(html).not.toContain("data-wait");
@@ -372,7 +372,7 @@ describe("On the record rows in when it is first seen", () => {
     act(() => fire!([{ isIntersecting: true, target: panel }], { unobserve() {} }));
     expect(panel).toHaveAttribute("data-seen", "");
     const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
-    expect(css).toMatch(/\[data-wait\]:not\(\[data-seen\]\) \.anim-row\s*\{\s*animation-play-state:\s*paused;\s*\}/);
+    expect(css).toMatch(/\[data-wait\]:not\(\[data-seen\]\) > \.anim-row\s*\{\s*animation-play-state:\s*paused;\s*\}/);
   });
 
   it("leaves a card already on screen at hydration as it is, and rows in a moment the visitor opens", () => {

@@ -19,7 +19,6 @@ import {
 } from "@/content/record";
 import { basescanDecision, basescanRefusalNote } from "@/lib/live/basescan";
 import { onceInView } from "@/lib/motion/once-in-view";
-import { prefersReducedMotion } from "@/lib/motion/reduced-motion";
 import { SpecPlate } from "./SpecPlate";
 
 type MomentId = RecordMoment["id"];
@@ -222,7 +221,7 @@ const TITLE = RECORD_TITLE.split(/(?<=\.) /).flatMap((sentence, i) => [
  * The open moment's card rows in when it is first seen, not at load, far below the first screen (redesign "One
  * balance", S2): the static HTML draws it still; once the page runs, a card still under the fold holds its first frame
  * until lib/motion/once-in-view.ts sees it. A card already on screen or scrolled past (a reload half way down, a link
- * to #record) stays as it is, and so does every card under reduced motion. A moment a visitor opens rows in at once.
+ * to #record) stays as it is. A moment a visitor opens rows in at once. Under reduced motion no card moves (globals.css).
  */
 export function OnTheRecord() {
   const [tab, setTab] = useState<MomentId>(RECORD_MOMENTS[0].id);
@@ -233,7 +232,7 @@ export function OnTheRecord() {
   useEffect(() => {
     const panel = first.current;
     // The band onceInView counts as seen ends 12% above the viewport's bottom (SEEN_ROOT_MARGIN).
-    if (!panel || prefersReducedMotion() || panel.getBoundingClientRect().top < window.innerHeight * 0.88) return;
+    if (!panel || panel.getBoundingClientRect().top < innerHeight * 0.88) return;
     panel.setAttribute("data-wait", "");
     setRowIn(true);
     return onceInView(panel);

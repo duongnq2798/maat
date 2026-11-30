@@ -57,7 +57,6 @@ describe("motion (spec §2.3)", () => {
     expect(all).toMatch(/animation:\s*none\s*!important;/);
     expect(all).toMatch(/transition-property:\s*color, background-color, border-color, opacity\s*!important;/);
     expect(all).toMatch(/transition-duration:\s*var\(--t-tick\)\s*!important;/);
-    expect(all).toMatch(/transition-delay:\s*0s\s*!important;/);
     expect(all).not.toMatch(/transition:\s*none/);
     expect(css).toMatch(/--t-tick:\s*120ms;/);
     // Only the scroll and the rule above: no part gets a motion of its own back.

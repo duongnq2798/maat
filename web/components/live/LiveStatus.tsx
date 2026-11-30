@@ -69,7 +69,7 @@ export function LivePill({ live, fresh = false, palette = "faceplate" }: { live:
   const p = LIVE_PILL[palette];
   return live ? (
     <span className={`${PILL} ${p.live}`}>
-      <span aria-hidden="true" data-fresh={fresh || undefined} className={`${fresh ? "anim-live " : ""}size-1.5 rounded-full ${p.dot}`} />
+      <span aria-hidden="true" className={`${fresh ? "anim-live " : ""}size-1.5 rounded-full ${p.dot}`} />
       LIVE
     </span>
   ) : (

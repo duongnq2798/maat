@@ -109,6 +109,31 @@ test("at 320 px each tab's label stays inside its tab", async ({ page }) => {
   }
 });
 
+// Redesign "One balance", S2: on a phone the open card sits far below the first screen, so it holds its first frame
+// until it is seen, then rows in once; a moment the visitor opens rows in at once.
+test("at 390 px the open card rows in when it is first seen, not at load", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await routeLiveRpc(page, "weekend");
+  await page.goto("/");
+  const panel = page.locator("#record-panel-holiday");
+  const card = panel.locator("> .card");
+  await expect(panel).toHaveAttribute("data-wait", "");
+  await expect(card).toHaveClass(/(^| )anim-row( |$)/);
+  // Under the fold the row-in waits at its first frame.
+  await page.waitForTimeout(600);
+  expect(await card.evaluate((el) => el.getAnimations().map((a) => a.playState))).toEqual(["paused"]);
+  await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await expect(panel).toHaveAttribute("data-seen", "");
+  await expect.poll(() => card.evaluate((el) => el.getAnimations().map((a) => a.playState).join() || "done")).toMatch(/^(finished|done)$/);
+  expect(await card.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+
+  await page.locator("#record").getByRole("tab").nth(2).click();
+  await expect(page.locator("#record-panel-after-close > .card")).toHaveClass(/(^| )anim-row( |$)/);
+  expect(errors).toEqual([]);
+});
+
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } });
 

@@ -284,7 +284,7 @@ test("/gap-index shows the docked plate unlit, linked to /now, and reads no chai
   await expect(plate).toBeVisible();
   await expect(plate).toHaveAttribute("data-docked-plate", "unlit");
   await expect(plate).toHaveAttribute("href", "/now");
-  await expect(plate).toHaveText("Live readings on /now→");
+  await expect(plate).toHaveText("Live on / and /now→");
   await expect(plate.locator("[data-lamp]")).toHaveCount(0);
   expect(rpc.calls()).toBe(0);
   expect(rpcRequests).toEqual([]);
