@@ -24,17 +24,20 @@ function senderOf(d: MainnetDecision, trail: DecisionTrail | undefined): SenderL
  */
 export type LatestStatus = "confirming" | "reading" | "read" | "recorded";
 
-/** The card's source line: one short line in every status, so the card keeps its height as the read moves on. */
+/**
+ * The card's source line: one short line in every status, so the card keeps its height as the read moves on. Each
+ * stays under about 40 characters, so it is one line at 360 px in Geist and in the fallback face the first paint can use.
+ */
 function sourceLine(status: LatestStatus, block: bigint | null): string {
   switch (status) {
     case "confirming":
-      return "From the committed snapshot, confirming on Base…";
+      return "Committed snapshot, confirming on Base…";
     case "reading":
       return "Read from Base, reading newer blocks…";
     case "read":
       return block === null ? "Read from Base" : `Read from Base at block ${formatInt(Number(block))}`;
     case "recorded":
-      return "Recorded with this build, not read from Base now";
+      return "As recorded, not read from Base now";
   }
 }
 

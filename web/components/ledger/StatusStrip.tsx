@@ -194,9 +194,21 @@ export function LedgerStrip({
           </a>
         ) : null}
       </div>
-      <p data-strip-head="" className="mt-1 text-sm text-ink-2">
-        Head block {read ? <Digits value={formatInt(Number(read.scan.head))} /> : <Shim ch={10} font="digits" />} · read at{" "}
-        {read ? <span className="font-mono">{etClock(read.updatedAt)}</span> : <Shim ch={11} />}
+      {/* Two facts on two lines on a phone and one line from sm, in either font: a line that fits only in Geist would
+          wrap in the fallback face the static HTML can paint first, and move everything under it when Geist lands.
+          Each fact is a flex row, so its mono number sits in a box of the line's height in either face. */}
+      <p data-strip-head="" className="mt-1 flex flex-col text-sm text-ink-2 sm:flex-row">
+        <span className="flex">
+          {"Head block\u00a0"}
+          {read ? <Digits value={formatInt(Number(read.scan.head))} /> : <Shim ch={10} font="digits" />}
+        </span>
+        <span aria-hidden="true" className="hidden sm:block">
+          {"\u00a0·\u00a0"}
+        </span>
+        <span className="flex">
+          {"Read at\u00a0"}
+          {read ? <span className="font-mono">{etClock(read.updatedAt)}</span> : <Shim ch={11} />}
+        </span>
       </p>
       {vault ? (
         <p className="mt-1 font-mono text-xs text-ink-2 [overflow-wrap:anywhere]">
@@ -205,7 +217,7 @@ export function LedgerStrip({
         </p>
       ) : null}
       {snapshotBlock === null ? null : (
-        <p data-snapshot-line={lamp.word} className="mt-2 text-xs text-ink-2">
+        <p data-snapshot-line={lamp.word} className="mt-2 max-w-[760px] text-xs text-ink-2">
           <span className="inline-block font-mono text-xs" style={{ width: "11ch" }}>
             <Lamp state={lamp.state} word={lamp.word} />
           </span>{" "}

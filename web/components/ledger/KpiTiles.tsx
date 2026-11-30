@@ -15,16 +15,16 @@ function Tile({ label, value, sub }: { label: string; value: Value; sub: string 
     <div className="flex min-w-0 flex-col gap-1 rounded-xl border border-line bg-bg px-5 py-4">
       <dt className="text-xs text-ink-2">{label}</dt>
       {value === null ? (
-        <dd className="text-2xl font-semibold">
+        <dd className="flex text-2xl font-semibold">
           <Shim ch={6} font="digits" />
           <span className="sr-only">not read yet</span>
         </dd>
       ) : "digits" in value ? (
-        <dd className="text-2xl font-semibold text-ink">
+        <dd className="flex text-2xl font-semibold text-ink">
           <Digits value={value.digits} />
         </dd>
       ) : (
-        <dd className="text-2xl font-semibold text-ink-2">{value.word}</dd>
+        <dd className="flex text-2xl font-semibold text-ink-2">{value.word}</dd>
       )}
       {sub === null ? (
         <dd>
