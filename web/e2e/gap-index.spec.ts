@@ -53,6 +53,79 @@ test("the tabs of a window move with ArrowRight, End and Home", async ({ page })
   await expect(firstWindow(page).getByRole("tabpanel")).toBeVisible();
 });
 
+// The page opens on its edition's largest gap (components/gap/LeadGap.tsx), above the list of what the index measures,
+// so on a phone the chart is in the first screen rather than after the definitions.
+test("at 390 x 844 the lead figure's chart is in the first screen, above the list of what the index measures", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const plot = (await page.locator("figure[data-lead-gap] svg[role=img]").boundingBox())!;
+  const list = (await page.locator("main p.lead + ul").boundingBox())!;
+  expect(plot.height).toBeGreaterThan(100);
+  expect(plot.y + plot.height).toBeLessThanOrEqual(844);
+  expect(plot.y + plot.height).toBeLessThanOrEqual(list.y);
+});
+
+test("the lead figure's link opens its token's tab in its window, from a click and from the address bar", async ({ page }) => {
+  await open(page);
+  const link = page.locator("figure[data-lead-gap] figcaption a");
+  const href = (await link.getAttribute("href"))!;
+  const [, windowId, symbol] = /^#gap-panel-(\d{4}-\d{2}-\d{2})-(\w+)$/.exec(href)!;
+  const section = page.locator(`section[data-window="${windowId}"]`);
+  await expect(section.locator('[data-token-tabs="tabs"]')).toHaveCount(1);
+  await link.click();
+  const tab = section.getByRole("tab", { name: symbol! });
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await expect(tab).toBeFocused();
+  await expect(section.getByRole("tabpanel")).toHaveAttribute("id", href.slice(1));
+  await expect(section.locator("h3").first()).toBeInViewport();
+
+  // Again after another tab was chosen, with the hash unchanged since the first use, which fires no hashchange: by mouse,
+  // then by keyboard.
+  const other = section.getByRole("tab").filter({ hasNotText: symbol! }).first();
+  for (const activate of [() => link.click(), () => link.focus().then(() => page.keyboard.press("Enter"))]) {
+    await other.click();
+    await expect(other).toHaveAttribute("aria-selected", "true");
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await activate();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(tab).toBeFocused();
+    await expect(section.locator("h3").first()).toBeInViewport();
+  }
+
+  await page.goto(`/gap-index${href}`, { waitUntil: "networkidle" });
+  await expect(section.getByRole("tab", { name: symbol! })).toHaveAttribute("aria-selected", "true");
+  await expect(section.getByRole("tabpanel")).toBeInViewport();
+});
+
+// Every line above the lead figure's plot keeps its line count in Geist and in the face the page shows before Geist
+// arrives, so the value and the plot do not move when the font loads after the first paint (a layout shift).
+for (const width of [360, 390, 440]) {
+  test(`at ${width} px the lead figure's value and plot sit where they do with Geist before Geist loads`, async ({ browser }) => {
+    const place = async (blockFonts: boolean) => {
+      const context = await browser.newContext({ viewport: { width, height: 844 } });
+      const page = await context.newPage();
+      if (blockFonts) await page.route("**/*.woff2", (route) => route.abort());
+      await page.goto("/gap-index", { waitUntil: "networkidle" });
+      await page.evaluate(() => document.fonts.ready);
+      const at = await page.evaluate(() => {
+        const figure = document.querySelector("figure[data-lead-gap]")!;
+        const top = figure.getBoundingClientRect().top;
+        const y = (sel: string) => Math.round(figure.querySelector(sel)!.getBoundingClientRect().top - top);
+        const geist = [...document.fonts].some((f) => f.family.replace(/["']/g, "") === "GeistSans" && f.status === "loaded");
+        return { value: y("[data-gap-value]"), plot: y("svg[role=img]"), geist };
+      });
+      await context.close();
+      return at;
+    };
+    const before = await place(true);
+    const after = await place(false);
+    expect(before.geist).toBe(false);
+    expect(after.geist).toBe(true);
+    expect(before.value).toBe(after.value);
+    expect(before.plot).toBe(after.plot);
+  });
+}
+
 test("the table view opens", async ({ page }) => {
   await open(page);
   const details = firstWindow(page).getByRole("tabpanel").locator("details").first();

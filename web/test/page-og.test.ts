@@ -16,7 +16,8 @@ import { SITE } from "@/lib/site";
 
 // The link previews of /now, /ledger, /gap-index and /proof (culture plan 6.3, "branded edges"): static cards drawn when
 // the site is built, each with its page's h1, a line of its lead and the mark. The landing's image stays byte for byte
-// as it is.
+// as it is. /gap-index's route draws its largest gap instead (test/gap-og.test.ts), and this text card only while no
+// published edition has measured one.
 
 const WEB = fileURLToPath(new URL("../", import.meta.url));
 const read = (path: string) => readFileSync(join(WEB, path), "utf8").split("\r\n").join("\n");
