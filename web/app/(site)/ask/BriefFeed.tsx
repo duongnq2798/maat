@@ -115,7 +115,7 @@ export function BriefFeed({
               </>
             ) : null}
           </p>
-          <figure className="m-0 flex flex-col gap-1 rounded-[10px] border border-line bg-surface-soft px-3 py-2.5">
+          <figure className="m-0 flex max-w-[720px] flex-col gap-1 rounded-[10px] border border-line bg-surface-soft px-3 py-2.5">
             <figcaption className="font-mono text-[11px] text-ink-2">Brief text, as sent</figcaption>
             <blockquote className="m-0">
               <p data-weighing="brief" data-brief-text="" dir="auto" className="m-0 whitespace-pre-wrap font-mono text-[14px] leading-relaxed text-ink [overflow-wrap:anywhere]">
