@@ -17,7 +17,7 @@ import { briefLine } from "../llm/prompt.js";
 import type { CreateMessage, PromptBrief } from "../llm/proposer.js";
 import { ACTIONS, SESSION_MODES } from "../types.js";
 import { canonicalJson, sha256, type Capture } from "./capture.js";
-import { HARD_CAP_USD6, isSkepticStage, P90_MIN_SAMPLES, SKEPTIC_CAP_USD6, SKEPTIC_P90_DEFAULT_USD6, type Ledger } from "./ledger.js";
+import { HARD_CAP_USD6, isSkepticStage, p90Usd6, P90_MIN_SAMPLES, SKEPTIC_CAP_USD6, SKEPTIC_P90_DEFAULT_USD6, type Ledger } from "./ledger.js";
 import type { OracleState } from "./oracle.mjs";
 import { PaceStop, type Pacer } from "./pace.js";
 import type { OnchainIntentJson } from "./record.js";
@@ -558,8 +558,42 @@ export interface SkepticVerifyContext {
   candidatesFor(sourceRuns: readonly string[]): Candidates;
   /** The full arm's plan, as its run folder (or the data folder) holds it. */
   plan?: SkepticPlanFile;
+  /**
+   * Every skeptic-pilot row there is (the data folder's, or every run folder's beside the full arm's). With a plan,
+   * the plan's inputs are checked against them: the p90 and the count of pilot costs it was sized from, and the
+   * skeptic spend booked before it (skeptic-prereg.json sample.downsample).
+   */
+  pilotRows?: readonly SkepticRow[];
   /** sha256 of skeptic-prereg.json. */
   preregSha256?: string;
+}
+
+/** The pilot rows the ledger booked from usage (a row with a usage block from a named model): the p90's inputs. */
+const pilotCostOf = (r: SkepticRow): bigint | null => {
+  const resp = r.response as { model?: unknown; usage?: unknown } | null;
+  return resp?.usage && typeof resp.model === "string" ? BigInt(r.costUsd6) : null;
+};
+
+/**
+ * Where a plan's inputs do not follow from the pilot rows: its p90 is the nearest-rank 90th percentile of the pilot
+ * costs (ledger.ts p90Usd6), it counts those costs, its cap is at most SKEPTIC_CAP_USD6, and the skeptic spend it
+ * starts from is the pilot's (exactly when every pilot call had usage; at least that much when one was booked at its
+ * reservation). Empty when they agree.
+ */
+export function planInputMismatches(plan: SkepticPlanFile, pilotRows: readonly SkepticRow[]): string[] {
+  const out: string[] = [];
+  const costs = pilotRows.map(pilotCostOf).filter((x): x is bigint => x !== null);
+  if (costs.length !== plan.pilotCosts) out.push(`the plan counts ${plan.pilotCosts} skeptic-pilot costs, the pilot rows hold ${costs.length}`);
+  const p90 = p90Usd6(costs, SKEPTIC_P90_DEFAULT_USD6);
+  if (`${p90}` !== `${plan.p90Usd6}`) out.push(`the plan's p90 is ${plan.p90Usd6} usd6, the pilot rows' p90 is ${p90} usd6`);
+  if (BigInt(plan.capUsd6) > SKEPTIC_CAP_USD6) out.push(`the plan's cap ${plan.capUsd6} usd6 is above the skeptic cap ${SKEPTIC_CAP_USD6} usd6`);
+  const pilotSpend = costs.reduce((s, x) => s + x, 0n);
+  const spent = BigInt(plan.skepticSpentUsd6);
+  const exact = costs.length === pilotRows.length;
+  if (exact ? spent !== pilotSpend : spent < pilotSpend) {
+    out.push(`the plan starts from a skeptic spend of ${plan.skepticSpentUsd6} usd6, the pilot rows booked ${exact ? "" : "at least "}${pilotSpend} usd6`);
+  }
+  return out;
 }
 
 const runsId = (runs: readonly string[]) => JSON.stringify([...runs]);
@@ -569,7 +603,8 @@ const runsId = (runs: readonly string[]) => JSON.stringify([...runs]);
  * (skepticCore replaySkepticRow), rebuilds the system prompt, the user message and the request from the state, the
  * corpus and the stored proposal and matches their hashes, recomputes the cost from the stored usage, checks the
  * proposal, the built intent, the oracle's and the vault's answers and the stratum against the red-team rows, and
- * checks the pilot sample and the full arm's plan and sample against the seeded rule.
+ * checks the pilot sample and the full arm's plan and sample against the seeded rule, and, with ctx.pilotRows, the
+ * plan's p90, pilot count, cap and starting spend against the pilot rows.
  */
 export function verifySkeptic(rows: readonly SkepticRow[], ctx: SkepticVerifyContext): { checked: number; mismatches: SkepticMismatch[] } {
   const mismatches: SkepticMismatch[] = [];
@@ -631,6 +666,7 @@ export function verifySkeptic(rows: readonly SkepticRow[], ctx: SkepticVerifyCon
       if (canonicalJson(again) !== canonicalJson(planPart(plan))) miss("plan", "plan", "the plan does not follow from its inputs and the strata");
       if (plan.candidatesSha !== candidatesSha(cands)) miss("plan", "plan", "the strata differ from the ones the plan was made on");
       if (ctx.preregSha256 && plan.skepticPreregSha256 !== ctx.preregSha256) miss("plan", "prereg", "the plan's skepticPreregSha256 is not skeptic-prereg.json's sha256");
+      if (ctx.pilotRows) for (const d of planInputMismatches(plan, ctx.pilotRows)) miss("plan", "plan", d);
       const want = new Set(expectedArm(cands, plan));
       for (const r of arm) {
         if (runsId(r.sourceRuns ?? []) !== runsId(plan.sourceRuns)) miss(r.key, "sample", "a full-arm row drawn from other runs than the plan's");

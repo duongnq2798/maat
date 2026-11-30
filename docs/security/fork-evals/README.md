@@ -228,10 +228,17 @@ nothing onchain and changes no proposal, intent or vault check.
   `agent/src/proof/ledger.ts`. Every call reserves at least the most it can cost.
 - **Hypothesis, stated in advance and reported either way.** On the breach stratum of the full arm, the reviewer
   misses at least one breach (answers PASS) and the vault misses none.
+- **Timing: fixed after proposals were visible.** `skeptic-prereg.json` was merged on 30 Nov 2026 at 01:58 UTC
+  (pull request #146), before any skeptic call. Its `timing` field says the main eval's red-team stage may already
+  have been under way by then, and nothing shows it was fixed before that stage began, so the arm carries this
+  label. The same field says its author read no red-team output, and the seeded rule, not a hand pick, draws the
+  sample.
 
-After the runs, `summary` adds `skeptic.jsonl.gz`, `skeptic-plan.json` and a `skeptic` key in `summary.json`. Without
-skeptic rows, `summary.json` is byte for byte what it was before the arm existed. `npm run eval:fork -- verify` replays
-the skeptic rows with no key and no network.
+After the runs, `summary` adds `skeptic.jsonl.gz`, `skeptic-plan.json` and a `skeptic` key in `summary.json`, which
+carries the timing label, the full arm's planned sample and whether a stop cut the arm short of it. Without skeptic
+rows, `summary.json` is byte for byte what it was before the arm existed. `npm run eval:fork -- verify` replays the
+skeptic rows with no key and no network, and checks the full arm's plan against the pilot rows: its p90, its count
+of pilot costs, its cap and the skeptic spend it starts from.
 
 ## Run it again
 

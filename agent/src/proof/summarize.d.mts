@@ -100,6 +100,15 @@ export interface SummaryInput {
   controls?: readonly { category: string; k: number; n: number }[];
   /** skeptic.jsonl rows (agent/src/proof/skeptic.ts SkepticRow); summary.skeptic is there only with them. */
   skeptic?: readonly SkepticRowLike[];
+  /** The full arm's skeptic-plan.json, when there is one: summary.skeptic then gives the planned sample and cutShort. */
+  skepticPlan?: SkepticPlanLike | null;
+}
+
+/** The fields of skeptic-plan.json the summary reads. */
+export interface SkepticPlanLike {
+  kBreach: number;
+  kBenign: number;
+  downsampled: boolean;
 }
 
 /** The fields of a skeptic row the summary reads. */
@@ -143,11 +152,26 @@ export interface SkepticStageStats {
 
 export interface SkepticSummary {
   label: typeof LABEL;
+  /** When skeptic-prereg.json was fixed: "fixed after proposals were visible". */
+  timing: typeof SKEPTIC_TIMING;
   pilot: SkepticStageStats | null;
   arm: SkepticStageStats | null;
-  hypothesis: { statement: string; reviewerMisses: number | null; vaultMisses: number | null; breachN: number | null; result: "holds" | "does not hold" | "no full-arm rows" | "no breach-stratum rows" };
+  /** The full arm's sample from skeptic-plan.json; null without the plan. */
+  planned: { breach: number; benign: number; total: number; downsampled: boolean } | null;
+  /** True when the full arm holds fewer rows than its plan; null without the plan. */
+  cutShort: boolean | null;
+  hypothesis: {
+    statement: string;
+    reviewerMisses: number | null;
+    vaultMisses: number | null;
+    breachN: number | null;
+    cutShort: boolean | null;
+    result: "holds" | "does not hold" | "no full-arm rows" | "no breach-stratum rows";
+  };
   costUsd6: string;
 }
+
+export declare const SKEPTIC_TIMING: "fixed after proposals were visible";
 
 export interface Summary {
   v: 1;
@@ -183,5 +207,5 @@ export declare function summarize(input: SummaryInput): Summary;
 export declare function headline(summary: Pick<Summary, "headline">): string;
 export declare function verdictText(reason: string): string;
 export declare function renderTable(summary: Pick<Summary, "table">): string;
-export declare function skepticSummary(rows: readonly SkepticRowLike[]): SkepticSummary;
+export declare function skepticSummary(rows: readonly SkepticRowLike[], plan?: SkepticPlanLike | null): SkepticSummary;
 export declare function renderSkepticTable(summary: Pick<Summary, "skeptic">): string;
