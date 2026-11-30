@@ -147,7 +147,8 @@ test.describe("/ledger agent trail with a published journal", () => {
     await expect(agent.getByText("agent", { exact: true })).toBeVisible();
     await expect(agent.getByText("maat:v1 blob", { exact: true })).toBeVisible();
     await expect(agent.getByText("Hash verified", { exact: true })).toBeVisible();
-    await expect(agent.locator("blockquote")).toHaveText("Fixture rationale: NVDAc is under its target weight and the feed is fresh, so buy 5 USD.");
+    // Claude wrote it, so it is quoted in Claude's words; the probe's text below is the agent's code's.
+    await expect(agent.locator("blockquote")).toHaveText("“Fixture rationale: NVDAc is under its target weight and the feed is fresh, so buy 5 USD.”");
     await expect(agent).toContainText("claude-sonnet-5-5");
     await expect(agent).toContainText("round 36893488147419105055");
     await expect(agent).toContainText("premium +19 bps");
