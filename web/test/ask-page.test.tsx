@@ -486,7 +486,12 @@ describe("/ask once it is open", () => {
 
   it("says why the send buttons are off before a brief is written, and says nothing once they are on", () => {
     setup();
-    expect(screen.getByText("Write a brief first.")).toHaveAttribute("data-send-why");
+    // The line itself, not the copy that holds its place when it empties (aria-hidden, inert, hidden).
+    expect(screen.getByText("Write a brief first.", { selector: "[data-send-why]" })).toBeVisible();
+    const held = screen.getAllByText("Write a brief first.").filter((p) => !p.hasAttribute("data-send-why"));
+    expect(held).toHaveLength(1);
+    expect(held[0]).toHaveAttribute("aria-hidden", "true");
+    expect(held[0]).toHaveAttribute("inert");
     for (const name of ["Send with Fake Wallet", "Send with Base Account"]) {
       expect(screen.getByRole("button", { name })).toBeDisabled();
       expect(screen.getByRole("button", { name })).toHaveAccessibleDescription("Write a brief first.");

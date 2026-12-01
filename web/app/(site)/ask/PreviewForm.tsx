@@ -7,7 +7,7 @@ import { RpcErrorCard } from "@/components/ui/RpcErrorCard";
 import { ACTIONS, type ActionName } from "@/content/decisions";
 import { FACTS } from "@/content/facts";
 import { numberWord } from "@/content/format";
-import type { ReasonCode } from "@/content/reasons";
+import { REASONS, type ReasonCode } from "@/content/reasons";
 import { basescanBlock } from "@/lib/live/basescan";
 import { formatBlock } from "@/lib/live/format";
 import { byOwnList, NOT_A_TRADE_DOCS, NOT_A_TRADE_LINK, notATrade } from "@/lib/live/action-checks";
@@ -18,10 +18,16 @@ import { reasonDisplay } from "@/lib/chain/reason";
 import { rpcFailure, type RpcFailure } from "@/lib/chain/rpc-error";
 import { shortAddress } from "@/lib/chain/tokens";
 
+/** What was asked, in the answer's words ("SELL NVDAc, 2.5 NVDAc units"), and its action. */
+interface Asked {
+  asked: string;
+  action: ActionName;
+}
+
 type Answer =
   | { state: "idle" }
   | { state: "asking" }
-  | { state: "answer"; reason: ReasonCode; blockNumber: bigint; asked: string; action: ActionName; run: number }
+  | ({ state: "answer"; reason: ReasonCode; blockNumber: bigint; run: number } & Asked)
   /** An amount or a payee the form cannot send: said beside the Balance, in words. */
   | { state: "error"; message: string }
   /** The vault could not be asked: the RPC error card. */
@@ -55,6 +61,8 @@ export function PreviewForm({ vault, client }: { vault: Address | null; client: 
   const [token, setToken] = useState<Address>(tokens[0]!.address);
   const [amount, setAmount] = useState("20");
   const [answer, setAnswer] = useState<Answer>({ state: "idle" });
+  // What the last click asked, from the click on: the answer's place is held at the size of every answer it can get.
+  const [place, setPlace] = useState<Asked | null>(null);
   const [payee, setPayee] = useState("");
   const [payeeNote, setPayeeNote] = useState<string | null>(null);
   const payeesRead = useRef(false);
@@ -87,6 +95,8 @@ export function PreviewForm({ vault, client }: { vault: Address | null; client: 
       return;
     }
     const payeeAddress = expense ? getAddress(to) : undefined;
+    const asked = `${action} ${symbol}, ${amount.trim()} ${unit === "usdc" ? "USDC" : symbol}${payeeAddress ? ` to ${shortAddress(payeeAddress)}` : ""}`;
+    setPlace({ asked, action });
     setAnswer({ state: "asking" });
     try {
       const decimals = unit === "usdc" ? 6 : await tokenDecimals(client, token);
@@ -96,7 +106,6 @@ export function PreviewForm({ vault, client }: { vault: Address | null; client: 
         return;
       }
       const r = await previewIntent(client, vault, { action, token, amount: units, payee: payeeAddress });
-      const asked = `${action} ${symbol}, ${amount.trim()} ${unit === "usdc" ? "USDC" : symbol}${payeeAddress ? ` to ${shortAddress(payeeAddress)}` : ""}`;
       setAnswer({ state: "answer", reason: r.reason, blockNumber: r.blockNumber, asked, action, run: ++runs.current });
     } catch (err) {
       setAnswer({ state: "failed", ...rpcFailure(err) });
@@ -170,6 +179,7 @@ export function PreviewForm({ vault, client }: { vault: Address | null; client: 
       </div>
       <PreviewWeighing
         answer={answer}
+        place={place}
         statusRef={status}
         onRetry={() => {
           // Retry takes its own button away: the status line that says the vault is asked again takes focus.
@@ -190,8 +200,23 @@ export function PreviewForm({ vault, client }: { vault: Address | null; client: 
  * unlit, and the words beside it never name a verdict. The figure is aria-hidden; the status line says it all in words.
  * Below sm the words go under the Balance, so they keep the card's width; from sm they sit beside it. The base style is
  * the final frame, so reduced motion shows the answer at once.
+ *
+ * From the click on, the words' place is as tall as the tallest answer the vault can give to what was asked: each one,
+ * for every reason, is laid out in the same cell, invisible, never announced and never focused (AnswerPlace). So an
+ * answer that comes after the click's half second moves nothing under it (CLS 0; run 3 measured 0.030 at 390 with
+ * previewIntent held 1.5 s). Before the first click the place is the idle line's.
  */
-function PreviewWeighing({ answer, onRetry, statusRef }: { answer: Answer; onRetry: () => void; statusRef: RefObject<HTMLDivElement | null> }) {
+function PreviewWeighing({
+  answer,
+  place,
+  onRetry,
+  statusRef,
+}: {
+  answer: Answer;
+  place: Asked | null;
+  onRetry: () => void;
+  statusRef: RefObject<HTMLDivElement | null>;
+}) {
   const shown = answer.state === "answer" ? answer : null;
   const marks = shown === null ? UNLIT : weighMarks(shown.reason, isTrade(shown.action));
   const tip = { "--tip-at": `${tipAtMs(marks)}ms` } as CSSProperties;
@@ -206,7 +231,16 @@ function PreviewWeighing({ answer, onRetry, statusRef }: { answer: Answer; onRet
       >
         <Balance verdict={shown === null ? "reading" : shown.reason === "OK" ? "allowed" : "refused"} checks={marks} size={SIZE} />
       </div>
-      <div ref={statusRef} tabIndex={-1} role="status" aria-live="polite" className="flex min-w-0 flex-1 flex-col outline-none" style={{ minHeight: `${SIZE}px` }}>
+      <div className="grid min-w-0 flex-1">
+        {place === null ? null : <AnswerPlace {...place} />}
+        <div
+          ref={statusRef}
+          tabIndex={-1}
+          role="status"
+          aria-live="polite"
+          className="flex min-w-0 flex-col outline-none"
+          style={{ minHeight: `${SIZE}px`, gridArea: "1 / 1", alignSelf: "start" }}
+        >
         {answer.state === "idle" ? <p className="m-0 text-[15px] text-ink-2">{PREVIEW_IDLE}</p> : null}
         {answer.state === "asking" ? <p className="m-0 text-[15px] text-ink-2">Asking the vault on Base…</p> : null}
         {answer.state === "error" ? <p className="m-0 text-[15px] text-refuse">{answer.message}</p> : null}
@@ -223,24 +257,60 @@ function PreviewWeighing({ answer, onRetry, statusRef }: { answer: Answer; onRet
           />
         ) : null}
         {shown !== null ? <PreviewAnswer key={shown.run} {...shown} tip={tip} /> : null}
+        </div>
       </div>
     </div>
   );
 }
 
-function PreviewAnswer({ reason, blockNumber, asked, action, tip }: { reason: ReasonCode; blockNumber: bigint; asked: string; action: ActionName; tip: CSSProperties }) {
+/** Every answer the vault can give: OK and each refusal. */
+const ANSWERS: readonly ReasonCode[] = ["OK", ...REASONS];
+
+/** The block an answer's plate names while it is only laid out: as many digits as Base's blocks will have for years. */
+const PLACE_BLOCK = 999_999_999n;
+
+/**
+ * The answer's place (PreviewWeighing): every answer to what was asked, one per reason, each in the same grid cell as
+ * the status line, so the cell is as tall as the tallest. aria-hidden, inert and hidden, so no reader, tab or search
+ * snippet meets them; no data attribute, so no check counts them as the answer.
+ */
+function AnswerPlace({ asked, action }: Asked) {
+  return ANSWERS.map((reason) => (
+    <div key={reason} aria-hidden="true" inert data-nosnippet="" style={{ gridArea: "1 / 1", visibility: "hidden" }}>
+      <PreviewAnswer reason={reason} blockNumber={PLACE_BLOCK} asked={asked} action={action} sizer />
+    </div>
+  ));
+}
+
+function PreviewAnswer({
+  reason,
+  blockNumber,
+  asked,
+  action,
+  tip,
+  sizer = false,
+}: {
+  reason: ReasonCode;
+  blockNumber: bigint;
+  asked: string;
+  action: ActionName;
+  tip?: CSSProperties;
+  /** Laid out only, to hold the answer's place (AnswerPlace): no data attribute and no animation. */
+  sizer?: boolean;
+}) {
   const d = reasonDisplay(reason);
   const allowed = reason === "OK";
+  const data = (attrs: Record<string, string>) => (sizer ? {} : attrs);
   return (
-    <div data-preview-reason={reason} className="flex flex-col gap-2">
+    <div {...data({ "data-preview-reason": reason })} className="flex flex-col gap-2">
       <p className="m-0 text-balance text-[15px] text-ink-2">
         {asked}: the vault {allowed ? "would allow it" : "would refuse it"}.
       </p>
       {/* The stamp, as the landing's: it prints once the beam has swung (app/globals.css, .weigh-stamp). */}
       <span
-        data-preview-verdict={allowed ? "allowed" : "refused"}
+        {...data({ "data-preview-verdict": allowed ? "allowed" : "refused" })}
         style={{ ...tip, borderColor: "currentColor" }}
-        className={`weigh-stamp self-start rounded-md border px-1.5 text-[12px] font-semibold leading-4 ${allowed ? "text-accent" : "text-refuse"}`}
+        className={`${sizer ? "" : "weigh-stamp "}self-start rounded-md border px-1.5 text-[12px] font-semibold leading-4 ${allowed ? "text-accent" : "text-refuse"}`}
       >
         {allowed ? "Allowed" : "Refused"} · {reason}
       </span>
@@ -249,7 +319,7 @@ function PreviewAnswer({ reason, blockNumber, asked, action, tip }: { reason: Re
         {d.meaning}
       </p>
       {isTrade(action) ? null : (
-        <p data-preview-not-a-trade="" className="m-0 text-[13px] text-ink-2">
+        <p {...data({ "data-preview-not-a-trade": "" })} className="m-0 text-[13px] text-ink-2">
           {previewNotATrade(action)}{" "}
           <a href={NOT_A_TRADE_DOCS} className="tap whitespace-nowrap">
             {NOT_A_TRADE_LINK}
@@ -257,7 +327,7 @@ function PreviewAnswer({ reason, blockNumber, asked, action, tip }: { reason: Re
         </p>
       )}
       {/* V1's plate, word for word (components/live/Weighing.tsx): the block is the eth_call's, on Basescan. */}
-      <p data-preview-plate="" className="m-0 font-mono text-[11px] leading-4 text-ink-2">
+      <p {...data({ "data-preview-plate": "" })} className="m-0 font-mono text-[11px] leading-4 text-ink-2">
         PREVIEW · eth_call at block{" "}
         <a
           href={basescanBlock(blockNumber)}

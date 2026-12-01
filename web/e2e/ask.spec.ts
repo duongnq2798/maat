@@ -103,17 +103,21 @@ function chain(withInbox: boolean): AskChain {
 }
 
 /** An EIP-6963 wallet on Base that records every request on window.__walletRequests and answers a send with `sent`. */
-async function installWallet(page: Page) {
+async function installWallet(page: Page, { holdSign = false }: { holdSign?: boolean } = {}) {
   await page.addInitScript(
-    ({ sender, sent }) => {
+    ({ sender, sent, holdSign }) => {
       const requests: { method: string; params?: unknown }[] = [];
       (window as unknown as { __walletRequests: typeof requests }).__walletRequests = requests;
+      // With holdSign, the wallet signs only once the test calls window.__sign(), as a person takes a while to approve.
+      let sign = () => {};
+      const signed = new Promise<void>((resolve) => (sign = resolve));
+      (window as unknown as { __sign: () => void }).__sign = () => sign();
       const provider = {
         request: async ({ method, params }: { method: string; params?: unknown }) => {
           requests.push({ method, params });
           if (method === "eth_requestAccounts" || method === "eth_accounts") return [sender];
           if (method === "eth_chainId") return "0x2105";
-          if (method === "eth_sendTransaction") return sent;
+          if (method === "eth_sendTransaction") return holdSign ? signed.then(() => sent) : sent;
           throw Object.assign(new Error(`${method} is not supported`), { code: 4200 });
         },
       };
@@ -122,8 +126,37 @@ async function installWallet(page: Page) {
       window.addEventListener("eip6963:requestProvider", announce);
       announce();
     },
-    { sender: SENDER, sent: SENT },
+    { sender: SENDER, sent: SENT, holdSign },
   );
+}
+
+/** A layout shift as the page's PerformanceObserver saw it: its score, whether input came just before, when, and what moved. */
+type Shift = { value: number; recent: boolean; t: number; moved: string[] };
+
+/** Records every layout shift from the first paint on, in window.__shifts. */
+async function recordShifts(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __shifts: Shift[] };
+    w.__shifts = [];
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean; startTime: number; sources: { node?: Node | null }[] }[]) {
+        const moved = e.sources.map((x) => (x.node instanceof Element ? x.node : x.node?.parentElement)?.outerHTML.slice(0, 80) ?? "?");
+        w.__shifts.push({ value: e.value, recent: e.hadRecentInput, t: e.startTime, moved });
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+}
+
+/** The page's clock, for the time a step starts. */
+const now = (page: Page) => page.evaluate(() => performance.now());
+
+/**
+ * The shifts that count toward CLS since `since`: those with no input in the half second before them. Two frames first,
+ * so the last shift is reported.
+ */
+async function countedShifts(page: Page, since: number): Promise<Shift[]> {
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  return page.evaluate((since) => (window as unknown as { __shifts: Shift[] }).__shifts.filter((x) => x.t >= since && !x.recent), since);
 }
 
 /**
@@ -291,10 +324,10 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     await send.click();
 
     await expect(page.getByText(/^Included in block 61,818,512 as brief #2\. It is in the feed below\./)).toBeVisible({ timeout: 15_000 });
-    // The receipt: On Base lights only now, and focus moves to the receipt's heading.
+    // The receipt: On Base lights only now, and focus moves to the heading of the receipt, over the page.
     await expect(page.locator("[data-send-phase]")).toHaveAttribute("data-send-phase", "done");
     await expect(page.getByRole("heading", { name: "Brief #2 is on Base" })).toBeFocused();
-    const receipt = page.getByRole("region", { name: "Brief #2 is on Base" });
+    const receipt = page.getByRole("dialog", { name: "Brief #2 is on Base" });
     // The hash in full, in four rows of four groups.
     await expect(receipt.locator("[data-hash-groups]")).toHaveText(`0x${"5e5e 5e5e 5e5e 5e5e".repeat(4)}`);
     await expect(receipt.locator("[data-receipt-block]")).toHaveText("61,818,512");
@@ -451,7 +484,8 @@ test.describe("/ask's first screen, with the switch on", () => {
         }
         await expect(page.getByRole("button", { name: "Send with Base Account" })).toHaveAttribute("data-send-look", wallet ? "second" : "main");
         // A disabled Send button says why, in the same screen.
-        const why = page.getByText("Write a brief first.");
+        const why = page.locator("[data-send-why]");
+        await expect(why).toHaveText("Write a brief first.");
         await expect(why).toBeVisible();
         for (const send of await sends.all()) {
           await expect(send).toBeDisabled();
@@ -522,10 +556,14 @@ test.describe("/ask's send phases and its receipt, with the switch on", () => {
     await serveJournal(page);
   });
 
+  // From the first letter typed to the receipt, with a wallet that takes a while to sign and a Base that does not have
+  // the receipt the first time the page asks: the rail, the status line and everything under them stay where they are
+  // (run 3 measured CLS 0.026 at 390 and 0.033 at 1440 when the receipt landed in the page).
   for (const width of [360, 390, 768, 1440]) {
-    test(`at ${width} px the rail waits for Base, then the receipt takes the focus, fits the width and says what happens next`, async ({ page }) => {
+    test(`at ${width} px a send moves nothing on the page, and its receipt opens over it with the focus on its heading`, async ({ page }) => {
       const errors = collectErrors(page);
-      await installWallet(page);
+      await recordShifts(page);
+      await installWallet(page, { holdSign: true });
       const c = chain(true);
       // Base does not have the receipt the first time the page asks, so the rail is seen waiting for Base.
       const include = c.onReceipt!;
@@ -538,36 +576,108 @@ test.describe("/ask's send phases and its receipt, with the switch on", () => {
       await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
       await page.goto("/ask");
       await expect(page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`)).toBeAttached({ timeout: 15_000 });
+      await expect(page.locator('[data-brief-id="1"]')).toBeAttached({ timeout: 15_000 });
 
       const rail = page.getByRole("list", { name: "Sending a brief" });
+      const status = page.getByRole("region", { name: "Send a brief" }).getByRole("status");
       await expect(rail).toHaveAttribute("data-send-phase", "write");
-      await page.getByLabel("Your brief").fill("sell it all");
+      const box = page.getByLabel("Your brief");
+      await box.scrollIntoViewIfNeeded();
+      const since = await now(page);
+      // Typed key by key, as a person types: the first letter takes "Write a brief first." away, and the line keeps its place.
+      await box.click();
+      await page.keyboard.type("sell it all");
       await page.getByRole("button", { name: "Send with Fake Wallet" }).click();
+      await expect(rail).toHaveAttribute("data-send-phase", "sign");
+      await expect(status).toContainText("Confirm the brief in Fake Wallet.");
+      // Longer than the half second a click covers: what moves from here on counts toward CLS.
+      await page.waitForTimeout(800);
+      await page.screenshot({ path: `test-results/screens/ask-send-sign-${width}.png` });
+      await page.evaluate(() => (window as unknown as { __sign: () => void }).__sign());
       await expect(rail).toHaveAttribute("data-send-phase", "base");
-      // The send's own status line: the free preview below the form has its own.
-      await expect(page.getByRole("region", { name: "Send a brief" }).getByRole("status")).toContainText("Fake Wallet signed it. Waiting for Base to include it…");
+      await expect(status).toContainText("Fake Wallet signed it. Waiting for Base to include it…");
       await expect(page.locator("[data-brief-receipt]")).toHaveCount(0);
-      await rail.scrollIntoViewIfNeeded();
       await page.screenshot({ path: `test-results/screens/ask-send-base-${width}.png` });
 
-      const heading = page.getByRole("heading", { name: "Brief #2 is on Base" });
-      await expect(heading).toBeFocused({ timeout: 15_000 });
+      // The receipt opens over the page once its block time is read, with the focus on its heading.
+      const receipt = page.getByRole("dialog", { name: "Brief #2 is on Base" });
+      await expect(receipt).toBeVisible({ timeout: 15_000 });
+      await expect(receipt.getByRole("heading", { name: "Brief #2 is on Base" })).toBeFocused();
       await expect(rail).toHaveAttribute("data-send-phase", "done");
-      // The receipt comes to the top of the screen: its proof, down to the Basescan link, is in view without a scroll.
-      const receiptLink = page.getByRole("region", { name: "Brief #2 is on Base" }).getByRole("link", { name: "View the transaction on Basescan" });
-      await expect(receiptLink).toBeInViewport({ ratio: 1 });
-      await expect(heading).toBeInViewport({ ratio: 1 });
-      await page.screenshot({ path: `test-results/screens/ask-send-done-viewport-${width}.png` });
-      // The done phase in the page: every lamp of the rail lit, and the receipt under it.
-      await rail.scrollIntoViewIfNeeded();
-      await page.screenshot({ path: `test-results/screens/ask-send-done-${width}.png` });
-      const receipt = page.getByRole("region", { name: "Brief #2 is on Base" });
       await expect(receipt.locator("[data-receipt-base-time]")).toHaveText("2026-11-30 04:00:06 UTC");
       await expect(receipt.locator("[data-receipt-next] li")).toHaveCount(4);
+      // Its proof, down to the Basescan link, is in view without a scroll.
+      await expect(receipt.getByRole("link", { name: "View the transaction on Basescan" })).toBeInViewport({ ratio: 1 });
+      expect(await countedShifts(page, since)).toEqual([]);
       expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
-      const { violations } = await new AxeBuilder({ page }).include("[data-brief-receipt]").include("[data-send-phase]").analyze();
+      const { violations } = await new AxeBuilder({ page }).include("[data-brief-receipt]").analyze();
       expect(violations.map((v) => v.id)).toEqual([]);
-      await receipt.screenshot({ path: `test-results/screens/ask-receipt-${width}.png` });
+      await page.screenshot({ path: `test-results/screens/ask-send-done-viewport-${width}.png` });
+
+      // Closed, the page says where the brief is and keeps a way back to the receipt, which takes the focus.
+      await receipt.getByRole("button", { name: "Close" }).click();
+      await expect(receipt).toHaveCount(0);
+      const again = page.getByRole("button", { name: "Show the receipt" });
+      await expect(again).toBeFocused();
+      await expect(status).toHaveText("Brief #2 is on Base, in block 61,818,512. Show the receipt");
+      await expect(page.locator("[data-send-why]")).toHaveText("Write a brief first.");
+      const lit = await rail.locator("[data-lamp]:visible").evaluateAll((els) => els.map((e) => e.getAttribute("data-lamp")));
+      expect(lit).toEqual(["pass", "pass", "pass", "pass"]);
+      await rail.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/screens/ask-send-done-${width}.png` });
+      await again.click();
+      await expect(receipt).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(receipt).toHaveCount(0);
+      await expect(again).toBeFocused();
+      expect(await countedShifts(page, since)).toEqual([]);
+      const axe = await new AxeBuilder({ page }).include("[data-send-phase]").analyze();
+      expect(axe.violations.map((v) => v.id)).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
+test.describe("/ask's free preview, when the vault takes its time to answer", () => {
+  // previewIntent held for 1.5 s, past the half second the click covers: the answer's words fill a place already as tall
+  // as the tallest answer, so nothing under the form moves when they come (run 3 measured CLS 0.030 at 390).
+  for (const width of [360, 390, 768, 1440]) {
+    test(`at ${width} px the answer moves nothing under it`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await recordShifts(page);
+      let release = () => {};
+      const answered = new Promise<void>((resolve) => (release = resolve));
+      await installAskChain(page, { ...chain(true), previewHeld: () => answered });
+      await serveInbox(page, true);
+      await serveJournal(page);
+      await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
+      await page.goto("/ask");
+      await expect(page.locator('[data-brief-id="1"]')).toBeAttached({ timeout: 15_000 });
+
+      const form = page.getByRole("form", { name: "Ask the real vault" });
+      await form.getByLabel("Action").selectOption("SELL");
+      await form.getByLabel("Token").selectOption(GOOGLC);
+      const amount = form.getByLabel(/^Amount/);
+      await amount.click();
+      await amount.press("ControlOrMeta+a");
+      await page.keyboard.type("2.5");
+      // The form at the top of the screen, so the section under it is in view when the answer comes.
+      await form.evaluate((e) => e.scrollIntoView({ block: "start" }));
+      const since = await now(page);
+      await form.getByRole("button", { name: "Ask the vault" }).click();
+      await expect(form.getByRole("status")).toHaveText("Asking the vault on Base…");
+      await page.waitForTimeout(1_500);
+      release();
+      await expect(form.locator("[data-preview-reason]")).toHaveCount(1);
+      await expect(form.locator('[data-preview-reason="MARKET_CLOSED"]')).toBeVisible();
+      await expect(form.locator("[data-preview-verdict]")).toHaveText("Refused · MARKET_CLOSED");
+      expect(await countedShifts(page, since)).toEqual([]);
+      // The place is held for every answer, out of every reader's way: one answer is read, and the form stays clean.
+      await expect(form.getByRole("status")).toContainText("the vault would refuse it");
+      const { violations } = await new AxeBuilder({ page }).include('form[aria-label="Ask the real vault"]').analyze();
+      expect(violations.map((v) => v.id)).toEqual([]);
+      expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+      await page.screenshot({ path: `test-results/screens/ask-preview-held-${width}.png` });
       expect(errors).toEqual([]);
     });
   }
