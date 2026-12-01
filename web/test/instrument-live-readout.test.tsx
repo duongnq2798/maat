@@ -130,8 +130,9 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
       expect(pill).toHaveTextContent(/^PAUSED$/);
       expect(pill.querySelector(".anim-live")).toBeNull();
       expect(strip().querySelector('[role="status"]')).toHaveTextContent(/^Paused\. At the last read, a buy would be:/);
-      // The bezel gives the time it was read (SAT is 10:00 ET), which an hour on the clock does not change.
-      expect(readAge()).toBe("paused · read at 10:00 ET");
+      // The bezel says only paused, which an hour on the clock does not change; the line gives the block's own time.
+      expect(readAge()).toBe("paused");
+      expect(rows()[1]).toHaveTextContent("10:00 ET");
     };
     held();
     await advance(3_600_000);
@@ -179,9 +180,9 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
     expect(readAge()).toBe(`read 5 s ago · ${HOST}`);
     const pause = screen.getByRole("button", { name: "Pause" });
     fireEvent.click(pause);
-    // Held, the frame stands still, so the bezel gives the time the reading was read (SAT is 10:00 ET), not an age
-    // that would go stale on screen.
-    expect(readAge()).toBe("paused · read at 10:00 ET");
+    // Held, the frame stands still, so the bezel says only paused, not an age that would go stale on screen, nor a
+    // second clock beside the block's own time on the line.
+    expect(readAge()).toBe("paused");
     fireEvent.click(pause);
     fake.hold();
     const again = strip().querySelector<HTMLButtonElement>("[data-refresh-key]")!;

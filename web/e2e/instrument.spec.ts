@@ -259,7 +259,7 @@ test("Pause holds the page at one read through two refresh intervals, and one in
   const hold = s.locator("[data-readout-keys]").getByRole("button", { name: "Pause" });
   await hold.click();
   await expect(hold).toHaveAttribute("aria-pressed", "true");
-  await expect(s.locator("[data-read-age]")).toContainText("paused · read at ");
+  await expect(s.locator("[data-read-age]")).toHaveText("paused");
   await page.clock.runFor(2 * REFRESH_MS);
   expect(rpc.calls()).toBe(1);
   // Held, the reading is not called live: PAUSED, and its verdict is the last read's.

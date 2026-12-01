@@ -202,8 +202,9 @@ interface KeysProps {
  * The bezel keys, outside the <p> (spec 6.1, amendment A7) and right over it, under the Weighing: the scan line, then
  * the read age and the RPC host once a reading is shown (its place kept until then), then Weigh again once a reading
  * is shown, and Pause in every state, last: the keys sit at the window's right edge (app/globals.css, .weigh-grid),
- * so Pause never moves when Weigh again appears before it. While held, the age line gives the time the reading was
- * read in New York instead of its age: the frame stands still, and an age would go stale in it. Weigh again reads
+ * so Pause never moves when Weigh again appears before it. While held, the age line says only "paused": the frame
+ * stands still, so an age would go stale in it, and the line already gives the block's own time, the frame's one clock
+ * (a time from the visitor's device beside it could disagree with it). Weigh again reads
  * Base at the new head at once: the market line and the vault's preview, which the Weighing draws again from its first
  * frame (WOW plan V1). While that read is in flight it says "Weighing…" and waits, at the width of "Weigh again"
  * (app/globals.css, .weigh-grid).
@@ -217,7 +218,7 @@ function Keys({ state, refreshing, hold, onRefresh, scanLine }: KeysProps) {
         {shown === null
           ? null
           : hold
-            ? `paused · read at ${formatEt(Math.floor(shown.reading.wallAtReadSec))}`
+            ? "paused"
             : `read ${formatAge(shown.ageMs / 1000)} ago · ${new URL(shown.reading.snapshot.endpoint).host}`}
       </span>
       {shown === null ? null : (
