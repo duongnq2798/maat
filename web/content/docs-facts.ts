@@ -1,5 +1,5 @@
 import { type Fact, FACTS } from "./facts";
-import fuzz from "./generated/fuzz.json";
+import fuzz from "./generated/fuzz.json" with { type: "json" };
 
 const fact = <T>(value: T, source: string): Fact<T> => ({ value, source });
 const SPEC = "docs/superpowers/specs/2026-11-06-mandate-treasury-design.md";

@@ -1,7 +1,7 @@
 import { ACTIONS } from "../../content/decisions";
 import { formatInt } from "../../content/format";
 import { REASONS } from "../../content/reasons";
-import fuzz from "../../content/generated/fuzz.json";
+import fuzz from "../../content/generated/fuzz.json" with { type: "json" };
 import type { FuzzSummary } from "./fuzz-summary";
 
 // Relative imports only: source.config.ts loads this file through the fumadocs-mdx bundler, outside Next.
