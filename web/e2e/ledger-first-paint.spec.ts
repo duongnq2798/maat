@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { MAINNET_DECISIONS } from "../content/recorded-decisions";
+import { routeLiveRpc } from "./fake-live-rpc";
 import { installFakeChain } from "./fake-rpc";
 import { collectErrors } from "./helpers";
 import { recordedScenario, withNewerRefusal } from "./recorded-chain";
@@ -90,5 +91,44 @@ test.describe("/ledger's first paint is its final layout", () => {
         expect(errors).toEqual([]);
       });
     }
+  }
+
+  // Base down: both RPC hosts answer HTTP 503 (fake-live-rpc.ts, "down"). The error card takes the strip's place, which
+  // has held the card's size since the first paint (StripPlace), so the Latest Decision under it, the record's newest,
+  // does not move (run 4 measured CLS 0.0089 at 390 px and 0.0075 at 1440 px when the card grew over the strip). Then
+  // Retry, with Base held for 1.5 s and still down: the strip comes back in the same place, and the card after it.
+  for (const [width, height] of [
+    [360, 780],
+    [390, 844],
+    [768, 1024],
+    [1440, 900],
+  ] as const) {
+    test(`at ${width}px nothing moves when Base cannot be read, as the error card takes the strip's place and Retry brings it back`, async ({ page }) => {
+      const rpc = await routeLiveRpc(page, "down");
+      await page.setViewportSize({ width, height });
+      await page.goto("/fonts-first");
+      await page.evaluate(() => Promise.allSettled([...document.fonts].map((f) => f.load())));
+      const errors = collectErrors(page);
+      await page.goto("/ledger");
+      const card = page.locator("[data-ledger-error]");
+      await expect(card.getByRole("alert")).toHaveText("Base could not be read.", { timeout: 30_000 });
+      await expect(page.locator("[data-latest-decision]")).toContainText("As recorded");
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(1_000);
+      let seen = await shifts(page);
+      console.log(`/ledger CLS with Base down at ${width}px: ${seen.reduce((n, s) => n + s.value, 0).toFixed(4)}`, JSON.stringify(seen.slice(0, 4)));
+      expect(seen).toEqual([]);
+
+      rpc.hold();
+      await card.getByRole("button", { name: "Retry" }).click();
+      await expect(page.locator("[data-ledger-strip]")).toBeVisible();
+      await page.waitForTimeout(1_500);
+      rpc.release();
+      await expect(card.getByRole("alert")).toBeVisible({ timeout: 30_000 });
+      await page.waitForTimeout(1_000);
+      seen = await shifts(page);
+      expect(seen).toEqual([]);
+      expect(errors.filter((e) => !/Failed to load resource: the server responded with a status of 503/.test(e))).toEqual([]);
+    });
   }
 });

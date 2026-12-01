@@ -304,6 +304,18 @@ describe("/ledger reading mainnet", () => {
     expect(screen.getByRole("img", { name: /Health factor 2.40/ })).toBeInTheDocument();
   });
 
+  it("holds the error card's place under the strip, invisible, so a failed read moves nothing under it", () => {
+    const { container } = render(<LedgerApp initial="loading" />);
+    const [sizer, shown] = [...container.querySelector("[data-strip-place]")!.children] as [HTMLElement, HTMLElement];
+    expect(sizer).toHaveAttribute("aria-hidden", "true");
+    expect(sizer).toHaveAttribute("inert");
+    expect(sizer).toHaveAttribute("data-nosnippet");
+    expect(sizer.style.visibility).toBe("hidden");
+    expect(sizer.querySelector("[data-ledger-error], [data-ledger-strip], [role=alert], [role=status]")).toBeNull();
+    expect(shown.querySelector("[data-ledger-strip]")).not.toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("reports a refresh that failed without dropping the data", () => {
     hook.state = { ...mainnet(), refreshError: "rpc down" } as LedgerState;
     render(<LedgerApp initial="loading" />);
@@ -324,6 +336,18 @@ describe("/ledger when Base cannot be read", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(hook.retry).toHaveBeenCalledOnce();
     expect(screen.getByRole("link", { name: /events on Basescan/ })).toHaveAttribute("href", `https://basescan.org/address/${FAKE_VAULT}#events`);
+  });
+
+  it("lays the strip out under the card, invisible, never announced and never focused, so nothing under them moves", () => {
+    const { container } = render(<LedgerApp initial="loading" />);
+    const [sizer, shown] = [...container.querySelector("[data-strip-place]")!.children] as [HTMLElement, HTMLElement];
+    expect(sizer).toHaveAttribute("aria-hidden", "true");
+    expect(sizer).toHaveAttribute("inert");
+    expect(sizer.style.visibility).toBe("hidden");
+    expect(sizer).toHaveTextContent("Connecting to Base…");
+    expect(sizer.querySelector("[data-ledger-strip], [data-ledger-error], [role=status], [role=alert]")).toBeNull();
+    expect(shown.querySelector("[data-ledger-error]")).toHaveTextContent("Base could not be read.");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 
   it("shows the Decisions this build records, each marked as recorded, and never as read now", () => {

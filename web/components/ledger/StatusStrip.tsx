@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Address } from "viem";
 import { Digits } from "@/components/instrument/Digits";
 import { Lamp, type LampState } from "@/components/instrument/Lamp";
@@ -5,7 +6,7 @@ import { RpcErrorCard, upstreamText } from "@/components/ui/RpcErrorCard";
 import { formatInt } from "@/content/format";
 import { basescanAddress } from "@/lib/chain/basescan";
 import type { LedgerSnapshot } from "@/lib/chain/load";
-import type { RpcErrorCode } from "@/lib/chain/rpc-error";
+import { RPC_ERROR_HINT, type RpcErrorCode } from "@/lib/chain/rpc-error";
 import { SNAPSHOT_REORG_WINDOW, SNAPSHOT_URL } from "@/lib/chain/snapshot";
 import { shortAddress } from "@/lib/chain/tokens";
 import { repoFileUrl } from "@/lib/site";
@@ -46,7 +47,8 @@ export interface LedgerFacts {
 /**
  * Why the read of Base did not finish, on the one RPC error card of /ask, /proof and /ledger (components/ui/RpcErrorCard):
  * the title, what the page shows instead, what to do for the failure's code, the code and its docs link, the upstream
- * message in the machine's voice, Retry, and the vault's events on Basescan.
+ * message in the machine's voice, Retry, and the vault's events on Basescan. As the strip's place's `sizer` it carries
+ * no data attribute, announces nothing and takes no focus.
  */
 export function ErrorStrip({
   message,
@@ -55,6 +57,7 @@ export function ErrorStrip({
   recordedBlock = null,
   onRetry,
   focusRef,
+  sizer = false,
 }: {
   message: string;
   code?: RpcErrorCode;
@@ -64,10 +67,11 @@ export function ErrorStrip({
   onRetry: () => void;
   /** Takes focus when a Retry brings this strip back (LedgerApp), so a keyboard is not left on a button that is gone. */
   focusRef?: (el: HTMLElement | null) => void;
+  sizer?: boolean;
 }) {
   return (
     <RpcErrorCard
-      data-ledger-error=""
+      {...(sizer ? {} : { "data-ledger-error": "" })}
       title="Base could not be read."
       note={`This page reads Base from your browser, and this read did not finish.${
         recordedBlock === null ? "" : ` Below are the Decisions this build recorded, up to block ${formatInt(recordedBlock)}, each marked as recorded.`
@@ -75,7 +79,8 @@ export function ErrorStrip({
       message={message}
       code={code}
       onRetry={onRetry}
-      focusRef={focusRef}
+      announce={!sizer}
+      focusRef={sizer ? undefined : focusRef}
       links={
         vault ? (
           <a href={`${basescanAddress(vault)}#events`} className="tap">
@@ -84,6 +89,60 @@ export function ErrorStrip({
         ) : null
       }
     />
+  );
+}
+
+/**
+ * The words the error card's place holds for the RPC's own: no RPC said them. As long as an HTTP 503's line from a
+ * public RPC ('HTTP request failed. Status 503. "Service Unavailable"', 55 characters), so the place holds as many lines.
+ */
+export const PLACE_WORDS = "the RPC's own words, cut to their first line, print here";
+
+/**
+ * Of the codes a read of Base fails with, the one whose hint is the longest, so the place holds every line of each.
+ * DATA_ERROR is not Base's: it is a file this site serves, or a check of this page, that failed.
+ */
+export const PLACE_CODE: RpcErrorCode = (["RATE_LIMITED", "TIMEOUT", "UNREACHABLE", "RPC_ERROR"] as const).reduce((a, b) =>
+  RPC_ERROR_HINT[b].length > RPC_ERROR_HINT[a].length ? b : a,
+);
+
+const noop = () => {};
+
+/**
+ * The strip's place on /ledger, the same size from the first paint on (redesign "One Balance", L2), as LatestSlot holds
+ * the card's: the strip while Base is read, and the RPC error card when it cannot be. The one not shown is laid out
+ * under the one shown, invisible, never announced and never focused, so the place is as tall as the taller of the two
+ * and nothing under it moves when the read fails, or when Retry brings the strip back (run 4: the card grew over the
+ * strip by 44 px at 390 and 36 px at 1440, CLS 0.0089 and 0.0075). The error card's words are PLACE_WORDS and its hint
+ * PLACE_CODE's. What is shown sits at the top of the place, as tall as its own lines.
+ */
+export function StripPlace({
+  failed,
+  facts,
+  endpoints,
+  recordedBlock,
+  children,
+}: {
+  /** Whether the card is shown, so the strip is the one laid out under it. */
+  failed: boolean;
+  facts: LedgerFacts | null;
+  endpoints: readonly string[];
+  recordedBlock: number | null;
+  children: ReactNode;
+}) {
+  return (
+    <div data-strip-place="" className="grid">
+      <div aria-hidden="true" inert data-nosnippet="" style={{ gridArea: "1 / 1", visibility: "hidden" }}>
+        {failed ? (
+          <LedgerStrip facts={facts} endpoints={endpoints} read={null} loading={false} refreshError={null} onRetry={noop} sizer />
+        ) : (
+          <ErrorStrip message={PLACE_WORDS} code={PLACE_CODE} vault={facts?.vault} recordedBlock={recordedBlock} onRetry={noop} sizer />
+        )}
+      </div>
+      <div className="grid" style={{ gridArea: "1 / 1", alignSelf: "start" }}>
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -172,6 +231,7 @@ export function LedgerStrip({
   refreshError,
   onRetry,
   focusRef,
+  sizer = false,
 }: {
   facts: LedgerFacts | null;
   endpoints: readonly string[];
@@ -182,6 +242,8 @@ export function LedgerStrip({
   onRetry: () => void;
   /** Takes focus after a Retry or a "Read again", whose button the read takes away (LedgerApp). */
   focusRef?: (el: HTMLElement | null) => void;
+  /** Laid out under the error card in the strip's place (StripPlace): no data attribute, no live line, no focus. */
+  sizer?: boolean;
 }) {
   const vault = read?.vault ?? facts?.vault ?? null;
   // The build's snapshot is of the vault it records: a read of another vault (a test's) says nothing of it.
@@ -189,11 +251,14 @@ export function LedgerStrip({
   const snapshotBlock = read?.scan.fromSnapshot ? Number(read.scan.fromSnapshot.block) : ownVault ? (facts?.snapshotBlock ?? null) : null;
   const lamp = snapshotLamp(read);
   return (
-    <div ref={focusRef} tabIndex={-1} data-ledger-strip={read ? "read" : "connecting"} className={`${card} border-line bg-bg outline-none`}>
+    <div
+      {...(sizer ? {} : { ref: focusRef, tabIndex: -1, "data-ledger-strip": read ? "read" : "connecting" })}
+      className={`${card} border-line bg-bg outline-none`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         {/* The words that change sit alone on their line, so a longer word moves nothing beside it; a screen reader
             hears them change. */}
-        <p role="status" className="flex items-center gap-2 text-sm font-medium text-ink">
+        <p role={sizer ? undefined : "status"} className="flex items-center gap-2 text-sm font-medium text-ink">
           <Lamp state={read ? "pass" : "reading"} word="" />
           {read ? "Reading Base mainnet" : "Connecting to Base…"}
         </p>
