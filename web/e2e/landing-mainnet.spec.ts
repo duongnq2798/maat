@@ -20,6 +20,7 @@ import { decisionLog, hash32 } from "../test/helpers/fake-ledger";
 import { fixtureResults, routeLiveRpc, type Scenario, SESSION_TS, twapOf, WEEKEND_TS, withFeed } from "./fake-live-rpc";
 import { installFakeChain, RPC_HOSTS, type FakeScenario } from "./fake-rpc";
 import { collectErrors, expectTapTargets } from "./helpers";
+import { recordedScenario } from "./recorded-chain";
 
 /**
  * The tallest the "On the record" block may be on a phone, with its first moment open (spec 2026-11-28 section 2): it
@@ -248,9 +249,10 @@ for (const vp of VIEWPORTS) {
     // section 1), and names its ticker the first time it appears (section 4).
     await expect(firstRowLink(page)).toHaveAttribute("href", basescanDecision(hash32(9)));
     await expect(card.locator("[data-latest-line]")).toHaveText("BUY NVDAc · $50.00");
-    await expect(card.locator("[data-latest-when]")).toContainText(`· ${AGE} ago`);
+    await expect(card.locator("[data-latest-kicker]")).toHaveText(`LATEST DECISION · ${AGE} ago`);
     // Its own date first, "Thu 26 Nov 22:07 ET", never only an age.
     await expect(card.locator("[data-latest-when]")).toHaveText(/^\w{3} \d{1,2} \w{3} \d{2}:\d{2} ET · block /);
+    await expect(card.locator("[data-latest-when]")).not.toContainText("ago");
     await expect(card.locator("[data-ticker-gloss]")).toHaveText("NVDAc (NVIDIA, a B20 token on Base)");
     // The note under the card is newer than this Decision, so its quote stays.
     await expect(page.locator("#top [data-hero-note]")).toHaveAttribute("data-hero-note", "recorded");
@@ -289,7 +291,7 @@ for (const vp of VIEWPORTS) {
     const card = vaultCard(page);
     await expect(card).toHaveAttribute("data-vault-card", "live");
     await expect(firstRowLink(page)).toHaveAttribute("href", basescanDecision(hash32(9)));
-    await expect(card.locator("[data-latest-when]")).toContainText(`· ${AGE} ago`);
+    await expect(card.locator("[data-latest-kicker]")).toHaveText(`LATEST DECISION · ${AGE} ago`);
     // A bill names no ticker to explain.
     await expect(card.locator("[data-ticker-gloss]")).toHaveCount(0);
     await expect(card.locator("[data-latest-line]")).toHaveText(BILL_LINE);
@@ -335,7 +337,7 @@ for (const vp of VIEWPORTS) {
     const note = page.locator("#top [data-hero-note]");
     // The static page quotes the note (every Decision recorded in this build is older); the read brings a newer one.
     await expect(card).toHaveAttribute("data-vault-card", "live");
-    await expect(card.locator("[data-latest-when]")).toContainText(`· ${AGE} ago`);
+    await expect(card.locator("[data-latest-kicker]")).toHaveText(`LATEST DECISION · ${AGE} ago`);
     await expect(note).toHaveAttribute("data-hero-note", "superseded");
     await expect(note).toHaveText(
       `The vault's latest Decision is newer than the last note from Maat's agent in this build (${agentNote.note.when}). Newer rounds on /now →`,
@@ -528,6 +530,75 @@ test("when Base does not answer, the landing shows the recorded Decisions and re
   const originOf = (url: string) => (URL.canParse(url) ? new URL(url).origin : "");
   expect(errors.filter((e) => !(LIVE_RPCS.includes(originOf(e.url)) && /status of 503\b/.test(e.text)))).toEqual([]);
 });
+
+// The landing's first paint is its final layout while the vault's read lands or fails (CLS 0): the read's age sits on
+// the card kicker's one line, the footnote keeps room for every state's words, a phone's ledger link has a row of its
+// own, and the bar's age stands out of its centred row. Before that, at 5 h 37 min, the age wrapped the card's
+// when-line at 1440 (CLS 0.020), the bar's age re-centred its row at 768 (0.0021) and a failed read grew the
+// footnote at 1440 (0.0096). Geist first, from a page that reads nothing (the site's 404), as
+// e2e/ledger-first-paint.spec.ts does: this is about Base's answers landing, not the face. The strip reads a live
+// weekend at the clock; the vault reads as this build records it (e2e/recorded-chain.ts), or each read of it fails.
+const LATEST_RECORDED = Math.max(...MAINNET_DECISIONS.value.map((d) => d.blockTime));
+const ARRIVAL_AT = LATEST_RECORDED + 5 * 3600 + 37 * 60;
+for (const [width, height] of [
+  [360, 780],
+  [390, 844],
+  [768, 1024],
+  [1440, 900],
+] as const) {
+  for (const read of ["live", "recorded"] as const) {
+    test(`at ${width}x${height} nothing on the landing moves when the vault's read ${read === "live" ? "lands" : "fails"} (CLS 0)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/fonts-first");
+      // allSettled: a fallback face's local() source (Arial) is missing on Linux runners, and its load() rejects.
+      await page.evaluate(() => Promise.allSettled([...document.fonts].map((f) => f.load())));
+      await page.addInitScript(() => {
+        const w = window as unknown as { shifts: { value: number; sources: string[] }[] };
+        w.shifts = [];
+        new PerformanceObserver((list) => {
+          for (const e of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean; sources?: { node?: Node }[] })[]) {
+            if (e.hadRecentInput) continue;
+            const name = (n?: Node) => {
+              const el = n instanceof Element ? n : n?.parentElement;
+              return el ? `${el.tagName.toLowerCase()} "${(el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40)}"` : "text";
+            };
+            w.shifts.push({ value: e.value, sources: (e.sources ?? []).map((src) => name(src.node)) });
+          }
+        }).observe({ type: "layout-shift", buffered: true });
+      });
+      await page.clock.install({ time: ARRIVAL_AT * 1000 });
+      await routeLiveRpc(page, { results: fixtureResults(ARRIVAL_AT - 4), open: false, preview: "MARKET_CLOSED" });
+      if (read === "live") await routeVault(page, recordedScenario());
+      else
+        await page.route(
+          (url) => RPC_HOSTS.includes(url.host),
+          async (route) => {
+            const body = route.request().method() === "POST" ? (route.request().postDataJSON() as { method?: string } | unknown[] | null) : null;
+            if (Array.isArray(body) || (body as { method?: string } | null)?.method === "eth_getLogs") return route.fulfill({ status: 503, body: "unavailable" });
+            return route.fallback();
+          },
+        );
+      await page.goto("/");
+      await expect(page.locator("#top [data-live-strip]")).toHaveAttribute("data-live-strip", "live", { timeout: 20_000 });
+      const card = vaultCard(page);
+      await expect(card).toHaveAttribute("data-vault-card", read, { timeout: 60_000 });
+      if (read === "live") await expect(card.locator("[data-latest-kicker]")).toHaveText("LATEST DECISION · 5 h 37 min ago");
+      // Every animation that ends has ended, then two frames.
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+            .map((a) => a.finished.catch(() => undefined)),
+        ),
+      );
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      expect(await page.evaluate(() => (window as unknown as { shifts: unknown[] }).shifts)).toEqual([]);
+    });
+  }
+}
 
 // The pages, as the bar lists them too; the owner's switch, content/ask-open.ts, adds Ask and Proof after Ledger
 // (e2e/nav.spec.ts checks the nav at each width).

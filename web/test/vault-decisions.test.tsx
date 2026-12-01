@@ -154,6 +154,9 @@ const card = (c: HTMLElement) => c.querySelector<HTMLElement>("[data-vault-card]
 /** The card's latest Decision: its intent line and the line under it, with its time, block, age and sender. */
 const latestLine = (c: HTMLElement) => card(c).querySelector<HTMLElement>("[data-latest-line]")!;
 const latestWhen = (c: HTMLElement) => card(c).querySelector<HTMLElement>("[data-latest-when]")!;
+/** The line over the latest Decision: "LATEST DECISION", then its age once the live read has landed. */
+const kicker = (c: HTMLElement) => card(c).querySelector<HTMLElement>("[data-latest-kicker]")!;
+const footnote = (c: HTMLElement) => card(c).querySelector<HTMLElement>("[data-vault-footnote]")!;
 /** The Basescan link of the card's first row, the latest Decision. */
 const firstLink = (c: HTMLElement) =>
   within(within(card(c)).getByRole("list", { name: "Recent decisions" }).querySelector("li")!).getByRole("link");
@@ -180,7 +183,7 @@ describe("the landing's view of the mainnet vault", () => {
     // Decision shows.
     expect(NEWEST).toMatchObject({ action: "SELL", symbol: "AAPLc", allowed: true, reason: "OK", sender: "agent" });
     expect(firstLink(container)).toHaveAttribute("href", basescanDecision(NEWEST.txHash));
-    expect(card(container)).toHaveTextContent("LATEST RECORDED DECISION");
+    expect(kicker(container)).toHaveTextContent(/^LATEST RECORDED DECISION$/);
     // A SELL's amount is the stock's, in its decimals, as /ledger prints it: never raw units.
     expect(latestLine(container)).toHaveTextContent(intentText(NEWEST));
     expect(latestLine(container)).toHaveTextContent(/^SELL \d+\.\d{1,4} AAPLc$/);
@@ -222,9 +225,14 @@ describe("the landing's view of the mainnet vault", () => {
 
     expect(firstLink(container)).toHaveAttribute("href", basescanDecision(hash32(9)));
     expect(latestLine(container)).toHaveTextContent("BUY NVDAc · $20.00");
-    expect(latestWhen(container)).toHaveTextContent(" · 2 h 5 min ago");
+    // The age sits on the kicker's one line, never on the when-line, which it would wrap as the read lands (lane G1).
+    expect(kicker(container)).toHaveTextContent(/^LATEST DECISION · 2 h 5 min ago$/);
+    expect(latestWhen(container)).not.toHaveTextContent("ago");
+    expect(latestWhen(container)).toHaveTextContent(/ ET · block [\d,]+$/);
     expect(card(container).querySelector("[data-ticker-gloss]")).toHaveTextContent("NVDAc (NVIDIA, a B20 token on Base)");
     expect(container.querySelector("[data-vault-bar]")).toHaveTextContent("Last Decision 2 h 5 min ago.");
+    // The bar's age stands out of its centred row, at its right edge, from lg only: its arrival moves no other word.
+    expect(container.querySelector("[data-vault-bar]")!.className.split(" ")).toEqual(expect.arrayContaining(["absolute", "right-8", "max-lg:hidden"]));
 
     const c = card(container);
     expect(c).toHaveTextContent(`live · read to block ${formatInt(Number(HEAD))}`);
@@ -269,7 +277,7 @@ describe("the landing's view of the mainnet vault", () => {
 
     const line = "Compute bill paid · $1.00 · to the owner's allowlisted address";
     expect(firstLink(container)).toHaveAttribute("href", basescanDecision(hash32(9)));
-    expect(latestWhen(container)).toHaveTextContent(" · 2 h 5 min ago");
+    expect(kicker(container)).toHaveTextContent(/^LATEST DECISION · 2 h 5 min ago$/);
     // A bill names no ticker.
     expect(card(container).querySelector("[data-ticker-gloss]")).toBeNull();
 
@@ -319,6 +327,34 @@ describe("the landing's view of the mainnet vault", () => {
     expect(container.querySelector("[data-vault-bar]")).toBeNull();
   }, WAITS);
 
+  it("keeps its footnote as tall in every state: the other states' words are its room, unseen and out of its text", async () => {
+    const n = RECORDED.length;
+    const words = {
+      reading: `${n} Decisions recorded in this build. Reading the vault on Base…`,
+      live: `${n + 1} Decisions on Base mainnet, read from Base by your browser.`,
+      recorded: `Could not read the vault on Base, so this shows the ${n} Decisions recorded in this build. Read again`,
+    };
+    const room = (c: HTMLElement) =>
+      [...footnote(c).querySelectorAll<HTMLElement>("[data-footnote-room]")].map((r) => {
+        // Unseen, skipped by screen readers, and empty: the words are drawn from the attribute.
+        expect(r).toHaveAttribute("aria-hidden", "true");
+        expect(r.className.split(" ")).toEqual(expect.arrayContaining(["invisible", "[grid-area:1/1]", "before:content-[attr(data-footnote-room)]"]));
+        expect(r).toBeEmptyDOMElement();
+        return r.getAttribute("data-footnote-room");
+      });
+
+    const still = render(<VaultCard />);
+    expect(footnote(still.container)).toHaveAttribute("data-vault-footnote", "reading");
+    expect(footnote(still.container).textContent).toBe(words.reading);
+    expect(room(still.container)).toEqual([words.live.replace(`${n + 1} `, `${n} `), words.recorded]);
+    still.unmount();
+
+    const { container } = landing(deps(chain()));
+    await waitFor(() => expect(card(container)).toHaveAttribute("data-vault-card", "live"), READ);
+    expect(footnote(container).textContent).toBe(words.live);
+    expect(room(container)).toEqual([words.reading.replace(`${n} `, `${n + 1} `), words.recorded.replace(`${n} `, `${n + 1} `)]);
+  }, WAITS);
+
   it("keeps the recorded Decisions when the scan of the vault's logs leaves a gap", async () => {
     const { container } = landing(deps({ ...chain(), failLogs: true }));
     await waitFor(() => expect(card(container)).toHaveAttribute("data-vault-card", "recorded"), READ);
@@ -336,6 +372,9 @@ describe("the landing's view of the mainnet vault", () => {
     expect(card(container)).toHaveTextContent("recorded · could not read Base");
     expect(card(container)).toHaveTextContent(`Could not read the vault on Base, so this shows the ${RECORDED.length} Decisions recorded in this build.`);
     expect(container.querySelector("[data-vault-bar]")).toBeNull();
+    // A failed read gives no age.
+    expect(kicker(container)).toHaveTextContent(/^LATEST RECORDED DECISION$/);
+    expect(footnote(container)).toHaveAttribute("data-vault-footnote", "recorded");
 
     // The fake client reads the chain on every call, so the next read finds the vault.
     delete (c0 as FakeChain).bytecode;

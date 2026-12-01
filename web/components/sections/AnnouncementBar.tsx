@@ -24,27 +24,27 @@ function Dot() {
 }
 
 /**
- * The bar over the nav: the vault is live on Base mainnet, unaudited and kept small on purpose; from sm, once read, its
- * last Decision's age. Below sm it reads "Live on Base · Unaudited · Follow →", one row at 360 px. Its dot means
- * "deployed", not a reading, so it stands still (redesign "One balance", H4): only the strip's LIVE dot pulses, and
- * only while its reading is fresh.
+ * The bar over the nav: the vault is live on Base mainnet, unaudited and kept small on purpose; from lg, once read, its
+ * last Decision's age, at the bar's right edge (.wrap's 32 px gutter there). Below sm it reads "Live on Base · Unaudited
+ * · Follow →", one row at 360 px. Its dot means "deployed", not a reading, so it stands still (redesign "One balance",
+ * H4): only the strip's LIVE dot pulses, and only while its reading is fresh.
  */
 export function AnnouncementBar() {
   return (
     <div data-announcement-bar="" className="relative z-40 border-b border-line bg-surface-soft">
-      <div className="wrap flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 py-2 text-[13px] text-ink-2 sm:gap-x-4 sm:py-2.5">
+      <div className="wrap relative flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 py-2 text-[13px] text-ink-2 sm:gap-x-4 sm:py-2.5">
         <span className="inline-flex items-center gap-2 font-medium text-ink">
           <span aria-hidden="true" className="size-[7px] rounded-full bg-accent" />
           <Fit short="Live on Base" long="Live on Base mainnet" />
         </span>
         <Dot />
-        <VaultBarStatus />
         <Fit short="Unaudited" long="Unaudited · small treasury on purpose" />
         <Dot />
         {/* One name at every width; it contains the phone's "Follow" (WCAG 2.5.3). */}
         <a href={SITE.xUrl} aria-label="Follow the build" className="tap font-medium">
           <Fit short="Follow →" long="Follow the build" />
         </a>
+        <VaultBarStatus />
       </div>
     </div>
   );
