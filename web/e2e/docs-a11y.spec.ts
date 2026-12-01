@@ -40,18 +40,21 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 // One banner, the docs header: the phone's "On this page" bar is navigation, named as the desktop's table of contents
-// is, and each code block's scroll area has a name of its own.
+// is, and each code block's scroll area has a name of its own. The bar's <nav> draws no box (display: contents), so
+// what is seen is its button; from xl the <nav> is gone and the desktop's table of contents is the one landmark.
 test("a docs page has one banner, its tables of contents are navigation, and its code blocks are named apart", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/docs/guides/run-the-tests", { waitUntil: "networkidle" });
   await expect(page.getByRole("banner")).toHaveCount(1);
   await expect(page.getByRole("banner")).toHaveAttribute("id", "nd-subnav");
-  await expect(page.getByRole("navigation", { name: "On this page" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "On this page" }).getByRole("button")).toBeVisible();
   const names = await page.locator("figure [role=region]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   expect(names.length).toBeGreaterThan(1);
   expect(new Set(names).size).toBe(names.length);
   expect(names[0]).toBe(`Code block 1 of ${names.length}`);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(page.getByRole("navigation", { name: "On this page" })).toBeVisible();
-  await expect(page.locator("#nd-toc")).toHaveAttribute("role", "navigation");
+  const toc = page.getByRole("navigation", { name: "On this page" });
+  await expect(toc).toHaveCount(1);
+  await expect(toc).toHaveAttribute("id", "nd-toc");
+  await expect(toc).toBeVisible();
 });

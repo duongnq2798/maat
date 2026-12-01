@@ -37,12 +37,14 @@ export default async function Page({ params }: PageProps<"/docs/[[...slug]]">) {
       // Both tables of contents are page navigation, so each is a navigation landmark: the desktop one is named by its own
       // "On this page" heading. The phone's bar is Fumadocs' popover, a <header> under the body, which would be a second
       // banner beside the docs header (axe landmark-no-duplicate-banner). Inside a <nav> element it is no banner; a role
-      // on a div is not enough for axe (landmark-banner-is-top-level). The <nav> draws no box (display: contents), so the
-      // popover stays the docs grid's own item and sticks as before. Only one of the two shows at a width.
+      // on a div is not enough for axe (landmark-banner-is-top-level). The <nav> draws no box (contents), so the popover
+      // stays the docs grid's own item and sticks as before, and from xl, where the desktop one shows, it is gone with the
+      // popover (xl:hidden, as the popover itself), so only one "On this page" landmark is there at a width. Both classes
+      // are already in the docs stylesheet.
       tableOfContent={{ container: { role: "navigation", "aria-labelledby": "toc-title" } }}
       tableOfContentPopover={{
         component: (
-          <nav aria-label="On this page" style={{ display: "contents" }}>
+          <nav aria-label="On this page" className="contents xl:hidden">
             <TOCPopover />
           </nav>
         ),
