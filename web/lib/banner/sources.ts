@@ -8,16 +8,17 @@ import briefsSnapshot from "@/content/generated/briefs-snapshot.json";
 import decisionsSnapshot from "@/content/generated/decisions-snapshot.json";
 import deployments from "@/content/generated/deployments.json";
 import { RECORD_MOMENTS } from "@/content/record";
+import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
 import { MAINNET_DECISIONS, RECORDED_DECIMALS } from "@/content/recorded-decisions";
 import { REASON_LABEL, type ReasonCode } from "@/content/reasons";
 import { decodeVaultLogs, type DecisionEvent } from "@/lib/chain/events";
 import { formatUsd6, verifyJournal, type SenderLabel } from "@/lib/chain/ledger";
-import { canon } from "@/lib/chain/rationale";
+import { canon, claudeWrote, decodeExecuteInput } from "@/lib/chain/rationale";
 import { symbolOf } from "@/lib/chain/tokens";
 
-// What a banner may print, read from the repository's committed files: the recorded Decisions and their decoder, the
-// deployments table, the fork-evals README's stamp table, the verify-by-hand transcript, and the test fixtures that are
-// byte copies of the agent's public journal. Nothing here reads the network: lib/banner/live.ts does, and the
+// What a banner may print, read from the repository's committed files: the recorded Decisions, their calldata and their
+// decoders, the deployments table, the fork-evals README's stamp table, the verify-by-hand transcript, the test fixtures
+// that are byte copies of the agent's public journal, and the committed keyless reads of the cap change. Nothing here reads the network: lib/banner/live.ts does, and the
 // generator stops when what it reads disagrees with what these files say.
 
 /** The repository's root: web/lib/banner is three folders down. */
@@ -37,6 +38,8 @@ export interface RecordedDecision {
   gasUsed: number;
   sender: SenderLabel;
   action: DecisionEvent["action"];
+  /** The token the Decision names, in lowercase. */
+  token: string;
   symbol: string;
   /** "$4.68" for a BUY's USDC amount, "0.0039 AAPLc" for a SELL's stock amount, as /ledger prints each. */
   amount: string;
@@ -70,6 +73,7 @@ export function recordedDecisions(): RecordedDecision[] {
       gasUsed: Number(log.gasUsed),
       sender: log.sender,
       action: event.action,
+      token: event.token.toLowerCase(),
       symbol: symbolOf(event.token),
       amount: amountOf(event),
       allowed: event.allowed,
@@ -109,6 +113,52 @@ export function deploymentsOf(): { vault: Deployment; inbox: Deployment } {
     vault: { contract: vault.contract, address: vault.address, deployBlock: Number(decisionsSnapshot.floor) },
     inbox: { contract: inbox.contract, address: inbox.address, deployBlock: Number(briefsSnapshot.floor) },
   };
+}
+
+/** The agent's first sell: the first recorded Decision whose action is SELL. */
+export function firstSell(): RecordedDecision {
+  const d = recordedDecisions().find((x) => x.action === "SELL");
+  if (!d) throw new Error("content/recorded-decisions.ts records no SELL");
+  return d;
+}
+
+export const CALLDATA_SRC = "web/content/recorded-calldata.ts";
+
+/**
+ * A recorded Decision's calldata (content/recorded-calldata.ts), split by lib/chain/rationale.ts decodeExecuteInput:
+ * the sender, the input, and Claude's sentence, the `t` of its maat:v1 blob when Claude wrote it (claudeWrote), with
+ * the keccak256 of the blob's bytes and the rationaleHash the intent carries.
+ */
+export function recordedCall(txHash: string): { from: string; input: string; claude: { text: string; model: string } | null; blobHash: Hash | null; intentHash: Hash } {
+  const tx = RECORDED_CALLDATA[txHash.toLowerCase() as Hash];
+  if (!tx) throw new Error(`${CALLDATA_SRC} holds no calldata for ${txHash}`);
+  const call = decodeExecuteInput(tx.input);
+  if (!call) throw new Error(`${txHash}'s recorded calldata is not a direct execute call`);
+  const f = call.blob.status === "v1" ? call.blob.fields : null;
+  const claude = f && f.m !== undefined && claudeWrote(f) ? { text: f.t, model: f.m } : null;
+  return { from: tx.from.toLowerCase(), input: tx.input.toLowerCase(), claude, blobHash: call.blobHash, intentHash: call.intentRationaleHash };
+}
+
+export const DECISION_TXS = "web/test/fixtures/decision-txs.json";
+
+export interface CapChange {
+  /** The block of the last of the stocks' cap changes to apply, and its time. */
+  block: number;
+  blockTime: number;
+  /** maxWeightBps before and after it. */
+  before: number;
+  after: number;
+  /** The stock tokens it changed, in lowercase. */
+  stocks: string[];
+}
+
+/** The owner's timelocked change of the stocks' weight caps, as the committed keyless reads give it (decision-txs.json caps). */
+export function capChange(): CapChange {
+  const caps = (JSON.parse(read(DECISION_TXS)) as { caps?: Partial<CapChange> }).caps;
+  if (!caps || !Number.isInteger(caps.block) || !Number.isInteger(caps.blockTime) || !Number.isInteger(caps.before) || !Number.isInteger(caps.after) || !Array.isArray(caps.stocks)) {
+    throw new Error(`${DECISION_TXS} has no complete caps read`);
+  }
+  return { block: caps.block!, blockTime: caps.blockTime!, before: caps.before!, after: caps.after!, stocks: caps.stocks.map((s) => s.toLowerCase()) };
 }
 
 /** The Thanksgiving refusal's sentence of Claude's rationale, as content/record.ts carries it. */

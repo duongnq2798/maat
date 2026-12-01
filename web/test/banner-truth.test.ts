@@ -4,13 +4,16 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import deployments from "@/content/generated/deployments.json";
+import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
+import { decodeExecuteInput } from "@/lib/chain/rationale";
 import { ALT_LIMIT, altText } from "@/lib/banner/alt";
 import { CHECK_LABELS } from "@/content/engine";
 import { CHIPS, DOMAIN, FOOTER_PATHS, FOOTERS, LABEL, NAMES, PROMISES, QUOTES, TEMPLATES, type Quote } from "@/lib/banner/copy";
 import { bannerModel, briefShown, dropsOf, gapLabel, POST_ID, RE_RENDER, SLUGS, type BannerModel, type Captures, type Slug } from "@/lib/banner/model";
 import { addressPayload, txPayload } from "@/lib/banner/qr";
 import { filmExpect, journalDay, journalRow, preregDigest, REPO_ROOT, shortenVerifyLine, stampTable, verifyTranscript } from "@/lib/banner/sources";
+import txs from "./fixtures/decision-txs.json";
 import { SIGNAL, SIGNAL_TOKEN } from "@/lib/banner/tokens";
 import { captures, digitTokens, factTexts, modelTexts } from "./helpers/banner";
 
@@ -41,6 +44,11 @@ const wall = (ts: number, timeZone: string) => {
       .map((x) => [x.type, x.value]),
   );
   return { day: `${p.weekday} ${p.day} ${p.month}`, hm: `${p.hour}:${p.minute}`, hms: `${p.hour}:${p.minute}:${p.second}` };
+};
+/** The first recorded SELL, read here from the log's own words (action 1 is SELL), not from the model's helper. */
+const sell = () => {
+  const log = MAINNET_DECISIONS.value.find((l) => BigInt(`0x${l.data.slice(2, 66)}`) === 1n)!;
+  return { hash: log.transactionHash.toLowerCase(), log };
 };
 const tampered = (edit: (x: Captures) => void): Captures => {
   const x = captures();
@@ -86,6 +94,27 @@ describe("the captured reads agree with the repository", () => {
     expect(c.verify.exit).toBe(0);
     expect(lines.at(-1)).toBe("PASS");
     expect(c.verify.args).toEqual(["--tx", thanksgiving().hash, "--rpc", "<url>", "--journal", c.journalDay.name]);
+  });
+
+  it("reads the first sell's tx, receipt and Decision log as the record holds them, and the cap around it as decision-txs.json does", () => {
+    const { hash, log } = sell();
+    const r = c.reads.sell;
+    expect(r.txHash).toBe(hash);
+    expect(r.status).toBe("success");
+    expect([r.blockNumber, r.gasUsed, r.blockTime]).toEqual([Number(log.blockNumber), Number(log.gasUsed), log.blockTime]);
+    expect(r.log).toEqual({ logIndex: log.logIndex, topics: log.topics.map((t) => t.toLowerCase()), data: log.data.toLowerCase() });
+    const tx = RECORDED_CALLDATA[hash as keyof typeof RECORDED_CALLDATA]!;
+    expect(r.from).toBe(tx.from.toLowerCase());
+    expect(r.input).toBe(tx.input.toLowerCase());
+    expect(r.cap).toEqual({ before: txs.caps.before, after: txs.caps.after, atSell: txs.caps.after, blockTime: txs.caps.blockTime });
+    expect(txs.caps.block).toBeLessThan(r.blockNumber);
+    // verify.mjs on it, with no journal: every check it can make from Base alone passed.
+    const lines = c.verifySell.stdout.trimEnd().split("\n");
+    expect(c.verifySell.args).toEqual(["--tx", hash, "--rpc", "<url>"]);
+    expect(c.verifySell.exit).toBe(0);
+    expect(lines[1]).toBe(`sender: ${log.sender}`);
+    expect(lines.filter((l) => l.startsWith("PASS ")).map((l) => l.split(/\s+/)[1])).toEqual(["calldata", "blob", "hash", "decision"]);
+    expect(lines.at(-1)).toBe("PASS");
   });
 
   it("counted brief #1 as the team's: recount.mjs names its sender a team wallet with one brief", () => {
@@ -235,6 +264,49 @@ describe("each banner's facts are the values their sources give", () => {
     expect(repo("scripts/recount.mjs")).not.toMatch(/process\.env|eth_sendRawTransaction|privateKey|signTransaction/);
   });
 
+  it("B8 prints the agent's first sell: intent, verdict, times, hash, Claude's sentence and the cap change before it", () => {
+    const m = model("first-sell");
+    const { hash, log } = sell();
+    if (m.artifact.kind !== "receipt" || m.rail.kind !== "span") throw new Error("B8 is a receipt on a span rail");
+    expect(log.sender).toBe("agent");
+    // The log's data, word by word: action 1 (SELL), the stock amount at its 8 decimals, allowed, reason 0 (OK).
+    const words = log.data.slice(2).match(/.{64}/g)!.map((w) => BigInt(`0x${w}`));
+    expect([words[0], words[2], words[3]]).toEqual([1n, 1n, 0n]);
+    expect(txs.decimals[`0x${log.topics[2]!.slice(26)}` as keyof typeof txs.decimals]).toBe(8);
+    expect((Number(words[1]) / 1e8).toFixed(4)).toBe("0.0039");
+    expect(fact(m, "decision.intent").display).toBe("SELL · 0.0039 AAPLc");
+    expect(m.artifact.intent).toBe("SELL · 0.0039 AAPLc");
+    expect(m.artifact.verdict.word).toBe("Allowed");
+    expect(fact(m, "decision.reason").display).toBe("All checks passed (OK)");
+    expect(m.headline).toBe("Maat's agent proposed a sell. The vault allowed it.");
+    expect(fact(m, "decision.tx").display).toBe(hash);
+    expect(m.artifact.tx.full).toBe(hash);
+    expect(fact(m, "decision.block").display).toBe(int(Number(log.blockNumber)));
+    expect(fact(m, "decision.gas").display).toBe(int(Number(log.gasUsed)));
+    const utc = wall(log.blockTime, "UTC");
+    const et = wall(log.blockTime, "America/New_York");
+    expect([fact(m, "decision.utcDay").display, fact(m, "decision.utcClock").display]).toEqual([utc.day, utc.hms]);
+    expect([fact(m, "decision.etDay").display, fact(m, "decision.etClock").display]).toEqual([et.day, et.hm]);
+    // Claude's sentence is the blob's t in the recorded calldata, and the blob hashes to the rationaleHash logged.
+    const call = decodeExecuteInput(RECORDED_CALLDATA[hash as keyof typeof RECORDED_CALLDATA]!.input)!;
+    if (call.blob.status !== "v1") throw new Error("the sell's calldata carries a maat:v1 blob");
+    expect(call.blobHash).toBe(`0x${log.data.slice(2 + 64 * 4, 2 + 64 * 5)}`);
+    expect(m.artifact.rationale?.text).toBe(`“${call.blob.fields.t}”`);
+    expect(call.blob.fields.t).toContain(`${txs.caps.after / 100}% cap`);
+    // The rail: the owner's cap change applied, then the sell, each at its block's UTC time; the caption names no cause.
+    const cap = wall(txs.caps.blockTime, "UTC");
+    expect(m.rail.nodes.map((n) => [n.at, n.text, n.tone, n.hero])).toEqual([
+      [txs.caps.blockTime, `CAP ${txs.caps.before / 100}% TO ${txs.caps.after / 100}% · ${cap.day.toUpperCase()} ${cap.hms} UTC`, "team", false],
+      [log.blockTime, `SELL ALLOWED · ${utc.day.toUpperCase()} ${utc.hms} UTC`, "accent", true],
+    ]);
+    expect(m.rail.caption).toBe("THE OWNER LOWERED EACH STOCK'S CAP, THEN MAAT'S AGENT SOLD");
+    expect(m.proofLine).toBe(`node verify.mjs --tx ${hash.slice(0, 6)}…${hash.slice(-4)} --rpc <url> → PASS · exit 0`);
+    // No nine-check ruler: the vault runs check 9 for a buy only.
+    expect(m.checks).toBeNull();
+    expect(m.qr?.payload).toBe(txPayload(hash));
+    expect(m.qr?.payload).toBe(`https://basescan.org/tx/${hash}`);
+  });
+
   it("B7 prints the receipt's status beside the Decision log's allowed field", () => {
     const m = model("success-and-refused");
     if (m.artifact.kind !== "split") throw new Error("B7 is a split receipt");
@@ -305,6 +377,7 @@ describe("the words", () => {
       "prereg-stamp": "stamp",
       "success-and-refused": "trade",
       recount: "data",
+      "first-sell": "trade",
     });
     for (const m of MODELS) expect(m.footer).toBe(FOOTERS[m.footerKind].text);
     const stamp = model("prereg-stamp").artifact;
@@ -317,7 +390,16 @@ describe("the words", () => {
 
   it("points a footer only at a page the site has, and says which banners move with Base", () => {
     const paths = Object.fromEntries(MODELS.map((m) => [m.slug, m.footerPath]));
-    expect(paths).toEqual({ "thanksgiving-receipt": null, "verify-mjs": null, "what-maat-is": null, "ask-open": FOOTER_PATHS.ask, "prereg-stamp": null, "success-and-refused": null, recount: FOOTER_PATHS.proof });
+    expect(paths).toEqual({
+      "thanksgiving-receipt": null,
+      "verify-mjs": null,
+      "what-maat-is": null,
+      "ask-open": FOOTER_PATHS.ask,
+      "prereg-stamp": null,
+      "success-and-refused": null,
+      recount: FOOTER_PATHS.proof,
+      "first-sell": null,
+    });
     for (const p of Object.values(FOOTER_PATHS)) expect(existsSync(join(REPO_ROOT, "web/app/(site)", p, "page.tsx")), p).toBe(true);
     expect([...RE_RENDER].sort()).toEqual(["ask-open", "recount"]);
   });
@@ -403,6 +485,16 @@ describe("a read that disagrees with the repository stops the build", () => {
         }),
       ),
     ).toThrow(/recorded Decisions hold/);
+  });
+
+  it("throws on a first-sell read that is not the record's, and drops its proof line when verify.mjs failed", () => {
+    expect(() => bannerModel("first-sell", tampered((x) => (x.reads.sell.gasUsed += 1)))).toThrow(/live gas/);
+    expect(() => bannerModel("first-sell", tampered((x) => (x.reads.sell.input = `${x.reads.sell.input.slice(0, -2)}00`)))).toThrow(/recorded calldata/);
+    expect(() => bannerModel("first-sell", tampered((x) => (x.reads.sell.log.data = `${x.reads.sell.log.data.slice(0, -1)}${x.reads.sell.log.data.endsWith("0") ? "1" : "0"}`)))).toThrow(/Decision log/);
+    expect(() => bannerModel("first-sell", tampered((x) => (x.reads.sell.cap.atSell = x.reads.sell.cap.before)))).toThrow(/cap at the sell/);
+    expect(() => bannerModel("first-sell", tampered((x) => (x.reads.sell.cap.before += 1)))).toThrow(/live cap/);
+    expect(bannerModel("first-sell", tampered((x) => (x.verifySell.exit = 1))).proofLine).toBeNull();
+    expect(bannerModel("first-sell", tampered((x) => (x.verifySell.stdout = x.verifySell.stdout.replace("PASS hash", "FAIL hash")))).proofLine).toBeNull();
   });
 
   it("throws on a brief whose reply row names another log or sender", () => {

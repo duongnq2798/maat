@@ -58,6 +58,8 @@ const PAIRING: Readonly<Record<Slug, string>> = {
   "success-and-refused": "The image states the paradox; the text should open with the why, which the image cannot show.",
   recount:
     "Take the block and every number in the text from recount.facts.json of the same render, and use recount.mjs's own sender words (owner by hand, not operator).",
+  "first-sell":
+    "The 1080x1350 page quotes Claude's rationale, which names the cap; the 1600x900 page has no room for it. The text should say it is one sell on a short record, and never call it a return or a profit.",
 };
 
 function readme(results: BannerFiles[], c: Captures, sheets: string[]): string {

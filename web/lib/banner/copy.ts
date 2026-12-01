@@ -63,6 +63,8 @@ export const HEADLINES = {
   whatMaatIs: QUOTES.positioning.text,
   /** Built from the Decision's sender and verdict: lib/banner/model.ts checks both before it uses it. */
   agentRefused: "Maat's agent proposed. The vault refused.",
+  /** Built from the Decision's sender, action and verdict: lib/banner/model.ts checks all three before it uses it. */
+  agentSold: "Maat's agent proposed a sell. The vault allowed it.",
   verify: "Don't trust our site either.",
   stampA: "The red-team plan, stamped on Base.",
   /** B6's promise: the headline is QUOTES.everyAnswer, the rule's block goes under it. */
@@ -82,6 +84,10 @@ export const LABEL = {
   stampBand: "EAS TIMESTAMP · BASE MAINNET",
   splitBand: "ONE TX ON BASE MAINNET, READ TWO WAYS",
   checkedBand: "THE DECISION IT CHECKED",
+  /** B8's rail: the owner's cap change, then the agent's sell, in that order; it says nothing of a cause. */
+  capThenSell: "THE OWNER LOWERED EACH STOCK'S CAP, THEN MAAT'S AGENT SOLD",
+  capNode: "CAP",
+  sellNode: "SELL ALLOWED",
   /** The week chart's lanes and legend. */
   agentLane: "MAAT'S AGENT",
   allowedKey: "ALLOWED",
