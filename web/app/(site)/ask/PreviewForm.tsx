@@ -203,8 +203,8 @@ export function PreviewForm({ vault, client }: { vault: Address | null; client: 
  *
  * From the click on, the words' place is as tall as the tallest answer the vault can give to what was asked: each one,
  * for every reason, is laid out in the same cell, invisible, never announced and never focused (AnswerPlace). So an
- * answer that comes after the click's half second moves nothing under it (CLS 0; run 3 measured 0.030 at 390 with
- * previewIntent held 1.5 s). Before the first click the place is the idle line's.
+ * answer that comes after the click's half second moves nothing under it (CLS 0; run 3 measured 0.030 at a phone's
+ * width when previewIntent took over 500 ms). Before the first click the place is the idle line's.
  */
 function PreviewWeighing({
   answer,

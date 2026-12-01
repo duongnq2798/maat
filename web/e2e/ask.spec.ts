@@ -640,7 +640,7 @@ test.describe("/ask's send phases and its receipt, with the switch on", () => {
 
 test.describe("/ask's free preview, when the vault takes its time to answer", () => {
   // previewIntent held for 1.5 s, past the half second the click covers: the answer's words fill a place already as tall
-  // as the tallest answer, so nothing under the form moves when they come (run 3 measured CLS 0.030 at 390).
+  // as the tallest answer, so nothing under the form moves when they come (run 3 measured CLS 0.030 at a phone's width).
   for (const width of [360, 390, 768, 1440]) {
     test(`at ${width} px the answer moves nothing under it`, async ({ page }) => {
       const errors = collectErrors(page);
