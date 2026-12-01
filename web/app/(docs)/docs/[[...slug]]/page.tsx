@@ -1,4 +1,5 @@
 import { DocsBody, DocsPage } from "fumadocs-ui/layouts/docs/page";
+import { TOCPopover } from "fumadocs-ui/layouts/docs/page/slots/toc";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getMDXComponents } from "@/components/docs/mdx";
@@ -34,10 +35,18 @@ export default async function Page({ params }: PageProps<"/docs/[[...slug]]">) {
       toc={toc.filter((item) => !(item.depth === 2 && /^#[a-z]$/.test(item.url)))}
       full={full}
       // Both tables of contents are page navigation, so each is a navigation landmark: the desktop one is named by its own
-      // "On this page" heading. The phone's bar is a <header> under the body, which would make it a second banner beside
-      // the docs header (axe landmark-no-duplicate-banner); inside the navigation landmark it is no banner.
+      // "On this page" heading. The phone's bar is Fumadocs' popover, a <header> under the body, which would be a second
+      // banner beside the docs header (axe landmark-no-duplicate-banner). Inside a <nav> element it is no banner; a role
+      // on a div is not enough for axe (landmark-banner-is-top-level). The <nav> draws no box (display: contents), so the
+      // popover stays the docs grid's own item and sticks as before. Only one of the two shows at a width.
       tableOfContent={{ container: { role: "navigation", "aria-labelledby": "toc-title" } }}
-      tableOfContentPopover={{ container: { role: "navigation", "aria-label": "On this page" } }}
+      tableOfContentPopover={{
+        component: (
+          <nav aria-label="On this page" style={{ display: "contents" }}>
+            <TOCPopover />
+          </nav>
+        ),
+      }}
       // PageHeader renders the breadcrumb with a Docs root and nav semantics.
       breadcrumb={{ enabled: false }}
       // The previous and next pages in sidebar order, each page once (lib/docs/footer-items.ts), then the feedback, edit

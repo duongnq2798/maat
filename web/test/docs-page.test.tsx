@@ -11,7 +11,7 @@ import { SourceOfTruth } from "@/components/docs/SourceOfTruth";
 import { StatusBadge } from "@/components/docs/StatusBadge";
 import { footerItems } from "@/lib/docs/footer-items";
 import { STATUS_MEANING } from "@/lib/docs/frontmatter";
-import { rehypeCodeLabels } from "@/lib/docs/rehype-code-labels";
+import { rehypePlaces, tableLabel } from "@/lib/docs/rehype-places";
 import {
   LLMS_STATUS,
   llmsIndex,
@@ -423,7 +423,7 @@ describe("code block titles", () => {
   });
 });
 
-describe("rehypeCodeLabels", () => {
+describe("rehypePlaces", () => {
   it("numbers the page's code blocks in reading order, also inside components such as Steps", () => {
     type Node = { type: string; tagName?: string; name?: string; value?: string; properties?: Record<string, unknown>; children?: Node[] };
     const pre = (text: string): Node => ({ type: "element", tagName: "pre", properties: { title: text }, children: [{ type: "text", value: text }] });
@@ -437,12 +437,39 @@ describe("rehypeCodeLabels", () => {
         c,
       ],
     };
-    rehypeCodeLabels()(tree);
+    rehypePlaces()(tree);
     expect([a.properties, b.properties, c.properties]).toEqual([
       { title: "a", dataCodeIndex: 1, dataCodeCount: 3 },
       { title: "b", dataCodeIndex: 2, dataCodeCount: 3 },
       { title: "c", dataCodeIndex: 3, dataCodeCount: 3 },
     ]);
+  });
+
+  it("numbers the page's Markdown tables apart from its code blocks, and leaves a component's table alone", () => {
+    type Node = { type: string; tagName?: string; name?: string; properties?: Record<string, unknown>; children?: Node[] };
+    const table = (): Node => ({ type: "element", tagName: "table", properties: {}, children: [] });
+    const [t1, t2] = [table(), table()];
+    const code: Node = { type: "element", tagName: "pre", properties: {}, children: [] };
+    const tree: Node = {
+      type: "root",
+      children: [t1, code, { type: "mdxJsxFlowElement", name: "ReasonTable", children: [] }, { type: "mdxJsxFlowElement", name: "Step", children: [t2] }],
+    };
+    rehypePlaces()(tree);
+    expect([t1.properties, t2.properties]).toEqual([
+      { dataTableIndex: 1, dataTableCount: 2 },
+      { dataTableIndex: 2, dataTableCount: 2 },
+    ]);
+    expect(code.properties).toEqual({ dataCodeIndex: 1, dataCodeCount: 1 });
+  });
+});
+
+describe("tableLabel", () => {
+  it("names a table by its place on the page and its columns, so two tables with the same columns differ", () => {
+    expect(tableLabel(3, 9, ["Where", "Verdict", "Why"])).toBe("Table 3 of 9: Where, Verdict, Why");
+    expect(tableLabel(4, 9, ["Where", "Verdict", "Why"])).toBe("Table 4 of 9: Where, Verdict, Why");
+    expect(tableLabel(1, 1, ["Item", "Value"])).toBe("Table: Item, Value");
+    expect(tableLabel(undefined, undefined, ["Item", "Value"])).toBe("Table: Item, Value");
+    expect(tableLabel(2, 3, [])).toBe("Table 2 of 3");
   });
 });
 

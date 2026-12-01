@@ -6,7 +6,7 @@ import { type ComponentProps, cache, type HTMLAttributes, type ReactNode } from 
 import { pageExists, source } from "@/lib/docs-source";
 import { excerptHref } from "@/lib/docs/content-checks";
 import { GLOSSARY_URL, glossaryId, glossaryPreviews, previewRuns } from "@/lib/docs/glossary-preview";
-import { codeBlockLabel } from "@/lib/docs/rehype-code-labels";
+import { codeBlockLabel } from "@/lib/docs/rehype-places";
 import { docsSlug } from "@/lib/docs/links";
 import { SITE } from "@/lib/site";
 import { Callout } from "./Callout";
@@ -83,7 +83,7 @@ function DocsLink(props: ComponentProps<"a">) {
   return <BaseLink {...props} />;
 }
 
-/** The place among the page's code blocks that lib/docs/rehype-code-labels.ts gives each `pre`. */
+/** The place among the page's code blocks that lib/docs/rehype-places.ts gives each `pre`. */
 type CodePlace = { "data-code-index"?: number; "data-code-count"?: number };
 
 /**
