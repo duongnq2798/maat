@@ -1,9 +1,10 @@
 import { DOCS_FACTS } from "../../content/docs-facts";
 import { FACTS } from "../../content/facts";
 import { clockLabel, formatInt } from "../../content/format";
+import { FUZZ_FACTS } from "../../content/fuzz-facts";
 
-/** Every number the docs may cite: the landing page's FACTS plus the docs-only DOCS_FACTS. */
-export const ALL_FACTS = { ...FACTS, ...DOCS_FACTS };
+/** Every number the docs may cite: the landing page's FACTS plus the docs-only DOCS_FACTS and FUZZ_FACTS. */
+export const ALL_FACTS = { ...FACTS, ...DOCS_FACTS, ...FUZZ_FACTS };
 const F = ALL_FACTS;
 
 type FactKey = keyof typeof ALL_FACTS;

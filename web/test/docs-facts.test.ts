@@ -3,6 +3,7 @@ import { posix } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DOCS_FACTS } from "@/content/docs-facts";
 import { FACTS } from "@/content/facts";
+import { FUZZ_FACTS } from "@/content/fuzz-facts";
 import { FACT_TEXT, factTable } from "@/lib/docs/fact-text";
 import { constantValue, fieldValues, readRepo, solidityNumber } from "./helpers/solidity";
 
@@ -21,6 +22,7 @@ describe("facts the docs cite (docs spec §2.4)", () => {
 
   it("adds no key FACTS already has", () => {
     expect(Object.keys(DOCS_FACTS).filter((k) => Object.hasOwn(FACTS, k))).toEqual([]);
+    expect(Object.keys(FUZZ_FACTS).filter((k) => Object.hasOwn(FACTS, k) || Object.hasOwn(DOCS_FACTS, k))).toEqual([]);
   });
 
   it("timelock grace period and the de-risk window cap", () => {
@@ -137,7 +139,7 @@ describe("facts the docs cite (docs spec §2.4)", () => {
     const r = JSON.parse(readRepo("docs/security/fuzz/results.json"));
     const level = Number(/two-sided (\d+)%/.exec(r.interval.method)?.[1]);
     expect(level).toBeGreaterThan(0);
-    expect(DOCS_FACTS.fuzz.value).toEqual({
+    expect(FUZZ_FACTS.fuzz.value).toEqual({
       intents: r.totals.intents,
       decided: r.totals.decided,
       disagree: r.totals.disagree,

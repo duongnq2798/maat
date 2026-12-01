@@ -1,5 +1,4 @@
 import { type Fact, FACTS } from "./facts";
-import fuzz from "./generated/fuzz.json" with { type: "json" };
 
 const fact = <T>(value: T, source: string): Fact<T> => ({ value, source });
 const SPEC = "docs/superpowers/specs/2026-11-06-mandate-treasury-design.md";
@@ -95,27 +94,6 @@ export const DOCS_FACTS = {
   addressesVerifiedOn: fact(
     "2026-11-06",
     "contracts/script/BaseAddresses.sol library NatSpec: Base mainnet addresses verified on 2026-11-06",
-  ),
-  fuzz: fact(
-    {
-      intents: fuzz.totals.intents,
-      decided: fuzz.totals.decided,
-      disagree: fuzz.totals.disagree,
-      abstain: fuzz.totals.abstain,
-      errors: fuzz.totals.errors,
-      contexts: fuzz.totals.contexts,
-      seed: fuzz.seed,
-      block: fuzz.fork.block,
-      lo: fuzz.interval.lo,
-      hi: fuzz.interval.hi,
-      upper: fuzz.interval.upper,
-      reasonsReached: fuzz.totals.reasonsReached.vault,
-      reasonsOf: fuzz.totals.reasonsReached.of,
-      date: fuzz.finishedAt.slice(0, 10),
-      /** The confidence level, as the method states it ("two-sided 95%"). */
-      level: Number(/two-sided (\d+)%/.exec(fuzz.interval.method)?.[1] ?? Number.NaN),
-    },
-    "docs/security/fuzz/results.json, which npm run docs:gen copies to web/content/generated/fuzz.json: the differential fuzz run of agent/scripts/fuzz.ts on a fork of Base, a dry-run at one block, not live traffic",
   ),
   amzncPoolLiquidityUsd: fact(
     34_000,
