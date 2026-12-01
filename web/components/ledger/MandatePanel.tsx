@@ -8,7 +8,7 @@ import { basescanAddress } from "@/lib/chain/basescan";
 import { etLabel, GRACE_PERIOD_SEC, type PendingChange } from "@/lib/chain/ledger";
 import { onchainMandateRows } from "@/lib/chain/mandate";
 import { shortAddress } from "@/lib/chain/tokens";
-import type { Treasury } from "@/lib/chain/treasury";
+import { sharedMaxWeightBps, type Treasury } from "@/lib/chain/treasury";
 import { repoFileUrl } from "@/lib/site";
 import { Shim } from "./Shim";
 
@@ -76,9 +76,7 @@ export function MandatePanel({
   /** Said in place of "None yet." when the vault is deployed and its changes are not read (yet). */
   unread?: string | null;
 }) {
-  const caps = treasury?.tokens.map((t) => (t.maxWeightBps.ok ? t.maxWeightBps.value : null)) ?? [];
-  const sharedCap = caps.length > 0 && caps.every((c) => c !== null && c === caps[0]) ? caps[0]! : null;
-  const rows = treasury ? onchainMandateRows(treasury.mandate, sharedCap) : DEFAULTS;
+  const rows = treasury ? onchainMandateRows(treasury.mandate, sharedMaxWeightBps(treasury.tokens)) : DEFAULTS;
   const byKey = new Map(DEFAULTS.map((r) => [r.k, r.v]));
 
   return (
