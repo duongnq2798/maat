@@ -45,8 +45,35 @@ jobs:
         with:
           submodules: true
           persist-credentials: false
-      # The forge ci.yml pins: hardfork = "base:Cobalt" in foundry.toml gives it the B20 precompiles.
-      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+      # The forge ci.yml pins: hardfork = "base:Cobalt" in foundry.toml gives it the B20 precompiles. Installed the way
+      # ci.yml's contracts job installs it, which says why: at most three attempts, 30 s and then 60 s apart, with the
+      # same pinned action and version, each checked against the release's attestation by foundryup.
+      - id: foundry
+        continue-on-error: true
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: v1.9.0
+          cache: false
+      - id: foundry_wait
+        if: ${{ steps.foundry.outcome == 'failure' }}
+        run: |
+          echo "::warning::Foundry install attempt 1 of 3 failed; trying again in 30 s"
+          sleep 30
+      - id: foundry_retry
+        if: ${{ steps.foundry.outcome == 'failure' }}
+        continue-on-error: true
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: v1.9.0
+          cache: false
+      - id: foundry_wait_last
+        if: ${{ steps.foundry_retry.outcome == 'failure' }}
+        run: |
+          echo "::warning::Foundry install attempt 2 of 3 failed; trying a last time in 60 s"
+          sleep 60
+      - id: foundry_last
+        if: ${{ steps.foundry_retry.outcome == 'failure' }}
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
         with:
           version: v1.9.0
           cache: false
