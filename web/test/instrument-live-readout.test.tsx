@@ -121,6 +121,9 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
     const held = () => {
       expect(strip()).toHaveAttribute("data-live-strip", "paused");
       expect(rows()[0]).toHaveTextContent("At the last read, a buy would be: Refused · Market closed");
+      // The live line's shape, its lead on a line of its own, muted: Pause moves nothing.
+      expect(rows()[0]!.querySelector("[data-verdict-lead]")).toHaveTextContent(/^At the last read, a buy would be:$/);
+      expect(rows()[0]!.querySelector("[data-verdict-line]")).toHaveAttribute("data-tone", "muted");
       expect(strip()).not.toHaveTextContent("Right now");
       expect(screen.queryByText("LIVE", { exact: true })).toBeNull();
       const pill = rows()[1]!.querySelector("span")!;

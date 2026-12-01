@@ -95,7 +95,9 @@ const buySentence =
 /**
  * The line's verdict, its words split for VerdictLine: its label, its verb, the first ticker's gloss, and, when nothing
  * is refused, the checks the vault runs on a real trade, linked to the method on /now. Its reasons are running text, so
- * "Refused · Market closed" stays on one line and only the code wraps.
+ * "Refused · Market closed" stays on one line and only the code wraps. A live reading the visitor holds keeps the live
+ * line's shape, its lead on a line of its own over the verdict, so Pause moves nothing: only the lead's words and the
+ * tone change.
  */
 function BuyLine({ state, held = false, className }: { state: ShownState; held?: boolean; className?: string }) {
   const live = state.status === "live" && !held;
@@ -108,7 +110,7 @@ function BuyLine({ state, held = false, className }: { state: ShownState; held?:
       palette="chassis"
       methodHref="/now#method"
       className={className}
-      lead={live}
+      lead={state.status === "live"}
       tagLayout="text"
     />
   );
