@@ -47,7 +47,7 @@ jobs:
           persist-credentials: false
       # The forge ci.yml pins: hardfork = "base:Cobalt" in foundry.toml gives it the B20 precompiles. Installed the way
       # ci.yml's contracts job installs it, which says why: at most three attempts, 30 s and then 60 s apart, with the
-      # same pinned action and version, each checked against the release's attestation by foundryup.
+      # same pinned action and version, each one that reaches foundryup checked against the release's attestation.
       - id: foundry
         continue-on-error: true
         uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2

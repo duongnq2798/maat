@@ -38,12 +38,12 @@ jobs:
           submodules: true
           persist-credentials: false
       # foundryup stops at the first release download that answers with a status it does not retry (it retries only 403,
-      # 408, 429 and 5xx), and GitHub answered the v1.9.0 attestation file with HTTP 618 in runs 46515583214 and
-      # 46529557614. So the install runs at most three times, 30 s and then 60 s apart, each time with the same pinned
-      # action and version. Every attempt has foundryup check the release's Sigstore attestation and each binary's
-      # SHA-256, a copy an earlier attempt left included. The third attempt fails the job, and the version step still
-      # fails it unless forge is v1.9.0. The action's cache input caches ~/.foundry/cache (forked chain data), not the
-      # binaries, so it stays off. live-fork.yml installs the same way.
+      # 408, 429, 500, 502, 503 and 504), and GitHub answered the v1.9.0 attestation file with HTTP 618 in runs
+      # 46515583214 and 46529557614. So the install runs at most three times, 30 s and then 60 s apart, each time with
+      # the same pinned action and version. On every attempt that reaches it, foundryup checks the release's Sigstore
+      # attestation and each binary's SHA-256, a copy an earlier attempt left included. The third attempt fails the job,
+      # and the version step still fails it unless forge is v1.9.0. The action's cache input caches ~/.foundry/cache
+      # (forked chain data), not the binaries, so it stays off. live-fork.yml installs the same way.
       - id: foundry
         continue-on-error: true
         uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
