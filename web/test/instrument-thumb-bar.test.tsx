@@ -249,6 +249,18 @@ describe("the ThumbBar (spec 2026-11-23 sections 6.2 and 11 item 12)", () => {
     expect(ui.fake.multicalls()).toBe(1);
   });
 
+  it("says it has no live reading, its lamp unlit, while the visitor holds the strip's reading (Pause)", async () => {
+    const ui = await mount();
+    scrollPast(ui);
+    const pause = ui.bar()!.ownerDocument.querySelector<HTMLButtonElement>('[data-readout-keys] button[aria-pressed]')!;
+    expect(pause).toHaveAccessibleName("Pause");
+    act(() => pause.click());
+    expect(ui.bar()!.querySelector("[data-thumb-verdict]")!).toHaveTextContent(/^No live reading$/);
+    expect(ui.bar()!.querySelector("[data-lamp]")).toHaveAttribute("data-lamp", "reading");
+    act(() => pause.click());
+    expect(ui.bar()!.querySelector("[data-thumb-verdict]")!.textContent).toBe("A buy right now: Refused · Market closed");
+  });
+
   it("renders nothing where IntersectionObserver is missing", async () => {
     const ui = await mount({ timestamp: SAT }, SAT + 14, false);
     expect(ui.bar()).toBeNull();

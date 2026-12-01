@@ -111,13 +111,28 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
     expect(rows()[1]).toHaveTextContent("11:43 ET");
   });
 
-  it("holds the line as it is while Pause is pressed, and says At the last read once it is not live", async () => {
+  it("holds the line as it is while Pause is pressed, never calls a held reading live, and says At the last read", async () => {
     const fake = await mount({ timestamp: SAT }, SAT + 14);
+    expect(rows()[1]!.querySelector("span")).toHaveTextContent(/^LIVE$/);
     const pause = screen.getByRole("button", { name: "Pause" });
     fireEvent.click(pause);
+    // Held, the frame stays as it was read, but it is not "right now": the pill says PAUSED, its dot still, and the
+    // verdict is the last read's, muted, as a stale one is (redesign H4).
+    const held = () => {
+      expect(strip()).toHaveAttribute("data-live-strip", "paused");
+      expect(rows()[0]).toHaveTextContent("At the last read, a buy would be: Refused · Market closed");
+      expect(strip()).not.toHaveTextContent("Right now");
+      expect(screen.queryByText("LIVE", { exact: true })).toBeNull();
+      const pill = rows()[1]!.querySelector("span")!;
+      expect(pill).toHaveTextContent(/^PAUSED$/);
+      expect(pill.querySelector(".anim-live")).toBeNull();
+      expect(strip().querySelector('[role="status"]')).toHaveTextContent(/^Paused\. At the last read, a buy would be:/);
+      // The bezel gives the time it was read (SAT is 10:00 ET), which an hour on the clock does not change.
+      expect(readAge()).toBe("paused · read at 10:00 ET");
+    };
+    held();
     await advance(3_600_000);
-    expect(strip()).toHaveAttribute("data-live-strip", "live");
-    expect(rows()[0]).toHaveTextContent("Right now, a buy would be:");
+    held();
     fake.hold();
     fireEvent.click(pause);
     // Released: the held reading is an hour old, so it is stale, and its label no longer says "Right now".
@@ -161,7 +176,9 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
     expect(readAge()).toBe(`read 5 s ago · ${HOST}`);
     const pause = screen.getByRole("button", { name: "Pause" });
     fireEvent.click(pause);
-    expect(readAge()).toBe(`paused · ${HOST}`);
+    // Held, the frame stands still, so the bezel gives the time the reading was read (SAT is 10:00 ET), not an age
+    // that would go stale on screen.
+    expect(readAge()).toBe("paused · read at 10:00 ET");
     fireEvent.click(pause);
     fake.hold();
     const again = strip().querySelector<HTMLButtonElement>("[data-refresh-key]")!;

@@ -83,21 +83,27 @@ function NowLink() {
   );
 }
 
-/** The line's sentence, as the live region reads it too: the verdict a buy of each basket token would get. */
-const buySentence: Sentence = (state) => buyLineText(state.reading.headline, state.reading.verdicts, { live: state.status === "live" });
+/**
+ * The line's sentence, as the live region reads it too: the verdict a buy of each basket token would get. A reading the
+ * visitor holds is not "right now": its lead is the last read's.
+ */
+const buySentence =
+  (held: boolean): Sentence =>
+  (state) =>
+    buyLineText(state.reading.headline, state.reading.verdicts, { live: state.status === "live" && !held });
 
 /**
  * The line's verdict, its words split for VerdictLine: its label, its verb, the first ticker's gloss, and, when nothing
  * is refused, the checks the vault runs on a real trade, linked to the method on /now. Its reasons are running text, so
  * "Refused · Market closed" stays on one line and only the code wraps.
  */
-function BuyLine({ state, className }: { state: ShownState; className?: string }) {
-  const live = state.status === "live";
+function BuyLine({ state, held = false, className }: { state: ShownState; held?: boolean; className?: string }) {
+  const live = state.status === "live" && !held;
   const h = state.reading.headline;
   return (
     <VerdictLine
       headline={h}
-      grammar={{ text: buySentence(state), lead: buyLead(h, live), verb: REFUSED, gloss: lineGloss(h), method: OTHER_CHECKS }}
+      grammar={{ text: buySentence(held)(state), lead: buyLead(h, live), verb: REFUSED, gloss: lineGloss(h), method: OTHER_CHECKS }}
       tone={live ? "ink" : "muted"}
       palette="chassis"
       methodHref="/now#method"
@@ -147,14 +153,15 @@ function Body({ state, refreshing, hold, onRetry }: BodyProps) {
       const { snapshot } = state.reading;
       const block = formatBlock(snapshot.block);
       // The label and the verdict lead, the verdict set larger than the block number (culture plan Q5); then the block
-      // it was read at, its time in New York, and the way to every token on /now.
+      // it was read at, its time in New York, and the way to every token on /now. Held (Pause), the frame stays where it
+      // is but is not called live: the lead is the last read's, the verdict muted, and the pill PAUSED.
       return (
         <p className="m-0" {...liveAttrs(snapshot)}>
           <span className="block">
-            <BuyLine state={state} className="readout-verdict" />
+            <BuyLine state={state} held={hold} className="readout-verdict" />
           </span>
           <span className="block">
-            <LivePill live fresh={isFresh(state, refreshing, hold)} palette="chassis" />{" "}
+            <LivePill live fresh={isFresh(state, refreshing, hold)} paused={hold} palette="chassis" />{" "}
             <BlockLink n={snapshot.block} label={`Base block ${block}`} palette="chassis">
               Base block <Digits value={block} className="readout-figure" />
             </BlockLink>
@@ -193,7 +200,8 @@ interface KeysProps {
  * The bezel keys, outside the <p> (spec 6.1, amendment A7) and right over it, under the Weighing: the scan line, then
  * the read age and the RPC host once a reading is shown (its place kept until then), then Weigh again once a reading
  * is shown, and Pause in every state, last: the keys sit at the window's right edge (app/globals.css, .weigh-grid),
- * so Pause never moves when Weigh again appears before it. Weigh again reads
+ * so Pause never moves when Weigh again appears before it. While held, the age line gives the time the reading was
+ * read in New York instead of its age: the frame stands still, and an age would go stale in it. Weigh again reads
  * Base at the new head at once: the market line and the vault's preview, which the Weighing draws again from its first
  * frame (WOW plan V1). While that read is in flight it says "Weighing…" and waits, at the width of "Weigh again"
  * (app/globals.css, .weigh-grid).
@@ -206,7 +214,9 @@ function Keys({ state, refreshing, hold, onRefresh, scanLine }: KeysProps) {
       <span data-read-age="">
         {shown === null
           ? null
-          : `${hold ? "paused" : `read ${formatAge(shown.ageMs / 1000)} ago`} · ${new URL(shown.reading.snapshot.endpoint).host}`}
+          : hold
+            ? `paused · read at ${formatEt(Math.floor(shown.reading.wallAtReadSec))}`
+            : `read ${formatAge(shown.ageMs / 1000)} ago · ${new URL(shown.reading.snapshot.endpoint).host}`}
       </span>
       {shown === null ? null : (
         <button
@@ -238,12 +248,12 @@ function Strip({ live }: { live: LiveSnapshotValue }) {
     <Readout
       ref={box}
       tabIndex={-1}
-      data-live-strip={state.status}
+      data-live-strip={hold && state.status === "live" ? "paused" : state.status}
       reserve={STRIP_RESERVE}
       className="weigh-grid relative pt-2 pb-2 text-[13px] leading-5"
     >
       <Weighing state={state} refreshing={refreshing} />
-      <LiveAnnouncer state={state} sentence={buySentence} />
+      <LiveAnnouncer state={state} sentence={buySentence(hold)} held={hold} />
       <Keys state={state} refreshing={refreshing} hold={hold} onRefresh={refresh} scanLine={scanLine} />
       <Body state={state} refreshing={refreshing} hold={hold} onRetry={onRetry} />
       <noscript>
