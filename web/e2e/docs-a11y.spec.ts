@@ -47,7 +47,12 @@ test("a docs page has one banner, its tables of contents are navigation, and its
   await page.goto("/docs/guides/run-the-tests", { waitUntil: "networkidle" });
   await expect(page.getByRole("banner")).toHaveCount(1);
   await expect(page.getByRole("banner")).toHaveAttribute("id", "nd-subnav");
-  await expect(page.getByRole("navigation", { name: "On this page" }).getByRole("button")).toBeVisible();
+  const bar = page.getByRole("navigation", { name: "On this page" }).getByRole("button");
+  await expect(bar).toBeVisible();
+  // The bar keeps its 40 px row in the docs grid, so the page starts under it, not behind it.
+  const [barBox, pageBox] = [await bar.boundingBox(), await page.locator("#nd-page").boundingBox()];
+  expect(barBox!.height).toBe(40);
+  expect(pageBox!.y).toBeGreaterThanOrEqual(barBox!.y + barBox!.height);
   const names = await page.locator("figure [role=region]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   expect(names.length).toBeGreaterThan(1);
   expect(new Set(names).size).toBe(names.length);

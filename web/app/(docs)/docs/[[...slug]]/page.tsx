@@ -39,12 +39,14 @@ export default async function Page({ params }: PageProps<"/docs/[[...slug]]">) {
       // banner beside the docs header (axe landmark-no-duplicate-banner). Inside a <nav> element it is no banner; a role
       // on a div is not enough for axe (landmark-banner-is-top-level). The <nav> draws no box (contents), so the popover
       // stays the docs grid's own item and sticks as before, and from xl, where the desktop one shows, it is gone with the
-      // popover (xl:hidden, as the popover itself), so only one "On this page" landmark is there at a width. Both classes
-      // are already in the docs stylesheet.
+      // popover (xl:hidden, as the popover itself), so only one "On this page" landmark is there at a width. The layout
+      // gives the bar its 40 px row only when a direct child carries the popover's own max-xl:layout class
+      // (#nd-docs-layout:has(> ...)), and the <nav> is that child now, so it carries the class too. Every class here is
+      // already in the docs stylesheet.
       tableOfContent={{ container: { role: "navigation", "aria-labelledby": "toc-title" } }}
       tableOfContentPopover={{
         component: (
-          <nav aria-label="On this page" className="contents xl:hidden">
+          <nav aria-label="On this page" className="contents xl:hidden max-xl:layout:[--fd-toc-popover-height:--spacing(10)]">
             <TOCPopover />
           </nav>
         ),
