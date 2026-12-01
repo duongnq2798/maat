@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LiveSnapshotProvider } from "@/components/live/LiveSnapshotProvider";
+import { LiveStrip } from "@/components/live/LiveStrip";
 import { NavBar, NavDock } from "@/components/live/NavDock";
 import { Nav } from "@/components/sections/Nav";
 import { formatBlock } from "@/lib/live/format";
@@ -101,6 +102,29 @@ describe("the nav bar and its docked reading (spec 2026-11-23 sections 6.1 and 7
     observing(top).report(top, true);
     expect(dock()).toBeNull();
     expect(fake.multicalls()).toBe(1);
+  });
+
+  it("docks nothing while the visitor holds the reading (Pause), and docks it again on release", async () => {
+    vi.stubGlobal("IntersectionObserver", FakeIO);
+    vi.setSystemTime((SAT + 14) * 1000);
+    const fake = fakeReader({ timestamp: SAT });
+    const { container } = render(
+      <LiveSnapshotProvider reader={fake.reader}>
+        <header id="top" />
+        <LiveStrip />
+        <NavDock />
+      </LiveSnapshotProvider>,
+    );
+    await advance(0);
+    const top = container.querySelector("#top")!;
+    const dock = () => container.querySelector<HTMLElement>("[data-nav-dock]");
+    observing(top).report(top, false);
+    expect(dock()).toHaveTextContent(`● ${formatBlock(BLOCK)}`);
+    const pause = screen.getByRole("button", { name: "Pause" });
+    fireEvent.click(pause);
+    expect(dock()).toBeNull();
+    fireEvent.click(pause);
+    expect(dock()).toHaveTextContent(`● ${formatBlock(BLOCK)}`);
   });
 
   it("docks nothing for a reading that is not live, nor without a provider or an observer", async () => {

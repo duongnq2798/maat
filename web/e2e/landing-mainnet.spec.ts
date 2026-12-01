@@ -4,6 +4,7 @@ import { encodeFunctionData, getAddress, keccak256, toBytes, toHex, type Address
 import { ASK_OPEN } from "../content/ask-open";
 import { NAV_TOKENS } from "../content/b20-nav";
 import { FACTS } from "../content/facts";
+import { bpsText } from "../content/format";
 import { MAINNET_DECISIONS } from "../content/recorded-decisions";
 import { ASK_CTA, FILM_CTA, HERO_DEFINITION } from "../content/hero";
 import agentNote from "../content/generated/agent-note.json" with { type: "json" };
@@ -16,6 +17,7 @@ import { deploymentConfig } from "../lib/chain/config";
 import { basescanDecision } from "../lib/live/basescan";
 import { LIVE_RPCS } from "../lib/live/rpc";
 import { SITE } from "../lib/site";
+import txs from "../test/fixtures/decision-txs.json" with { type: "json" };
 import { decisionLog, hash32 } from "../test/helpers/fake-ledger";
 import { fixtureResults, routeLiveRpc, type Scenario, SESSION_TS, twapOf, WEEKEND_TS, withFeed } from "./fake-live-rpc";
 import { installFakeChain, RPC_HOSTS, type FakeScenario } from "./fake-rpc";
@@ -642,3 +644,39 @@ test("at 1440 px the Menu gives way to the pages, and the problem section links 
   await expect(gap).toBeVisible();
   await expect(gap).toHaveAttribute("href", "/gap-index");
 });
+
+// The Mandate card's weight row (components/sections/WeightCap.tsx) on a production build: the committed keyless read,
+// "recorded", while Base does not answer; then the live vault's cap once the landing's one read of the vault lands,
+// "live", at the same height, so the plate's words move nothing. The card is far below the first screen, where the
+// CLS tests above cannot see a shift, so its height is held here. The cap is test/fixtures/decision-txs.json's.
+for (const vp of [
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+]) {
+  test(`at ${vp.width}x${vp.height} the Mandate card's weight row reads the live vault's cap, recorded until then, and keeps its height`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(vp);
+    await page.clock.setFixedTime(NOW_MS);
+    const rpc = await routeLiveRpc(page, "down");
+    await page.goto("/");
+    const card = vaultCard(page);
+    await expect(card).toHaveAttribute("data-vault-card", "recorded", { timeout: 20_000 });
+    const row = page.locator("#mandate dl > div").filter({ has: page.locator("[data-weight-source]") });
+    const plate = row.locator("[data-weight-source]");
+    await expect(row).toHaveCount(1);
+    await expect(plate).toHaveText("recorded");
+    await expect(row.locator("dd")).toHaveText(bpsText(txs.caps.after));
+    const recorded = (await row.boundingBox())!.height;
+
+    rpc.set("weekend");
+    await routeVault(page, recordedScenario());
+    await card.getByRole("button", { name: "Read again" }).click();
+    await expect(card).toHaveAttribute("data-vault-card", "live");
+    await expect(plate).toHaveText("live");
+    await expect(plate).toHaveAttribute("data-plate", "live");
+    await expect(row.locator("dd")).toHaveText(bpsText(txs.caps.after));
+    expect((await row.boundingBox())!.height).toBe(recorded);
+    await expect(page.locator("#mandate [data-cap-note]")).toContainText(`from the ${txs.caps.before / 100}% default`);
+  });
+}
