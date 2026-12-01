@@ -132,8 +132,6 @@ function Plate({ view }: { view: VaultView }) {
   return <SourcePlate kind="edition">{view.status === "reading" ? "recorded · reading Base…" : "recorded · could not read Base"}</SourcePlate>;
 }
 
-const FOOTNOTE_STATES = ["reading", "live", "recorded"] as const satisfies readonly VaultView["status"][];
-
 /** The footnote's sentence in one state, for `n` Decisions. */
 function footnoteLead(status: VaultView["status"], n: number): string {
   const decisions = `${formatInt(n)} ${n === 1 ? "Decision" : "Decisions"}`;
@@ -142,21 +140,20 @@ function footnoteLead(status: VaultView["status"], n: number): string {
   return `Could not read the vault on Base, so this shows the ${decisions} recorded in this build.`;
 }
 
-/** The words a state's footnote takes up on screen: its sentence, and the failed state's "Read again" key. */
-const footnoteWords = (status: VaultView["status"], n: number) => `${footnoteLead(status, n)}${status === "recorded" ? " Read again" : ""}`;
-
 /**
- * The card's footnote. Under the current state's words, in the same grid cell, sit the other two states' words, drawn
- * from an attribute (::before content), unseen and aria-hidden: the box is as tall as the longest at any width, so the
- * card never grows when the read lands or fails and nothing under it moves (lane G1: CLS 0 on arrival), and no copy of
- * those words is in the page's text for a reader, a crawler or a test to take for the state.
+ * The card's footnote. Until a read fails, the failed state's words, its longest by over a third
+ * (test/vault-decisions.test.tsx holds that), sit under the current state's in the same grid cell, drawn from an
+ * attribute (::before content), unseen and aria-hidden: the box is as tall as a failed read's at any width, so the card
+ * never grows when the read lands or fails and nothing under it moves (lane G1: CLS 0 on arrival), and no copy of those
+ * words is in the page's text for a reader, a crawler or a test to take for the state.
  */
 function Footnote({ view }: { view: VaultView }) {
+  const failed = view.status === "recorded";
   return (
     <p data-vault-footnote={view.status} className="m-0 grid border-t border-line-soft px-5 py-3 text-[13px] leading-relaxed text-ink-2">
       <span className="[grid-area:1/1]">
         {footnoteLead(view.status, view.total)}
-        {view.status === "recorded" && view.retry ? (
+        {failed && view.retry ? (
           <>
             {" "}
             <button type="button" onClick={view.retry} className="cursor-pointer border-0 bg-transparent p-0 font-medium text-accent">
@@ -165,14 +162,13 @@ function Footnote({ view }: { view: VaultView }) {
           </>
         ) : null}
       </span>
-      {FOOTNOTE_STATES.filter((status) => status !== view.status).map((status) => (
+      {failed ? null : (
         <span
-          key={status}
           aria-hidden="true"
-          data-footnote-room={footnoteWords(status, view.total)}
+          data-footnote-room={`${footnoteLead("recorded", view.total)} Read again`}
           className="invisible [grid-area:1/1] before:content-[attr(data-footnote-room)]"
         />
-      ))}
+      )}
     </p>
   );
 }

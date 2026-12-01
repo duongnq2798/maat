@@ -327,32 +327,36 @@ describe("the landing's view of the mainnet vault", () => {
     expect(container.querySelector("[data-vault-bar]")).toBeNull();
   }, WAITS);
 
-  it("keeps its footnote as tall in every state: the other states' words are its room, unseen and out of its text", async () => {
-    const n = RECORDED.length;
-    const words = {
+  it("keeps its footnote as tall as a failed read's: those words are its room, unseen and out of its text", async () => {
+    const words = (n: number) => ({
       reading: `${n} Decisions recorded in this build. Reading the vault on Base…`,
-      live: `${n + 1} Decisions on Base mainnet, read from Base by your browser.`,
+      live: `${n} Decisions on Base mainnet, read from Base by your browser.`,
       recorded: `Could not read the vault on Base, so this shows the ${n} Decisions recorded in this build. Read again`,
+    });
+    const n = RECORDED.length;
+    // The failed state's words are the longest by a third, so the room they keep holds the other two at any width.
+    for (const other of [words(n).reading, words(n + 1).live]) expect(words(n).recorded.length).toBeGreaterThan(other.length * 1.4);
+    const room = (c: HTMLElement) => {
+      const rooms = footnote(c).querySelectorAll<HTMLElement>("[data-footnote-room]");
+      expect(rooms).toHaveLength(1);
+      const r = rooms[0]!;
+      // Unseen, skipped by screen readers, and empty: the words are drawn from the attribute.
+      expect(r).toHaveAttribute("aria-hidden", "true");
+      expect(r.className.split(" ")).toEqual(expect.arrayContaining(["invisible", "[grid-area:1/1]", "before:content-[attr(data-footnote-room)]"]));
+      expect(r).toBeEmptyDOMElement();
+      return r.getAttribute("data-footnote-room");
     };
-    const room = (c: HTMLElement) =>
-      [...footnote(c).querySelectorAll<HTMLElement>("[data-footnote-room]")].map((r) => {
-        // Unseen, skipped by screen readers, and empty: the words are drawn from the attribute.
-        expect(r).toHaveAttribute("aria-hidden", "true");
-        expect(r.className.split(" ")).toEqual(expect.arrayContaining(["invisible", "[grid-area:1/1]", "before:content-[attr(data-footnote-room)]"]));
-        expect(r).toBeEmptyDOMElement();
-        return r.getAttribute("data-footnote-room");
-      });
 
     const still = render(<VaultCard />);
     expect(footnote(still.container)).toHaveAttribute("data-vault-footnote", "reading");
-    expect(footnote(still.container).textContent).toBe(words.reading);
-    expect(room(still.container)).toEqual([words.live.replace(`${n + 1} `, `${n} `), words.recorded]);
+    expect(footnote(still.container).textContent).toBe(words(n).reading);
+    expect(room(still.container)).toBe(words(n).recorded);
     still.unmount();
 
     const { container } = landing(deps(chain()));
     await waitFor(() => expect(card(container)).toHaveAttribute("data-vault-card", "live"), READ);
-    expect(footnote(container).textContent).toBe(words.live);
-    expect(room(container)).toEqual([words.reading.replace(`${n} `, `${n + 1} `), words.recorded.replace(`${n} `, `${n + 1} `)]);
+    expect(footnote(container).textContent).toBe(words(n + 1).live);
+    expect(room(container)).toBe(words(n + 1).recorded);
   }, WAITS);
 
   it("keeps the recorded Decisions when the scan of the vault's logs leaves a gap", async () => {
@@ -375,6 +379,8 @@ describe("the landing's view of the mainnet vault", () => {
     // A failed read gives no age.
     expect(kicker(container)).toHaveTextContent(/^LATEST RECORDED DECISION$/);
     expect(footnote(container)).toHaveAttribute("data-vault-footnote", "recorded");
+    // A failed read's words are the longest: no room is kept beside them.
+    expect(footnote(container).querySelector("[data-footnote-room]")).toBeNull();
 
     // The fake client reads the chain on every call, so the next read finds the vault.
     delete (c0 as FakeChain).bytecode;
