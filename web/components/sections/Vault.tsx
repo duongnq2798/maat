@@ -51,6 +51,21 @@ export function probeGlossAt(listed: readonly Pick<VaultRow, "sender">[]): "late
   return listed.some((r) => r.sender === "probe") ? "list" : null;
 }
 
+/**
+ * intentText(row) with its amount on one line: where the line wraps, "0.0039 AAPLc" or "$4.64" moves down whole, never
+ * leaving its "AAPLc" alone. The text is intentText's, so the line reads the same to a screen reader and to the tests.
+ */
+function Intent({ row }: { row: VaultRow }) {
+  const text = intentText(row);
+  const cut = text.length - row.amountLabel.length;
+  return (
+    <>
+      {text.slice(0, cut)}
+      <span className="whitespace-nowrap">{row.amountLabel}</span>
+    </>
+  );
+}
+
 /** "Compute bill paid · $1.00 · to the owner's allowlisted address" for a paid bill; null for any other Decision. */
 function paidBill(row: VaultRow): string | null {
   return plateOf(row) === "bill" && row.bill !== null ? billLine(row.bill) : null;
@@ -174,7 +189,7 @@ export function VaultCard() {
               {/* Below the plate's 26 px word, so the verdict is the card's largest text; a bill's line smaller still, never a trade's. */}
               {latestBill === null ? (
                 <span data-latest-line="" className="text-[24px] font-semibold tracking-[-0.03em]">
-                  {intentText(latest)}
+                  <Intent row={latest} />
                 </span>
               ) : (
                 <span data-latest-line="" className="text-[19px] font-semibold leading-[1.3] tracking-[-0.02em]">
@@ -221,7 +236,7 @@ export function VaultCard() {
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-[10px] px-2.5 py-2"
               >
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-sm font-medium">{paidBill(r) ?? intentText(r)}</span>
+                  <span className="text-sm font-medium">{paidBill(r) ?? <Intent row={r} />}</span>
                   <span className="font-mono text-xs text-ink-2">
                     {whenText(r)}
                     {r.sender === null ? null : <span data-sender="">{` · ${r.sender}`}</span>}

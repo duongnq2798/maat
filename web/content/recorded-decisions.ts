@@ -1,3 +1,4 @@
+import { B20_DECIMALS, NAV_TOKENS } from "./b20-nav";
 import { fact, type RecordedLog } from "./facts";
 import { RECORDED_LATEST } from "./recorded-latest";
 
@@ -63,6 +64,21 @@ const OLDER: readonly RecordedLog[] = [
     gasUsed: "753597",
     sender: "agent",
   },
+  {
+    address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+    blockNumber: "63010853",
+    logIndex: 228,
+    transactionHash: "0xdd01af80020bcf80fd4e71aca45b539a2c78d807607cd785edd8cd31b808ff69",
+    topics: [
+      "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a33bfa2df322",
+      "0xe63a8378b25098e0aa5cb371aaf38430110cf1300a0fb6cec57c109f29ff8a11",
+      "0x000000000000000000000000b200000000000000000000c2e324d24d7eecd1fb",
+    ],
+    data: "0x0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000046c14c00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000090ac5b4aab31b23b17dd934e2fa563dcf81f0d8a74c169a6fbc5b2ecf6b8118",
+    blockTime: 1795792546,
+    gasUsed: "765024",
+    sender: "agent",
+  },
 ];
 
 /**
@@ -77,7 +93,21 @@ export const MAINNET_DECISIONS = fact<readonly RecordedLog[]>(
   // senderLabel does against the vault's owner() 0x3c3a66f7...1D6a, read from base-rpc.publicnode.com and
   // mainnet.base.org: the owner's two smoke-test Decisions on 2026-11-24 UTC; on 2026-11-27 UTC the first Decision of
   // Maat's agent (02:14), sent by its executor 0x9bC6E49d...115A, its two allowed buys (15:15) and two probes (17:58,
-  // 18:01), whose maat:v1 blobs carry k=probe. The snapshot's scan from the deploy block 61,698,517 through block
-  // 63,551,134 found these seven Decision logs and no other; /ledger and the landing read any later one from Base.
+  // 18:01), whose maat:v1 blobs carry k=probe; on 2026-11-30 UTC the agent's allowed sell of AAPLc (17:44). The
+  // snapshot's scan from the deploy block 61,698,517 through block 64,403,674 found these eight Decision logs and no
+  // other; /ledger and the landing read any later one from Base.
   "test/recorded-decisions.test.ts: each log is the committed snapshot's, and its block time, gas and sender are its tx's on Base (test/fixtures/decision-txs.json)",
+);
+
+/** The token a recorded Decision names: its log's third topic, lowercased. */
+const tokenOf = (l: RecordedLog) => `0x${(l.topics[2] ?? "").slice(26)}`.toLowerCase();
+
+/**
+ * The decimals of each stock the recorded Decisions name, by lowercased address: what /ledger and /ledger/<n> print a
+ * SELL's stock amount in before Base is read, as the ledger's loader does with the decimals() it reads. Each is a B20
+ * token, with B20_DECIMALS (content/b20-nav.ts); test/recorded-decisions.test.ts holds each to the token's decimals() on
+ * Base (test/fixtures/decision-txs.json).
+ */
+export const RECORDED_DECIMALS: Readonly<Record<string, number>> = Object.fromEntries(
+  NAV_TOKENS.filter((t) => MAINNET_DECISIONS.value.some((l) => tokenOf(l) === t.token.toLowerCase())).map((t) => [t.token.toLowerCase(), B20_DECIMALS]),
 );

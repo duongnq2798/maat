@@ -3,7 +3,7 @@ import addresses from "../content/generated/base-addresses.json" with { type: "j
 import deployments from "../content/generated/deployments.json" with { type: "json" };
 import snapshot from "../content/generated/decisions-snapshot.json" with { type: "json" };
 import type { RefusalCode } from "../content/reasons";
-import { MAINNET_DECISIONS } from "../content/recorded-decisions";
+import { MAINNET_DECISIONS, RECORDED_DECIMALS } from "../content/recorded-decisions";
 import { deploymentConfig } from "../lib/chain/config";
 import txs from "../test/fixtures/decision-txs.json" with { type: "json" };
 import { decisionLog } from "../test/helpers/fake-ledger";
@@ -11,9 +11,10 @@ import type { FakeScenario } from "./fake-rpc";
 
 // The Base mainnet vault as this build records it, for the fake RPC of e2e/fake-rpc.ts: the committed snapshot's logs
 // (content/generated/decisions-snapshot.json), each Decision's block time and gas (content/recorded-decisions.ts) and
-// its sender and calldata (test/fixtures/decision-txs.json), so /ledger reads the seven recorded Decisions with their
-// maat:v1 blobs, and Base gives the snapshot's block the hash the file records. Only the treasury is made up: the vault
-// holds what `TREASURY` says, which no spec reads as a fact about the real vault.
+// its sender and calldata (test/fixtures/decision-txs.json), so /ledger reads every recorded Decision with its maat:v1
+// blob, and Base gives the snapshot's block the hash the file records. Each stock has the decimals it has on Base
+// (RECORDED_DECIMALS), so a recorded SELL reads as it does there. Only the treasury is made up: the vault holds what
+// `TREASURY` says, which no spec reads as a fact about the real vault.
 
 const addr = (name: string) => getAddress(addresses.find((a) => a.name === name)!.value);
 const RECORDED = deploymentConfig(deployments)!;
@@ -45,10 +46,13 @@ const receipts: Record<string, { block: bigint; gasUsed: bigint }> = {
 for (const l of snapshot.logs) receipts[l.transactionHash.toLowerCase()] ??= { block: BigInt(l.blockNumber), gasUsed: 60_000n };
 for (const d of MAINNET_DECISIONS.value) receipts[d.transactionHash.toLowerCase()] = { block: BigInt(d.blockNumber), gasUsed: BigInt(d.gasUsed) };
 
-/** The made-up treasury: about $5 of each stock and $15 of USDC, no debt. */
+/** Each stock's decimals on Base, as the record holds them. */
+const decimalsOf = (t: Address) => RECORDED_DECIMALS[t.toLowerCase()]!;
+
+/** The made-up treasury: about $5 of each stock (0.026 NVDAc, 0.015 GOOGLc, 0.017 AAPLc) and $15 of USDC, no debt. */
 const TREASURY = {
   usdc: 15_000_000n,
-  stocks: { [NVDAC]: 26_000_000_000_000_000n, [GOOGLC]: 15_000_000_000_000_000n, [AAPLC]: 17_000_000_000_000_000n } as Record<string, bigint>,
+  stocks: { [NVDAC]: 26n * 10n ** BigInt(decimalsOf(NVDAC) - 3), [GOOGLC]: 15n * 10n ** BigInt(decimalsOf(GOOGLC) - 3), [AAPLC]: 17n * 10n ** BigInt(decimalsOf(AAPLC) - 3) } as Record<string, bigint>,
   price8: { [NVDAC]: 18_512_000_000n, [GOOGLC]: 31_700_000_000n, [AAPLC]: 27_800_000_000n } as Record<string, bigint>,
 };
 
@@ -97,7 +101,7 @@ export function recordedScenario(over: Partial<FakeScenario> = {}): FakeScenario
         tokenConfig: ([token]: readonly unknown[]) => [true, FEED[getAddress(token as Address)]!, getAddress("0x0000000000000000000000000000000000000d01"), 2500],
       },
       ...Object.fromEntries(
-        [NVDAC, GOOGLC, AAPLC].map((t) => [t.toLowerCase(), { balanceOf: TREASURY.stocks[t]!, balanceOfUI: TREASURY.stocks[t]!, decimals: 18 }]),
+        [NVDAC, GOOGLC, AAPLC].map((t) => [t.toLowerCase(), { balanceOf: TREASURY.stocks[t]!, balanceOfUI: TREASURY.stocks[t]!, decimals: decimalsOf(t) }]),
       ),
       [addr("USDC").toLowerCase()]: { balanceOf: TREASURY.usdc },
       ...Object.fromEntries(

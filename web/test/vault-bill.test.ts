@@ -150,10 +150,14 @@ describe("a live PAY_EXPENSE on the landing", () => {
 });
 
 describe("the recorded Decisions", () => {
-  it("are seven trades, so none is a bill", () => {
-    // Newest first: the two probes, the agent's two allowed buys and its refused one, then the owner's allowed and
-    // refused buys.
-    expect(recordedRows(MAINNET_DECISIONS.value).map((r) => [r.bill, plateOf(r)])).toEqual([
+  it("are all trades, buys and a sell, so none is a bill", () => {
+    const rows = recordedRows(MAINNET_DECISIONS.value);
+    expect(rows).toHaveLength(MAINNET_DECISIONS.value.length);
+    expect([...new Set(rows.map((r) => r.action))].sort()).toEqual(["BUY", "SELL"]);
+    // Newest first: the agent's allowed sell, the two probes, the agent's two allowed buys and its refused one, then the
+    // owner's allowed and refused buys.
+    expect(rows.map((r) => [r.bill, plateOf(r)])).toEqual([
+      [null, "allowed"],
       [null, "refused"],
       [null, "allowed"],
       [null, "allowed"],

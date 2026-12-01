@@ -4,7 +4,7 @@ import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { formatInt } from "@/content/format";
 import { REASON_LABEL, REASONS, type RefusalCode } from "@/content/reasons";
 import { basescanDecision } from "@/lib/chain/basescan";
-import type { DecisionTrail, MainnetDecision, SenderLabel } from "@/lib/chain/ledger";
+import { decisionIntent, type DecisionTrail, type MainnetDecision, type SenderLabel } from "@/lib/chain/ledger";
 import { reasonDisplay } from "@/lib/chain/reason";
 import { basescanRefusalNote } from "@/lib/live/basescan";
 import { SENDER_LABELS, SenderSlot } from "./AgentTrail";
@@ -102,9 +102,7 @@ export function LatestDecision({
         {sourceLine(status, block)}
       </p>
       <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="text-base font-medium text-ink">
-          {d.action} · {d.symbol} · {d.amountLabel}
-        </span>
+        <span className="text-base font-medium text-ink">{decisionIntent(d)}</span>
         <span className={`inline-block rounded-lg px-2.5 py-1 text-xs font-semibold ${d.allowed ? "bg-accent-tint text-accent" : "bg-refuse-tint text-refuse"}`}>
           {d.allowed ? "Allowed" : "Refused"} · {widest?.label ?? reason.label}
         </span>

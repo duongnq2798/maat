@@ -1,10 +1,12 @@
-import { getAddress, type Hash } from "viem";
+import { formatUnits, getAddress, type Hash } from "viem";
 import addresses from "./generated/base-addresses.json" with { type: "json" };
+import { USDC_DECIMALS } from "@/content/b20-nav";
 import type { RecordedLog } from "@/content/facts";
 import { DECISION_ORDER, decisionPath } from "@/content/decision-numbers";
 import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
+import { RECORDED_DECIMALS } from "@/content/recorded-decisions";
 import { decodeVaultLogs } from "@/lib/chain/events";
-import { toMainnetDecisions, type MainnetDecision, type SenderLabel } from "@/lib/chain/ledger";
+import { amountInUsdc, decisionIntent, toMainnetDecisions, type MainnetDecision, type SenderLabel } from "@/lib/chain/ledger";
 import { claudeWrote, decodeExecuteInput } from "@/lib/chain/rationale";
 
 /**
@@ -19,6 +21,12 @@ export interface DecisionPage {
   log: RecordedLog;
   /** The Decision as /ledger's rows draw it: verdict, reason, action, token, amount and time. */
   row: MainnetDecision;
+  /**
+   * The Decision's `amount` exactly, where the heading rounds it: the units its log carries, the decimals they count
+   * (USDC's for an amount in USDC, else the token's own, as the record holds them), and the figure they make with its
+   * unit, "0.00385131 AAPLc" or "4.637004 USDC".
+   */
+  amount: { units: bigint; decimals: number; text: string };
   /** Who sent it, as the record labels it (lib/chain/ledger.ts senderLabel). */
   sender: SenderLabel;
   /**
@@ -62,16 +70,23 @@ const ROWS = toMainnetDecisions(
   {
     blockTimes: Object.fromEntries(ORDERED.map((l) => [l.blockNumber, l.blockTime])),
     gasUsed: Object.fromEntries(ORDERED.map((l) => [l.transactionHash.toLowerCase(), l.gasUsed])),
-    decimals: {},
+    decimals: RECORDED_DECIMALS,
     usdc: USDC,
   },
 );
+
+function amountOf(row: MainnetDecision): DecisionPage["amount"] {
+  const usdc = amountInUsdc(row.action);
+  const decimals = usdc ? USDC_DECIMALS : RECORDED_DECIMALS[row.token.toLowerCase()];
+  if (decimals === undefined) throw new Error(`content/decision-pages.ts: the record holds no decimals for ${row.token}`);
+  return { units: row.amount, decimals, text: `${formatUnits(row.amount, decimals)} ${usdc ? "USDC" : row.symbol}` };
+}
 
 /** Every page, n = 1 first. */
 export const DECISION_PAGES: readonly DecisionPage[] = ORDERED.map((log, i) => {
   const row = ROWS.find((r) => r.txHash.toLowerCase() === log.transactionHash.toLowerCase() && r.key.endsWith(`:${log.logIndex}`));
   if (!row) throw new Error(`content/decision-pages.ts: the recorded log ${log.transactionHash}:${log.logIndex} is no Decision`);
-  return { n: i + 1, log, row, sender: log.sender, claude: claudeOf(log.transactionHash), probe: probeOf(log.transactionHash) };
+  return { n: i + 1, log, row, amount: amountOf(row), sender: log.sender, claude: claudeOf(log.transactionHash), probe: probeOf(log.transactionHash) };
 });
 
 /** The page of Decision `n`, or undefined when the build records no such Decision. */
@@ -81,8 +96,12 @@ export function decisionPage(n: number): DecisionPage | undefined {
 
 export { decisionNumber, decisionPath } from "@/content/decision-numbers";
 
-/** "BUY GOOGLc $11.50": the Decision alone, as its card draws it under the verdict's badge. */
-export const decisionLine = (p: DecisionPage) => `${p.row.action} ${p.row.symbol} ${p.row.amountLabel}`;
+/**
+ * "BUY GOOGLc $11.50": the Decision alone, as its card draws it under the verdict's badge. An amount in the stock's own
+ * units already names it, so a sell reads "SELL 0.0039 AAPLc", as the landing's card line does (intentText) and every
+ * other surface (lib/chain/ledger.ts decisionIntent).
+ */
+export const decisionLine = ({ row }: DecisionPage) => decisionIntent(row, " ", " ");
 
 /** "Refused: BUY GOOGLc $11.50": the page's h1 and the start of its title. */
 export const decisionHeading = (p: DecisionPage) => `${p.row.allowed ? "Allowed" : "Refused"}: ${decisionLine(p)}`;

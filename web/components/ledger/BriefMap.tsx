@@ -1,5 +1,5 @@
 import { basescanDecision } from "@/lib/chain/basescan";
-import type { BriefEntry } from "@/lib/chain/ledger";
+import { decisionIntent, type BriefEntry } from "@/lib/chain/ledger";
 import { reasonDisplay } from "@/lib/chain/reason";
 
 /**
@@ -33,9 +33,7 @@ export function BriefMap({ briefs }: { briefs: readonly BriefEntry[] }) {
                         {d.timeLabel}
                         {d.timestamp !== null ? " ET" : ""}
                       </span>
-                      <span className="font-medium text-ink">
-                        {d.action} · {d.symbol} · {d.amountLabel}
-                      </span>
+                      <span className="font-medium text-ink">{decisionIntent(d)}</span>
                       <span className={`rounded-lg px-2 py-0.5 text-xs font-semibold ${d.allowed ? "bg-accent-tint text-accent" : "bg-refuse-tint text-refuse"}`}>
                         {d.allowed ? "Allowed" : "Refused"} · {reason.label}
                       </span>

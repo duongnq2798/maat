@@ -1,6 +1,6 @@
 import { getAddress, type Address, type Hex } from "viem";
 import { describe, expect, it } from "vitest";
-import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
+import { MAINNET_DECISIONS, RECORDED_DECIMALS } from "@/content/recorded-decisions";
 import { RECORDED_LATEST, RECORDED_TOTAL } from "@/content/recorded-latest";
 import type { CachedLog } from "@/lib/chain/cache";
 import snapshot from "@/content/generated/decisions-snapshot.json";
@@ -52,9 +52,16 @@ describe("the Decisions this build records", () => {
     }
   });
 
-  it("name who sent each one: the owner's two smoke tests, the agent's three Decisions and its two probes", () => {
+  it("name who sent each one: the owner's two smoke tests, the agent's first three Decisions, its two probes and its sell", () => {
     const oldestFirst = [...RECORDED].sort((a, b) => a.blockTime - b.blockTime).map((l) => l.sender);
-    expect(oldestFirst.slice(0, 7)).toEqual(["owner, by hand", "owner, by hand", "agent", "agent", "agent", "probe", "probe"]);
+    expect(oldestFirst.slice(0, 8)).toEqual(["owner, by hand", "owner, by hand", "agent", "agent", "agent", "probe", "probe", "agent"]);
+  });
+
+  it("print a stock's amount in that stock's decimals on Base, for every stock they name", () => {
+    // Each Decision names a stock (a BUY's or a SELL's token), and the record holds its decimals() as read on Base.
+    const named = [...new Set(RECORDED.map((l) => `0x${l.topics[2]!.slice(26)}`.toLowerCase()))].sort();
+    expect(Object.keys(RECORDED_DECIMALS).sort()).toEqual(named);
+    expect(RECORDED_DECIMALS).toEqual(decisionTxs.decimals);
   });
 
   it("reach the landing's first load as their count and the newest three, and nothing older", () => {

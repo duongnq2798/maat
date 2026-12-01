@@ -7,25 +7,10 @@ import type { RecordedLog } from "./facts";
 // test/recorded-decisions.test.ts holds both to that list and to the committed snapshot.
 
 /** How many Decisions this build records: content/recorded-decisions.ts MAINNET_DECISIONS, the newest three included. */
-export const RECORDED_TOTAL = 7;
+export const RECORDED_TOTAL = 8;
 
 /** The newest three Decisions this build records, oldest first. */
 export const RECORDED_LATEST: readonly RecordedLog[] = [
-  {
-    address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
-    blockNumber: "63010853",
-    logIndex: 228,
-    transactionHash: "0xdd01af80020bcf80fd4e71aca45b539a2c78d807607cd785edd8cd31b808ff69",
-    topics: [
-      "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a33bfa2df322",
-      "0xe63a8378b25098e0aa5cb371aaf38430110cf1300a0fb6cec57c109f29ff8a11",
-      "0x000000000000000000000000b200000000000000000000c2e324d24d7eecd1fb",
-    ],
-    data: "0x0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000046c14c00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000090ac5b4aab31b23b17dd934e2fa563dcf81f0d8a74c169a6fbc5b2ecf6b8118",
-    blockTime: 1795792546,
-    gasUsed: "765024",
-    sender: "agent",
-  },
   {
     address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
     blockNumber: "63059534",
@@ -55,5 +40,20 @@ export const RECORDED_LATEST: readonly RecordedLog[] = [
     blockTime: 1795802463,
     gasUsed: "120499",
     sender: "probe",
+  },
+  {
+    address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+    blockNumber: "64351463",
+    logIndex: 65,
+    transactionHash: "0x62a15360f264f2862fe85ba8ce1039b8c1f0e14da281fb3af40efde0b9d580fe",
+    topics: [
+      "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a33bfa2df322",
+      "0xa786564bcb206d5eed3369c7efaca4dc36315d38042ffd6ee1434ee28805c303",
+      "0x000000000000000000000000b200000000000000000000c2e324d24d7eecd1fb",
+    ],
+    data: "0x0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000005e06b000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000004404baf6c765de4cdbd58a1998e53358f7799875bbae5931d9474d5792791a0d",
+    blockTime: 1796060668,
+    gasUsed: "548215",
+    sender: "agent",
   },
 ];

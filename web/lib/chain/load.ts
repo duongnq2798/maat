@@ -96,6 +96,11 @@ export interface SnapshotPreview {
 export interface RecordedDetails {
   blockTimes: Readonly<Record<string, number>>;
   gasUsed: Readonly<Record<string, string>>;
+  /**
+   * The decimals of each stock the recorded Decisions name, by lowercased address (RECORDED_DECIMALS), so a SELL's
+   * stock amount reads as the load will print it, never in raw units first.
+   */
+  decimals?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -106,7 +111,12 @@ export interface RecordedDetails {
 export function snapshotPreview(raw: unknown, vault: Address, recorded: RecordedDetails = { blockTimes: {}, gasUsed: {} }): SnapshotPreview | null {
   const snapshot = parseSnapshot(raw, vault);
   if (!snapshot) return null;
-  const decisions = toMainnetDecisions(decodeVaultLogs(snapshot.logs), { blockTimes: recorded.blockTimes, gasUsed: recorded.gasUsed, decimals: {}, usdc: USDC });
+  const decisions = toMainnetDecisions(decodeVaultLogs(snapshot.logs), {
+    blockTimes: recorded.blockTimes,
+    gasUsed: recorded.gasUsed,
+    decimals: recorded.decimals ?? {},
+    usdc: USDC,
+  });
   return decisions.length === 0 ? null : { block: BigInt(snapshot.block), decisions };
 }
 
@@ -132,6 +142,12 @@ export interface LoadOptions {
    * A cache entry that took logs from a file is dropped once the caller passes another file, or null.
    */
   snapshot?: unknown;
+  /**
+   * Stock decimals known without a read, by lowercased address (the record's RECORDED_DECIMALS): a SELL's stock amount
+   * takes them when the treasury read gives none, so it never falls back to raw units. A token's decimals() read from
+   * Base wins.
+   */
+  decimals?: Readonly<Record<string, number>>;
   now?: () => number;
   signal?: AbortSignal;
   onProgress?: (snapshot: LedgerSnapshot) => void;
@@ -455,9 +471,10 @@ export async function loadLedger(opts: LoadOptions): Promise<LedgerSnapshot> {
   const tag = snapshot ? snapshotId(snapshot) : cache?.snapshot;
 
   const usdc = treasury?.usdcAddress ?? USDC;
-  const decimals = Object.fromEntries(
-    (treasury?.tokens ?? []).flatMap((t) => (t.decimals.ok ? [[t.address.toLowerCase(), t.decimals.value] as const] : [])),
-  );
+  const decimals = {
+    ...opts.decimals,
+    ...Object.fromEntries((treasury?.tokens ?? []).flatMap((t) => (t.decimals.ok ? [[t.address.toLowerCase(), t.decimals.value] as const] : []))),
+  };
   let rationales = new Map<Hex, string>();
   let rationaleState: LedgerSnapshot["rationaleState"] = "checking";
   let txState: LedgerSnapshot["txState"] = "checking";

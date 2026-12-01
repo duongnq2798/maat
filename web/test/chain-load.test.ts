@@ -1,11 +1,16 @@
 // @vitest-environment node
+import type { Address } from "viem";
 import { describe, expect, it } from "vitest";
+import { RECORDED_ROWS } from "@/components/ledger/recorded";
+import type { MainnetDecision } from "@/lib/chain/ledger";
 import { CACHE_SAFETY_BLOCKS, cacheKey, loadCache, saveCache } from "@/lib/chain/cache";
 import { SCAN_FLOOR_BLOCK } from "@/lib/chain/config";
-import { loadLedger, MAX_FAILED, verifyVault, VaultCheckError, type LedgerSnapshot } from "@/lib/chain/load";
+import { MAINNET_DECISIONS, RECORDED_DECIMALS } from "@/content/recorded-decisions";
+import committed from "@/content/generated/decisions-snapshot.json";
+import { loadLedger, MAX_FAILED, snapshotPreview, verifyVault, VaultCheckError, type LedgerSnapshot } from "@/lib/chain/load";
 import type { RationaleSource } from "@/lib/chain/rationale";
 import { DEFAULT_RPCS, rpcUrls } from "@/lib/chain/rpc";
-import { decisionLog, FAKE_VAULT, fakeLedgerClient, hash32, memoryStorage } from "./helpers/fake-ledger";
+import { decisionLog, FAKE_VAULT, fakeLedgerClient, hash32, memoryStorage, NVDAC } from "./helpers/fake-ledger";
 
 const DEPLOY = SCAN_FLOOR_BLOCK + 10_000n;
 const HEAD = DEPLOY + 120_000n;
@@ -94,6 +99,15 @@ describe("loadLedger", () => {
     expect(s.treasury).not.toBeNull();
   });
 
+  it("prints a SELL's stock amount in the decimals it is given when the treasury read gives none, never raw units", async () => {
+    const sell = decisionLog(4, HEAD - 5n, { action: "SELL", amount: 385_131n });
+    const withSell = () => chain({ logs: [...LOGS, sell], times: { ...TIMES, [String(HEAD - 5n)]: T0 + 7250 }, failTreasury: true });
+    expect((await load(withSell())).decisions[0]).toMatchObject({ action: "SELL", amountLabel: "385131 raw NVDAc" });
+    const s = await load(withSell(), memoryStorage(), { decimals: { [NVDAC.toLowerCase()]: 8 } });
+    expect(s.treasury).toBeNull();
+    expect(s.decisions[0]).toMatchObject({ action: "SELL", amountLabel: "0.0039 NVDAc" });
+  });
+
   it("still lists decisions when the treasury cannot be read", async () => {
     const s = await load(chain({ failTreasury: true }));
     expect(s.treasury).toBeNull();
@@ -144,6 +158,23 @@ describe("loadLedger", () => {
     );
     const s = await load(chain(), storage);
     expect(s.decisions).toHaveLength(3);
+  });
+});
+
+describe("snapshotPreview", () => {
+  it("prints the record's SELL in its stock's decimals, as the load and the page's first paint do", () => {
+    const recorded = {
+      blockTimes: Object.fromEntries(MAINNET_DECISIONS.value.map((l) => [l.blockNumber, l.blockTime])),
+      gasUsed: Object.fromEntries(MAINNET_DECISIONS.value.map((l) => [l.transactionHash.toLowerCase(), l.gasUsed])),
+    };
+    const sellOf = (rows: readonly MainnetDecision[] | undefined) => rows!.find((d) => d.action === "SELL")!;
+    const vault = committed.vault as Address;
+    // Without the record's decimals the preview could only print raw units, then change when the load lands.
+    expect(sellOf(snapshotPreview(committed, vault, recorded)?.decisions).amountLabel).toMatch(/ raw AAPLc$/);
+    // With them it prints what /ledger's first paint prints (components/ledger/recorded.ts).
+    const firstPaint = sellOf(RECORDED_ROWS).amountLabel;
+    expect(firstPaint).toMatch(/^\d+\.\d{1,4} AAPLc$/);
+    expect(sellOf(snapshotPreview(committed, vault, { ...recorded, decimals: RECORDED_DECIMALS })?.decisions).amountLabel).toBe(firstPaint);
   });
 });
 

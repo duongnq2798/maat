@@ -3,11 +3,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { toBytes, keccak256, type Hash, type Hex } from "viem";
+import { formatQty } from "@/components/ledger/format";
 import briefsSnapshot from "@/content/generated/briefs-snapshot.json";
 import decisionsSnapshot from "@/content/generated/decisions-snapshot.json";
 import deployments from "@/content/generated/deployments.json";
 import { RECORD_MOMENTS } from "@/content/record";
-import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
+import { MAINNET_DECISIONS, RECORDED_DECIMALS } from "@/content/recorded-decisions";
 import { REASON_LABEL, type ReasonCode } from "@/content/reasons";
 import { decodeVaultLogs, type DecisionEvent } from "@/lib/chain/events";
 import { formatUsd6, verifyJournal, type SenderLabel } from "@/lib/chain/ledger";
@@ -37,7 +38,7 @@ export interface RecordedDecision {
   sender: SenderLabel;
   action: DecisionEvent["action"];
   symbol: string;
-  /** "$4.68", as /ledger prints a BUY's USDC amount. */
+  /** "$4.68" for a BUY's USDC amount, "0.0039 AAPLc" for a SELL's stock amount, as /ledger prints each. */
   amount: string;
   allowed: boolean;
   reason: ReasonCode;
@@ -45,12 +46,22 @@ export interface RecordedDecision {
   rationaleHash: Hex;
 }
 
+/**
+ * A Decision's amount as /ledger prints it: a BUY's in USDC, a SELL's in the stock, in the decimals the record holds
+ * for it (content/recorded-decisions.ts RECORDED_DECIMALS). A banner prints no other action's amount.
+ */
+function amountOf(event: DecisionEvent): string {
+  if (event.action === "BUY") return formatUsd6(event.amount);
+  const decimals = RECORDED_DECIMALS[event.token.toLowerCase()];
+  if (event.action === "SELL" && decimals !== undefined) return `${formatQty(event.amount, decimals)} ${symbolOf(event.token)}`;
+  throw new Error(`${event.txHash} is a ${event.action}: a banner prints a BUY's USDC amount or a SELL's stock amount only`);
+}
+
 /** Every recorded Decision, oldest first, decoded with lib/chain/events.ts decodeVaultLogs. */
 export function recordedDecisions(): RecordedDecision[] {
   return MAINNET_DECISIONS.value.map((log) => {
     const [event] = decodeVaultLogs([{ blockNumber: log.blockNumber, logIndex: log.logIndex, transactionHash: log.transactionHash, topics: [...log.topics], data: log.data }]);
     if (!event || event.name !== "Decision") throw new Error(`${log.transactionHash} log ${log.logIndex} is not a Decision log`);
-    if (event.action !== "BUY") throw new Error(`${log.transactionHash} is a ${event.action}: a banner prints a BUY's USDC amount only`);
     return {
       txHash: log.transactionHash.toLowerCase() as Hash,
       blockNumber: Number(log.blockNumber),
@@ -60,7 +71,7 @@ export function recordedDecisions(): RecordedDecision[] {
       sender: log.sender,
       action: event.action,
       symbol: symbolOf(event.token),
-      amount: formatUsd6(event.amount),
+      amount: amountOf(event),
       allowed: event.allowed,
       reason: event.reason,
       reasonLabel: REASON_LABEL[event.reason],

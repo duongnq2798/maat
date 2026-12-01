@@ -13,7 +13,7 @@ import { HERO_REASON_NEXT, HERO_REASON_TX, heroReason } from "@/content/hero-rea
 import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { basescanDecision } from "@/lib/chain/basescan";
-import { senderLabel } from "@/lib/chain/ledger";
+import { decisionIntent, senderLabel } from "@/lib/chain/ledger";
 import { claudeWrote, decodeExecuteInput, PROBE_TEXT_PREFIX } from "@/lib/chain/rationale";
 import txs from "./fixtures/decision-txs.json";
 
@@ -40,6 +40,19 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
     expect(generateStaticParams()).toEqual(DECISION_PAGES.map((p) => ({ n: String(p.n) })));
     expect(decisionPage(0)).toBeUndefined();
     expect(decisionPage(DECISION_PAGES.length + 1)).toBeUndefined();
+  });
+
+  it("head each page with its Decision, naming a sell's stock once, in the amount the stock's decimals give", () => {
+    expect(DECISION_PAGES.map(decisionHeading)).toEqual([
+      "Refused: BUY NVDAc $5.00",
+      "Allowed: BUY NVDAc $5.00",
+      "Refused: BUY GOOGLc $4.68",
+      "Allowed: BUY GOOGLc $4.64",
+      "Allowed: BUY AAPLc $4.64",
+      "Allowed: BUY AAPLc $1.00",
+      "Refused: BUY GOOGLc $1.00",
+      "Allowed: SELL 0.0039 AAPLc",
+    ]);
   });
 
   it("take each sender label exactly as the record holds it, which is /proof's rule applied to the committed calldata", () => {
@@ -91,6 +104,15 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
     expect(quote.textContent).toBe(quoted(p.claude!.text));
     expect(quote.className).toBe(CLAUDE_WORDS);
     expect(screen.getByRole("link", { name: "Every Decision on the ledger" })).toHaveAttribute("href", "/ledger#decisions");
+  });
+
+  it("give each Decision's exact amount, its logged units and their decimals, where the heading rounds it", async () => {
+    for (const p of DECISION_PAGES) {
+      const { container, unmount } = await view(String(p.n));
+      expect(container.querySelector("[data-amount]")!.textContent).toBe(p.amount.text);
+      expect(container.querySelector("[data-amount-units]")!.textContent).toBe(`${formatInt(Number(p.row.amount))} units in the log, at ${p.amount.decimals} decimals`);
+      unmount();
+    }
   });
 
   it("say what each sender label means under it, in the words /ledger's chip gives as its title", async () => {
@@ -188,5 +210,15 @@ describe("/ledger's latest card", () => {
     expect(screen.getByRole("link", { name: /Link to this Decision/ })).toHaveAttribute("href", `#${live.txHash}`);
     expect(screen.queryByRole("link", { name: /its own page/ })).toBeNull();
     for (const a of screen.getAllByRole("link")) expect(a.getAttribute("href")).not.toContain("?");
+  });
+
+  it("names a Decision's token once, as its timeline row and every other surface do", () => {
+    expect(DECISION_PAGES.some((p) => p.row.action === "SELL")).toBe(true);
+    for (const p of DECISION_PAGES) {
+      const { container, unmount } = render(<LatestDecision decision={p.row} count={DECISION_PAGES.length} status="recorded" />);
+      expect(container).toHaveTextContent(decisionIntent(p.row));
+      if (p.row.amountLabel.endsWith(` ${p.row.symbol}`)) expect(container.textContent).not.toContain(`${p.row.symbol} · ${p.row.amountLabel}`);
+      unmount();
+    }
   });
 });
