@@ -1,21 +1,27 @@
+import { isoOfDay, localTime } from "@/content/calendar";
 import { FACTS } from "@/content/facts";
-import { dayLabel } from "@/content/format";
+import { clockLabel, dayLabel } from "@/content/format";
 import { LIVE_CAP, mandateRows } from "@/content/mandate";
-import { formatDateUtc } from "@/lib/live/format";
 import { SheetRow } from "./SheetRow";
 import { WeightCap } from "./WeightCap";
 
-/** "Mon 30 Nov 00:36 UTC": a block time as a day and a minute in UTC. */
-export function utcMinute(blockTime: number): string {
-  const [day, time] = formatDateUtc(blockTime).split(" ");
-  return `${dayLabel(day!)} ${time} UTC`;
+/**
+ * "Sun 29 Nov 19:36 ET": a block time as a day and a minute in New York, as the landing gives every time (the vault
+ * card, the strip). The minute and its zone are bound by a no-break space, so a line never ends between them.
+ */
+export function etMinute(blockTime: number): string {
+  const { etDay, minuteOfDay } = localTime(blockTime);
+  return `${dayLabel(isoOfDay(etDay))} ${clockLabel(minuteOfDay)} ET`;
 }
 
 /**
  * The mandate sheet on the vault the owner deployed on Base mainnet: the Mandate struct's rows are the default it was
  * deployed with and still holds (its mandateHash is the chip's), and the weight row is the stocks' cap the vault has
  * now, which the owner lowered from the default through the timelock (WeightCap, LIVE_CAP). The note under the sheet
- * says so, each number from its source.
+ * says so, each number from its source. It also says what the cap does: the vault refuses a buy that would take a
+ * stock above it (contracts/src/MandateVault.sol), and a stock can still sit above it until a sell, as AAPLc did before
+ * Decision 8. It says "by" LIVE_CAP's time: that block applied the last of the three changes (NVDAc's and GOOGLc's
+ * applied seconds before).
  */
 export function Mandate() {
   const hours = FACTS.timelockHours.value;
@@ -56,8 +62,9 @@ export function Mandate() {
             )}
           </dl>
           <p data-cap-note="" className="m-0 px-[22px] pb-4 text-[13px] leading-normal text-ink-2">
-            The owner lowered the weight per stock from the {FACTS.mandate.value.maxWeightBps / 100}% default on {utcMinute(LIVE_CAP.blockTime)},
-            through the {hours} h timelock.
+            The owner lowered each stock&apos;s cap from the {FACTS.mandate.value.maxWeightBps / 100}% default by{" "}
+            {etMinute(LIVE_CAP.blockTime)}, through the {hours} h timelock. The vault refuses a buy that would take a stock above
+            it.
           </p>
         </div>
       </div>

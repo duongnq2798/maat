@@ -21,10 +21,19 @@ import { fakeLedgerClient, hash32, memoryStorage, type FakeChain } from "./helpe
 const caps = txs.caps;
 const pct = (bps: number) => `${bps / 100}%`;
 const capText = (bps: number) => `${bps} bps · ${pct(bps)}`;
-/** "Mon 30 Nov 00:36 UTC", from the block time alone. */
-function utcMinute(sec: number): string {
-  const [weekday, day, month, , hms] = new Date(sec * 1000).toUTCString().replace(",", "").split(" ");
-  return `${weekday} ${Number(day)} ${month} ${hms!.slice(0, 5)} UTC`;
+/** "Sun 29 Nov 19:36 ET", from the block time alone, through the platform's time zone data (Intl), not the app's calendar. */
+function etMinute(sec: number): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "America/New_York",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(sec * 1000));
+  const part = (t: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === t)!.value;
+  return `${part("weekday")} ${part("day")} ${part("month")} ${part("hour")}:${part("minute")} ET`;
 }
 
 const sheet = (c: HTMLElement) => c.querySelector<HTMLElement>("#mandate .card")!;
@@ -41,10 +50,15 @@ describe("the landing's Mandate card", () => {
     expect(plate).toHaveTextContent(/^recorded$/);
     // The plate sits under the field's name, left-aligned, so its words change without moving it.
     expect(plate.closest("dt")).not.toBeNull();
-    expect(sheet(container).querySelector("[data-cap-note]")).toHaveTextContent(
-      `The owner lowered the weight per stock from the ${pct(caps.before)} default on ${utcMinute(caps.blockTime)}, through the ${FACTS.timelockHours.value} h timelock.`,
+    // The cap, not the weight, is what the owner lowered, and what the vault does with it is to refuse a buy above it
+    // (contracts/src/MandateVault.sol): a stock can sit above it, as AAPLc did before Decision 8 sold some. "by" the
+    // last of the three changes, in New York time as the landing's other times, its minute and zone on one line.
+    const note = sheet(container).querySelector("[data-cap-note]")!;
+    expect(note).toHaveTextContent(
+      `The owner lowered each stock's cap from the ${pct(caps.before)} default by ${etMinute(caps.blockTime)}, through the ${FACTS.timelockHours.value} h timelock. The vault refuses a buy that would take a stock above it.`,
     );
-    expect(utcMinute(caps.blockTime)).toBe("Mon 30 Nov 00:36 UTC");
+    expect(etMinute(caps.blockTime)).toBe("Sun 29 Nov 19:36 ET");
+    expect(note.textContent).toContain(`${etMinute(caps.blockTime).slice(0, -3)} ET,`);
     // The other eleven rows are the deployed default, which the vault still holds.
     expect(container.querySelectorAll("#mandate dl > div")).toHaveLength(12);
     expect(sheet(container)).not.toHaveTextContent("default · ");
