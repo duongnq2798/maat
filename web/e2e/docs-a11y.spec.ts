@@ -18,20 +18,40 @@ const PAGES = [
   "/docs/security/static-analysis",
 ] as const;
 
+// At a phone's width the docs header and the "On this page" bar sit over the page, at a desktop's the sidebar and the
+// table of contents beside it: each width has landmarks the other hides. Every impact counts, minor ones too.
 for (const theme of ["light", "dark"] as const) {
-  for (const path of PAGES) {
-    test(`${path} in ${theme} has no serious or critical axe violations`, async ({ page }) => {
-      // next-themes reads the stored choice before first paint, the same as a returning reader.
-      await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
-      await page.goto(path, { waitUntil: "networkidle" });
-      await expect(page.locator("html")).toHaveClass(theme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/);
-      // Hydrated: each block that scrolls sideways has measured itself, so it is a tab stop only if it scrolls.
-      await expect(page.locator('[data-overflow="unmeasured"]')).toHaveCount(0);
-      const { violations } = await new AxeBuilder({ page }).analyze();
-      const blocking = violations
-        .filter((v) => v.impact === "serious" || v.impact === "critical")
-        .map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target.join(" ")).slice(0, 5) }));
-      expect(blocking).toEqual([]);
-    });
+  for (const width of [390, 1440] as const) {
+    for (const path of PAGES) {
+      test(`${path} in ${theme} at ${width} px has no axe violations`, async ({ page }) => {
+        await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
+        // next-themes reads the stored choice before first paint, the same as a returning reader.
+        await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
+        await page.goto(path, { waitUntil: "networkidle" });
+        await expect(page.locator("html")).toHaveClass(theme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/);
+        // Hydrated: each block that scrolls sideways has measured itself, so it is a tab stop only if it scrolls.
+        await expect(page.locator('[data-overflow="unmeasured"]')).toHaveCount(0);
+        const { violations } = await new AxeBuilder({ page }).analyze();
+        const found = violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target.join(" ")).slice(0, 5) }));
+        expect(found).toEqual([]);
+      });
+    }
   }
 }
+
+// One banner, the docs header: the phone's "On this page" bar is navigation, named as the desktop's table of contents
+// is, and each code block's scroll area has a name of its own.
+test("a docs page has one banner, its tables of contents are navigation, and its code blocks are named apart", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/docs/guides/run-the-tests", { waitUntil: "networkidle" });
+  await expect(page.getByRole("banner")).toHaveCount(1);
+  await expect(page.getByRole("banner")).toHaveAttribute("id", "nd-subnav");
+  await expect(page.getByRole("navigation", { name: "On this page" })).toBeVisible();
+  const names = await page.locator("figure [role=region]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  expect(names.length).toBeGreaterThan(1);
+  expect(new Set(names).size).toBe(names.length);
+  expect(names[0]).toBe(`Code block 1 of ${names.length}`);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByRole("navigation", { name: "On this page" })).toBeVisible();
+  await expect(page.locator("#nd-toc")).toHaveAttribute("role", "navigation");
+});

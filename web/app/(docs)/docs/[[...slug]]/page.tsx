@@ -33,6 +33,11 @@ export default async function Page({ params }: PageProps<"/docs/[[...slug]]">) {
       // A one-letter heading, such as the glossary's A to X, only groups the entries under it: the TOC lists the entries.
       toc={toc.filter((item) => !(item.depth === 2 && /^#[a-z]$/.test(item.url)))}
       full={full}
+      // Both tables of contents are page navigation, so each is a navigation landmark: the desktop one is named by its own
+      // "On this page" heading. The phone's bar is a <header> under the body, which would make it a second banner beside
+      // the docs header (axe landmark-no-duplicate-banner); inside the navigation landmark it is no banner.
+      tableOfContent={{ container: { role: "navigation", "aria-labelledby": "toc-title" } }}
+      tableOfContentPopover={{ container: { role: "navigation", "aria-label": "On this page" } }}
       // PageHeader renders the breadcrumb with a Docs root and nav semantics.
       breadcrumb={{ enabled: false }}
       // The previous and next pages in sidebar order, each page once (lib/docs/footer-items.ts), then the feedback, edit

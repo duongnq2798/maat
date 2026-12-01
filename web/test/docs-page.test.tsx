@@ -11,6 +11,7 @@ import { SourceOfTruth } from "@/components/docs/SourceOfTruth";
 import { StatusBadge } from "@/components/docs/StatusBadge";
 import { footerItems } from "@/lib/docs/footer-items";
 import { STATUS_MEANING } from "@/lib/docs/frontmatter";
+import { rehypeCodeLabels } from "@/lib/docs/rehype-code-labels";
 import {
   LLMS_STATUS,
   llmsIndex,
@@ -384,6 +385,64 @@ describe("code block titles", () => {
     );
     expect(screen.getByText("agent/.env.example").tagName).toBe("FIGCAPTION");
     expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("names each block's scroll area by its place on the page and its title, so no two regions share a name", () => {
+    const P = Pre as (props: ComponentProps<"pre"> & { "data-code-index"?: number; "data-code-count"?: number }) => ReactNode;
+    render(
+      <>
+        <P data-code-index={1} data-code-count={3}>
+          <code>cd contracts</code>
+        </P>
+        <P data-code-index={2} data-code-count={3} title="contracts/">
+          <code>forge build</code>
+        </P>
+        <P data-code-index={3} data-code-count={3} title="contracts/">
+          <code>forge test</code>
+        </P>
+      </>,
+    );
+    const names = screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"));
+    expect(names).toEqual(["Code block 1 of 3", "Code block 2 of 3, contracts/", "Code block 3 of 3, contracts/"]);
+    // The numbers name the region; they are not left on the figure.
+    expect(document.querySelector("[data-code-index], [data-code-count]")).toBeNull();
+  });
+
+  it("calls a page's only block, or one with no place, a code block", () => {
+    render(
+      <>
+        <Pre title="agent/.env.example">
+          <code>MAAT_MODE=dry-run</code>
+        </Pre>
+        <Pre>
+          <code>cd agent</code>
+        </Pre>
+      </>,
+    );
+    expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual(["Code block, agent/.env.example", "Code block"]);
+  });
+});
+
+describe("rehypeCodeLabels", () => {
+  it("numbers the page's code blocks in reading order, also inside components such as Steps", () => {
+    type Node = { type: string; tagName?: string; name?: string; value?: string; properties?: Record<string, unknown>; children?: Node[] };
+    const pre = (text: string): Node => ({ type: "element", tagName: "pre", properties: { title: text }, children: [{ type: "text", value: text }] });
+    const [a, b, c] = [pre("a"), pre("b"), pre("c")];
+    const tree: Node = {
+      type: "root",
+      children: [
+        a,
+        { type: "mdxJsxFlowElement", name: "Steps", children: [{ type: "mdxJsxFlowElement", name: "Step", children: [b] }] },
+        { type: "element", tagName: "p", properties: {}, children: [{ type: "text", value: "between" }] },
+        c,
+      ],
+    };
+    rehypeCodeLabels()(tree);
+    expect([a.properties, b.properties, c.properties]).toEqual([
+      { title: "a", dataCodeIndex: 1, dataCodeCount: 3 },
+      { title: "b", dataCodeIndex: 2, dataCodeCount: 3 },
+      { title: "c", dataCodeIndex: 3, dataCodeCount: 3 },
+    ]);
   });
 });
 
