@@ -4,6 +4,11 @@ export function formatInt(n: number): string {
 
 const WORDS: Readonly<Record<number, string>> = { 9: "Nine", 19: "Nineteen" };
 
+/** A limit in basis points and in percent: 2500 → "2500 bps · 25%". */
+export function bpsText(n: number): string {
+  return `${n} bps · ${n / 100}%`;
+}
+
 /** Counts the copy spells out. A new count fails the build until the sentence is rewritten. */
 export function numberWord(n: number): string {
   const word = WORDS[n];
