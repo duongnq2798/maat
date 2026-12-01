@@ -146,14 +146,15 @@ function footnoteLead(status: VaultView["status"], n: number): string {
  * (test/vault-decisions.test.tsx holds that), sit under the current state's in the same grid cell, drawn from an
  * attribute (::before content), unseen and aria-hidden: the box is as tall as a failed read's at any width, so the card
  * never grows when the read lands or fails and nothing under it moves (lane G1: CLS 0 on arrival), and no copy of those
- * words is in the page's text for a reader, a crawler or a test to take for the state. The current words sit centred
- * in that box, so where they take fewer lines the room left splits evenly above and below them.
+ * words is in the page's text for a reader, a crawler or a test to take for the state. The current words sit at the
+ * top of that box, never centred in it: centred, a one-line state's words would move up when a failed read's two lines
+ * replace them (CLS 0.00012 at 1440 in e2e/landing-mainnet.spec.ts), so a shorter state leaves its spare room below.
  */
 function Footnote({ view }: { view: VaultView }) {
   const failed = view.status === "recorded";
   return (
     <p data-vault-footnote={view.status} className="m-0 grid border-t border-line-soft px-5 py-3 text-[13px] leading-relaxed text-ink-2">
-      <span className="self-center [grid-area:1/1]">
+      <span className="[grid-area:1/1]">
         {footnoteLead(view.status, view.total)}
         {failed && view.retry ? (
           <>
