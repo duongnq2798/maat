@@ -24,6 +24,8 @@ export interface FuzzCell {
   readonly wrap?: boolean;
   /** An id shown in code under the text, as the vault state's id under its description. */
   readonly id?: string;
+  /** Plain text that breaks only at its spaces, so a date such as 2026-12-01 never splits at a hyphen. */
+  readonly words?: boolean;
 }
 
 export interface FuzzTableData {
@@ -41,11 +43,12 @@ const plain = (text: string): FuzzCell => ({ text });
 const codeCell = (text: string, href?: string): FuzzCell => (href === undefined ? { text, code: true } : { text, code: true, href });
 const longCode = (text: string): FuzzCell => ({ text, code: true, wrap: true });
 const n = (x: number) => plain(formatInt(x));
+const words = (text: string): FuzzCell => ({ text, words: true });
 /** The first column is text, the rest counts. */
 const counts = (columns: number) => [false, ...Array<boolean>(columns - 1).fill(true)];
 const reasonHref = (r: string) => (r === "REVERT" || r === "OK" ? undefined : `/docs/concepts/refusal-codes#${r.toLowerCase()}`);
-/** 1796137200 → "2026-12-01 15:00:00 UTC". */
-const utc = (seconds: number) => `${new Date(seconds * 1000).toISOString().slice(0, 19).replace("T", " ")} UTC`;
+/** 1796137200 → "2026-12-01 15:00:00 UTC", with a no-break space before UTC so the zone stays with its time. */
+const utc = (seconds: number) => `${new Date(seconds * 1000).toISOString().slice(0, 19).replace("T", " ")} UTC`;
 const utcIso = (iso: string) => utc(Date.parse(iso) / 1000);
 /** The enum's order, then UNKNOWN(n) by n: "BUY" → 0, "UNKNOWN(7)" → 1007. */
 const actionRank = (label: string) => {
@@ -71,11 +74,11 @@ export function fuzzTable(of: string): FuzzTableData {
         rows: [
           [plain("Label"), plain(FUZZ.label)],
           [plain("Seed"), codeCell(String(FUZZ.seed))],
-          [plain("Fork"), plain(`Base block ${formatInt(FUZZ.fork.block)}, mined ${utc(FUZZ.fork.timestamp)}, read through ${FUZZ.fork.rpc}`)],
+          [plain("Fork"), words(`Base block ${formatInt(FUZZ.fork.block)}, mined ${utc(FUZZ.fork.timestamp)}, read through ${FUZZ.fork.rpc}`)],
           [plain("Vault"), longCode(FUZZ.vault)],
           [plain("Compared"), plain(`${FUZZ.compared.oracle} against ${FUZZ.compared.vault}`)],
           [plain("Intents"), plain(`${formatInt(FUZZ.totals.intents)} in ${formatInt(FUZZ.totals.contexts)} vault states; ${formatInt(FUZZ.retried)} previewed again after an RPC error; ${FUZZ.skipped.length === 0 ? "no vault state skipped" : `skipped: ${FUZZ.skipped.map((s) => `${s.id} (${s.why})`).join(", ")}`}`)],
-          [plain("Ran"), plain(`${utcIso(FUZZ.startedAt)} to ${utcIso(FUZZ.finishedAt)}`)],
+          [plain("Ran"), words(`${utcIso(FUZZ.startedAt)} to ${utcIso(FUZZ.finishedAt)}`)],
           [plain("Anvil"), plain(FUZZ.anvil)],
           [plain("Node"), plain(FUZZ.node)],
           [plain("Harness commit"), longCode(FUZZ.harnessCommit)],
@@ -90,7 +93,7 @@ export function fuzzTable(of: string): FuzzTableData {
         caption: `Each row is one vault state built on the fork; the intents were shared out equally. ${SOURCE}`,
         head: ["Vault state", "Clock", "Intents", "Agree", "Disagree", "Oracle abstains"],
         numeric: [false, false, true, true, true, true],
-        rows: FUZZ.contexts.map((c) => [{ text: c.label, id: c.id }, plain(utc(c.timestamp)), n(c.intents), n(c.agree), n(c.disagree), n(c.abstain)]),
+        rows: FUZZ.contexts.map((c) => [{ text: c.label, id: c.id }, words(utc(c.timestamp)), n(c.intents), n(c.agree), n(c.disagree), n(c.abstain)]),
         empty: "No vault state was built.",
       };
     case "actions":

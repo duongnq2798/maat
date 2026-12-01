@@ -159,8 +159,23 @@ export function ForkLedger() {
  * A cell of a fuzz table. Long code (an address, a commit, a command) may break anywhere, so it wraps in its cell;
  * short code (a reason, an id) never breaks. An id sits under the text it names.
  */
+/** Each word in its own no-wrap span, joined by spaces: the line breaks only between words. */
+const unbrokenWords = (text: string) =>
+  text.split(" ").map((w, i) => (
+    <span key={i}>
+      {i > 0 ? " " : ""}
+      <span className="whitespace-nowrap">{w}</span>
+    </span>
+  ));
+
 function FuzzCellView({ cell }: { cell: FuzzCell }) {
-  const text = cell.code ? <code className={cell.wrap ? "wrap-anywhere" : "whitespace-nowrap"}>{cell.text}</code> : cell.text;
+  const text = cell.code ? (
+    <code className={cell.wrap ? "wrap-anywhere" : "whitespace-nowrap"}>{cell.text}</code>
+  ) : cell.words ? (
+    unbrokenWords(cell.text)
+  ) : (
+    cell.text
+  );
   const linked = cell.href ? <a href={cell.href}>{text}</a> : text;
   if (cell.id === undefined) return linked;
   return (
