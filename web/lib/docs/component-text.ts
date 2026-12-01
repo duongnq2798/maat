@@ -5,6 +5,7 @@ import { forkLedger, GROUP_OF, decisionEventSource, mandateTable } from "./conte
 import { DATA_COMPONENTS, type DataComponent } from "./data-components";
 import type { Deployment } from "./docs-data";
 import { codeParts, FACT_TABLE_HEAD, type FactCode, factTable } from "./fact-text";
+import { type FuzzCell, fuzzTable } from "./fuzz-table";
 import {
   type FlowData,
   type ScaleData,
@@ -298,6 +299,18 @@ const forkLedgerText: Render = () => {
   );
 };
 
+const fuzzCellText = (c: FuzzCell) => {
+  const text = c.code ? code(c.text) : c.text;
+  const linked = c.href ? link(text, c.href) : text;
+  return c.id === undefined ? linked : `${linked} (${code(c.id)})`;
+};
+
+const fuzzTableText: Render = (props) => {
+  const t = fuzzTable(str("FuzzTable", props, "of"));
+  if (t.rows.length === 0) return t.empty;
+  return blocks(mdTable(t.head, t.rows.map((r) => r.map(fuzzCellText))), t.caption);
+};
+
 const eventSignatureText: Render = (props) => fence("solidity", decisionEventSource(str("EventSignature", props, "name")));
 
 const routerCards: Render = (_props, ctx) =>
@@ -354,6 +367,7 @@ export const COMPONENT_TEXT: Readonly<Record<DataComponent, Render>> = {
   MandateTable: mandateTableText,
   EventSignature: eventSignatureText,
   ForkLedger: forkLedgerText,
+  FuzzTable: fuzzTableText,
   RouterCards: routerCards,
   SectionIndex: sectionIndexText,
   StatusBadge: statusBadge,

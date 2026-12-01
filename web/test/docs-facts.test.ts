@@ -133,6 +133,29 @@ describe("facts the docs cite (docs spec §2.4)", () => {
     expect(Number(spec?.[1]) * 1000).toBe(DOCS_FACTS.amzncPoolLiquidityUsd.value);
   });
 
+  it("the differential fuzz figures are the committed results file's, not typed", () => {
+    const r = JSON.parse(readRepo("docs/security/fuzz/results.json"));
+    const level = Number(/two-sided (\d+)%/.exec(r.interval.method)?.[1]);
+    expect(level).toBeGreaterThan(0);
+    expect(DOCS_FACTS.fuzz.value).toEqual({
+      intents: r.totals.intents,
+      decided: r.totals.decided,
+      disagree: r.totals.disagree,
+      abstain: r.totals.abstain,
+      errors: r.totals.errors,
+      contexts: r.totals.contexts,
+      seed: r.seed,
+      block: r.fork.block,
+      lo: r.interval.lo,
+      hi: r.interval.hi,
+      upper: r.interval.upper,
+      reasonsReached: r.totals.reasonsReached.vault,
+      reasonsOf: r.totals.reasonsReached.of,
+      date: r.finishedAt.slice(0, 10),
+      level,
+    });
+  });
+
   it("treasury size is the design spec's constraint", () => {
     const spec = readRepo("docs/superpowers/specs/2026-11-06-mandate-treasury-design.md");
     const m = /small mainnet amounts \(\$(\d+)[–-](\d+)\)/.exec(spec);

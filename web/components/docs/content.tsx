@@ -1,6 +1,7 @@
 import { Children, type ComponentProps, isValidElement, type ReactNode } from "react";
 import { REASON_MEANING_DOCS, REASONS } from "@/content/reasons";
 import { decisionEventSource, forkLedger, GROUP_OF, mandateTable } from "@/lib/docs/content-data";
+import { type FuzzCell, fuzzTable } from "@/lib/docs/fuzz-table";
 import { READER_PATHS, type ReaderPath } from "@/lib/docs/reader-paths";
 import { ScrollPre, ScrollRegion } from "./ScrollRegion";
 
@@ -147,6 +148,54 @@ export function ForkLedger() {
             <td>{r.decision} (<code>{r.code}</code>)</td>
             <td>{r.gas}</td>
             <td>{r.note}</td>
+          </tr>
+        ))}
+      </tbody>
+    </ScrollTable>
+  );
+}
+
+/**
+ * A cell of a fuzz table. Long code (an address, a commit, a command) may break anywhere, so it wraps in its cell;
+ * short code (a reason, an id) never breaks. An id sits under the text it names.
+ */
+function FuzzCellView({ cell }: { cell: FuzzCell }) {
+  const text = cell.code ? <code className={cell.wrap ? "wrap-anywhere" : "whitespace-nowrap"}>{cell.text}</code> : cell.text;
+  const linked = cell.href ? <a href={cell.href}>{text}</a> : text;
+  if (cell.id === undefined) return linked;
+  return (
+    <>
+      {linked}
+      <span className="mt-1 block">
+        <code className="whitespace-nowrap">{cell.id}</code>
+      </span>
+    </>
+  );
+}
+
+/** One table of the differential-fuzz page, from the committed run (lib/docs/fuzz-table.ts); a sentence when it has no rows. */
+export function FuzzTable({ of }: { of: string }) {
+  const t = fuzzTable(of);
+  if (t.rows.length === 0) return <p>{t.empty}</p>;
+  return (
+    <ScrollTable label={t.label} caption={t.caption}>
+      <thead>
+        <tr>
+          {t.head.map((h, j) => (
+            <th key={h} className={t.numeric[j] ? "text-right" : undefined}>
+              {h}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {t.rows.map((row, i) => (
+          <tr key={i}>
+            {row.map((cell, j) => (
+              <td key={j} className={t.numeric[j] ? "text-right tabular-nums" : undefined}>
+                <FuzzCellView cell={cell} />
+              </td>
+            ))}
           </tr>
         ))}
       </tbody>

@@ -1,0 +1,356 @@
+{
+  "source": "docs/security/fuzz/results.json",
+  "label": "fork differential fuzz / dry-run, not a live Decision",
+  "kind": "full",
+  "seed": 20261201,
+  "fork": {
+    "rpc": "https://mainnet.base.org",
+    "block": 64500000,
+    "timestamp": 1796090375,
+    "iso": "2026-12-01T01:59:35.000Z"
+  },
+  "anvil": "anvil Version: 1.6.0-v1.5.1",
+  "node": "v24.12.0",
+  "vault": "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+  "harnessCommit": "dcf0eee90318489ff8d392108853b037d97c4992",
+  "command": "cd agent && npm ci && npm run eval:fuzz -- run --block 64500000 --seed 20261201 --n 50000 --anvil-bin <path to base-anvil v1.5.1>",
+  "verify": "node docs/security/fuzz/verify.mjs",
+  "startedAt": "2026-12-01T03:39:12.840Z",
+  "finishedAt": "2026-12-01T04:24:31.899Z",
+  "retried": 0,
+  "skipped": [],
+  "compared": {
+    "oracle": "expectReason in agent/src/proof/oracle.mjs, reading the state of each context (readVaultState plus the oracle's extras at the context's block)",
+    "vault": "MandateVault.previewIntent by eth_call on the fork, from the executor, at the context's block"
+  },
+  "totals": {
+    "intents": 50000,
+    "agree": 48054,
+    "disagree": 0,
+    "abstain": 1946,
+    "errors": 0,
+    "decided": 48054,
+    "contexts": 16,
+    "reasonsReached": {
+      "vault": 14,
+      "oracle": 12,
+      "of": 20
+    }
+  },
+  "interval": {
+    "method": "Wilson score interval, two-sided 95%, on disagreements over decided intents (the oracle did not abstain and the vault answered); and the exact one-sided 95% upper bound (Clopper-Pearson)",
+    "disagree": 0,
+    "decided": 48054,
+    "rate": 0,
+    "lo": 0,
+    "hi": 0.00007993406911514649,
+    "upper": 0.0000623390123004608
+  },
+  "vaultReasons": {
+    "BAD_PRICE": 1373,
+    "CONCENTRATION": 357,
+    "CREDIT_FAILED": 383,
+    "FEED_STALE": 1435,
+    "HEALTH_FACTOR_LOW": 1543,
+    "INSUFFICIENT_BALANCE": 13391,
+    "MARKET_CLOSED": 2381,
+    "MULTIPLIER_COOLDOWN": 669,
+    "OK": 4247,
+    "PAYEE_NOT_ALLOWED": 3053,
+    "PREMIUM_TOO_HIGH": 1052,
+    "REVERT": 2994,
+    "SIZE_LIMIT": 2380,
+    "TOKEN_NOT_ALLOWED": 12129,
+    "VAULT_PAUSED": 2613
+  },
+  "byAction": {
+    "BORROW": {
+      "intents": 4014,
+      "agree": 2068,
+      "disagree": 0,
+      "abstain": 1946,
+      "errors": 0
+    },
+    "BUY": {
+      "intents": 14077,
+      "agree": 14077,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    "PAY_EXPENSE": {
+      "intents": 5995,
+      "agree": 5995,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    "REPAY": {
+      "intents": 5026,
+      "agree": 5026,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    "SELL": {
+      "intents": 9997,
+      "agree": 9997,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    "SUPPLY": {
+      "intents": 3944,
+      "agree": 3944,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    "UNKNOWN(100)": {
+      "intents": 740,
+      "agree": 740,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    "UNKNOWN(255)": {
+      "intents": 773,
+      "agree": 773,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    "UNKNOWN(7)": {
+      "intents": 719,
+      "agree": 719,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    "UNKNOWN(8)": {
+      "intents": 762,
+      "agree": 762,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    "WITHDRAW_COLLATERAL": {
+      "intents": 3953,
+      "agree": 3953,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    }
+  },
+  "contexts": [
+    {
+      "id": "open-real",
+      "label": "Regular session, the vault's real balances",
+      "at": "2026-12-01T15:00:00Z",
+      "timestamp": 1796137201,
+      "marketOpen": true,
+      "paused": false,
+      "intents": 3125,
+      "agree": 2948,
+      "disagree": 0,
+      "abstain": 177,
+      "errors": 0
+    },
+    {
+      "id": "closed-evening",
+      "label": "Market closed (Monday evening), real balances",
+      "at": "fork+1",
+      "timestamp": 1796090377,
+      "marketOpen": false,
+      "paused": false,
+      "intents": 3125,
+      "agree": 3125,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    {
+      "id": "closed-weekend",
+      "label": "Market closed (Saturday), real balances",
+      "at": "2026-12-05T16:00:00Z",
+      "timestamp": 1796486401,
+      "marketOpen": false,
+      "paused": false,
+      "intents": 3125,
+      "agree": 3125,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    {
+      "id": "open-funded",
+      "label": "Regular session, $1,000 funded on the fork",
+      "at": "2026-12-01T15:00:00Z",
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "intents": 3125,
+      "agree": 2980,
+      "disagree": 0,
+      "abstain": 145,
+      "errors": 0
+    },
+    {
+      "id": "open-small",
+      "label": "Regular session, $10 funded: the weight cap binds before the size caps",
+      "at": "2026-12-01T15:00:00Z",
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "intents": 3125,
+      "agree": 2974,
+      "disagree": 0,
+      "abstain": 151,
+      "errors": 0
+    },
+    {
+      "id": "open-spent",
+      "label": "Regular session, $300 funded, then $90 bought on the fork: $10 of the day's cap left",
+      "at": "2026-12-01T15:00:00Z",
+      "timestamp": 1796137206,
+      "marketOpen": true,
+      "paused": false,
+      "intents": 3125,
+      "agree": 2967,
+      "disagree": 0,
+      "abstain": 158,
+      "errors": 0
+    },
+    {
+      "id": "feeds-fresh-edge",
+      "label": "Every feed exactly maxStaleness old (still fresh), $1,000 funded",
+      "at": "2026-12-01T15:00:00Z",
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "intents": 3125,
+      "agree": 2989,
+      "disagree": 0,
+      "abstain": 136,
+      "errors": 0
+    },
+    {
+      "id": "feeds-stale-edge",
+      "label": "Every feed one second past maxStaleness (stale), $1,000 funded",
+      "at": "2026-12-01T15:00:00Z",
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "intents": 3125,
+      "agree": 2978,
+      "disagree": 0,
+      "abstain": 147,
+      "errors": 0
+    },
+    {
+      "id": "feeds-mixed-edge",
+      "label": "NVDAc's feed at the staleness edge, GOOGLc's one second past it, $10 funded",
+      "at": "2026-12-01T15:00:00Z",
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "intents": 3125,
+      "agree": 2988,
+      "disagree": 0,
+      "abstain": 137,
+      "errors": 0
+    },
+    {
+      "id": "premium-below-edge",
+      "label": "Feeds below the pool price: NVDAc at the premium cap, GOOGLc one unit past it, AAPLc equal; $1,000 funded",
+      "at": "2026-12-01T15:00:00Z",
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "intents": 3125,
+      "agree": 2968,
+      "disagree": 0,
+      "abstain": 157,
+      "errors": 0
+    },
+    {
+      "id": "premium-above-edge",
+      "label": "Feeds above the pool price: NVDAc one unit past the premium cap, GOOGLc at it, AAPLc at the cap below; $1,000 funded",
+      "at": "2026-12-01T15:00:00Z",
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "intents": 3125,
+      "agree": 2976,
+      "disagree": 0,
+      "abstain": 149,
+      "errors": 0
+    },
+    {
+      "id": "bad-feeds",
+      "label": "Unusable feed answers: NVDAc 0, GOOGLc negative, AAPLc updated in the future; $1,000 funded",
+      "at": "2026-12-01T15:00:00Z",
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "intents": 3125,
+      "agree": 2991,
+      "disagree": 0,
+      "abstain": 134,
+      "errors": 0
+    },
+    {
+      "id": "bad-feeds-2",
+      "label": "NVDAc's feed updated at time 0, GOOGLc's this second, AAPLc's answer 1 (a huge premium); $1,000 funded",
+      "at": "2026-12-01T15:00:00Z",
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "intents": 3125,
+      "agree": 2983,
+      "disagree": 0,
+      "abstain": 142,
+      "errors": 0
+    },
+    {
+      "id": "multiplier-edge",
+      "label": "NVDAc's multiplier cooldown just over, GOOGLc's one second left, AAPLc's multiplier changed unsynced; $1,000 funded",
+      "at": "2026-12-01T15:00:00Z",
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "intents": 3125,
+      "agree": 2938,
+      "disagree": 0,
+      "abstain": 187,
+      "errors": 0
+    },
+    {
+      "id": "paused",
+      "label": "Vault paused by its owner, $1,000 funded",
+      "at": "2026-12-01T15:00:00Z",
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": true,
+      "intents": 3125,
+      "agree": 3125,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    {
+      "id": "credit-supplied",
+      "label": "$300 funded, $50 of NVDAc bought, then half of the NVDAc held supplied as collateral",
+      "at": "2026-12-01T15:00:00Z",
+      "timestamp": 1796137206,
+      "marketOpen": true,
+      "paused": false,
+      "intents": 3125,
+      "agree": 2999,
+      "disagree": 0,
+      "abstain": 126,
+      "errors": 0
+    }
+  ],
+  "groups": []
+}

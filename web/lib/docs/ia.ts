@@ -320,6 +320,11 @@ export const DOCS_IA: readonly IaSection[] = [
         "Slither and forge lint run over the contracts, every high and medium finding checked against the code, and why Aderyn was not run.",
       ),
       page(
+        "security/differential-fuzz",
+        "Differential fuzz",
+        "Seeded intents answered by two separate readings of the vault rules, the oracle and the deployed vault, on a fork of Base, and where they disagree.",
+      ),
+      page(
         "security/report-a-vulnerability",
         "Report a vulnerability",
         "How to report a security problem in Maat privately, what to include, and what to expect after you report it.",

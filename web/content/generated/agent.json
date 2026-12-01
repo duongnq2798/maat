@@ -221,6 +221,10 @@
     {
       "name": "eval:fork",
       "command": "node --import tsx scripts/fork-evals.ts"
+    },
+    {
+      "name": "eval:fuzz",
+      "command": "node --import tsx scripts/fuzz.ts"
     }
   ],
   "scriptFiles": [
@@ -228,6 +232,7 @@
     "eval-briefs.ts",
     "first-decision.ts",
     "fork-evals.ts",
+    "fuzz.ts",
     "gen-abis.ts",
     "heartbeat.ts",
     "probe-fork.ts",
