@@ -344,6 +344,9 @@ describe("the landing's view of the mainnet vault", () => {
       expect(r).toHaveAttribute("aria-hidden", "true");
       expect(r.className.split(" ")).toEqual(expect.arrayContaining(["invisible", "[grid-area:1/1]", "before:content-[attr(data-footnote-room)]"]));
       expect(r).toBeEmptyDOMElement();
+      // The words shown share its cell, centred in it, so a shorter state's spare room splits above and below them.
+      const shown = footnote(c).querySelector<HTMLElement>(":scope > span:not([data-footnote-room])")!;
+      expect(shown.className.split(" ")).toEqual(expect.arrayContaining(["self-center", "[grid-area:1/1]"]));
       return r.getAttribute("data-footnote-room");
     };
 

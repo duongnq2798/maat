@@ -25,8 +25,8 @@ function Dot() {
 
 /**
  * The bar over the nav: the vault is live on Base mainnet, unaudited and kept small on purpose; from lg, once read, its
- * last Decision's age, at the bar's right edge (.wrap's 32 px gutter there). Below sm it reads "Live on Base · Unaudited
- * · Follow →", one row at 360 px. Its dot means "deployed", not a reading, so it stands still (redesign "One balance",
+ * last Decision's age, flush with the content's right edge, out of the centred row. Below sm it reads "Live on Base ·
+ * Unaudited · Follow →", one row at 360 px. Its dot means "deployed", not a reading, so it stands still (redesign "One balance",
  * H4): only the strip's LIVE dot pulses, and only while its reading is fresh.
  */
 export function AnnouncementBar() {
