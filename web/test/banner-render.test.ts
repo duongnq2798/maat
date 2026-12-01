@@ -60,6 +60,8 @@ describe("every page is drawn", () => {
       "success-and-refused tall light",
       "recount wide light",
       "recount tall light",
+      "first-sell wide light",
+      "first-sell tall light",
     ]);
   });
 
@@ -81,12 +83,20 @@ describe("every page is drawn", () => {
       "prereg-stamp wide light": 3,
       "prereg-stamp tall light": 3,
       "recount wide light": 4,
+      "first-sell wide light": 1,
+      "first-sell tall light": 2,
     });
     const b2 = PAGES.find((p) => id(p) === "thanksgiving-receipt tall light")!;
     const a = b2.m.artifact;
     if (a.kind !== "receipt" || !a.rationale) throw new Error("B2 quotes Claude's rationale");
     expect(drawsText(b2, a.rationale.text), "B2 tall draws the rationale").toBe(true);
     expect(drawsText(b2, b2.m.proofLine!), "B2 tall drops the proof line before the rationale").toBe(false);
+    // B8 keeps Claude's sentence on its tall page too, and its proof line on its wide one.
+    const b8 = PAGES.find((p) => id(p) === "first-sell tall light")!;
+    const s = b8.m.artifact;
+    if (s.kind !== "receipt" || !s.rationale) throw new Error("B8 quotes Claude's rationale");
+    expect(drawsText(b8, s.rationale.text), "B8 tall draws the rationale").toBe(true);
+    expect(drawsText(PAGES.find((p) => id(p) === "first-sell wide light")!, b8.m.proofLine!), "B8 wide draws the proof line").toBe(true);
   });
 
   it("keeps the footer's room clear on every page, and the body inside its box on the tall page", () => {

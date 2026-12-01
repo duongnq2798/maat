@@ -7,7 +7,7 @@ import { decodeEventLog, getAddress, type Hash, type Hex } from "viem";
 import { inboxAbi } from "@/lib/chain/inbox";
 import { createLedgerClient, DEFAULT_RPCS } from "@/lib/chain/rpc";
 import type { Captures } from "./model";
-import { checkTimestampCommand, decisionOf, deploymentsOf, filmExpect, REPO_ROOT, stampTable, verifyCommand, VERIFY_SCRIPT } from "./sources";
+import { capChange, checkTimestampCommand, decisionOf, deploymentsOf, filmExpect, firstSell, REPO_ROOT, stampTable, verifyCommand, VERIFY_SCRIPT } from "./sources";
 
 // The generator's live side (npm run banner): keyless reads of Base mainnet over the ledger's public RPCs, and the
 // repository's own read-only scripts run as a stranger would run them. Nothing here signs or sends; no key is read.
@@ -18,6 +18,65 @@ const SCRIPT_RPC = "https://mainnet.base.org";
 /** The journal day the brief's reply is in, and the brief it answers. */
 const BRIEF_DAY = "2026-11-29.jsonl";
 const BRIEF_ID = 1;
+
+/** The vault's per-token settings: its fourth field is the stock's weight cap in basis points. */
+const TOKEN_CONFIG_ABI = [
+  {
+    type: "function",
+    name: "tokenConfig",
+    stateMutability: "view",
+    inputs: [{ name: "token", type: "address" }],
+    outputs: [
+      { name: "allowed", type: "bool" },
+      { name: "feed", type: "address" },
+      { name: "pool", type: "address" },
+      { name: "maxWeightBps", type: "uint16" },
+    ],
+  },
+] as const;
+
+type LedgerClient = ReturnType<typeof createLedgerClient>;
+
+/**
+ * The agent's first sell as Base gives it: the tx (sender and input), its receipt and the vault's Decision log in it,
+ * its block's time, and the vault's cap for the sold stock at the cap change's block - 1, at its block and at the
+ * sell's block - 1, with the cap change block's time. lib/banner/model.ts compares each with the committed record.
+ */
+export async function readSell(client: LedgerClient): Promise<Captures["reads"]["sell"]> {
+  const d = firstSell();
+  const caps = capChange();
+  const vault = getAddress(deploymentsOf().vault.address);
+  const [tx, receipt] = await Promise.all([client.getTransaction({ hash: d.txHash }), client.getTransactionReceipt({ hash: d.txHash })]);
+  const log = receipt.logs.find((l) => l.address.toLowerCase() === vault.toLowerCase() && l.logIndex === d.logIndex);
+  if (!log) throw new Error(`${d.txHash} holds no vault log at index ${d.logIndex}`);
+  const block = await client.getBlock({ blockNumber: receipt.blockNumber });
+  const capAt = async (blockNumber: number) => {
+    const r = await client.readContract({ address: vault, abi: TOKEN_CONFIG_ABI, functionName: "tokenConfig", args: [getAddress(d.token)], blockNumber: BigInt(blockNumber) });
+    return Number(r[3]);
+  };
+  const before = await capAt(caps.block - 1);
+  const after = await capAt(caps.block);
+  const atSell = await capAt(d.blockNumber - 1);
+  const capBlock = await client.getBlock({ blockNumber: BigInt(caps.block) });
+  return {
+    txHash: receipt.transactionHash.toLowerCase(),
+    status: receipt.status,
+    blockNumber: Number(receipt.blockNumber),
+    gasUsed: Number(receipt.gasUsed),
+    blockTime: Number(block.timestamp),
+    from: tx.from.toLowerCase(),
+    input: tx.input.toLowerCase(),
+    log: { logIndex: log.logIndex ?? -1, topics: log.topics.map((t) => t.toLowerCase()), data: log.data.toLowerCase() },
+    cap: { before, after, atSell, blockTime: Number(capBlock.timestamp) },
+  };
+}
+
+/** verify.mjs on the agent's first sell, as a stranger runs it with no journal (the agent's chain spans several day files). */
+export function verifySell(): { args: string[]; stdout: string; exit: number } {
+  const tx = firstSell().txHash;
+  const r = run(VERIFY_SCRIPT, ["--tx", tx, "--rpc", SCRIPT_RPC]);
+  return { args: ["--tx", tx, "--rpc", "<url>"], stdout: r.stdout, exit: r.exit };
+}
 
 const EAS_ABI = [
   { type: "function", name: "getTimestamp", stateMutability: "view", inputs: [{ name: "data", type: "bytes32" }], outputs: [{ name: "", type: "uint64" }] },
@@ -82,6 +141,10 @@ export async function captureLive(log: (line: string) => void = () => {}): Promi
   const ct = checkTimestampCommand();
   const checkTimestamp = run("ops/evals/check-timestamp.mjs", [ct.file, ct.commit, "--tx", ct.tx]);
   log(`check-timestamp.mjs exit ${checkTimestamp.exit}`);
+  const sellRun = verifySell();
+  log(`verify.mjs on the first sell exit ${sellRun.exit}`);
+  const sell = await readSell(client);
+  log(`first sell ${sell.txHash} read, block ${sell.blockNumber}`);
   const recountText = run("scripts/recount.mjs", ["--to-block", String(head)]);
   const recountCsv = run("scripts/recount.mjs", ["--to-block", String(head), "--csv"]);
   log(`recount.mjs exit ${recountText.exit} / ${recountCsv.exit}, to block ${head}`);
@@ -89,6 +152,7 @@ export async function captureLive(log: (line: string) => void = () => {}): Promi
   return {
     at,
     verify: { args: ["--tx", cmd.tx, "--rpc", "<url>", "--journal", cmd.journal], stdout: verify.stdout, exit: verify.exit },
+    verifySell: sellRun,
     checkTimestamp: { args: [ct.file, ct.commit, "--tx", ct.tx], stdout: checkTimestamp.stdout, exit: checkTimestamp.exit },
     recount: { toBlock: head, stdout: recountText.stdout, csv: recountCsv.stdout, exit: recountText.exit === 0 && recountCsv.exit === 0 ? 0 : Math.max(recountText.exit, recountCsv.exit) },
     journalDay: { name: cmd.journal, text: journalText },
@@ -106,6 +170,7 @@ export async function captureLive(log: (line: string) => void = () => {}): Promi
         blockTime: Number(bBlock.timestamp),
       },
       stamp: { txHash: t.tx, blockNumber: Number(sReceipt.blockNumber), blockTime: Number(sBlock.timestamp), from: getAddress(sTx.from), to: getAddress(sTx.to!), getTimestamp: Number(stamped) },
+      sell,
     },
   };
 }

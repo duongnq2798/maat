@@ -3,17 +3,23 @@ import { DAY_SECONDS, etToTimestamp, holidayName, isoOfDay, localTime, sessionWi
 import { CHECK_LABELS, type CheckMark } from "@/content/engine";
 import { clockLabel, dayLabel, formatInt } from "@/content/format";
 import { REASON_LABEL, reasonText } from "@/content/reasons";
+import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { balanceTicks } from "@/lib/card/model";
 import { CHIPS, FOOTER_PATHS, FOOTERS, HEADLINES, LABEL, PROMISES, QUOTES, type FooterKind, type Quote } from "./copy";
 import { addressPayload, txPayload } from "./qr";
 import {
+  CALLDATA_SRC,
+  capChange,
   checkTimestampCommand,
+  DECISION_TXS,
   decisionOf,
   deploymentsOf,
   filmExpect,
+  firstSell,
   journalDay,
   journalRow,
   preregDigest,
+  recordedCall,
   recordedDecisions,
   recordQuote,
   shortenVerifyLine,
@@ -30,7 +36,7 @@ import {
 // registered as a fact with its source. brand/banner draws only what this model holds; test/banner-truth.test.ts holds
 // each fact to its source and each drawn text with a digit to a fact.
 
-export const SLUGS = ["thanksgiving-receipt", "verify-mjs", "what-maat-is", "ask-open", "prereg-stamp", "success-and-refused", "recount"] as const;
+export const SLUGS = ["thanksgiving-receipt", "verify-mjs", "what-maat-is", "ask-open", "prereg-stamp", "success-and-refused", "recount", "first-sell"] as const;
 export type Slug = (typeof SLUGS)[number];
 
 /**
@@ -45,6 +51,7 @@ export const POST_ID: Readonly<Record<Slug, string>> = {
   "prereg-stamp": "an early preview only (State A); PROPOSAL post 10 needs State B, which is not built",
   "success-and-refused": "PROPOSAL post 4 (post only once V2 is live)",
   recount: "27.C",
+  "first-sell": "the post on the agent's first sell (build-in-public 2026-12-01-first-sell.md)",
 };
 
 /**
@@ -70,6 +77,8 @@ export interface Captures {
   /** ISO time the reads were made. */
   at: string;
   verify: { args: string[]; stdout: string; exit: number };
+  /** verify.mjs run on the agent's first sell, as a stranger runs it with no journal (its chain spans several day files). */
+  verifySell: { args: string[]; stdout: string; exit: number };
   checkTimestamp: { args: string[]; stdout: string; exit: number };
   recount: { toBlock: number; stdout: string; csv: string; exit: number };
   /** origin/agent-journal:journal/2026-11-27.jsonl, byte for byte. */
@@ -81,6 +90,22 @@ export interface Captures {
     decisionReceipt: { txHash: string; status: "success" | "reverted"; blockNumber: number; gasUsed: number; blockTime: number };
     brief: { txHash: string; blockNumber: number; logIndex: number; id: number; from: string; text: string; blockTime: number };
     stamp: { txHash: string; blockNumber: number; blockTime: number; from: string; to: string; getTimestamp: number };
+    /** The agent's first sell: its tx, its receipt's Decision log, and the vault's cap for the sold stock around it. */
+    sell: {
+      txHash: string;
+      status: "success" | "reverted";
+      blockNumber: number;
+      gasUsed: number;
+      blockTime: number;
+      from: string;
+      input: string;
+      log: { logIndex: number; topics: string[]; data: string };
+      /**
+       * tokenConfig(stock).maxWeightBps of the vault at the cap change's block - 1 and at its block, and at the sell's
+       * block - 1; and the cap change block's time.
+       */
+      cap: { before: number; after: number; atSell: number; blockTime: number };
+    };
   };
 }
 
@@ -358,9 +383,15 @@ function decisionFields(f: Facts, d: RecordedDecision, p: string): FieldRow[] {
   ];
 }
 
+/**
+ * "BUY GOOGLc · $4.68", "SELL · 0.0039 AAPLc": the Decision as /ledger's rows name it (lib/chain/ledger.ts
+ * decisionIntent), the stock named once when its amount already names it.
+ */
+export const intentOf = (d: RecordedDecision) => (d.amount.endsWith(` ${d.symbol}`) ? `${d.action} · ${d.amount}` : `${d.action} ${d.symbol} · ${d.amount}`);
+
 function decisionFacts(f: Facts, d: RecordedDecision, p: string) {
   f.add(`${p}.tx`, d.txHash, SRC.decisions);
-  f.add(`${p}.intent`, `${d.action} ${d.symbol} · ${d.amount}`, SRC.decisions);
+  f.add(`${p}.intent`, intentOf(d), SRC.decisions);
   f.add(`${p}.allowed`, String(d.allowed), SRC.decisions, d.allowed);
   f.add(`${p}.reason`, reasonText(d.reason), `${SRC.decisions}; web/content/reasons.ts REASON_LABEL`, d.reason);
   f.add(`${p}.sender`, SENDER_NAME[d.sender] ?? d.sender, `${SRC.decisions} (sender, as /ledger labels it)`, d.sender);
@@ -510,6 +541,61 @@ export function recountLines(c: Captures): { lines: string[]; counts: Map<string
   return { lines, counts, toBlock: c.recount.toBlock };
 }
 
+/** "25%" for 2500 basis points. */
+const pct = (bps: number) => `${bps / 100}%`;
+
+/**
+ * Throws unless the agent's first sell is what B8 says it is (the agent proposed a SELL, the vault allowed it with
+ * reason OK, and Claude wrote its rationale, whose blob hashes to the rationaleHash the vault logged), the live reads
+ * of its tx, receipt and Decision log are the recorded ones, and the vault's cap for the sold stock is the committed
+ * cap change's, before, after, and still at the sell.
+ */
+function checkFirstSell(c: Captures) {
+  const d = firstSell();
+  const call = recordedCall(d.txHash);
+  const caps = capChange();
+  const log = MAINNET_DECISIONS.value.find((l) => l.transactionHash.toLowerCase() === d.txHash && l.logIndex === d.logIndex)!;
+  const r = c.reads.sell;
+  const problems: string[] = [];
+  if (d.sender !== "agent" || d.action !== "SELL" || !d.allowed || d.reason !== "OK") problems.push("the headline says Maat's agent proposed a sell and the vault allowed it: this Decision is not that");
+  if (!call.claude) problems.push("its calldata carries no sentence Claude wrote");
+  if (call.blobHash !== d.rationaleHash || call.intentHash !== d.rationaleHash) problems.push("its blob does not hash to the rationaleHash the vault logged");
+  if (r.txHash.toLowerCase() !== d.txHash) problems.push("the live read is of another tx");
+  if (r.status !== "success") problems.push("the live receipt did not succeed");
+  if (r.blockNumber !== d.blockNumber) problems.push(`live block ${r.blockNumber}, committed ${d.blockNumber}`);
+  if (r.gasUsed !== d.gasUsed) problems.push(`live gas ${r.gasUsed}, committed ${d.gasUsed}`);
+  if (r.blockTime !== d.blockTime) problems.push(`live block time ${r.blockTime}, committed ${d.blockTime}`);
+  if (r.from.toLowerCase() !== call.from) problems.push(`live sender ${r.from}, recorded ${call.from}`);
+  if (r.input.toLowerCase() !== call.input) problems.push("the live input is not the recorded calldata");
+  if (r.log.logIndex !== log.logIndex || r.log.data.toLowerCase() !== log.data.toLowerCase() || r.log.topics.join().toLowerCase() !== log.topics.join().toLowerCase()) {
+    problems.push("the live Decision log is not the recorded one");
+  }
+  if (!caps.stocks.includes(d.token)) problems.push(`${DECISION_TXS} caps did not change ${d.symbol}`);
+  if (!(caps.block < d.blockNumber)) problems.push("the cap change is not before the sell");
+  if (r.cap.before !== caps.before || r.cap.after !== caps.after) problems.push(`live cap ${r.cap.before} then ${r.cap.after} bps, committed ${caps.before} then ${caps.after}`);
+  if (r.cap.atSell !== caps.after) problems.push(`live cap at the sell ${r.cap.atSell} bps, committed ${caps.after}`);
+  if (r.cap.blockTime !== caps.blockTime) problems.push(`live cap change time ${r.cap.blockTime}, committed ${caps.blockTime}`);
+  if (problems.length > 0) throw new Error(`the first sell does not check: ${problems.join("; ")}`);
+  return { d, claude: call.claude!, caps };
+}
+
+/**
+ * True when verify.mjs's run on the sell passed: exit 0 on PASS, its intent line names the logged rationaleHash, its
+ * sender line the recorded sender, and it checked the blob's hash and the Decision log.
+ */
+export function checkVerifySell(c: Captures, d: RecordedDecision): boolean {
+  const lines = c.verifySell.stdout.replace(/\n$/, "").split("\n");
+  return (
+    c.verifySell.exit === 0 &&
+    lines.at(-1) === "PASS" &&
+    (lines[0] ?? "").includes(`rationaleHash ${d.rationaleHash}`) &&
+    lines[1] === `sender: ${d.sender}` &&
+    lines.some((l) => l.startsWith("PASS hash")) &&
+    lines.some((l) => l.startsWith("PASS decision")) &&
+    c.verifySell.args[1] === d.txHash
+  );
+}
+
 // ---- the banners
 
 function thanksgiving(c: Captures): BannerModel {
@@ -543,7 +629,7 @@ function thanksgiving(c: Captures): BannerModel {
       kind: "receipt",
       label: LABEL.vaultDecision,
       sender: SENDER_NAME[d.sender]!,
-      intent: `${d.action} ${d.symbol} · ${d.amount}`,
+      intent: intentOf(d),
       verdict: verdictOf(d),
       fields: decisionFields(f, d, "decision"),
       tx: hexLines(d.txHash),
@@ -848,7 +934,7 @@ function successAndRefused(c: Captures): BannerModel {
     artifact: {
       kind: "split",
       band: LABEL.splitBand,
-      intent: `${d.action} ${d.symbol} · ${d.amount}`,
+      intent: intentOf(d),
       sender: SENDER_NAME[d.sender]!,
       left: { label: LABEL.txReceipt, status: `status ${status}`, word: r.status === "success" ? LABEL.success : LABEL.failed },
       right: { label: LABEL.decisionLog, field: `allowed = ${d.allowed}`, verdict: verdictOf(d) },
@@ -916,6 +1002,72 @@ function recount(c: Captures): BannerModel {
   };
 }
 
+function firstSellBanner(c: Captures): BannerModel {
+  const f = new Facts();
+  const { d, claude, caps } = checkFirstSell(c);
+  decisionFacts(f, d, "decision");
+  const usage = verifyUsage();
+  const proof = checkVerifySell(c, d)
+    ? `node verify.mjs --tx ${f.add("decision.txShort", shortHash(d.txHash), SRC.decisions)} --rpc ${usage.rpc} → PASS · exit ${f.add("verify.exit", String(c.verifySell.exit), "captured verify.mjs run on this tx", c.verifySell.exit)}`
+    : null;
+  // Claude's own sentence, decoded from the recorded calldata: checkFirstSell held its blob to the logged hash.
+  const text = f.add("decision.rationale", `“${claude.text}”`, `${CALLDATA_SRC}, the maat:v1 blob's t (web/lib/chain/rationale.ts decodeExecuteInput), keccak256 = the logged rationaleHash`, claude.text);
+  const capsSrc = `${DECISION_TXS} caps (keyless reads), checked live: tokenConfig(${d.symbol}).maxWeightBps of the vault`;
+  const before = f.add("cap.before", pct(caps.before), capsSrc, caps.before);
+  const after = f.add("cap.after", pct(caps.after), capsSrc, caps.after);
+  const capDay = f.add("cap.utcDay", utcDay(caps.blockTime), `${DECISION_TXS} caps blockTime`, caps.blockTime, caps.block);
+  const capClock = f.add("cap.utcClock", utcClock(caps.blockTime), `${DECISION_TXS} caps blockTime`, caps.blockTime, caps.block);
+  const fields = decisionFields(f, d, "decision");
+  const sellDay = f.add("decision.utcDay", utcDay(d.blockTime), SRC.decisions, d.blockTime);
+  const sellClock = f.add("decision.utcClock", utcClock(d.blockTime), SRC.decisions, d.blockTime);
+  return {
+    slug: "first-sell",
+    postId: POST_ID["first-sell"],
+    headline: HEADLINES.agentSold,
+    promise: f.quote(QUOTES.mechanism),
+    // No chips: the tall page needs their room for Claude's sentence, which the post is about.
+    chips: [],
+    // No nine-check ruler: the vault runs check 9 (concentration) for a buy only, so a sell's ruler would overstate it.
+    checks: null,
+    proofLine: proof,
+    proofChip: null,
+    footer: f.quote(FOOTERS.trade),
+    footerKind: "trade",
+    // No path: "/ledger" after the domain pushes the tall page's required line off its safe box.
+    footerPath: null,
+    keepRationale: true,
+    pattern: null,
+    // The rail is the order of two transactions, the owner's cap change applied and then the agent's sell; no cause.
+    rail: {
+      kind: "span",
+      caption: LABEL.capThenSell,
+      from: caps.blockTime,
+      to: d.blockTime,
+      nodes: [
+        { at: caps.blockTime, text: `${LABEL.capNode} ${before} TO ${after} · ${capDay.toUpperCase()} ${capClock} UTC`, tone: "team", hero: false },
+        { at: d.blockTime, text: `${LABEL.sellNode} · ${sellDay.toUpperCase()} ${sellClock} UTC`, tone: "accent", hero: true },
+      ],
+      // No gap label: under the line it takes a row of its own, and the tall page needs that row for Claude's sentence.
+      middle: "",
+    },
+    artifact: {
+      kind: "receipt",
+      label: LABEL.vaultDecision,
+      sender: SENDER_NAME[d.sender]!,
+      intent: intentOf(d),
+      verdict: verdictOf(d),
+      fields,
+      tx: hexLines(d.txHash),
+      rationale: { label: LABEL.rationale, text },
+    },
+    qr: { payload: f.add("qr.payload", txPayload(d.txHash), SRC.decisions), caption: LABEL.scanTx },
+    inkVariant: false,
+    header: false,
+    facts: f.rows,
+    quotes: f.quotes,
+  };
+}
+
 const BUILDERS: Readonly<Record<Slug, (c: Captures) => BannerModel>> = {
   "thanksgiving-receipt": thanksgiving,
   "verify-mjs": verifyBanner,
@@ -924,6 +1076,7 @@ const BUILDERS: Readonly<Record<Slug, (c: Captures) => BannerModel>> = {
   "prereg-stamp": preregStamp,
   "success-and-refused": successAndRefused,
   recount,
+  "first-sell": firstSellBanner,
 };
 
 /** The model of one banner. Throws, and nothing is drawn, when any value does not check against its source. */
