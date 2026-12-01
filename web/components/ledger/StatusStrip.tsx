@@ -113,7 +113,7 @@ const noop = () => {};
  * the card's: the strip while Base is read, and the RPC error card when it cannot be. The one not shown is laid out
  * under the one shown, invisible, never announced and never focused, so the place is as tall as the taller of the two
  * and nothing under it moves when the read fails, or when Retry brings the strip back (run 4: the card grew over the
- * strip by 44 px at 390 and 36 px at 1440, CLS 0.0089 and 0.0075). The error card's words are PLACE_WORDS and its hint
+ * strip by 44 px at 390 and 36 px at 1440, CLS 0.0089 and 0.0066). The error card's words are PLACE_WORDS and its hint
  * PLACE_CODE's. What is shown sits at the top of the place, as tall as its own lines.
  */
 export function StripPlace({

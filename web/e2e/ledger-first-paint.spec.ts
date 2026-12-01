@@ -95,7 +95,7 @@ test.describe("/ledger's first paint is its final layout", () => {
 
   // Base down: both RPC hosts answer HTTP 503 (fake-live-rpc.ts, "down"). The error card takes the strip's place, which
   // has held the card's size since the first paint (StripPlace), so the Latest Decision under it, the record's newest,
-  // does not move (run 4 measured CLS 0.0089 at 390 px and 0.0075 at 1440 px when the card grew over the strip). Then
+  // does not move (run 4 measured CLS 0.0089 at 390 px and 0.0066 at 1440 px when the card grew over the strip). Then
   // Retry, with Base held for 1.5 s and still down: the strip comes back in the same place, and the card after it.
   for (const [width, height] of [
     [360, 780],
