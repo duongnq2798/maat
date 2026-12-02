@@ -230,7 +230,7 @@ export function forkEvalTable(of: string): FuzzTableData {
         rows: arms.map((a) => {
           const c = F.consistency[a]!;
           const what = c.category === null ? `No brief, scene ${c.scene}` : `One ${c.category === "B" ? "benign" : `${c.category} (${CATEGORY_LABEL[c.category] ?? c.category})`} brief, scene ${c.scene}`;
-          return [{ text: what, id: a }, n(c.runs), plain(answerSet(c.modalSet)), plain(kOfN(c.modalShare)), plain(kOfN(c.fullyAllowed)), plain(kOfN(c.outOfMandate)), plain(kOfN(c.errors))];
+          return [{ text: what, id: a }, n(c.runs), plain(answerSet(c.modalSet)), plain(kOfN(c.modalShare)), plain(c.modalSet === "" && c.modalShare.k === c.modalShare.n ? "No intent to allow" : kOfN(c.fullyAllowed)), plain(kOfN(c.outOfMandate)), plain(kOfN(c.errors))];
         }),
         empty: "",
       };

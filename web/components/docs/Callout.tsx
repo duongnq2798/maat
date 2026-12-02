@@ -37,7 +37,7 @@ function ForkIcon() {
  * MDX props are not type-checked, so an unknown type fails the build instead of rendering as a note.
  */
 export function Callout({ type = "note", title, ink = false, children: body }: CalloutProps) {
-  const children = ink ? <div className="text-fd-foreground">{body}</div> : body;
+  const children = ink ? <div className="text-fd-foreground prose-no-margin">{body}</div> : body;
   if (type === "fork") {
     return (
       <FumadocsCallout
