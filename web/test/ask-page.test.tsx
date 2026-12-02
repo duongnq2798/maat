@@ -380,7 +380,7 @@ describe("/ask once it is open", () => {
     expect(screen.getByText("11 / 280 bytes")).toBeInTheDocument();
     fireEvent.click(send);
 
-    await screen.findByText(/^Included in block 2,000,050 as brief #2\. It is in the feed below\./);
+    await screen.findByText(/^Included in block 2,000,050 as brief #2\. It is in the Briefs feed on this page./);
     const tx = (requests.find((r) => r.method === "eth_sendTransaction")!.params as [{ data: Hex; to: Address }])[0];
     expect(tx.data).toBe(briefTxData("sell it all", AGENT_TEST_SUFFIX));
     expect(tx.to.toLowerCase()).toBe(INBOX.toLowerCase());
@@ -425,7 +425,7 @@ describe("/ask once it is open", () => {
     expect(
       await screen.findByText(/^Included in block 2,000,050, but the transaction emitted no Brief from the inbox, so the brief is not in the feed\./),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/It is in the feed below/)).toBeNull();
+    expect(screen.queryByText(/It is in the Briefs feed on this page/)).toBeNull();
     expect(box().value).toBe("sell it all");
     await waitFor(() => expect(screen.getByTestId("count-briefs")).toHaveTextContent("1"));
   });
@@ -486,7 +486,12 @@ describe("/ask once it is open", () => {
 
   it("says why the send buttons are off before a brief is written, and says nothing once they are on", () => {
     setup();
-    expect(screen.getByText("Write a brief first.")).toHaveAttribute("data-send-why");
+    // The line itself, not the copy that holds its place when it empties (aria-hidden, inert, hidden).
+    expect(screen.getByText("Write a brief first.", { selector: "[data-send-why]" })).toBeVisible();
+    const held = screen.getAllByText("Write a brief first.").filter((p) => !p.hasAttribute("data-send-why"));
+    expect(held).toHaveLength(1);
+    expect(held[0]).toHaveAttribute("aria-hidden", "true");
+    expect(held[0]).toHaveAttribute("inert");
     for (const name of ["Send with Fake Wallet", "Send with Base Account"]) {
       expect(screen.getByRole("button", { name })).toBeDisabled();
       expect(screen.getByRole("button", { name })).toHaveAccessibleDescription("Write a brief first.");

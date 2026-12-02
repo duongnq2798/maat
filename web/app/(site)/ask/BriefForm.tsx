@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Address, Hash } from "viem";
 import { Balance } from "@/components/instrument/Balance";
 import { Lamp, type LampState } from "@/components/instrument/Lamp";
@@ -14,7 +14,7 @@ import { readBuilderCode, type BuilderCodeRead } from "@/lib/wallet/builder-code
 import { watchWallets, type Eip1193Provider, type InjectedWallet } from "@/lib/wallet/eip6963";
 import { suffixIn } from "@/lib/wallet/suffix";
 import { bundleTxHash, declinedInWallet, ensureBase, requestAccount, sendBriefBaseAccount, sendBriefInjected, walletErrorText } from "@/lib/wallet/send";
-import { BriefReceipt, type IncludedBrief } from "./BriefReceipt";
+import { BriefReceipt, type BlockTime, type IncludedBrief } from "./BriefReceipt";
 
 /**
  * Where a brief is, in the order the chain answers (redesign 2026-11-30, M2): written, then with the wallet to sign,
@@ -26,7 +26,8 @@ type Status =
   | { step: "sign"; text: string }
   | { step: "base"; text: string; hash?: Hash }
   | { step: "late"; hash: Hash; text: string }
-  | { step: "done"; included: IncludedBrief }
+  /** On Base. `time` is the block's time once read: the receipt opens with it, at its final size. */
+  | { step: "done"; included: IncludedBrief; time?: BlockTime }
   | { step: "error"; at: "write" | "sign" | "base"; stop: Stop; text: string; hash?: Hash };
 
 /** How a failed phase ended, in the word the rail adds to its name: the wallet's user declined, Base reverted it, or another failure. */
@@ -50,11 +51,17 @@ const phaseOf = (s: Status): PhaseKey => (s.step === "idle" ? "write" : s.step =
  */
 const NOW_RING = { "--color-ink-3": "var(--color-lamp-pass)" } as CSSProperties;
 
+/** A rail item: one grid cell, where the lamp and its other size's sizer lie on each other. Inline: no new CSS rule. */
+const CELL = { display: "grid" } as const;
+
 /**
  * The phases as lamps (review of 30 Nov): a phase passed is lit; the phase the brief is in prints its word at the
  * label size, in ink, beside a ring in the pass colour; a phase not reached is unlit, in the instrument's small mono.
  * The phase that failed lights the refuse lamp and says how it ended ("· declined", "· reverted", "· failed"); a wait
  * that stopped asking Base says "· stopped checking". On Base lights only with the receipt.
+ *
+ * Each lamp is as wide as its word at either size: the size it does not show is laid out under it, invisible. So when
+ * the wallet signs and the brief moves from one phase to the next, with no click, no lamp after them moves.
  */
 function PhaseRail({ status }: { status: Status }) {
   const at = PHASES.findIndex((p) => p.key === phaseOf(status));
@@ -69,13 +76,28 @@ function PhaseRail({ status }: { status: Status }) {
   return (
     <ol aria-label="Sending a brief" data-send-phase={PHASES[at]!.key} className="m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0">
       {PHASES.map((p, i) => (
-        <li key={p.key} aria-current={i === at ? "step" : undefined} style={i === at && lamp(i) === "skip" ? NOW_RING : undefined}>
-          <Lamp state={lamp(i)} word={word(i)} size={i === at ? "label" : "small"} />
+        <li key={p.key} aria-current={i === at ? "step" : undefined} style={i === at && lamp(i) === "skip" ? { ...NOW_RING, ...CELL } : CELL}>
+          <span style={{ gridArea: "1 / 1" }}>
+            <Lamp state={lamp(i)} word={word(i)} size={i === at ? "label" : "small"} />
+          </span>
+          <span aria-hidden="true" style={{ gridArea: "1 / 1", visibility: "hidden" }}>
+            <Lamp state={lamp(i)} word={p.word} size={i === at ? "small" : "label"} />
+          </span>
         </li>
       ))}
     </ol>
   );
 }
+
+/** What the status line says while the brief is with the wallet or with Base, for a wallet named `name`. */
+const SAY = {
+  connecting: (name: string) => `Connecting to ${name}…`,
+  checking: (name: string) => `Checking that ${name} is on Base…`,
+  confirm: (name: string) => `Confirm the brief in ${name}.`,
+  bundled: "Base Account took the call. Waiting for its transaction…",
+  signed: (name: string) => `${name} signed it. Waiting for Base to include it…`,
+  onBase: (brief: number, block: bigint) => `Brief #${brief} is on Base, in block ${formatInt(Number(block))}.`,
+} as const;
 
 /** Under the Send buttons once the page stops waiting for Base: the first brief may still be included. */
 export const LATE_SEND = "Base may still include the first one: sending again sends a second brief, with its own gas.";
@@ -136,6 +158,54 @@ export function SendFace({ tone, onAccent = false }: { tone: "ink" | "inverse"; 
 /** A Send button's label: one line, an ellipsis for a name too long for it; the button's name keeps the whole text. */
 function SendLabel({ text }: { text: string }) {
   return <span className="min-w-0 truncate">{text}</span>;
+}
+
+/** Why the Send buttons are off while the box is empty. */
+const WRITE_FIRST = "Write a brief first.";
+
+/** The status line's type, for the line and for its place. */
+const STATUS_LINE = "m-0 text-[15px] text-ink-2 [overflow-wrap:anywhere]";
+
+/** The button that opens the receipt again: the receipt's Copy hash look, with its 44 px target. */
+const SHOW_RECEIPT = "tap cursor-pointer rounded-md border border-line-strong bg-white px-2 py-0.5 text-xs text-ink hover:border-ink";
+
+/** A line laid out only to hold a place: in the cell of the line it stands for, invisible, never read or focused. */
+function Held({ children, className = "m-0 text-[13px] text-ink-2" }: { children: ReactNode; className?: string }) {
+  return (
+    <p aria-hidden="true" inert data-nosnippet="" className={className} style={{ gridArea: "1 / 1", visibility: "hidden" }}>
+      {children}
+    </p>
+  );
+}
+
+/** The Basescan link's words, as TxLink sets them, for a place: no link, no hash. */
+const TX_WORDS = <span className="font-mono text-[13px]">View the transaction on Basescan</span>;
+
+/**
+ * The status line's place from a Send click on: each thing the line says on the way to Base for this wallet, and when
+ * the wallet declines, laid out in the line's cell. The line Base's receipt brings ("Brief #N is on Base, in block N."
+ * and its button) is shorter than the wallet's "signed it" line with its link at every width, so the place never says
+ * the brief is on Base before it is (e2e/ask.spec.ts checks the receipt moves nothing from 360 to 1440). A rarer end
+ * (Base reverting it, no Brief log, a wait that stopped checking, a wallet's own error) can say more, and then the line
+ * grows.
+ */
+function StatusPlace({ name }: { name: string }) {
+  const lines = [
+    SAY.connecting(name),
+    SAY.checking(name),
+    SAY.confirm(name),
+    SAY.bundled,
+    walletErrorText({ code: 4001 }),
+    <>
+      {SAY.signed(name)} {TX_WORDS}
+    </>,
+  ];
+  return lines.map((line, i) => (
+    // The lines never change order, so their place is their key.
+    <Held key={i} className={STATUS_LINE}>
+      {line}
+    </Held>
+  ));
 }
 
 type Via = { kind: "injected"; wallet: InjectedWallet } | { kind: "base-account" };
@@ -214,6 +284,15 @@ export function BriefForm({
   const [hot, setHot] = useState<string | null>(null);
   const [code, setCode] = useState<BuilderCodeRead | null>(null);
   const [status, setStatus] = useState<Status>({ step: "idle" });
+  // From a Send click until the brief is edited: the wallet's name, so the lines under the buttons keep their place.
+  const [held, setHeld] = useState<string | null>(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const showReceipt = useRef<HTMLButtonElement>(null);
+  // The dialog shuts on Escape or Close; the focus goes back to the button that opens it again.
+  const closeReceipt = useCallback(() => {
+    setReceiptOpen(false);
+    requestAnimationFrame(() => showReceipt.current?.focus());
+  }, []);
   const codeRead = useRef<Promise<BuilderCodeRead> | null>(null);
   const depsRef = useRef(deps);
   const runs = useRef(0);
@@ -249,30 +328,32 @@ export function BriefForm({
     // The box is read-only from here until the brief is included or fails, so `sent` stays the text the page shows.
     const sent = text;
     const run = ++runs.current;
+    const name = via.kind === "injected" ? via.wallet.info.name : "Base Account";
+    setHeld(name);
+    setReceiptOpen(false);
     if (!check.ok) {
       setStatus({ step: "error", at: "write", stop: "failed", text: check.problem });
       return;
     }
-    const name = via.kind === "injected" ? via.wallet.info.name : "Base Account";
     // The phase a thrown error stopped in: the wallet's until it returns the transaction, Base's after.
     let at: "sign" | "base" = "sign";
     try {
-      setStatus({ step: "sign", text: `Connecting to ${name}…` });
+      setStatus({ step: "sign", text: SAY.connecting(name) });
       const provider = via.kind === "injected" ? via.wallet.provider : await (depsRef.current.baseAccount ?? baseAccountProvider)();
       const account = await requestAccount(provider);
       const read = await (codeRead.current ?? Promise.resolve<BuilderCodeRead>({ state: "unavailable", why: "the read did not start" }));
       const suffix = read.state === "read" ? read.suffix : null;
       let hash: Hash | null;
       if (via.kind === "injected") {
-        setStatus({ step: "sign", text: `Checking that ${name} is on Base…` });
+        setStatus({ step: "sign", text: SAY.checking(name) });
         await ensureBase(provider);
-        setStatus({ step: "sign", text: `Confirm the brief in ${name}.` });
+        setStatus({ step: "sign", text: SAY.confirm(name) });
         hash = await sendBriefInjected({ provider, account, inbox: inbox.inbox, text: sent, suffix });
       } else {
-        setStatus({ step: "sign", text: "Confirm the brief in Base Account." });
+        setStatus({ step: "sign", text: SAY.confirm(name) });
         const bundle = await sendBriefBaseAccount({ provider, account, inbox: inbox.inbox, text: sent, suffix });
         at = "base";
-        setStatus({ step: "base", text: "Base Account took the call. Waiting for its transaction…" });
+        setStatus({ step: "base", text: SAY.bundled });
         hash = await bundleTxHash(provider, bundle.id);
         if (!hash) {
           setStatus({ step: "error", at, stop: "failed", text: "Base Account did not report a transaction for the call. Check it in your wallet." });
@@ -280,7 +361,7 @@ export function BriefForm({
         }
       }
       at = "base";
-      setStatus({ step: "base", hash, text: `${name} signed it. Waiting for Base to include it…` });
+      setStatus({ step: "base", hash, text: SAY.signed(name) });
       const receipt = await waitForReceipt(client, hash, depsRef.current.receiptWait);
       if (receipt === null) {
         setStatus({ step: "late", hash, text: "Base has not included it yet. Check it on Basescan, or reload the page in a minute." });
@@ -301,11 +382,24 @@ export function BriefForm({
       setStatus({ step: "done", included });
       setText((t) => (t === sent ? "" : t));
       onIncluded();
-      if (suffix) {
-        const input = await client.getTransaction({ hash }).then((t) => t.input, () => null);
-        // Skipped when another brief was sent meanwhile: the receipt is that brief's.
-        if (runs.current === run) setStatus({ step: "done", included: { ...included, suffix: input === null ? "unread" : suffixIn(input, suffix) } });
-      }
+      // What the receipt shows besides the receipt itself, read before it opens, so it opens at its final size: the
+      // block's time, and, for a brief sent with the Builder Code, whether the calldata carries it.
+      const [time, check] = await Promise.all([
+        client.getBlock({ blockNumber: receipt.blockNumber }).then(
+          (b): BlockTime => ({ state: "read", sec: Number(b.timestamp) }),
+          (): BlockTime => ({ state: "failed" }),
+        ),
+        suffix
+          ? client.getTransaction({ hash }).then(
+              (t) => suffixIn(t.input, suffix),
+              () => "unread" as const,
+            )
+          : Promise.resolve(undefined),
+      ]);
+      // Skipped when another brief was sent meanwhile: the receipt is that brief's.
+      if (runs.current !== run) return;
+      setStatus({ step: "done", included: check === undefined ? included : { ...included, suffix: check }, time });
+      setReceiptOpen(true);
     } catch (e) {
       setStatus({ step: "error", at, stop: declinedInWallet(e) ? "declined" : "failed", text: walletErrorText(e) });
     }
@@ -318,7 +412,7 @@ export function BriefForm({
     ? null
     : !check.ok
       ? check.bytes === 0
-        ? "Write a brief first."
+        ? WRITE_FIRST
         : `Shorten it to ${MAX_BRIEF_BYTES} bytes first.`
       : status.step === "late"
         ? LATE_SEND
@@ -336,6 +430,7 @@ export function BriefForm({
           onChange={(e) => {
             setText(e.target.value);
             setFromLink(false);
+            setHeld(null);
           }}
           aria-describedby={linkNote ? `${id}-bytes ${id}-from-link` : `${id}-bytes`}
           className="w-full min-w-0 resize-y rounded-[10px] border border-line-strong bg-white p-3 text-[15px] leading-relaxed text-ink"
@@ -392,45 +487,68 @@ export function BriefForm({
         </button>
       </div>
       <div className="flex flex-col gap-1.5">
-        {why ? (
-          <p id={whyId} data-send-why="" className="m-0 text-[13px] text-ink-2">
-            {why}
-          </p>
-        ) : null}
+        {/* The why line keeps a line's place whether it says something or not, so the rail stays where it is when the
+            first letter is typed and when the box Base cleared says "Write a brief first." again. From a Send click
+            until the brief is edited, the status line keeps the place of the longest thing it says on the way to Base
+            (StatusPlace), so nothing under it moves when the wallet signs or Base includes the brief (CLS 0; run 3
+            measured 0.026 at 390 and 0.033 at 1440). */}
+        <div className="grid">
+          {why ? (
+            <p id={whyId} data-send-why="" className="m-0 text-[13px] text-ink-2" style={{ gridArea: "1 / 1", alignSelf: "start" }}>
+              {why}
+            </p>
+          ) : null}
+          <Held>{WRITE_FIRST}</Held>
+        </div>
         <PhaseRail status={status} />
-        {/* The phase in words, for a screen reader: the rail names it, the line under it says what it waits for. */}
-        <div id={`${id}-status`} role="status" aria-live="polite">
-          {linkNote ? (
-            <p id={`${id}-from-link`} data-brief-from-link className="m-0 text-[13px] leading-relaxed text-balance text-ink-2">
-              Filled in from the link you opened. Read it first: nothing is sent until you pick a wallet and approve it there.
-            </p>
-          ) : null}
-          {status.step === "sign" || status.step === "base" || status.step === "late" ? (
-            <p className="m-0 text-[15px] text-ink-2 [overflow-wrap:anywhere]">
-              <span className="sr-only">{PHASES.find((p) => p.key === phaseOf(status))!.word}:</span> {status.text}
-              {status.step !== "sign" && status.hash ? (
-                <>
-                  {" "}
-                  <TxLink hash={status.hash} />
-                </>
-              ) : null}
-            </p>
-          ) : null}
-          {status.step === "error" ? (
-            <p className="m-0 text-[15px] text-refuse [overflow-wrap:anywhere]">
-              {status.text}
-              {status.hash ? (
-                <>
-                  {" "}
-                  <TxLink hash={status.hash} />
-                </>
-              ) : null}
-            </p>
-          ) : null}
-          {status.step === "done" ? <p className="sr-only">On Base: brief #{status.included.brief}.</p> : null}
+        <div className="grid">
+          {/* The phase in words, for a screen reader: the rail names it, the line under it says what it waits for. */}
+          <div id={`${id}-status`} role="status" aria-live="polite" style={{ gridArea: "1 / 1", alignSelf: "start" }}>
+            {linkNote ? (
+              <p id={`${id}-from-link`} data-brief-from-link className="m-0 text-[13px] leading-relaxed text-balance text-ink-2">
+                Filled in from the link you opened. Read it first: nothing is sent until you pick a wallet and approve it there.
+              </p>
+            ) : null}
+            {status.step === "sign" || status.step === "base" || status.step === "late" ? (
+              <p className={STATUS_LINE}>
+                <span className="sr-only">{PHASES.find((p) => p.key === phaseOf(status))!.word}:</span> {status.text}
+                {status.step !== "sign" && status.hash ? (
+                  <>
+                    {" "}
+                    <TxLink hash={status.hash} />
+                  </>
+                ) : null}
+              </p>
+            ) : null}
+            {status.step === "error" ? (
+              <p className="m-0 text-[15px] text-refuse [overflow-wrap:anywhere]">
+                {status.text}
+                {status.hash ? (
+                  <>
+                    {" "}
+                    <TxLink hash={status.hash} />
+                  </>
+                ) : null}
+              </p>
+            ) : null}
+            {status.step === "done" ? (
+              <p className={STATUS_LINE}>
+                {SAY.onBase(status.included.brief, status.included.block)}
+                {status.time ? (
+                  <>
+                    {" "}
+                    <button ref={showReceipt} type="button" onClick={() => setReceiptOpen(true)} className={SHOW_RECEIPT}>
+                      Show the receipt
+                    </button>
+                  </>
+                ) : null}
+              </p>
+            ) : null}
+          </div>
+          {held === null ? null : <StatusPlace name={held} />}
         </div>
       </div>
-      {status.step === "done" ? <BriefReceipt included={status.included} client={client} /> : null}
+      {status.step === "done" && status.time && receiptOpen ? <BriefReceipt included={status.included} time={status.time} onClose={closeReceipt} /> : null}
       <CodeLine code={code} />
     </div>
   );

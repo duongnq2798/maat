@@ -294,7 +294,15 @@ export function ProofApp({ initial, deps = {}, askOpen = ASK_OPEN }: { initial: 
         title="Recount it yourself"
         lead="The script reads the deployments table from deployments/README.md and the five lists from web/content/, then every Brief log, the team trace, the vault's Decision logs and the Verified Accounts from a keyless Base RPC. It has no dependency, runs the team trace this page runs, and prints the lines above in the same words."
       >
-        <pre className="card m-0 overflow-x-auto p-5 font-mono text-[13px] leading-relaxed text-ink">
+        {/* It scrolls sideways on a phone, so it is a named tab stop a keyboard can scroll, as the site's other code
+            blocks that scroll are (axe scrollable-region-focusable). */}
+        <pre
+          role="region"
+          aria-label="Commands to recount it yourself"
+          tabIndex={0}
+          data-scroll-x
+          className="card m-0 overflow-x-auto p-5 font-mono text-[13px] leading-relaxed text-ink"
+        >
           <code>{`git clone ${REPO}\ncd maat\n`}</code>
           <code>node scripts/recount.mjs</code>
         </pre>

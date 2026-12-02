@@ -22,6 +22,7 @@ export const DATA_COMPONENTS = [
   "MandateTable",
   "EventSignature",
   "ForkLedger",
+  "FuzzTable",
   "RouterCards",
   "SectionIndex",
   "StatusBadge",

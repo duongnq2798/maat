@@ -1,9 +1,10 @@
 import { DOCS_FACTS } from "../../content/docs-facts";
 import { FACTS } from "../../content/facts";
 import { clockLabel, formatInt } from "../../content/format";
+import { FUZZ_FACTS } from "../../content/fuzz-facts";
 
-/** Every number the docs may cite: the landing page's FACTS plus the docs-only DOCS_FACTS. */
-export const ALL_FACTS = { ...FACTS, ...DOCS_FACTS };
+/** Every number the docs may cite: the landing page's FACTS plus the docs-only DOCS_FACTS and FUZZ_FACTS. */
+export const ALL_FACTS = { ...FACTS, ...DOCS_FACTS, ...FUZZ_FACTS };
 const F = ALL_FACTS;
 
 type FactKey = keyof typeof ALL_FACTS;
@@ -47,6 +48,9 @@ const bps = (n: number) => `${formatInt(n)} bps`;
 const m = F.mandate.value;
 const gas = F.gas.value;
 const prem = F.premiumsBps.value;
+const fuzz = F.fuzz.value;
+/** A rate as a percentage with two significant digits: 0.0000768 → "0.0077%". */
+const pct = (x: number) => (x === 0 ? "0%" : `${Number((x * 100).toPrecision(2))}%`);
 
 const VAULT = "contracts/src/MandateVault.sol";
 const CALENDAR = "contracts/src/MarketCalendar.sol";
@@ -267,6 +271,21 @@ export const FACT_TEXT = {
     "amzncPoolLiquidityUsd",
     "AMZNc pool liquidity when the basket was chosen",
   ),
+  // With its unit: a bare "50,000" is also a block count on another page, which the numbers gate would flag there.
+  "fuzz.intents": t(`${formatInt(fuzz.intents)} intents`, "fuzz", "Intents in the differential fuzz run"),
+  "fuzz.decided": t(formatInt(fuzz.decided), "fuzz", "Intents both sides of the fuzz run decided"),
+  "fuzz.disagree": t(formatInt(fuzz.disagree), "fuzz", "Disagreements in the fuzz run"),
+  "fuzz.abstain": t(formatInt(fuzz.abstain), "fuzz", "Intents the oracle abstained on in the fuzz run"),
+  "fuzz.errors": t(formatInt(fuzz.errors), "fuzz", "Intents the vault never answered in the fuzz run"),
+  "fuzz.contexts": t(formatInt(fuzz.contexts), "fuzz", "Vault states in the fuzz run"),
+  "fuzz.seed": t(String(fuzz.seed), "fuzz", "Seed of the fuzz run"),
+  "fuzz.block": t(formatInt(fuzz.block), "fuzz", "Fork block of the fuzz run"),
+  "fuzz.interval": t(`${pct(fuzz.lo)} to ${pct(fuzz.hi)}`, "fuzz", "Wilson interval of the fuzz disagreement rate"),
+  "fuzz.upper": t(pct(fuzz.upper), "fuzz", "One-sided upper bound of the fuzz disagreement rate"),
+  "fuzz.reasonsReached": t(`${fuzz.reasonsReached} of ${fuzz.reasonsOf}`, "fuzz", "Vault answers the fuzz run reached"),
+  "fuzz.reasonsCompared": t(`${fuzz.reasonsCompared} of ${fuzz.reasonsOf}`, "fuzz", "Vault answers the fuzz run compared with the oracle's"),
+  "fuzz.date": t(fuzz.date, "fuzz", "Date the fuzz run finished"),
+  "fuzz.level": t(`${fuzz.level}%`, "fuzz", "Confidence level of the fuzz intervals"),
 } as const satisfies Record<string, FactText>;
 
 export type FactName = keyof typeof FACT_TEXT;

@@ -6,10 +6,11 @@ import { type ComponentProps, cache, type HTMLAttributes, type ReactNode } from 
 import { pageExists, source } from "@/lib/docs-source";
 import { excerptHref } from "@/lib/docs/content-checks";
 import { GLOSSARY_URL, glossaryId, glossaryPreviews, previewRuns } from "@/lib/docs/glossary-preview";
+import { codeBlockLabel } from "@/lib/docs/rehype-places";
 import { docsSlug } from "@/lib/docs/links";
 import { SITE } from "@/lib/site";
 import { Callout } from "./Callout";
-import { EventSignature, ForkLedger, MandateTable, MarkdownTable, ReasonTable, RouterCards } from "./content";
+import { EventSignature, ForkLedger, FuzzTable, MandateTable, MarkdownTable, ReasonTable, RouterCards } from "./content";
 import { Architecture, DecisionLoop, HealthFactorScale, MarketWeek, MultiplierFlow, TimelockFlow, TreasuryLoop } from "./diagrams";
 import { GlossaryTerm } from "./GlossaryTerm";
 import {
@@ -82,15 +83,27 @@ function DocsLink(props: ComponentProps<"a">) {
   return <BaseLink {...props} />;
 }
 
+/** The place among the page's code blocks that lib/docs/rehype-places.ts gives each `pre`. */
+type CodePlace = { "data-code-index"?: number; "data-code-count"?: number };
+
 /**
  * Fumadocs' code block, with an excerpt's title (contracts/src/GuardLib.sol#L44-L62) linked to those lines on main: the
- * range the excerpt gate in test/docs-content.test.ts compares with the file. Any other title stays text.
+ * range the excerpt gate in test/docs-content.test.ts compares with the file. Any other title stays text. Its scroll
+ * area, a region Fumadocs makes a tab stop, is named by its place on the page and its title, a name no other region on
+ * the page has (axe landmark-unique).
  */
-function CodeBlockPre({ title, className, ...props }: HTMLAttributes<HTMLPreElement>) {
+function CodeBlockPre({
+  title,
+  className,
+  "data-code-index": index,
+  "data-code-count": count,
+  ...props
+}: HTMLAttributes<HTMLPreElement> & CodePlace) {
   const href = title ? excerptHref(title, SITE.repoUrl) : null;
   return (
     <CodeBlock
       {...props}
+      viewportProps={{ "aria-label": codeBlockLabel(index, count, title) }}
       // Fumadocs fixes the title bar at h-9.5 (38 px). Below md the bar of a linked title grows to 44 px, a tap target.
       className={href ? `${className ?? ""} max-md:[&>div:has(>figcaption)]:h-11`.trim() : className}
       title={
@@ -130,6 +143,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     MandateTable,
     EventSignature,
     ForkLedger,
+    FuzzTable,
     RouterCards: () => <RouterCards exists={pageExists} />,
     // The sidebar's own tree, so a section index lists what the sidebar shows.
     SectionIndex: ({ section }: { section?: string }) => <SectionIndex tree={source.getPageTree()} section={section} />,

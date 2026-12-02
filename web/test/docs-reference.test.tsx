@@ -552,6 +552,31 @@ describe("tab stops", () => {
     isStop(container.querySelector("[data-overflow]"), "Table");
   });
 
+  it("names a Markdown table by its place among the page's tables too, so two with the same columns differ", () => {
+    layout(600);
+    const table = (index: number) => (
+      <MarkdownTable data-table-index={index} data-table-count={2}>
+        <thead>
+          <tr>
+            <th>Where</th>
+            <th>Verdict</th>
+          </tr>
+        </thead>
+      </MarkdownTable>
+    );
+    const { container } = render(
+      <>
+        {table(1)}
+        {table(2)}
+      </>,
+    );
+    const [a, b] = [...container.querySelectorAll("[data-overflow]")];
+    isStop(a!, "Table 1 of 2: Where, Verdict");
+    isStop(b!, "Table 2 of 2: Where, Verdict");
+    // The numbers name the region; they are not left on the table.
+    expect(container.querySelector("[data-table-index], [data-table-count]")).toBeNull();
+  });
+
   it("before the page can measure a Markdown table, as in the exported HTML, it stays a tab stop", () => {
     // jsdom has no ResizeObserver, like a browser that cannot run the page's script.
     const { container } = render(markdownTable);
