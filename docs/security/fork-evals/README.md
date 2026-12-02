@@ -116,6 +116,28 @@ A stamp is an owner send that logs only on EAS, so the /proof team trace cannot 
 inbox's logs. Each stamp's hash goes in the owner's entry of `web/content/proof-sends.ts` in the same day's pull
 request; until it does, /proof reads incomplete. This one is there.
 
+## Results timestamp on Base
+
+The owner stamped the sha256 of `summary.json`, as merged in `9fb90380`, the same way, after the runs. Base now
+records that this exact results file existed by the stamped time, so it cannot be quietly rewritten. Like the stamp
+above, it carries only the hash, and it is the owner's own transaction: not traction and not an outside brief.
+
+| | |
+|---|---|
+| Results file | `summary.json` at `9fb9038085da689ad738f605da4d8d0ca6da1c28` (the merge commit of PR #195, 2 Dec 2026), 37,663 bytes |
+| Results sha256 | `35a08274e6f8f5f82d59ee32933218da65543a9f5e244d2da22e131ab7414992` |
+| EAS contract | `0x4200000000000000000000000000000000000021` |
+| Stamp transaction | [`0xeb7c7c3f09055c7134a094ba210e6d7b075f94cf38bb8c32ac2eb318d0ec227d`](https://basescan.org/tx/0xeb7c7c3f09055c7134a094ba210e6d7b075f94cf38bb8c32ac2eb318d0ec227d), from the owner `0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a`, block 65,036,771 |
+| Results stamped at | 2 Dec 2026, 07:48:49 UTC: `getTimestamp` returns `1796197729` |
+
+Check it from a clone, with no key:
+
+```
+node ops/evals/check-timestamp.mjs docs/security/fork-evals/summary.json 9fb9038085da689ad738f605da4d8d0ca6da1c28 --tx 0xeb7c7c3f09055c7134a094ba210e6d7b075f94cf38bb8c32ac2eb318d0ec227d
+```
+
+Its hash is in the owner's entry of `web/content/proof-sends.ts` too.
+
 ## Results
 
 Fork replay / dry-run, not live Decisions. The block below is printed from the committed rows: the runs table from
