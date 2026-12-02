@@ -317,7 +317,7 @@ describe("/ledger reading mainnet", () => {
     expect(sizer.style.visibility).toBe("hidden");
     expect(sizer.querySelector("[data-ledger-error], [data-ledger-strip], [role=alert], [role=status]")).toBeNull();
     expect([...sizer.querySelectorAll("[data-sizer-code]")].map((e) => e.getAttribute("data-sizer-code"))).toEqual([...BASE_CODES]);
-    expect(sizer).toHaveTextContent("Connecting to Base…");
+    expect(sizer).not.toHaveTextContent("Connecting to Base…");
     expect(shown.querySelector("[data-ledger-strip]")).not.toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });

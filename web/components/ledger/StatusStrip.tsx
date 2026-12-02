@@ -110,18 +110,21 @@ const stack = { gridArea: "1 / 1" } as const;
 /**
  * The strip's place on /ledger, the same size from the first paint on (redesign "One Balance", L2), as LatestSlot holds
  * the card's: the strip while Base is read, and the RPC error card when it cannot be. Under what is shown, invisible,
- * never announced and never focused, the strip and one error card per code of BASE_CODES (with PLACE_WORDS for the
- * RPC's words) are laid out over each other, in both states. The place is as tall as the tallest of them, so it never
+ * never announced and never focused, one error card per code of BASE_CODES (with PLACE_WORDS for the RPC's words) is
+ * laid out in both states, and the strip too while the card is shown. The place is as tall as the tallest, so it never
  * shrinks to the card shown or grows to it: nothing under it moves when the read fails with any of those codes, at any
  * width, or when Retry brings the strip back (run 4: the card grew over the strip by 44 px at 390 and 36 px at 1440,
  * CLS 0.0089 and 0.0066). What is shown sits at the top of the place, as tall as its own lines.
  */
 export function StripPlace({
+  failed,
   facts,
   endpoints,
   recordedBlock,
   children,
 }: {
+  /** Whether the card is shown, so the strip is laid out under it too (while the strip is shown, it holds its own). */
+  failed: boolean;
   facts: LedgerFacts | null;
   endpoints: readonly string[];
   recordedBlock: number | null;
@@ -130,9 +133,11 @@ export function StripPlace({
   return (
     <div data-strip-place="" className="grid">
       <div aria-hidden="true" inert data-nosnippet="" className="grid" style={{ ...stack, visibility: "hidden" }}>
-        <div style={stack}>
-          <LedgerStrip facts={facts} endpoints={endpoints} read={null} loading={false} refreshError={null} onRetry={noop} sizer />
-        </div>
+        {failed ? (
+          <div style={stack}>
+            <LedgerStrip facts={facts} endpoints={endpoints} read={null} loading={false} refreshError={null} onRetry={noop} sizer />
+          </div>
+        ) : null}
         {BASE_CODES.map((code) => (
           <div key={code} data-sizer-code={code} style={stack}>
             <ErrorStrip message={PLACE_WORDS} code={code} vault={facts?.vault} recordedBlock={recordedBlock} onRetry={noop} sizer />

@@ -236,7 +236,7 @@ export function LedgerApp({ initial, facts = null, look }: { initial: "waiting" 
       {phase === "waiting" ? (
         <WaitingStrip />
       ) : (
-        <StripPlace facts={facts} endpoints={rpcUrls()} recordedBlock={RECORDED_NEWEST_BLOCK}>
+        <StripPlace failed={state.mode === "error"} facts={facts} endpoints={rpcUrls()} recordedBlock={RECORDED_NEWEST_BLOCK}>
           {state.mode === "error" ? (
             <ErrorStrip message={state.message} code={state.code} vault={state.vault ?? facts?.vault} recordedBlock={RECORDED_NEWEST_BLOCK} onRetry={retry} focusRef={takeFocus} />
           ) : (
