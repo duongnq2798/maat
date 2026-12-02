@@ -108,11 +108,16 @@ test("with motion the weighing plays once on one schedule and ends on the same f
   expect(await figure(page).evaluate((el) => el.style.getPropertyValue("--tip-at"))).toBe("620ms");
   const end = await figure(page).evaluate(async (el) => {
     const running = el.getAnimations({ subtree: true });
+    // What each animation moves: the properties its keyframes set.
+    const moves = [...new Set(running.flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k))))]
+      .filter((p) => !["offset", "computedOffset", "easing", "composite"].includes(p))
+      .sort();
     await Promise.all(running.map((a) => a.finished));
-    return { played: running.length, rotate: getComputedStyle(el.querySelector(".balance-beam")!).rotate };
+    return { played: running.length, moves, rotate: getComputedStyle(el.querySelector(".balance-beam")!).rotate };
   });
-  // Nine ticks, the beam and its two pans.
-  expect(end).toEqual({ played: 12, rotate: "-6deg" });
+  // Nine ticks, the unlit ticks under them, the beam and its two pans: opacity, rotate and translate only, which the
+  // compositor runs; a tick's stroke colour ran on the main thread.
+  expect(end).toEqual({ played: 13, moves: ["opacity", "rotate", "translate"], rotate: "-6deg" });
 });
 
 test("Weigh again reads Base at the new head and weighs again from its first frame", async ({ page }) => {

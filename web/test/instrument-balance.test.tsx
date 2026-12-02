@@ -109,6 +109,17 @@ describe("Balance (components/instrument/Balance.tsx)", () => {
     expect(svg.querySelector("li")).toBeNull();
   });
 
+  it("draws the nine ticks unlit under the ticks, at the ticks' own place and width, for the weighing to light them over", () => {
+    const { svg } = setup("refused", THU);
+    const beam = svg.querySelector(".balance-beam") as SVGGElement;
+    const off = beam.children[1]!;
+    expect(off.getAttribute("class")).toBe("balance-ticks-off");
+    expect(off.getAttribute("d")).toBe(THU.map((_, i) => tickPath(i)).join(""));
+    expect(off.getAttribute("stroke-width")).toBe(String(BALANCE.tickWidth));
+    expect([...beam.children].slice(2).every((t) => t.classList.contains("balance-tick"))).toBe(true);
+    expect(beam.children).toHaveLength(2 + FACTS.checksPerTrade.value);
+  });
+
   it("refuses a list of marks that is not one per check", () => {
     expect(() => render(<Balance verdict="allowed" checks={SAT.slice(1)} />)).toThrow(/one mark per check: 9, got 8/);
     expect(() => render(<Balance verdict="allowed" checks={[...SAT, "SKIP"]} />)).toThrow(/one mark per check/);
@@ -165,6 +176,9 @@ describe("Balance tilt (app/globals.css)", () => {
 
   it("colours the ticks by their check, an unlit one by its tone (--tick-off, set by tone=\"inverse\")", () => {
     expect(rule(".balance-tick")).toBe("stroke: var(--tick-off, var(--color-tick)); stroke-linecap: butt;");
+    // The unlit ticks under the ticks: unlit like an unlit tick, and hidden at rest, so only a weighing shows them
+    // (instrument-engine-balance.test.tsx).
+    expect(rule(".balance-ticks-off")).toBe("stroke: var(--tick-off, var(--color-tick)); stroke-linecap: butt; opacity: 0;");
     expect(rule('.balance[data-tone="inverse"]')).toBe("--tick-off: var(--color-chassis-line);");
     expect(rule('.balance-tick[data-tick="PASS"]')).toBe("stroke: var(--color-lamp-pass);");
     expect(rule('.balance-tick[data-tick="FAIL"]')).toBe("stroke: var(--color-lamp-refuse);");

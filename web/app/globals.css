@@ -508,6 +508,13 @@
     stroke: var(--tick-off, var(--color-tick));
     stroke-linecap: butt;
   }
+  /* The unlit ticks under the ticks show only while a weighing lights them (.weighing below): at rest each tick is
+     its own colour, with nothing under its antialiased edge. */
+  .balance-ticks-off {
+    stroke: var(--tick-off, var(--color-tick));
+    stroke-linecap: butt;
+    opacity: 0;
+  }
   .balance-tick[data-tick="PASS"] {
     stroke: var(--color-lamp-pass);
   }
@@ -711,34 +718,40 @@
   .weighing .balance-pan[data-pan="order"] {
     animation: pan-order var(--t-weigh) var(--ease-needle) var(--tip-at, 620ms) both;
   }
+  /* Each tick lights by fading in over the unlit ticks (Balance.tsx, .balance-ticks-off), which stay until the last
+     tick has lit: opacity only, so the compositor runs it. A crossfade of two colours is their sRGB mix, the frames a
+     stroke-colour animation drew. The ticks are the beam's 3rd to 11th children, after the crossbar and the unlit ticks. */
+  .weighing .balance-ticks-off {
+    animation: ticks-off calc(1400ms + var(--t-tick)) linear;
+  }
   .weighing .balance-tick {
     animation: tick-lit var(--t-tick) var(--ease-instrument) both;
   }
-  .weighing .balance-tick:nth-child(2) {
+  .weighing .balance-tick:nth-child(3) {
     animation-delay: 120ms;
   }
-  .weighing .balance-tick:nth-child(3) {
+  .weighing .balance-tick:nth-child(4) {
     animation-delay: 280ms;
   }
-  .weighing .balance-tick:nth-child(4) {
+  .weighing .balance-tick:nth-child(5) {
     animation-delay: 440ms;
   }
-  .weighing .balance-tick:nth-child(5) {
+  .weighing .balance-tick:nth-child(6) {
     animation-delay: 600ms;
   }
-  .weighing .balance-tick:nth-child(6) {
+  .weighing .balance-tick:nth-child(7) {
     animation-delay: 760ms;
   }
-  .weighing .balance-tick:nth-child(7) {
+  .weighing .balance-tick:nth-child(8) {
     animation-delay: 920ms;
   }
-  .weighing .balance-tick:nth-child(8) {
+  .weighing .balance-tick:nth-child(9) {
     animation-delay: 1080ms;
   }
-  .weighing .balance-tick:nth-child(9) {
+  .weighing .balance-tick:nth-child(10) {
     animation-delay: 1240ms;
   }
-  .weighing .balance-tick:nth-child(10) {
+  .weighing .balance-tick:nth-child(11) {
     animation-delay: 1400ms;
   }
   .balance-label::before {
@@ -763,7 +776,13 @@
 }
 @keyframes tick-lit {
   from {
-    stroke: var(--tick-off, var(--color-tick));
+    opacity: 0;
+  }
+}
+@keyframes ticks-off {
+  from,
+  to {
+    opacity: 1;
   }
 }
 

@@ -97,8 +97,15 @@ describe("the engine card, verdict first (spec 2026-11-23 sections 3.6 and 6.1)"
     const tickDelays = [...css.matchAll(/\.weighing \.balance-tick:nth-child\((\d+)\)\s*\{\s*animation-delay:\s*(\d+)ms;\s*\}/g)].map(
       ([, n, ms]) => [Number(n), Number(ms)],
     );
-    expect(tickDelays).toEqual(rowDelays.map((ms, i) => [i + 2, ms]));
+    // The ticks are the beam's 3rd to 11th children: after the crossbar and the unlit ticks under them.
+    expect(tickDelays).toEqual(rowDelays.map((ms, i) => [i + 3, ms]));
     expect(css).toMatch(/\.weighing \.balance-tick\s*\{\s*animation:\s*tick-lit var\(--t-tick\) var\(--ease-instrument\) both;\s*\}/);
+    // The unlit ticks stay under them until the last tick has lit: its delay plus the tick.
+    const lastTick = tickDelays.at(-1)![1];
+    expect(css).toMatch(new RegExp(String.raw`\.weighing \.balance-ticks-off\s*\{\s*animation:\s*ticks-off calc\(${lastTick}ms \+ var\(--t-tick\)\) linear;\s*\}`));
+    // Opacity only, so the compositor runs the lighting: no stroke, no colour in either keyframe.
+    expect(css).toMatch(/@keyframes tick-lit\s*\{\s*from\s*\{\s*opacity:\s*0;\s*\}\s*\}/);
+    expect(css).toMatch(/@keyframes ticks-off\s*\{\s*from,\s*to\s*\{\s*opacity:\s*1;\s*\}\s*\}/);
     expect(css).toMatch(/\.weighing \.balance-beam\s*\{\s*animation:\s*beam-tip var\(--t-weigh\) var\(--ease-needle\) var\(--tip-at, 620ms\) both;\s*\}/);
     expect(css).toMatch(
       /\.weighing \.balance-pan\[data-pan="feather"\]\s*\{\s*animation:\s*pan-feather var\(--t-weigh\) var\(--ease-needle\) var\(--tip-at, 620ms\) both;\s*\}/,
