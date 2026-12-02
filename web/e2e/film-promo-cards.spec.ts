@@ -9,7 +9,7 @@ import { PLAN_IDS, planOf } from "../../film/lib/plans.mjs";
 import { PROMO_DPR, PROMO_FORMATS, PROMO_SHOTS } from "../../film/lib/promo.mjs";
 import { frameMs, stepperInit } from "../../film/lib/stepper.mjs";
 import { recordedTxHashes } from "../../film/lib/sources.mjs";
-import { TERM_MIN_FONT, forkPlate, liveReadPlate, termCardHtml, termFitInPage, termInvocation, termLines, termRows, termSchedule, termTyping } from "../../film/lib/term.mjs";
+import { STREAM_GLIDE, forkPlate, liveReadPlate, streamSchedule, termCardHtml, termInvocation, termLines, termRows, termSchedule, termStreamCardHtml, termStreamInPage, termStreamParts, termTyping } from "../../film/lib/term.mjs";
 import { filmFrames } from "../../film/promo/film-loop.mjs";
 
 // The promo's type cards, filmed by the stepper (film/lib/stepper.mjs) the way film/promo/capture.mjs films them: every
@@ -188,7 +188,7 @@ for (const format of PROMO_FORMATS) {
       await expect(page.locator(".term p.typed")).toHaveCount(lines.length);
     });
 
-    test("fit every plan's terminal card with its command's real output, the exit line in view when the shot ends", async ({ page }, info) => {
+    test("stream every plan's terminal card with its command's real output, the exit line in its window when the shot ends", async ({ page }, info) => {
       test.setTimeout(120_000);
       await page.addInitScript(stepperInit);
       for (const id of PLAN_IDS) {
@@ -199,38 +199,44 @@ for (const format of PROMO_FORMATS) {
           if (!screen?.command) continue;
           const where = `${id} ${shot.id} [${format}]`;
           const run = termOutput(screen.command);
+          expect(run.exit, where).toBe(0);
           const source = screen.command === "fork-evals-verify" ? evalsSummary : screen.command === "fuzz-verify" ? fuzz : null;
           let rows = screen.rows ? termRows(screen.rows.kind, source) : [];
           if (screen.rows?.only) rows = screen.rows.only.map((k) => rows.find(([n]: [string, string]) => n === k)).filter(Boolean) as [string, string][];
-          const lines = termLines({ prompt: run.prompt, rows, stdout: run.stdout, exit: run.exit, command: screen.command });
           const card = cards[shot.id];
           if (!card) throw new Error(`${where}: no term card words`);
-          if (card.footnote) lines.push({ kind: "note", text: card.footnote });
+          const { lines, rowsFrom } = termStreamParts({ command: screen.command, prompt: run.prompt, stdout: run.stdout, exit: run.exit, rows: Boolean(screen.rows), footnote: card.footnote });
+          // Every line the command printed is on the card, in order: none is left out or rewritten.
+          expect(lines.slice(0, -1 - (card.footnote ? 1 : 0)).map((l) => l.text).join("\n"), where).toBe(run.stdout.replace(/\r\n/g, "\n").replace(/\n+$/, ""));
+          const schedule = streamSchedule({ rows: rows.length, prompt: run.prompt, lines: lines.length, chars: lines.map((l) => [...l.text].length) }, shot.seconds);
+          expect(schedule.done, where).toBeLessThan(shot.seconds * 1000);
           const plate = source ? forkPlate(source.label) : liveReadPlate({ block: 64_925_682, time: 1_796_175_512 });
           const file = info.outputPath(`term-${id}-${shot.id}.html`);
-          writeFileSync(file, termCardHtml({ format, fontsDir, motion, title: card.title, plate, lines, ...termTyping(lines, shot.seconds) }));
+          writeFileSync(file, termStreamCardHtml({ format, fontsDir, motion, title: card.title, plate, rows, rowsFrom, prompt: run.prompt, lines, schedule }));
           await page.goto(pathToFileURL(file).href);
           await page.evaluate(() => document.fonts.ready);
-          const fit = await page.evaluate(termFitInPage, TERM_MIN_FONT[format as "tall" | "wide"]);
-          expect(fit.fits, `${where}: ${JSON.stringify(fit)}`).toBe(true);
+          const streamed = await page.evaluate(termStreamInPage, STREAM_GLIDE);
+          expect(streamed.fits, `${where}: ${JSON.stringify(streamed)}`).toBe(true);
           await page.evaluate(() => (window as unknown as { __filmStepper: Stepper }).__filmStepper.arm({ existing: "restart" }));
           await page.evaluate((t) => (window as unknown as { __filmStepper: Stepper }).__filmStepper.seek(t), shot.seconds * 1000);
-          // Every line typed out in full and inside the card; the exit line among them; the card above the captions.
+          // At the shot's end: every line printed, the prompt typed in full, the exit line inside the window, the card
+          // above the captions.
           const box = await page.evaluate(() => {
             const term = document.querySelector(".term") as HTMLElement;
             const r = term.getBoundingClientRect();
-            const ps = [...term.querySelectorAll("p")];
-            // Typed in full: no inset left on the line's clip (Chromium serialises a percentage inset as e.g. "inset(0px 0% 0px 0px)").
+            const ps = [...term.querySelectorAll("p"), ...document.querySelectorAll(".rows .row")];
             const typed = (p: Element) => (/inset\((.*)\)/.exec(getComputedStyle(p).clipPath)?.[1] ?? "0").trim().split(/\s+/).every((v) => Number.parseFloat(v) === 0);
-            const hidden = ps.filter((p) => p.getBoundingClientRect().bottom > r.bottom + 0.5 || !typed(p)).map((p) => `${p.textContent} (${getComputedStyle(p).clipPath})`);
-            const exit = ps.find((p) => p.classList.contains("exit"));
-            return { hidden, bottom: r.bottom, scroll: term.scrollHeight, client: term.clientHeight, exit: exit ? exit.getBoundingClientRect().bottom <= r.bottom + 0.5 : false };
+            const unprinted = ps.filter((p) => Number(getComputedStyle(p).opacity) < 0.99 || !typed(p)).map((p) => p.textContent);
+            const exit = term.querySelector(".exit") as HTMLElement;
+            const e = exit.getBoundingClientRect();
+            return { unprinted, bottom: r.bottom, exitIn: e.top >= r.top - 0.5 && e.bottom <= r.bottom + 0.5 };
           });
-          expect(box.hidden, where).toEqual([]);
-          expect(box.exit, where).toBe(true);
+          expect(box.unprinted, where).toEqual([]);
+          expect(box.exitIn, where).toBe(true);
           const panelTop = KARAOKE_STYLE[format as "tall" | "wide"].panelTop / (f.width / f.viewport.width);
           expect(box.bottom + 16, where).toBeLessThanOrEqual(panelTop);
           await expect(page.locator(".term .exit"), where).toHaveText(`exit ${run.exit}`);
+          if (rowsFrom) await expect(page.locator(".rows .from"), where).toHaveText(rowsFrom);
         }
       }
     });

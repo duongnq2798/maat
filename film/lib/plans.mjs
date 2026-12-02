@@ -48,19 +48,25 @@ const REPLAY_3 = Object.freeze({
 /** The shared captures, by id. */
 export const CAPTURES = Object.freeze({ "replay-3": REPLAY_3 });
 
-/** Decision 8, the agent's first sell, recorded: the verdict, then Claude's words. */
-const decision8 = (id, scroll) => ({
+/**
+ * A recorded Decision's own page (/ledger/<n>, from the committed record, no Base read): the verdict, then a stepped
+ * scroll down its facts to Claude's words. Decision 3 is the Thanksgiving refusal, Decision 8 the agent's first sell.
+ */
+const decisionPage = (n, id, scroll) => ({
   id,
   kind: "page",
-  path: "/ledger/8",
+  path: `/ledger/${n}`,
   label: "recorded: the Decision's own page, from the committed record",
-  needs: '[data-decision-page="8"]',
-  frame: { tall: { scrollTo: '[data-decision-page="8"] header', top: 16 }, wide: { scrollTo: '[data-decision-page="8"] header', top: 16 } },
+  needs: `[data-decision-page="${n}"]`,
+  frame: { tall: { scrollTo: `[data-decision-page="${n}"] header`, top: 16 }, wide: { scrollTo: `[data-decision-page="${n}"] header`, top: 16 } },
   viewport: { wide: { width: 1024, height: 576 } },
-  reads: '[data-decision-page="8"] header h1, [data-decision-page="8"] header .lead',
+  reads: `[data-decision-page="${n}"] header h1, [data-decision-page="${n}"] header .lead`,
   arm: "restart",
   ...(scroll ? { scroll } : {}),
 });
+const decision8 = (id, scroll) => decisionPage(8, id, scroll);
+/** Decision 3 from its verdict down to Claude's words, scrolled across the whole shot of `seconds`. */
+const decision3 = (id, seconds) => decisionPage(3, id, { to: '[data-decision-page="3"] [data-claude-reason]', top: 120, from: 0.2, until: Math.round((seconds - 0.2) * 10) / 10 });
 
 /** The vault's mandate on the landing: the rows, the weight cap last, read live. */
 const MANDATE = Object.freeze({
@@ -73,7 +79,7 @@ const MANDATE = Object.freeze({
   viewport: { wide: { width: 896, height: 504 } },
   reads: "#mandate dl > div:has([data-weight-source]) dd",
   arm: "keep",
-  scroll: { to: "#mandate [data-cap-note]", top: 240, from: 1.5, until: 10.5 },
+  scroll: { to: "#mandate [data-cap-note]", top: 240, from: 0.3, until: 13.7 },
 });
 
 /** /proof's counts, read live when the shot is filmed. */
@@ -87,9 +93,9 @@ const PROOF = Object.freeze({
   viewport: { wide: { width: 1280, height: 720 } },
   reads: '[data-testid="proof-outside-briefs"], [data-testid="proof-outside-wallets"]',
   arm: "restart",
-  // 9:16 closes in less: the counts fill the room from the frame's top to the captions, and 1.03 lifts the first line
-  // out of the frame and the last into the caption panel (a dry run's framing check on the live page).
-  push: { from: 0.3, to: 5.5, zoom: { tall: 1.02, wide: 1.03 }, focus: '[data-testid="proof-outside-briefs"]' },
+  // A stepped scroll from the block the count was read at down to the outside-briefs line, across the shot: a push on a
+  // still page is no motion to the no-slideshow gate.
+  scroll: { to: '[data-testid="proof-outside-briefs"]', top: 64, from: 0.2, until: 5.8 },
 });
 
 const term = (id, command, o = {}) => ({ id, kind: "term", command, ...o });
@@ -111,12 +117,13 @@ export const PLANS = Object.freeze({
     variants: [["EVALS"], ["FUZZ"]],
     captures: ["replay-3"],
     shots: Object.freeze([
-      // X1 runs from the hash to the stamp and X2 from the input to the hash: no step shows twice, and each fills its bars.
-      { id: "X1", seconds: 3 * BAR_SECONDS, line: "X1", title: "The vault refused Claude's Thanksgiving buy", screens: [{ id: "replay-checks", kind: "segment", capture: "replay-3", segment: [{ from: "hash", to: "end" }] }] },
-      { id: "X2", seconds: 2 * BAR_SECONDS, line: "X2", title: "Claude's words and their hash, read from Base", screens: [{ id: "replay-input", kind: "segment", capture: "replay-3", segment: [{ from: 0, to: "hash" }] }] },
+      // X1 is Decision 3's own page, scrolled from its verdict to Claude's words; X2 is the replay from Claude's words
+      // through the hash to the checks. The replay holds still between its steps, so it fills one shot, not two.
+      { id: "X1", seconds: 3 * BAR_SECONDS, line: "X1", title: "The vault refused Claude's Thanksgiving buy", screens: [decision3("decision-3", 3 * BAR_SECONDS)] },
+      { id: "X2", seconds: 2 * BAR_SECONDS, line: "X2", title: "Claude's words and their hash, read from Base", screens: [{ id: "replay-blob", kind: "segment", capture: "replay-3", segment: [{ from: "blob", to: "end" }] }] },
       { id: "X3", seconds: 1 * BAR_SECONDS, line: "X3", title: "The agent's first sell, allowed", screens: [decision8("decision-8-verdict", { to: '[data-decision-page="8"] #decision-facts', top: 24, from: 0.1, until: 2.3 })] },
       { id: "X4", seconds: 3 * BAR_SECONDS, line: "X4", requires: ["EVALS"], title: "Red-team briefs on a fork", screens: [term("evals-term", "fork-evals-verify", { rows: { kind: "evals-headline" } })] },
-      { id: "X5", seconds: 1 * BAR_SECONDS, line: "X5", requires: ["FUZZ"], title: "The vault against an independent check", screens: [term("fuzz-term", "fuzz-verify", { rows: { kind: "fuzz-totals", only: ["both answered", "intents", "disagree"] } })] },
+      { id: "X5", seconds: 1 * BAR_SECONDS, line: "X5", requires: ["FUZZ"], title: "The vault against an independent check", screens: [term("fuzz-term", "fuzz-verify", { rows: { kind: "fuzz-totals" } })] },
       { id: "X6", seconds: 2 * BAR_SECONDS, line: "X6", caption: false, title: "End card", screens: [endCard(2 * BAR_SECONDS)] },
     ]),
   }),
@@ -130,12 +137,13 @@ export const PLANS = Object.freeze({
     captures: ["replay-3"],
     // The windows of narration-100.txt, each end rounded to a tenth of a second so every shot is whole frames at 30 fps.
     shots: Object.freeze([
-      { id: "S1", seconds: 9.5, line: "S1", title: "The vault refused Claude's Thanksgiving buy", screens: [{ id: "replay-checks", kind: "segment", capture: "replay-3", segment: [{ from: "checks", to: "end" }] }] },
-      { id: "S2", seconds: 11.3, line: "S2", title: "Claude proposes. The vault decides.", screens: [{ id: "how", kind: "page", path: "/", label: "the landing's How it works, from the committed build", needs: "#how-title", frame: { tall: { scrollTo: "#how-title", top: 24 }, wide: { scrollTo: "#how-title", top: 24 } }, viewport: { wide: { width: 1280, height: 720 } }, reads: "#how-title", arm: "keep", scroll: { to: "#how ol", top: 24, from: 1.0, until: 9.5 } }] },
-      { id: "S3", seconds: 11.0, line: "S3", title: "Claude's words, matched to the vault's log", screens: [{ id: "replay-hash", kind: "segment", capture: "replay-3", segment: [{ from: 0, to: "checks" }, { from: "stamp", to: "basescan" }] }] },
+      // S1 is Decision 3's own page, scrolled from its verdict to Claude's words; S3 replays it from Base, every step.
+      { id: "S1", seconds: 9.5, line: "S1", title: "The vault refused Claude's Thanksgiving buy", screens: [decision3("decision-3", 9.5)] },
+      { id: "S2", seconds: 11.3, line: "S2", title: "Claude proposes. The vault decides.", screens: [{ id: "how", kind: "page", path: "/", label: "the landing's How it works, from the committed build", needs: "#how-title", frame: { tall: { scrollTo: "#how-title", top: 24 }, wide: { scrollTo: "#how-title", top: 24 } }, viewport: { wide: { width: 1280, height: 720 } }, reads: "#how-title", arm: "keep", scroll: { to: "#how ol", top: 24, from: 0.2, until: 11.1 } }] },
+      { id: "S3", seconds: 11.0, line: "S3", title: "Claude's words, matched to the vault's log", screens: [{ id: "replay-all", kind: "segment", capture: "replay-3", segment: [{ from: 0, to: "end" }] }] },
       { id: "S5", seconds: 14.0, line: "S5", title: "The rules live in the contract", screens: [MANDATE] },
-      { id: "S6", seconds: 11.5, line: "S6", title: "The agent's first sell, allowed", screens: [decision8("decision-8", { to: '[data-decision-page="8"] [data-claude-reason]', top: 120, from: 2.5, until: 8.5 })] },
-      { id: "S7", seconds: 13.5, line: "S7", requires: ["EVALS"], title: "Red-team briefs on a fork", screens: [term("evals-term", "fork-evals-verify", { rows: { kind: "evals-headline" } })] },
+      { id: "S6", seconds: 11.5, line: "S6", title: "The agent's first sell, allowed", screens: [decision8("decision-8", { to: '[data-decision-page="8"] [data-claude-reason]', top: 120, from: 0.3, until: 11.2 })] },
+      { id: "S7", seconds: 14.2, line: "S7", requires: ["EVALS"], title: "Red-team briefs on a fork", screens: [term("evals-term", "fork-evals-verify", { rows: { kind: "evals-headline" } })] },
       { id: "S8", seconds: 9.7, line: "S8", requires: ["FUZZ"], title: "The vault against an independent check", screens: [term("fuzz-term", "fuzz-verify", { rows: { kind: "fuzz-totals" } })] },
       { id: "S9", seconds: 11.3, line: "S9", title: "Any of the agent's Decisions, checked from its bytes", screens: [term("verify-term", "verify-decision", { decision: 8 })] },
       { id: "S10", seconds: 6.0, line: "S10", lineThrough: "End", title: "Who has briefed the agent", screens: [PROOF] },

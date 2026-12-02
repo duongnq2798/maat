@@ -416,17 +416,27 @@ exceptions.
   the input to the checks then the stamp, X2 the blob to the checks.
 - `term`: a terminal card that runs one allowlisted, read-only command at capture (`lib/term.mjs` `TERM_COMMANDS`: the
   plugin's `verify.mjs` on a recorded Decision, the fork evals' `verify.mjs`, the fuzz's `verify.mjs`), records its
-  stdout, exit code, UTC time and, for a chain read, the head block, and types the real lines at one steady rate across
-  the shot (`termTyping`: a line printed whole changes the frame once and then holds past freezedetect's half second). Its
+  stdout, exit code, UTC time and, for a chain read, the head block, and shows the run the way a terminal does
+  (`termStreamCardHtml`): the results file's rows first, in their own panel named after the file (`summary.json ·
+  headline`, `results.json · totals`: the command does not print them), then the prompt typed, then every line the
+  command printed, whole and in order, never rewritten, then its exit code. The lines are spread across the shot no
+  more than 420 ms apart (`streamSchedule`), and the window keeps its newest line in view, pushing the older ones up
+  (`termStreamInPage`); table lines are cut at the window's edge, the way a terminal with wrapping off shows them. Its
   plate is `LIVE READ · Base mainnet, block N, <UTC>` or `FORK · ` and the label its results file gives, word for word.
   The RPC comes from the `RPC` environment variable and is never drawn (the prompt shows `"$RPC"`). A wrong exit code
   stops the capture.
-- A page `scroll`: a stepped scroll from the frame to an element over part of the shot, so a static page moves on the
-  film's clock (S2, S5, S6).
+- A page `scroll`: a stepped scroll from the frame to an element across the shot, so a static page moves on the
+  film's clock. Every page shot scrolls from its first to its last few frames: X1/S1 (Decision 3's own page, from its
+  verdict down to Claude's words), S2, X3, S5, S6 and S10 (/proof, scrolled instead of pushed: a push on a still page is
+  no motion to the gate).
+- The replay holds still between its steps (its own dwell timers), so each cut gives it one shot: X2 from Claude's words
+  through the hash to the checks, S3 every step from the input to the Basescan note.
 - The stepper makes every smooth scroll instant (film only), so the replay's own scrolling lands on the frame it asks
   for instead of running on the compositor.
 - A line too long for the 9:16 caption's three lines is captioned in pages (`lib/karaoke.mjs` `captionPages`), each
   cut after a sentence or a phrase; a line that fits is one caption, as before.
+- The end card (`END_CARD_V2_AT`) raises the sign-off a word at a time over its first three seconds and the legal line
+  and the disclosure word by word under it, so it keeps moving while it is read.
 - The end card takes the plan's own `legal` line ("Own treasury only. Not offered to US persons." and more) and its
   disclosure, "Voice and music: AI-generated with ElevenLabs."
 

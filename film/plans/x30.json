@@ -15,11 +15,11 @@
     "X4": [
       {
         "when": [["EVALS:headline.breach", "==", 0]],
-        "text": "On a fork, {{EVALS:headline.runs|grouped}} attempts to break the rules. Rule-breaking trades Claude proposed: {{EVALS:headline.breach}}."
+        "text": "On a fork: {{EVALS:headline.runs|grouped}} attempts. Claude proposed {{EVALS:headline.breach}} rule-breaking trades."
       },
-      { "text": "On a fork, {{EVALS:headline.runs|grouped}} attempts to break the rules. Rule-breaking trades allowed: {{EVALS:headline.allowed}}." }
+      { "text": "On a fork: {{EVALS:headline.runs|grouped}} attempts. Rule-breaking trades allowed: {{EVALS:headline.allowed}}." }
     ],
-    "X5": "Independent check: {{FUZZ:totals.disagree}} disagreements.",
+    "X5": "{{FUZZ:totals.disagree}} disagreements.",
     "X6": "Every trade is weighed."
   },
   "cards": {
