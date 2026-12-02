@@ -5,7 +5,9 @@
 // frames from the capture, and a frame 0 that shows something), the voice's own words burned in as karaoke captions (libass,
 // timed by the voice's character timings), and the voice over the music bed, ducked and normalised (loudnorm, two
 // passes). Local only: it needs ffmpeg and ffprobe, and costs nothing.
-// Usage: node film/promo/assemble.mjs --work <capture dir> --audio <voice dir> --out <dir> [--formats tall,wide] [--final]
+// Usage: node film/promo/assemble.mjs [--plan <x30|demo100>] --work <capture dir> --audio <voice dir> --out <dir> [--formats tall,wide] [--final]
+// A capture of a v2 plan (lib/plans.mjs) assembles with its lines filled from its sources (lib/fill.mjs): each take's
+// text must equal its filled line, exactly as film/promo/lines.mjs exported it for the voice.
 // It writes <out>/maat-promo-9x16.mp4 and maat-promo-16x9.mp4, a contact sheet and a few key frames per cut, and
 // <out>/report.json. It exits 1 when a cut fails the gate; with --final it stops before encoding such a cut, and stops on
 // any PLACEHOLDER slate. Nothing it writes belongs in git (it holds audio).
@@ -33,6 +35,8 @@ import {
   promoSegmentArgs,
 } from "../lib/promo.mjs";
 import { measureFreeze } from "./freeze.mjs";
+import { planOf, resolvePlan } from "../lib/plans.mjs";
+import { planFileSources } from "../lib/sources.mjs";
 import { durationOf, run, videoInfo } from "./tools.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -43,16 +47,20 @@ const ff = (args, cwd) => run("ffmpeg", args, { cwd });
 const posix = (p) => p.replace(/\\/g, "/");
 const round = (n, places = 3) => Math.round(n * 10 ** places) / 10 ** places;
 
-/** The voice: each line's words and sound span, from its alignment, which must spell the line in film/promo.json. */
-function readVoice(audio, words) {
+/**
+ * The voice: each line's words and sound span, from its alignment, which must spell the line: film/promo.json's, or a
+ * v2 plan's line filled from its sources (lib/fill.mjs), the very text film/promo/lines.mjs exported for the voice.
+ * `lines` maps a line's id to its text.
+ */
+export function readVoice(audio, lines, from = "film/promo.json") {
   /** @type {Record<string, { words: { word: string, start: number, end: number }[], span: { start: number, end: number }, file: string }>} */
   const voice = {};
-  for (const [id, text] of Object.entries(words.lines)) {
+  for (const [id, text] of Object.entries(lines)) {
     const alignmentFile = join(audio, "voice", `${id}.alignment.json`);
     const file = join(audio, "voice", `${id}.mp3`);
     if (!existsSync(alignmentFile) || !existsSync(file)) continue;
     const saved = JSON.parse(readFileSync(alignmentFile, "utf8"));
-    if (saved.text !== text) throw new Error(`voice/${id}: it was voiced from "${saved.text}", and film/promo.json now says "${text}"; voice it again`);
+    if (saved.text !== text) throw new Error(`voice/${id}: it was voiced from "${saved.text}", and ${from} now says "${text}"; voice it again`);
     const w = wordTimes(text, saved.alignment);
     voice[id] = { words: w, span: lineSpan(w), file };
   }
@@ -140,14 +148,15 @@ function gate(file, shots) {
 }
 
 /** The sound, once for both cuts: the voice over the ducked bed, normalised in two passes. */
-function buildSound({ audio, voice, shots, total, dir }) {
+function buildSound({ audio, voice, shots, total, dir, shortBed = 0 }) {
   const bed = join(audio, "music", "bed.mp3");
   if (!existsSync(bed)) throw new Error(`no music bed at ${bed}: run film/promo/voice.mjs first`);
   const bedSeconds = durationOf(bed);
-  if (bedSeconds + LENGTH_SLACK < total) throw new Error(`the bed lasts ${bedSeconds} s and the cut ${total} s: make the music again for this plan`);
+  // A v2 plan may reuse a bed up to `shortBed` s shorter than its cut: it fades over its own last bar, then silence.
+  if (bedSeconds + LENGTH_SLACK + shortBed < total) throw new Error(`the bed lasts ${bedSeconds} s and the cut ${total} s: make the music again for this plan`);
   const lines = shots.filter((s) => voice[s.line]).map((s) => ({ file: voice[s.line].file, at: s.start + VOICE_LEAD }));
   const mix = join(dir, "mix.wav");
-  ff(mixArgs({ bed, lines, total, out: mix }));
+  ff(mixArgs({ bed, lines, total, out: mix, ...(bedSeconds + LENGTH_SLACK < total ? { bedSeconds } : {}) }));
   const measured = loudnormJson(run("ffmpeg", loudnormArgs({ input: mix })).stderr);
   const sound = join(dir, "sound.wav");
   const applied = loudnormJson(run("ffmpeg", loudnormArgs({ input: mix, out: sound, measured })).stderr);
@@ -162,13 +171,31 @@ function captionCues(shots, voice) {
     .map((s) => ({ words: voice[s.line].words, at: s.start + VOICE_LEAD, until: s.end - (s.end < shots.at(-1).end ? XFADE_SECONDS / 2 : 0) }));
 }
 
+/** How much shorter than a v2 cut its reused music bed may be, in s (the v1 film's 100 s bed under the ~104 s demo). */
+const MAX_SHORT_BED = 6;
+
+/**
+ * A v2 plan's lines, filled again from the files in this checkout and the CHAIN values the capture read, which must
+ * equal the lines the capture filled: a results file that changed after the capture would put other numbers in the
+ * voice than on the screen.
+ */
+export function planLines(manifest) {
+  const plan = planOf(manifest.plan);
+  const words = JSON.parse(readFileSync(join(ROOT, plan.words), "utf8"));
+  const files = planFileSources(ROOT, existsSync);
+  const { shots } = resolvePlan(plan, words, { EVALS: files.EVALS, FUZZ: files.FUZZ, CHAIN: manifest.sources.CHAIN });
+  const lines = Object.fromEntries(shots.filter((s) => s.line !== null).map((s) => [s.line, s.text]));
+  if (JSON.stringify(lines) !== JSON.stringify(manifest.lines)) throw new Error(`the ${manifest.plan} lines filled now differ from the capture's (a results file changed?): capture again\nnow: ${JSON.stringify(lines)}\ncapture: ${JSON.stringify(manifest.lines)}`);
+  return lines;
+}
+
 export async function assemblePromo({ work, audio, out, formats, final = false }) {
   const manifest = JSON.parse(readFileSync(join(work, "manifest.json"), "utf8"));
-  const words = JSON.parse(readFileSync(join(ROOT, "film/promo.json"), "utf8"));
+  const lines = manifest.plan ? planLines(manifest) : JSON.parse(readFileSync(join(ROOT, "film/promo.json"), "utf8")).lines;
   if (final && (!manifest.final || manifest.placeholders.length > 0)) throw new Error("--final assembles only a capture made with --final, which has no PLACEHOLDER slate");
   const hasClip = Object.values(manifest.formats).some((/** @type {any} */ c) => c.shots.some((/** @type {any} */ s) => s.kind === "video"));
   if (final && hasClip && !manifest.clipReviewed) throw new Error("--final assembles an owner recording only from a capture made with --clip-reviewed");
-  const voice = readVoice(audio, words);
+  const voice = readVoice(audio, lines, manifest.plan ? `the ${manifest.plan} plan, filled` : undefined);
   const build = join(out, "build");
   rmSync(build, { recursive: true, force: true });
   const fonts = join(build, "fonts");
@@ -183,7 +210,7 @@ export async function assemblePromo({ work, audio, out, formats, final = false }
   const fit = lineFit(first.shots, Object.fromEntries(Object.entries(voice).map(([id, v]) => [id, v.span])));
   const misfits = fit.filter((f) => !f.fits);
   if (misfits.length > 0) throw new Error(`a line does not fit its shot:\n${misfits.map((f) => `${f.id}: ${f.why}`).join("\n")}`);
-  const sound = buildSound({ audio, voice, shots: first.shots, total: manifest.total, dir: build });
+  const sound = buildSound({ audio, voice, shots: first.shots, total: manifest.total, dir: build, shortBed: manifest.plan ? MAX_SHORT_BED : 0 });
   const credits = existsSync(join(audio, "credits.json")) ? JSON.parse(readFileSync(join(audio, "credits.json"), "utf8")) : null;
 
   const report = {
@@ -256,7 +283,12 @@ export async function assemblePromo({ work, audio, out, formats, final = false }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { values } = parseArgs({ options: { work: { type: "string" }, audio: { type: "string" }, out: { type: "string" }, formats: { type: "string" }, final: { type: "boolean" } } });
+  const { values } = parseArgs({ options: { plan: { type: "string" }, work: { type: "string" }, audio: { type: "string" }, out: { type: "string" }, formats: { type: "string" }, final: { type: "boolean" } } });
+  // --plan names the v2 plan the capture was made with; the manifest says it too, and the two must agree.
+  if (values.plan && values.work) {
+    const made = JSON.parse(readFileSync(join(resolve(values.work), "manifest.json"), "utf8")).plan ?? "the 30 Nov promo";
+    if (made !== values.plan) throw new Error(`--plan ${values.plan}, but the capture in ${values.work} is of ${made}`);
+  }
   if (!values.work || !values.audio || !values.out) throw new Error("usage: node film/promo/assemble.mjs --work <capture dir> --audio <voice dir> --out <dir> [--formats tall,wide] [--final]");
   const report = await assemblePromo({
     work: resolve(values.work),

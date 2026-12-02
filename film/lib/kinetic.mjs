@@ -57,7 +57,9 @@ const END_SIZE = {
 /**
  * The promo's last frame: the mark and "maat", the sign-off, where to brief Maat's agent, then the footer a trade asset
  * carries and the AI disclosure. No caption is burned over it: the sign-off is the line said over it, set in type.
- * @param {{ format: string, fontsDir?: string, mark: string, motion: Record<string, string>, words: { signOff: string, url: string, disclosure: string } }} o
+ * `words.legal`, when the plan's words give it (the v2 plans: "Own treasury only. Not offered to US persons." and
+ * more), replaces the trade footer, word for word.
+ * @param {{ format: string, fontsDir?: string, mark: string, motion: Record<string, string>, words: { signOff: string, url: string, disclosure: string, legal?: string } }} o
  */
 export function promoEndCardHtml({ format, fontsDir, mark, motion, words }) {
   const s = END_SIZE[format];
@@ -78,7 +80,7 @@ h1{font-size:${s.h1}px;line-height:1.02;letter-spacing:-.035em;font-weight:600;t
     format,
     fontsDir,
     css,
-    body: `<div class="frame"><div class="lockup fade" style="--at:${a.lockup}ms">${svg}<span>maat</span></div><h1>${risingWords(words.signOff, a.signOff)}</h1><p class="url up" style="--at:${a.url}ms">${esc(words.url)}</p><div class="foot fade" style="--at:${a.foot}ms"><p>${esc(FOOTER)}</p><p>${esc(words.disclosure)}</p></div></div>`,
+    body: `<div class="frame"><div class="lockup fade" style="--at:${a.lockup}ms">${svg}<span>maat</span></div><h1>${risingWords(words.signOff, a.signOff)}</h1><p class="url up" style="--at:${a.url}ms">${esc(words.url)}</p><div class="foot fade" style="--at:${a.foot}ms"><p>${esc(words.legal ?? FOOTER)}</p><p>${esc(words.disclosure)}</p></div></div>`,
   });
 }
 
@@ -111,5 +113,5 @@ p{font-size:${wide ? 30 : 17}px;line-height:1.4;color:var(--ink2);text-wrap:pret
 
 /** The words a card shows, for the text rules in the web unit tests and the frame check in the capture. */
 export function cardWords({ words, title, waitsFor }) {
-  return [words?.signOff, words?.url, words?.disclosure, words?.tag, words?.note, title, waitsFor].filter((x) => typeof x === "string");
+  return [words?.signOff, words?.url, words?.legal, words?.disclosure, words?.tag, words?.note, title, waitsFor].filter((x) => typeof x === "string");
 }

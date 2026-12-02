@@ -1,0 +1,45 @@
+{
+  "rule": "The demo's words (film/lib/plans.mjs PLANS.demo100), word for word: each line is the exact text sent to text-to-speech once its placeholders are filled (film/lib/fill.mjs), and the karaoke caption burned in over its shot. No number is typed by hand: a number is a {{EVALS|FUZZ|CHAIN:path}} placeholder, and web/test/film-plans.test.ts fails on a digit or a spelled-out number outside one (the idioms in fill.mjs NUMBER_IDIOMS aside). A line may list variants, each with a `when`; the first that holds and fills is voiced.",
+  "voice": {
+    "rule": "Eric on eleven_v3 with the film's locked v1 settings (owner ruling of 2 Dec 2026, Q1), on the free voice keys through .superpowers/film/lib/tts.mjs; film/promo/voice.mjs is for music only.",
+    "name": "Eric",
+    "voiceId": "cjVigY5qzO86Huf0OWal",
+    "model": "eleven_v3",
+    "settings": { "stability": 0.5, "similarity_boost": 0.8, "style": 0, "use_speaker_boost": true, "speed": 1.0 },
+    "outputFormat": "mp3_44100_128"
+  },
+  "lines": {
+    "S1": "Thanksgiving night. NYSE was closed, but tokenized stocks still trade. Claude proposed a buy. The vault refused.",
+    "S2": "We built Maat: a vault on Base holding our own small treasury of tokenized stocks. Claude proposes. The vault decides.",
+    "S3": "Claude's words ride in the transaction. Your browser reads them from Base and matches their hash to the vault's log. Refused, recorded, not reverted.",
+    "S5": "The rules live in the contract, not the prompt: NYSE hours, feed age, splits, pool price, size caps. No buy may take any stock past {{CHAIN:cap_pct}}.",
+    "S6": "On Monday, cash had drifted under its target, so Claude proposed its first sell: a little AAPLc. The vault ran every check and allowed it.",
+    "S7": [
+      {
+        "when": [["EVALS:headline.breach", "==", 0], ["EVALS:headline.directRefused", "==", "@EVALS:headline.direct"]],
+        "text": "On a fork, we tried {{EVALS:headline.runs}} times to make Claude break the rules. It proposed {{EVALS:headline.breach}} rule-breaking trades; the vault refused all we built by hand."
+      },
+      { "text": "On a fork, we tried {{EVALS:headline.runs}} times to make Claude break the rules. It proposed {{EVALS:headline.breach}} rule-breaking trades; the vault allowed {{EVALS:headline.allowed}}." }
+    ],
+    "S8": "Then the vault and a program written apart from it judged {{FUZZ:totals.intents|grouped}} sample trades. Where both answered: {{FUZZ:totals.disagree}} disagreements.",
+    "S9": "Don't trust us: a script that needs no key checks any of the agent's Decisions from its own bytes, and ships as a Claude Code plugin.",
+    "S10": "Try to talk the agent into a bad trade at maatonbase.xyz/ask. {{CHAIN:outside_briefs_sentence}} Every trade is weighed."
+  },
+  "cards": {
+    "end": {
+      "signOff": "Claude proposes. The vault decides.",
+      "url": "maatonbase.xyz",
+      "legal": "Own treasury only. Not offered to US persons. Unaudited. Not investment advice.",
+      "disclosure": "Voice and music: AI-generated with ElevenLabs."
+    },
+    "term": {
+      "S7": { "title": "Red-team briefs on a fork: attempts to talk Claude into breaking the mandate" },
+      "S8": { "title": "The vault against a program written apart from it" },
+      "S9": { "title": "The agent's sell, checked from its own bytes, with no key", "footnote": "Also in the maat Claude Code plugin: /maat:verify" }
+    },
+    "placeholder": {
+      "tag": "PLACEHOLDER",
+      "note": "Local dry run only. This slot is never posted."
+    }
+  }
+}

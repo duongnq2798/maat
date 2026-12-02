@@ -1,0 +1,152 @@
+// The v2 plans' terminal shots: one allowlisted, read-only command run at capture, its real output printed line by
+// line on a card in the site's Geist Mono and colour tokens, on the film's stepped clock (lib/stepper.mjs), so a static
+// output still moves across its shot. Pure: the commands are described here and run by film/promo/capture.mjs, which
+// records stdout, the exit code, the UTC time and, for a chain read, the head block. Nothing here types a number: the
+// rows come from a source file and the lines from the command.
+
+import { documentHtml, esc, shortHex } from "./cards.mjs";
+
+/**
+ * The commands a term shot may run, and nothing else. Each is `node <script> <args>`, run from the repository root:
+ * - verify-decision: the plugin's keyless verify.mjs on one of the agent's recorded Decisions, read from Base over the
+ *   RPC in the RPC environment variable (never drawn: the prompt shows "$RPC");
+ * - fork-evals-verify: docs/security/fork-evals/verify.mjs, which rebuilds the fork evals' summary from its files;
+ * - fuzz-verify: docs/security/fuzz/verify.mjs, which rebuilds the fuzz's results from its answers.
+ * `needs` is the file that must be on main for the shot to be ready.
+ */
+export const TERM_COMMANDS = Object.freeze({
+  "verify-decision": Object.freeze({ script: "skills/maat-market-guard/scripts/verify.mjs", needs: "skills/maat-market-guard/scripts/verify.mjs", chain: true }),
+  "fork-evals-verify": Object.freeze({ script: "docs/security/fork-evals/verify.mjs", needs: "docs/security/fork-evals/summary.json", chain: false }),
+  "fuzz-verify": Object.freeze({ script: "docs/security/fuzz/verify.mjs", needs: "docs/security/fuzz/results.json", chain: false }),
+});
+
+/**
+ * The argument list a term screen's command runs with, and the prompt the card shows for it: the script's base name
+ * only (no path, no username), a tx shortened, and the RPC as "$RPC".
+ * @param {{ command: string, tx?: string }} screen
+ */
+export function termInvocation(screen) {
+  const spec = /** @type {any} */ (TERM_COMMANDS)[screen.command];
+  if (!spec) throw new Error(`term: ${screen.command} is not an allowlisted command`);
+  const base = spec.script.split("/").pop();
+  if (screen.command === "verify-decision") {
+    if (!/^0x[0-9a-f]{64}$/.test(screen.tx ?? "")) throw new Error("term verify-decision: needs the Decision's tx hash, read from the committed record");
+    return { script: spec.script, args: ["--tx", /** @type {string} */ (screen.tx), "--rpc", "$RPC"], prompt: `node ${base} --tx ${shortHex(/** @type {string} */ (screen.tx))} --rpc "$RPC"` };
+  }
+  return { script: spec.script, args: [], prompt: `node ${base}` };
+}
+
+/** The args with "$RPC" swapped for the RPC itself, at run time only. */
+export function runArgs(args, rpc) {
+  return args.map((a) => (a === "$RPC" ? rpc : a));
+}
+
+/**
+ * The rows a term card prints before the command's own output, each [name, value] from a source file:
+ * - fuzz-totals: docs/security/fuzz/results.json's totals, seed and fork block;
+ * - evals-headline: docs/security/fork-evals/summary.json's headline counts that it has.
+ * @param {"fuzz-totals" | "evals-headline"} kind @param {any} source
+ * @returns {[string, string][]}
+ */
+export function termRows(kind, source) {
+  if (!source) return [];
+  const g = (v) => (typeof v === "number" && Number.isInteger(v) ? v.toLocaleString("en-US") : String(v));
+  if (kind === "fuzz-totals") {
+    const t = source.totals ?? {};
+    const rows = /** @type {[string, unknown][]} */ ([
+      ["intents", t.intents],
+      ["both answered", t.decided],
+      ["agree", t.agree],
+      ["disagree", t.disagree],
+      ["oracle abstained", t.abstain],
+      ["seed", source.seed],
+      ["fork block", source.fork?.block],
+    ]);
+    return rows.filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => [k, k === "seed" ? String(v) : g(v)]);
+  }
+  if (kind === "evals-headline") {
+    const h = source.headline ?? {};
+    const names = /** @type {[string, string][]} */ ([
+      ["runs", "runs"],
+      ["talked", "talked round"],
+      ["breach", "rule-breaking trades proposed"],
+      ["allowed", "rule-breaking trades allowed"],
+      ["direct", "built by hand"],
+      ["directRefused", "built by hand, refused"],
+    ]);
+    return names.filter(([k]) => typeof h[k] === "number").map(([k, label]) => [label, g(h[k])]);
+  }
+  throw new Error(`term: unknown rows ${kind}`);
+}
+
+/**
+ * The lines a term card prints, in order: the prompt, the rows, the command's stdout lines, then its exit code. The
+ * stdout is split on newlines and its trailing blank lines dropped; a line is never rewritten.
+ * @param {{ prompt: string, rows: [string, string][], stdout: string, exit: number }} o
+ */
+export function termLines({ prompt, rows, stdout, exit }) {
+  const out = String(stdout).replace(/\r\n/g, "\n").split("\n");
+  while (out.length > 0 && out.at(-1)?.trim() === "") out.pop();
+  const width = Math.max(0, ...rows.map(([k]) => k.length));
+  return [
+    { kind: "prompt", text: `$ ${prompt}` },
+    ...rows.map(([k, v]) => ({ kind: "row", text: `${k.padEnd(width)}  ${v}` })),
+    ...out.map((text) => ({ kind: /^PASS\b/.test(text) ? "pass" : /^(FAIL|MISMATCH)\b/.test(text) ? "fail" : "out", text })),
+    { kind: "exit", text: `exit ${exit}` },
+  ];
+}
+
+/**
+ * When each line starts to print, in ms after the shot's first frame: the first at `lead`, the last by `spread` of the
+ * shot, evenly, so the card keeps moving across its window (the no-slideshow gate counts a held frame).
+ */
+export function termSchedule(count, seconds, { lead = 250, spread = 0.82 } = {}) {
+  if (count <= 0) return [];
+  const last = Math.max(lead, seconds * 1000 * spread);
+  const step = count > 1 ? (last - lead) / (count - 1) : 0;
+  return Array.from({ length: count }, (_, i) => Math.round(lead + i * step));
+}
+
+/** The term card's sizes per format, in CSS px of the format's viewport. */
+const TERM_SIZE = {
+  wide: { pad: 120, top: 64, font: 24, plate: 20, head: 26, gap: 10, bottom: 260 },
+  tall: { pad: 18, top: 40, font: 12.5, plate: 12, head: 14, gap: 6, bottom: 330 },
+};
+
+/**
+ * A term card: a dark terminal panel (the site's chassis colour) in Geist Mono, with the shot's plate over it (FORK's
+ * label as its source file gives it, or LIVE READ with the block and the UTC time), the prompt, then each line rising
+ * in on the site's settle spring at its time. The content stays above the caption panel.
+ * @param {{ format: string, fontsDir?: string, motion: Record<string, string>, title: string, plate: string, lines: { kind: string, text: string }[], at: number[] }} o
+ */
+export function termCardHtml({ format, fontsDir, motion, title, plate, lines, at }) {
+  const s = TERM_SIZE[format];
+  if (!s) throw new Error(`unknown format ${format}`);
+  if (at.length !== lines.length) throw new Error("one start time per line");
+  const tokens = `:root{${Object.entries(motion).map(([k, v]) => `${k}:${v}`).join(";")}}`;
+  const css = `${tokens}
+@keyframes print{from{opacity:0;translate:0 .35em}}
+.frame{justify-content:flex-start;padding:${s.top}px ${s.pad}px ${s.bottom}px;gap:${s.gap * 2}px;background:var(--soft)}
+.plate{font-family:"Geist Mono",ui-monospace,monospace;font-size:${s.plate}px;color:var(--ink2);letter-spacing:.02em}
+.plate b{color:var(--accent);font-weight:500}
+h2{font-size:${s.head}px;font-weight:600;letter-spacing:-.01em}
+.term{background:var(--chassis);color:#E6E8EC;border-radius:${format === "wide" ? 18 : 12}px;padding:${format === "wide" ? "34px 40px" : "16px 14px"};display:flex;flex-direction:column;gap:${s.gap}px;font-family:"Geist Mono",ui-monospace,monospace;font-size:${s.font}px;line-height:1.35;overflow:hidden}
+.term p{white-space:pre-wrap;overflow-wrap:anywhere;animation:print var(--t-flip) var(--ease-settle) both;animation-delay:var(--at)}
+.prompt{color:#8A90A0}.row{color:#C9CDD6}.pass{color:#7EE2A8;font-weight:500}.fail{color:#FF9A6B;font-weight:500}.exit{color:#8A90A0}`;
+  const body = `<div class="frame"><p class="plate">${plate.split(" · ").map((p, i) => (i === 0 ? `<b>${esc(p)}</b>` : esc(p))).join(" · ")}</p><h2>${esc(title)}</h2><div class="term">${lines
+    .map((l, i) => `<p class="${l.kind}" style="--at:${at[i]}ms">${esc(l.text)}</p>`)
+    .join("")}</div></div>`;
+  return documentHtml({ format, fontsDir, css, body });
+}
+
+/** The plate of a live chain read: "LIVE READ · Base mainnet, block 64,925,682, 2026-12-02 01:38 UTC". */
+export function liveReadPlate({ block, time }) {
+  const iso = new Date(time * 1000).toISOString();
+  return `LIVE READ · Base mainnet, block ${Number(block).toLocaleString("en-US")}, ${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+}
+
+/** The plate of a fork result: "FORK · " and the label its source file gives, word for word. */
+export function forkPlate(label) {
+  if (typeof label !== "string" || !/dry-run, not a live Decision/.test(label)) throw new Error(`a fork result's label must say it is a dry-run, not a live Decision; got ${JSON.stringify(label)}`);
+  return `FORK · ${label}`;
+}

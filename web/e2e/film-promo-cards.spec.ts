@@ -4,8 +4,11 @@ import { expect, test } from "@playwright/test";
 import { FORMATS } from "../../film/lib/formats.mjs";
 import { KARAOKE_STYLE } from "../../film/lib/karaoke.mjs";
 import { placeholderSlateHtml, promoEndCardHtml, siteMotion } from "../../film/lib/kinetic.mjs";
+import { PLAN_IDS, planOf } from "../../film/lib/plans.mjs";
 import { PROMO_DPR, PROMO_FORMATS, PROMO_SHOTS } from "../../film/lib/promo.mjs";
 import { frameMs, stepperInit } from "../../film/lib/stepper.mjs";
+import { forkPlate, termCardHtml, termLines, termRows, termSchedule } from "../../film/lib/term.mjs";
+import { filmFrames } from "../../film/promo/film-loop.mjs";
 
 // The promo's type cards, filmed by the stepper (film/lib/stepper.mjs) the way film/promo/capture.mjs films them: every
 // animation paused and set to the film's clock before each frame, so frame k of a card is the same on every run. This
@@ -75,3 +78,129 @@ for (const format of PROMO_FORMATS) {
     });
   });
 }
+
+// The v2 plans (film/lib/plans.mjs): their end cards and terminal cards, the stepper's instant scrolling, and the frame
+// loop's action and filmUntil on a page that steps the way the replay does.
+const fuzz = JSON.parse(read("docs/security/fuzz/results.json")) as { label: string };
+type PlanWords = { cards: { end: { signOff: string; url: string; legal: string; disclosure: string } } };
+
+for (const format of PROMO_FORMATS) {
+  const f = FORMATS[format as keyof typeof FORMATS];
+  test.describe(`the v2 ${f.label} cards`, () => {
+    test.use({ viewport: f.viewport, deviceScaleFactor: PROMO_DPR[format as "tall" | "wide"], reducedMotion: "no-preference" });
+
+    test("end each plan on its own legal line and the disclosure, every word in the frame", async ({ page }, info) => {
+      await page.addInitScript(stepperInit);
+      for (const id of PLAN_IDS) {
+        const end = (JSON.parse(read(planOf(id).words)) as PlanWords).cards.end;
+        const file = info.outputPath(`end-${id}.html`);
+        writeFileSync(file, promoEndCardHtml({ format, fontsDir, mark, motion, words: end }));
+        await page.goto(pathToFileURL(file).href);
+        await page.evaluate(() => document.fonts.ready);
+        await page.evaluate(() => (window as unknown as { __filmStepper: Stepper }).__filmStepper.arm({ existing: "restart" }));
+        await page.evaluate(() => (window as unknown as { __filmStepper: Stepper }).__filmStepper.seek(2000));
+        await expect(page.locator("h1")).toHaveText(end.signOff);
+        await expect(page.locator(".foot p").first()).toHaveText(end.legal);
+        await expect(page.locator(".foot p").nth(1)).toHaveText(end.disclosure);
+        const bottom = await page.evaluate(() => Math.max(...[...document.querySelectorAll(".frame > *")].map((e) => e.getBoundingClientRect().bottom)));
+        expect(bottom + 16, id).toBeLessThanOrEqual(f.viewport.height);
+      }
+    });
+
+    test("print a terminal card's lines across its shot, above the caption panel", async ({ page }, info) => {
+      await page.addInitScript(stepperInit);
+      const rows = termRows("fuzz-totals", JSON.parse(read("docs/security/fuzz/results.json")));
+      const lines = termLines({ prompt: "node verify.mjs", rows, stdout: "PASS: pilot, full\n", exit: 0 });
+      const at = termSchedule(lines.length, 9.7);
+      const file = info.outputPath("term.html");
+      writeFileSync(file, termCardHtml({ format, fontsDir, motion, title: "The vault against a program written apart from it", plate: forkPlate(fuzz.label), lines, at }));
+      await page.goto(pathToFileURL(file).href);
+      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(() => (window as unknown as { __filmStepper: Stepper }).__filmStepper.arm({ existing: "restart" }));
+      const shown = async (ms: number) => {
+        await page.evaluate((t) => (window as unknown as { __filmStepper: Stepper }).__filmStepper.seek(t), ms);
+        return page.evaluate(() => [...document.querySelectorAll(".term p")].filter((e) => Number(getComputedStyle(e).opacity) > 0.95).length);
+      };
+      expect(await shown(0)).toBe(0);
+      const half = await shown(4000);
+      expect(half).toBeGreaterThan(1);
+      expect(half).toBeLessThan(lines.length);
+      expect(await shown(9700)).toBe(lines.length);
+      // Still moving at 7 s of a 9.7 s shot: the gate counts the frames after the last line lands as held.
+      expect(await page.evaluate(() => (window as unknown as { __filmStepper: Stepper }).__filmStepper.ended(7000))).toBe(false);
+      const panelTop = KARAOKE_STYLE[format as "tall" | "wide"].panelTop / (f.width / f.viewport.width);
+      const bottom = await page.evaluate(() => document.querySelector(".term")?.getBoundingClientRect().bottom ?? Infinity);
+      expect(bottom + 16).toBeLessThanOrEqual(panelTop);
+      await expect(page.locator(".plate")).toHaveText(`FORK · ${fuzz.label}`);
+    });
+  });
+}
+
+test.describe("the stepper and the frame loop", () => {
+  test.use({ viewport: { width: 768, height: 432 }, reducedMotion: "no-preference" });
+
+  test("make a smooth scroll land at once, in a scroller and on the window", async ({ page }, info) => {
+    await page.addInitScript(stepperInit);
+    const file = info.outputPath("scroll.html");
+    writeFileSync(file, `<!doctype html><html><body style="margin:0;height:4000px"><div id="box" style="height:200px;overflow:auto"><div style="height:3000px"></div><p id="far">far</p></div></body></html>`);
+    await page.goto(pathToFileURL(file).href);
+    const tops = await page.evaluate(() => {
+      const box = document.getElementById("box") as HTMLElement;
+      box.scrollTo({ top: 900, behavior: "smooth" });
+      const a = box.scrollTop;
+      window.scrollTo({ top: 700, behavior: "smooth" });
+      const b = window.scrollY;
+      box.scrollBy({ top: 100, behavior: "smooth" });
+      const c = box.scrollTop;
+      (document.getElementById("far") as HTMLElement).scrollIntoView({ behavior: "smooth", block: "start" });
+      return { a, b, c, d: box.scrollTop, end: box.scrollHeight - box.clientHeight };
+    });
+    expect(tops).toMatchObject({ a: 900, b: 700, c: 1000 });
+    // scrollIntoView put the last line as high as the scroller goes, at once.
+    expect(tops.d).toBe(tops.end);
+  });
+
+  test("film a replay that steps on timers from its click to its last step, where the animations alone would stop it", async ({ browser }, info) => {
+    // A page that plays like Replay.tsx: a button opens it, a read resolves, then each step shows after the one before's
+    // dwell (setTimeout), prints in over 400 ms and scrolls into view smoothly; nothing animates between the steps.
+    const file = info.outputPath("replay.html");
+    writeFileSync(
+      file,
+      `<!doctype html><html><head><style>@keyframes p{from{opacity:0}}.s[data-shown]{animation:p 400ms both}.s{height:300px}</style></head><body>
+<button id="open">Replay</button><div id="d" style="height:300px;overflow:auto"></div>
+<script>
+const steps=["input","blob","hash","checks","stamp","basescan"], dwell=[1800,2600,2000,1800,1800,0];
+document.getElementById("open").onclick=()=>{ Promise.resolve().then(()=>{ const d=document.getElementById("d"); d.dataset.replay="ready";
+  for (const s of steps){ const li=document.createElement("div"); li.className="s"; li.dataset.step=s; d.append(li); }
+  let i=0; const show=()=>{ const li=d.children[i]; li.setAttribute("data-shown",""); d.scrollTo({top:li.offsetTop,behavior:"smooth"}); if(i<steps.length-1){ setTimeout(()=>{i++;show();},dwell[i]); } }; show(); }); };
+</script></body></html>`,
+    );
+    const film = async (name: string, o: Record<string, unknown>) => {
+      const context = await browser.newContext({ viewport: { width: 768, height: 432 }, reducedMotion: "no-preference" });
+      await context.addInitScript(stepperInit);
+      await context.clock.install({ time: 1_796_175_512_000 });
+      const p = await context.newPage();
+      await p.goto(pathToFileURL(file).href);
+      const r = await filmFrames(p, { dir: info.outputPath(name), seconds: 14, where: name, shoot: false, ...o });
+      const scrolled = await p.evaluate(() => (document.getElementById("d") as HTMLElement).scrollTop);
+      await context.close();
+      return { ...r, scrolled };
+    };
+    const action = { click: "#open", ready: '#d[data-replay="ready"]' };
+    const marks = { blob: '[data-step="blob"][data-shown]', checks: '[data-step="checks"][data-shown]', stamp: '[data-step="stamp"][data-shown]' };
+    const until = await film("until", { action, marks, filmUntil: { selector: '[data-step="basescan"][data-shown]', dwell: 1000, max: 14 } });
+    // Each mark lands on the frame its dwells put it on, within a frame.
+    const near = (got: number | null, want: number) => expect(Math.abs((got ?? -1e9) - want)).toBeLessThanOrEqual(34);
+    near(until.marks.blob ?? null, 1800);
+    near(until.marks.checks ?? null, 6400);
+    near(until.marks.stamp ?? null, 8200);
+    near(until.untilSeen, 10_000);
+    expect(until.filmedMs).toBeGreaterThanOrEqual(11_000);
+    expect(until.filmedMs).toBeLessThan(11_100);
+    // The replay's smooth scroll landed on the step it asked for (instant, on the film's clock).
+    expect(until.scrolled).toBeGreaterThan(1400);
+    // Without filmUntil the loop stops once the first step's print-in ends, long before the blob.
+    const plain = await film("plain", { action });
+    expect(plain.filmedMs).toBeLessThan(1800);
+  });
+});
