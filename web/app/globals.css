@@ -718,11 +718,12 @@
   .weighing .balance-pan[data-pan="order"] {
     animation: pan-order var(--t-weigh) var(--ease-needle) var(--tip-at, 620ms) both;
   }
-  /* Each tick lights by fading in over the unlit ticks (Balance.tsx, .balance-unlit), which stay until the last
-     tick has lit: opacity and transform only, so the compositor runs them. A crossfade of two colours is their sRGB mix, the frames a
-     stroke-colour animation drew. The ticks are the beam's 3rd to 11th children, after the crossbar and the unlit ticks. */
+  /* Each tick lights by fading in over the unlit ticks (Balance.tsx, .balance-unlit), which stay until the last tick
+     has lit (its delay plus --t-tick): opacity and transform only, so the compositor runs them. A crossfade of two
+     colours is their sRGB mix, the frames a stroke-colour animation drew. The ticks are the beam's 3rd to 11th
+     children, after the crossbar and the unlit ticks. */
   .weighing .balance-unlit {
-    animation: unlit calc(1400ms + var(--t-tick)) step-end;
+    animation: unlit 1520ms step-end;
   }
   .weighing .balance-tick {
     animation: tick-lit var(--t-tick) var(--ease-instrument) backwards;

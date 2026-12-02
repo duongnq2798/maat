@@ -103,7 +103,9 @@ describe("the engine card, verdict first (spec 2026-11-23 sections 3.6 and 6.1)"
     // The unlit ticks stay under them until the last tick has lit: its delay plus the tick.
     const lastTick = tickDelays.at(-1)![1];
     // Under reduced motion no animation runs, so they keep their base style, folded to nothing (instrument-balance).
-    expect(css).toMatch(new RegExp(String.raw`\.weighing \.balance-unlit\s*\{\s*animation:\s*unlit calc\(${lastTick}ms \+ var\(--t-tick\)\) step-end;\s*\}`));
+    // Its duration is the last tick's delay plus the tick (--t-tick), written out: a calc() costs the landing bytes.
+    const tTick = Number(/--t-tick:\s*(\d+)ms;/.exec(css)![1]);
+    expect(css).toMatch(new RegExp(String.raw`\.weighing \.balance-unlit\s*\{\s*animation:\s*unlit ${lastTick + tTick}ms step-end;\s*\}`));
     // Opacity and transform only, so the compositor runs the lighting: no stroke, no colour in either keyframe.
     expect(css).toMatch(/@keyframes tick-lit\s*\{\s*from\s*\{\s*opacity:\s*0;\s*\}\s*\}/);
     expect(css).toMatch(/@keyframes unlit\s*\{\s*from\s*\{\s*transform:\s*none;\s*\}\s*\}/);
