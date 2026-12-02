@@ -252,3 +252,68 @@ export function capturedValue(key, text) {
   if (value === undefined) throw new Error(`${key}: the cell ${spec.selector} on ${spec.path} reads "${String(text).slice(0, 80)}", not ${spec.pattern}`);
   return value;
 }
+
+// ------------------------------------------------------------------ the v2 plans' sources (lib/fill.mjs)
+
+/** The fork evals' and the fuzz's results files: each is a source only once it is on the branch filmed. */
+export const PLAN_SOURCE_FILES = Object.freeze({ EVALS: "docs/security/fork-evals/summary.json", FUZZ: "docs/security/fuzz/results.json" });
+
+/**
+ * The EVALS and FUZZ sources of the v2 plans: each results file parsed, or null when it is not in the checkout (the
+ * shots that need it are cut, their documented variant). Reads files only.
+ * @param {string} root @param {(p: string) => boolean} exists
+ */
+export function planFileSources(root, exists) {
+  /** @type {Record<string, any>} */
+  const out = {};
+  for (const [name, rel] of Object.entries(PLAN_SOURCE_FILES)) out[name] = exists(join(root, rel)) ? JSON.parse(read(root, rel)) : null;
+  return /** @type {{ EVALS: any, FUZZ: any }} */ (out);
+}
+
+/**
+ * The CHAIN values the capture reads from the live pages, each from a cell the page drew from Base, never typed:
+ * - cap_pct: the landing Mandate card's weight row, only while its plate says "live" (not the recorded fallback);
+ * - outside_wallets: /proof's count of outside wallets that have briefed the agent, once read.
+ * `guard` is a cell that must say `says` before the value counts.
+ */
+export const CHAIN_CAPTURES = Object.freeze({
+  cap_pct: Object.freeze({ path: "/", selector: "#mandate dl > div:has([data-weight-source]) dd", pattern: /\d+ bps · (\d+(?:\.\d+)?)%/, guard: Object.freeze({ selector: "#mandate [data-weight-source]", says: "live" }) }),
+  outside_wallets: Object.freeze({ path: "/proof", selector: '[data-proof-state="read"] [data-testid="proof-outside-wallets"]', pattern: /^\s*(\d[\d,]*)\s*$/ }),
+});
+
+/** A CHAIN value from its cell's text (and its guard's), or throws saying what the cell read. */
+export function chainCapturedValue(name, text, guardText) {
+  const spec = /** @type {any} */ (CHAIN_CAPTURES)[name];
+  if (!spec) throw new Error(`${name} is not a CHAIN capture`);
+  if (spec.guard && String(guardText ?? "").trim() !== spec.guard.says) throw new Error(`CHAIN:${name}: ${spec.guard.selector} on ${spec.path} says "${String(guardText ?? "").trim()}", not "${spec.guard.says}": the page did not read Base`);
+  const v = spec.pattern.exec(text ?? "")?.[1];
+  if (v === undefined) throw new Error(`CHAIN:${name}: ${spec.selector} on ${spec.path} reads "${String(text).slice(0, 80)}", not ${spec.pattern}`);
+  return v;
+}
+
+/**
+ * The CHAIN values the plans' lines name, from what the capture read: cap_pct as the page prints it with its percent
+ * sign, and the sentence about outside wallets that S10 says, which never counts the owner's or the team's briefs.
+ * @param {{ cap_pct?: string, outside_wallets?: string }} read
+ */
+export function chainValues(read) {
+  /** @type {Record<string, string>} */
+  const out = {};
+  if (read.cap_pct !== undefined) out.cap_pct = `${read.cap_pct}%`;
+  if (read.outside_wallets !== undefined) {
+    const n = Number(String(read.outside_wallets).replace(/,/g, ""));
+    if (!Number.isInteger(n) || n < 0) throw new Error(`CHAIN:outside_wallets is "${read.outside_wallets}", not a count`);
+    out.outside_wallets = read.outside_wallets;
+    out.outside_briefs_sentence = n === 0 ? "No outside wallet has yet." : `${read.outside_wallets} outside ${n === 1 ? "wallet has" : "wallets have"} briefed it so far.`;
+  }
+  return out;
+}
+
+/** The recorded Decisions' tx hashes in order (Decision n is index n - 1), from the committed record. */
+export function recordedTxHashes(root) {
+  const older = read(root, "web/content/recorded-decisions.ts");
+  const latest = read(root, "web/content/recorded-latest.ts");
+  const hashes = (src) => [...src.matchAll(/transactionHash: "(0x[0-9a-f]{64})"/g)].map((m) => m[1]);
+  if (!/\[\.\.\.OLDER, \.\.\.RECORDED_LATEST\]/.test(older)) throw new Error("web/content/recorded-decisions.ts no longer lists OLDER then RECORDED_LATEST");
+  return [...hashes(older), ...hashes(latest)];
+}
