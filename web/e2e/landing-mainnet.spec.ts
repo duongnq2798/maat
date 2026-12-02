@@ -192,7 +192,8 @@ function forkWordsInFirstScreen(page: Page) {
       const row = el.closest("[data-wb-row]");
       const forkRow = !plate && row !== null && row.querySelector("[data-weight='hollow']") !== null;
       found.push({
-        text: text.trim(),
+        // A plate's label is split around its hyphenated words (kept whole), so it is read whole from the plate.
+        text: (plate ? (el.closest("[data-wb-plate]")!.textContent ?? "") : text).trim(),
         tab: el.closest('[role="tab"]') !== null,
         ...(plate ? { plate } : {}),
         ...(forkRow ? { forkRow } : {}),
