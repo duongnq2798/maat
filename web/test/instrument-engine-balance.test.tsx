@@ -102,7 +102,12 @@ describe("the engine card, verdict first (spec 2026-11-23 sections 3.6 and 6.1)"
     expect(css).toMatch(/\.weighing \.balance-tick\s*\{\s*animation:\s*tick-lit var\(--t-tick\) var\(--ease-instrument\) both;\s*\}/);
     // The unlit ticks stay under them until the last tick has lit: its delay plus the tick.
     const lastTick = tickDelays.at(-1)![1];
-    expect(css).toMatch(new RegExp(String.raw`\.weighing \.balance-ticks-off\s*\{\s*animation:\s*ticks-off calc\(${lastTick}ms \+ var\(--t-tick\)\) step-end;\s*\}`));
+    // Drawn only with motion: under reduced motion no animation runs, so they would stay under the lit ticks.
+    expect(css).toMatch(
+      new RegExp(
+        String.raw`@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.weighing \.balance-ticks-off\s*\{\s*display:\s*inline;\s*animation:\s*ticks-off calc\(${lastTick}ms \+ var\(--t-tick\)\) step-end forwards;\s*\}\s*\}`,
+      ),
+    );
     // Opacity only, so the compositor runs the lighting: no stroke, no colour in either keyframe.
     expect(css).toMatch(/@keyframes tick-lit\s*\{\s*from\s*\{\s*opacity:\s*0;\s*\}\s*\}/);
     expect(css).toMatch(/@keyframes ticks-off\s*\{\s*from\s*\{\s*opacity:\s*1;\s*\}\s*to\s*\{\s*opacity:\s*0;\s*\}\s*\}/);
