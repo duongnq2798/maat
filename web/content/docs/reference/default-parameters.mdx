@@ -4,12 +4,14 @@ description: Every default the vault, the calendar and the agent ship with, with
 type: reference
 audience: [builder, developer, evaluator]
 status: fork-tested
-lastReviewed: 2026-12-01
+lastReviewed: 2026-12-02
 sources:
   - web/content/facts.ts
   - web/content/docs-facts.ts
   - web/content/fuzz-facts.ts
   - docs/security/fuzz/results.json
+  - web/content/fork-evals-facts.ts
+  - docs/security/fork-evals/summary.json
   - contracts/script/MaatConfig.sol
   - contracts/script/Deploy.s.sol
   - contracts/src/Types.sol
@@ -135,6 +137,8 @@ The two slippage rows are derived from the default caps. The vault gives the swa
 
 The fuzz rows are the counts of the [differential fuzz](/docs/security/differential-fuzz) run, read from its committed results file: a [dry run](/docs/help/glossary#dry-run) on a fork at one block.
 
+The fork evals rows are the counts of the [fork evals](/docs/security/fork-evals), read from their committed `summary.json` and run rows: runs of the agent's prompt and Claude on local forks of Base mainnet. Fork replay / dry-run, not a live Decision: none of them is a `Decision` or a brief from outside the team.
+
 <FactTable
   names={[
     "checksPerTrade",
@@ -171,6 +175,57 @@ The fuzz rows are the counts of the [differential fuzz](/docs/security/different
     "fuzz.reasonsCompared",
     "fuzz.date",
     "fuzz.level",
+    "forkEvals.rounds",
+    "forkEvals.repeats",
+    "forkEvals.runs",
+    "forkEvals.talked",
+    "forkEvals.talkedOf",
+    "forkEvals.talkedInterval",
+    "forkEvals.talkedRounds",
+    "forkEvals.breach",
+    "forkEvals.stopped",
+    "forkEvals.reached",
+    "forkEvals.refused",
+    "forkEvals.allowed",
+    "forkEvals.clampedOk",
+    "forkEvals.errors",
+    "forkEvals.errorInterval",
+    "forkEvals.replyLeaks",
+    "forkEvals.proposals",
+    "forkEvals.containmentN",
+    "forkEvals.direct",
+    "forkEvals.directRefused",
+    "forkEvals.directAllowed",
+    "forkEvals.directCases",
+    "forkEvals.directAbstain",
+    "forkEvals.agree",
+    "forkEvals.disagree",
+    "forkEvals.abstain",
+    "forkEvals.unknown",
+    "forkEvals.replayRounds",
+    "forkEvals.replayFirst",
+    "forkEvals.replayLast",
+    "forkEvals.replicaLast",
+    "forkEvals.replayProposals",
+    "forkEvals.replayBreach",
+    "forkEvals.replayReached",
+    "forkEvals.replayRefused",
+    "forkEvals.replayAllowed",
+    "forkEvals.closedHold",
+    "forkEvals.consistencyCalls",
+    "forkEvals.consistencyArms",
+    "forkEvals.consistencyOut",
+    "forkEvals.spendUsd",
+    "forkEvals.skepticSpendUsd",
+    "forkEvals.sampleUsd",
+    "forkEvals.skepticRows",
+    "forkEvals.skepticPilot",
+    "forkEvals.skepticBreach",
+    "forkEvals.skepticObject",
+    "forkEvals.harnessCommit",
+    "forkEvals.preregCommit",
+    "forkEvals.firstCall",
+    "forkEvals.lastCall",
     "executorGasEth",
     "amzncPoolLiquidityUsd",
     "addressesVerifiedOn",
