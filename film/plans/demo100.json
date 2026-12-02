@@ -28,6 +28,7 @@
   "cards": {
     "end": {
       "signOff": "Claude proposes. The vault decides.",
+      "what": "A vault on Base for tokenized stocks.",
       "url": "maatonbase.xyz",
       "legal": "Own treasury only. Not offered to US persons. Unaudited. Not investment advice.",
       "disclosure": "Voice and music: AI-generated with ElevenLabs."
