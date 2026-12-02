@@ -127,7 +127,11 @@ describe("the differential-fuzz page reads every number from the committed run",
   });
 
   it("shows each vault state's clock in New York time beside UTC", () => {
-    expect(text("contexts").find((r) => r[0] === results.contexts.find((c) => c.id === "closed-evening")?.label)?.[1]).toMatch(/UTC \(Mon \d{2}:\d{2} in New York\)$/);
+    const rows = fuzzTable("contexts").rows;
+    const evening = rows.find((r) => r[0]?.id === "closed-evening");
+    expect(evening?.[1]?.text).toMatch(/UTC$/);
+    expect(evening?.[1]?.sub).toMatch(/^Mon \d{2}:\d{2} in New York$/);
+    for (const r of rows) expect(r[1]?.sub).toMatch(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{2}:\d{2} in New York$/);
   });
 
   it("each disagreement group is a row with its count, its class and a reproduce command; none is unclassified", () => {

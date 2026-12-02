@@ -177,6 +177,14 @@ function FuzzCellView({ cell }: { cell: FuzzCell }) {
     cell.text
   );
   const linked = cell.href ? <a href={cell.href}>{text}</a> : text;
+  if (cell.sub !== undefined) {
+    return (
+      <>
+        {linked}
+        <span className="mt-1 block whitespace-nowrap text-fd-muted-foreground">{cell.sub}</span>
+      </>
+    );
+  }
   if (cell.id === undefined) return linked;
   return (
     <>

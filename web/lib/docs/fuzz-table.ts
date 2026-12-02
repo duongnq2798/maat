@@ -26,6 +26,8 @@ export interface FuzzCell {
   readonly id?: string;
   /** Plain text that breaks only at its spaces, so a date such as 2026-12-01 never splits at a hyphen. */
   readonly words?: boolean;
+  /** A short second line in plain text, kept on one line under the cell's text (a vault state's New York time). */
+  readonly sub?: string;
 }
 
 export interface FuzzTableData {
@@ -120,7 +122,7 @@ export function fuzzTable(of: string): FuzzTableData {
         caption: `Each row is one vault state built on the fork; the intents were shared out equally. ${SOURCE}`,
         head: ["Vault state", "Clock", "Intents", "Agree", "Disagree", "Oracle abstains"],
         numeric: [false, false, true, true, true, true],
-        rows: FUZZ.contexts.map((c) => [{ text: c.label, id: c.id }, words(`${utc(c.timestamp)} (${newYork(c.timestamp)})`), n(c.intents), n(c.agree), n(c.disagree), n(c.abstain)]),
+        rows: FUZZ.contexts.map((c) => [{ text: c.label, id: c.id }, { text: utc(c.timestamp), words: true, sub: newYork(c.timestamp) }, n(c.intents), n(c.agree), n(c.disagree), n(c.abstain)]),
         empty: "No vault state was built.",
       };
     case "actions":

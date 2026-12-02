@@ -302,7 +302,8 @@ const forkLedgerText: Render = () => {
 const fuzzCellText = (c: FuzzCell) => {
   const text = c.code ? code(c.text) : c.text;
   const linked = c.href ? link(text, c.href) : text;
-  return c.id === undefined ? linked : `${linked} (${code(c.id)})`;
+  const withSub = c.sub === undefined ? linked : `${linked} (${c.sub})`;
+  return c.id === undefined ? withSub : `${withSub} (${code(c.id)})`;
 };
 
 const fuzzTableText: Render = (props) => {
