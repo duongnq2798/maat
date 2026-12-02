@@ -252,3 +252,110 @@ test.describe("/proof at a phone's width and a desktop's", () => {
     });
   }
 });
+
+test.describe("/proof's first screen: the Weighbook under the H1", () => {
+  // Plan "First glance" of 2026-12-02, PR D: at a phone's 390 × 844 the H1, the Weighbook's header and its rows 1 and 2
+  // (the rounds with their line, the Decisions) sit in the first screen; at 1440 × 900 all four rows do. Nothing on the
+  // page moves once it has painted, and row 2's lamp takes its words from the page's own count.
+  for (const [width, height, rows] of [
+    [390, 844, ["rounds", "decisions"]],
+    [1440, 900, ["rounds", "decisions", "red-team", "fuzz"]],
+  ] as const) {
+    test(`holds ${rows.join(", ")} above ${height} px at ${width} px, with CLS 0`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await installProofChain(page, chain(RECORDED?.inbox ?? INBOX, RECORDED?.deployTx ?? null, []));
+      await page.addInitScript(() => {
+        const w = window as unknown as { layoutShift: number };
+        w.layoutShift = 0;
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
+            if (!entry.hadRecentInput) w.layoutShift += entry.value;
+          }
+        }).observe({ type: "layout-shift", buffered: true });
+      });
+      await page.setViewportSize({ width, height });
+      await page.goto("/proof", { waitUntil: "networkidle" });
+      await expect(page.locator(`[data-proof-state="${RECORDED === null ? "not-recorded" : "read"}"]`)).toBeVisible({ timeout: 30_000 });
+      await page.evaluate(() => document.fonts.ready);
+
+      const h1 = page.getByRole("heading", { level: 1, name: "Proof" });
+      const book = page.locator("[data-weighbook]");
+      await expect(book).toHaveCount(1);
+      await expect(book.getByRole("heading", { level: 2, name: "Weighed in public" })).toBeVisible();
+      const h1Box = (await h1.boundingBox())!;
+      const bookBox = (await book.boundingBox())!;
+      // The Weighbook is the first thing under the H1.
+      expect(bookBox.y).toBeGreaterThanOrEqual(h1Box.y + h1Box.height);
+      expect(bookBox.y - (h1Box.y + h1Box.height)).toBeLessThan(48);
+      for (const id of rows) {
+        const box = (await page.locator(`[data-wb-row="${id}"]`).boundingBox())!;
+        expect(box.y + box.height, `row ${id}`).toBeLessThanOrEqual(height);
+      }
+      // The rounds line runs the column's full width, 64 px tall.
+      const line = (await page.locator("[data-rounds-line]").boundingBox())!;
+      expect(Math.round(line.height)).toBe(64);
+      expect(Math.abs(line.width - bookBox.width)).toBeLessThanOrEqual(1);
+      // Row 2's lamp is fed by the page's own count of the vault's Decision logs: once it lands, the lamp names the block.
+      const lamp = page.locator('[data-wb-row="decisions"] [data-wb-lamp]');
+      if (RECORDED === null) {
+        await expect(lamp).toHaveAttribute("data-wb-lamp", "build");
+      } else {
+        await expect(lamp).toHaveAttribute("data-wb-lamp", "live");
+        await expect(lamp).toHaveText(/^Base · live to block [\d,]+( · \+\d+ since build)?$/);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      expect(await page.evaluate(() => (window as unknown as { layoutShift: number }).layoutShift)).toBe(0);
+      // axe on the Weighbook in both colour schemes (the whole page's light pass is the describe above).
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme });
+        const { violations } = await new AxeBuilder({ page }).include("[data-weighbook]").analyze();
+        expect(violations.map((v) => `${colorScheme} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+      }
+      expect(errors).toEqual([]);
+    });
+  }
+
+  // The cold path: with the web fonts 1.2 s late, the first paint is the final layout. The site's Geist faces are
+  // font-display: optional (app/(site)/fonts.ts), so a late font is not swapped in; and row 2's lamp keeps the room of
+  // its longest words, so the count's read landing moves nothing either.
+  for (const [width, height] of [
+    [360, 780],
+    [390, 844],
+    [1440, 900],
+  ] as const) {
+    test(`moves nothing at ${width} px when the fonts arrive 1.2 s late and the count lands (CLS 0)`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await installProofChain(page, chain(RECORDED?.inbox ?? INBOX, RECORDED?.deployTx ?? null, []));
+      await page.route("**/*.woff2", async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1_200));
+        await route.continue();
+      });
+      await page.addInitScript(() => {
+        const w = window as unknown as { shifts: { value: number; sources: string[] }[] };
+        w.shifts = [];
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean; sources?: { node?: Node }[] }[]) {
+            if (!entry.hadRecentInput)
+              w.shifts.push({ value: entry.value, sources: (entry.sources ?? []).map((s) => (s.node instanceof Element ? s.node.outerHTML.slice(0, 80) : String(s.node))) });
+          }
+        }).observe({ type: "layout-shift", buffered: true });
+      });
+      await page.setViewportSize({ width, height });
+      await page.goto("/proof", { waitUntil: "load" });
+      await expect(page.locator(`[data-proof-state="${RECORDED === null ? "not-recorded" : "read"}"]`)).toBeVisible({ timeout: 30_000 });
+      // Past the fonts' delay, with a frame for any swap to paint.
+      await page.waitForTimeout(1_800);
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      expect(await page.evaluate(() => (window as unknown as { shifts: unknown[] }).shifts)).toEqual([]);
+      // The header's stamp keeps one line beside the heading, in the fallback faces as in Geist.
+      const head = await page.evaluate(() => {
+        const top = (s: string) => document.querySelector(`.wb-head ${s}`)!.getBoundingClientRect().bottom;
+        return { h2: top("h2"), stamp: top("[data-wb-stamp]") };
+      });
+      expect(Math.abs(head.h2 - head.stamp)).toBeLessThanOrEqual(4);
+      expect(errors).toEqual([]);
+    });
+  }
+});

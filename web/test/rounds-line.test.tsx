@@ -104,7 +104,7 @@ describe("the rounds line (components/sections/RoundsLine.tsx)", () => {
     expect(label).toContain(`${ROUNDS.n.toLocaleString("en-US")} rounds`);
     expect(label).toContain(`at most ${Math.max(...ROUNDS.perHour)} an hour`);
     const allowed = STAMPS.filter((s) => s.allowed).length;
-    expect(label).toContain(`Marked: the agent's own ${STAMPS.length} Decisions on Base in that time, ${allowed} allowed and ${STAMPS.length - allowed} refused.`);
+    expect(label).toContain(`Marked: the agent's own ${STAMPS.length} Decisions on Base this build records in that time, ${allowed} allowed and ${STAMPS.length - allowed} refused.`);
     // The drawing itself is hidden from it, and so are the day names and the stamps.
     expect(img.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     for (const el of img.querySelectorAll(".wb-day, .wb-stamp")) expect(el).toHaveAttribute("aria-hidden", "true");

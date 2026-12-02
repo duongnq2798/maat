@@ -1167,3 +1167,28 @@
     }
   }
 }
+
+/* /proof's Weighbook (app/(site)/proof/page.tsx): the same rows under the page's H1, with the rounds line at the
+   column's full width and 64 px tall; from lg, rows 2 to 4 stand side by side under row 1, each with its own rule. A
+   row's small line keeps a reading measure under the full-width line, and a link to a Decision never breaks inside. */
+@layer components {
+  .wb-page .wb-line {
+    height: 64px;
+  }
+  .wb-page .wb-sub {
+    max-width: 72ch;
+  }
+  .wb-page .wb-sub a {
+    white-space: nowrap;
+  }
+  @media (min-width: 64rem) {
+    .wb-page .wb-rows {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: 32px;
+    }
+    .wb-page .wb-row:first-child {
+      grid-column: 1 / -1;
+    }
+  }
+}

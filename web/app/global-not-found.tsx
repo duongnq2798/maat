@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { GeistMono } from "geist/font/mono";
-import { GeistSans } from "geist/font/sans";
 import { Mark } from "@/components/ui/Mark";
 import { SITE, siteUrl } from "@/lib/site";
 import "./globals.css";
+// The site's faces (font-display: optional): the package's swap exports here would put a second GeistSans rule in the
+// stylesheet every site page shares.
+import { GeistMono, GeistSans } from "./(site)/fonts";
 
 export const metadata: Metadata = {
   metadataBase: siteUrl(),
