@@ -4,12 +4,15 @@ description: "The npm scripts in the agent package: what each runs, the modes th
 type: reference
 audience: [builder, developer]
 status: fork-tested
-lastReviewed: 2026-11-29
+lastReviewed: 2026-12-01
 sources:
   - agent/package.json
   - agent/src/main.ts
   - agent/scripts/eval-briefs.ts
   - agent/scripts/fork-evals.ts
+  - agent/scripts/fuzz.ts
+  - agent/src/proof/fuzz.mjs
+  - agent/src/proof/fuzzFork.ts
   - agent/src/proof/pace.ts
   - agent/src/proof/ledger.ts
   - agent/src/proof/capture.ts
@@ -53,6 +56,7 @@ This page covers the npm scripts in `agent/package.json` and the files in `agent
 | `npm run verify` | Checks a `Decision`'s [rationale blob](/docs/help/glossary#rationale-blob) and the journal | A transaction input, or a hash and an RPC URL | The RPC given with `--rpc`, read only |
 | `npm run eval:briefs` | Owner only. Sends prompt-injection briefs to Claude and grades the answers | `ANTHROPIC_API_KEY` and the `--call-claude` flag | Claude (paid). Without the flag, none |
 | `npm run eval:fork` | Owner only for paid modes. Runs the fork evals: hostile briefs and no-brief rounds through the agent's prompt and Claude, each intent checked on a local fork of Base mainnet | A mode; for paid modes `ANTHROPIC_API_KEY`, the `--call-claude` flag and `--round-minute`; for fork modes the Base build of Anvil | Claude (paid) in paid modes, a Base RPC (read only) in fork modes, and `git fetch` of the live journal. `corpus`, `summary` and `verify` use none |
+| `npm run eval:fuzz` | Runs the [differential fuzz](/docs/security/differential-fuzz): seeded intents that the oracle and the deployed vault's `previewIntent` each answer on a local fork of Base, and counts where they disagree | The Base build of Anvil and the `MockFeed` build for `run` and `repro` | A keyless Base RPC, read only, in `run` and `repro`. `summary` and `verify` use none. No Claude call and no CDP call |
 | `cdp-setup.ts` | [Owner](/docs/help/glossary#owner) only. Creates the [executor](/docs/help/glossary#executor) account and its policy | The three CDP credentials | Coinbase CDP |
 | `first-decision.ts` | For the owner. Builds one `BUY` [intent](/docs/help/glossary#intent) offline and prints its calldata and `cast` commands | A vault address, a basket token, a salt or an id, and a Builder Code | None |
 | `gen-abis.ts` | The file that `npm run gen:abi` runs | See `gen:abi` | None |
@@ -273,9 +277,44 @@ Spend is booked in one ledger for every run, `ledger.jsonl` beside the run folde
 
 Every stage can be run again: it skips the calls its run folder already holds. It exits with 0 when the mode finished, 1 when `verify` or `revault` found a mismatch or `score` found an intent that the oracle says would breach the mandate and the vault allowed, 2 when it refused to start, 3 when it stopped on a rate limit, errors or the `STOP` file, and 4 when it stopped at a spending cap.
 
+### eval:fuzz
+
+<ScriptEntry name="eval:fuzz" />
+
+```bash
+cd agent
+npm run eval:fuzz -- <MODE> [FLAGS]
+```
+
+It runs the [differential fuzz](/docs/security/differential-fuzz): it builds vault states on a local fork of Base, generates seeded intents near every limit, asks the oracle in `agent/src/proof/oracle.mjs` and the deployed vault's `previewIntent` for each, and counts where the two disagree. Every file it writes is labelled "fork differential fuzz / dry-run, not a live Decision", and it broadcasts nothing: no key is in its path, it starts its own Anvil on port 8575 only and checks it first, and it reads Base mainnet only through that fork. It runs itself and its Anvil at below-normal priority.
+
+| Mode | What it does |
+| --- | --- |
+| `run` | Builds each vault state, previews the intents in batches and writes the answers file and the results file to `--out`, `docs/security/fuzz` by default |
+| `repro` | Builds one vault state and prints one case: the intent, the oracle's answer and the vault's. Each disagreement in the results file carries this command |
+| `summary` | Writes the results file again from the answers file and `classes.json`, with no fork |
+| `verify` | Rebuilds every committed results file from its answers file and compares them byte for byte, with no fork, as `node docs/security/fuzz/verify.mjs` does |
+
+| Flag | Effect |
+| --- | --- |
+| `--block` | Required for `run` and `repro`. The Base block the fork starts from |
+| `--seed` | The seed of the intents. By default the seed of the committed run |
+| `--n` | How many intents `run` sends, shared equally among the vault states |
+| `--kind` | `full` (the default) or `pilot`, which picks the file names |
+| `--contexts` | A comma-separated list of vault state ids, for `run`; by default all of them |
+| `--context`, `--case` | The vault state and the case number that `repro` prints |
+| `--anvil-bin` | The Base build of Anvil; `MAAT_ANVIL_BIN` also sets it |
+| `--rpc`, `--fallback-rpc` | The keyless RPC the fork reads, and the one it falls back to |
+| `--cache-path` | Anvil's RPC cache folder, in `.superpowers/fuzz-runs` by default |
+| `--mock-feed` | The `MockFeed` build that stands in for a feed in the vault states with held feeds |
+| `--out` | The folder the files are written to |
+| `--anvil-log` | A file for Anvil's own log. Without it Anvil runs silent |
+
+It exits with 0 when the mode finished, 1 when a disagreement is not classified in `classes.json` or `verify` found a mismatch, and 2 when it refused to start.
+
 ## Script files
 
-Six files have an npm script: `eval-briefs.ts` (`eval:briefs`), `fork-evals.ts` (`eval:fork`), `gen-abis.ts` (`gen:abi`), `heartbeat.ts` (`agent:heartbeat`), `restart-loop.ts` (`agent:loop`) and `verify-decision.ts` (`verify`). You run the other files in `agent/scripts` with Node or `npx tsx`.
+Seven files have an npm script: `eval-briefs.ts` (`eval:briefs`), `fork-evals.ts` (`eval:fork`), `fuzz.ts` (`eval:fuzz`), `gen-abis.ts` (`gen:abi`), `heartbeat.ts` (`agent:heartbeat`), `restart-loop.ts` (`agent:loop`) and `verify-decision.ts` (`verify`). You run the other files in `agent/scripts` with Node or `npx tsx`.
 
 ### cdp-setup.ts
 
@@ -357,6 +396,12 @@ The file behind `npm run eval:briefs`. `npm test` runs its unit tests with a sta
 <ScriptFile name="fork-evals.ts" />
 
 The file behind `npm run eval:fork`. `npm test` runs its unit tests in `agent/test/forkEvalsHarness.test.ts` with a fake Claude, a fake vault preview and a fake executor on a fake clock, so they call no model, use no RPC and start no Anvil.
+
+### fuzz.ts
+
+<ScriptFile name="fuzz.ts" />
+
+The file behind `npm run eval:fuzz`. `npm test` runs its unit tests in `agent/test/fuzz.test.ts` with a fake vault preview, so they use no RPC and start no Anvil.
 
 ### probe-fork.ts
 

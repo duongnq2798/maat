@@ -81,6 +81,7 @@ The docs center is one MDX file per page, `content/docs/<section>/<page>.mdx`, w
 | `content/generated/tests.json` | the line each test starts on, in `contracts/test` and `agent/test` |
 | `content/generated/abi.json` | `agent/src/abi/generated.ts`, which `npm run gen:abi` writes in `agent/` |
 | `content/generated/skill.json` | `skills/maat-market-guard/SKILL.md`, which `app/skill.md/route.ts` serves at `/skill.md` |
+| `content/generated/fuzz.json` | the part of `docs/security/fuzz/results.json`, the committed differential fuzz run, that the `security/differential-fuzz` page shows (`lib/docs/fuzz-summary.ts`) |
 
 ### Frontmatter
 
