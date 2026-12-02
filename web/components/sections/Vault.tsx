@@ -133,49 +133,6 @@ function Plate({ view }: { view: VaultView }) {
   return <SourcePlate kind="edition">{view.status === "reading" ? "recorded · reading Base…" : "recorded · could not read Base"}</SourcePlate>;
 }
 
-/** The footnote's sentence in one state, for `n` Decisions. */
-function footnoteLead(status: VaultView["status"], n: number): string {
-  const decisions = `${formatInt(n)} ${n === 1 ? "Decision" : "Decisions"}`;
-  if (status === "live") return `${decisions} on Base mainnet, read from Base by your browser.`;
-  if (status === "reading") return `${decisions} recorded in this build. Reading the vault on Base…`;
-  return `Could not read the vault on Base, so this shows the ${decisions} recorded in this build.`;
-}
-
-/**
- * The card's footnote. Until a read fails, the failed state's words, its longest by over a third
- * (test/vault-decisions.test.tsx holds that), sit under the current state's in the same grid cell, drawn from an
- * attribute (::before content), unseen and aria-hidden: the box is as tall as a failed read's at any width, so the card
- * never grows when the read lands or fails and nothing under it moves (lane G1: CLS 0 on arrival), and no copy of those
- * words is in the page's text for a reader, a crawler or a test to take for the state. The current words sit at the
- * top of that box, never centred in it: centred, a one-line state's words would move up when a failed read's two lines
- * replace them (CLS 0.00012 at 1440 in e2e/landing-mainnet.spec.ts), so a shorter state leaves its spare room below.
- */
-function Footnote({ view }: { view: VaultView }) {
-  const failed = view.status === "recorded";
-  return (
-    <p data-vault-footnote={view.status} className="m-0 grid border-t border-line-soft px-5 py-3 text-[13px] leading-relaxed text-ink-2">
-      <span className="[grid-area:1/1]">
-        {footnoteLead(view.status, view.total)}
-        {failed && view.retry ? (
-          <>
-            {" "}
-            <button type="button" onClick={view.retry} className="cursor-pointer border-0 bg-transparent p-0 font-medium text-accent">
-              Read again
-            </button>
-          </>
-        ) : null}
-      </span>
-      {failed ? null : (
-        <span
-          aria-hidden="true"
-          data-footnote-room={`${footnoteLead("recorded", view.total)} Read again`}
-          className="invisible [grid-area:1/1] before:content-[attr(data-footnote-room)]"
-        />
-      )}
-    </p>
-  );
-}
-
 /**
  * The engine card's mainnet face: the vault's latest Decision in the replay's own grammar (the intent, then the verdict
  * window), the most recent Decisions each linked to Basescan, what a probe is when one is listed (PROBE_GLOSS), and the
@@ -295,7 +252,6 @@ export function VaultCard() {
           ) : null}
         </>
       )}
-      <Footnote view={view} />
     </div>
   );
 }

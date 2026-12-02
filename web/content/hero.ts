@@ -1,11 +1,11 @@
 import { ASK_OPEN } from "./ask-open";
-import { FACTS } from "./facts";
 import { FILM } from "./film";
 
 /**
  * The landing hero's words under the H1 (spec 2026-11-27, landing "explain in 10 seconds", section 1): what Maat is, in
- * one sentence, then the three steps of every trade. The brand lexicon (docs/brand/lexicon.md) holds them, as it holds
- * all of web/content.
+ * one sentence. The brand lexicon (docs/brand/lexicon.md) holds them, as it holds all of web/content. The three steps
+ * of every trade left the hero for the Weighbook on 2026-12-02 (components/sections/Weighbook.tsx); How it works keeps
+ * them.
  */
 export const HERO_DEFINITION =
   "Maat is a vault on Base. Maat's agent proposes trades in tokenized US stocks; the vault checks each one against public rules and records yes or no onchain.";
@@ -24,17 +24,6 @@ export const HERO_AUDIENCE = {
   href: "#agents",
   after: ", not investors: only the owner can fund the vault.",
 } as const;
-
-/**
- * The three steps, in one row; each links to How it works. On a phone each column is about 100 px wide, so the labels
- * wrap: a no-break space (\u00a0) keeps the count with its noun and "on Base" whole, and the row's balanced wrapping
- * (components/sections/Hero.tsx) keeps a label from ending on one word.
- */
-export const HERO_STEPS: readonly string[] = [
-  "Maat's agent proposes a trade",
-  `The vault checks ${FACTS.checksPerTrade.value}\u00a0public rules`,
-  "Yes or no is recorded on\u00a0Base",
-];
 
 export interface HeroCta {
   label: string;

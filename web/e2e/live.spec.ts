@@ -355,10 +355,11 @@ for (const { scenario, name, blockTs, kind } of [
       await page.evaluate(() => document.fonts.ready);
 
       const s = strip(page);
-      // Spec 2026-11-30 (landing "brief the agent first"): the two CTAs sit above the strip and the three steps right
-      // under it, so the steps are what a reading that changed the strip's height would move.
-      await expect(page.locator("#top div:has(> [data-hero-cta]) + [data-live-strip]")).toHaveCount(1);
-      const steps = page.locator("#top [data-live-strip] + [data-hero-steps]");
+      // Spec 2026-11-30 (landing "brief the agent first"): the CTAs sit above the strip, since 2026-12-02 with the
+      // Weighbook between them, and the text links right under it, so the links are what a reading that changed the
+      // strip's height would move.
+      await expect(page.locator("#top [data-weighbook] + div > [data-live-strip]:first-child")).toHaveCount(1);
+      const steps = page.locator("#top [data-live-strip] + div:has(> a[href='#try'])");
       await expect(steps).toHaveCount(1);
       const top = () => steps.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
 

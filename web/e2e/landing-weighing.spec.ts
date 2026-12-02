@@ -48,7 +48,9 @@ async function expectNoVerdict(page: Page) {
   await expect(figure(page)).not.toHaveClass(/\bweighing\b/);
 }
 
-test("at 390x844 the Balance and its verdict are in the first screen, and no verdict shows before the vault answers", async ({ page }) => {
+// Since 2026-12-02 (plan "First glance", PR C) a phone's first screen holds the Weighbook under the CTAs; the Balance
+// follows it, whole in the screen the strip opens, with its verdict.
+test("at 390x844 the Balance and its verdict follow the Weighbook in one screen, and no verdict shows before the vault answers", async ({ page }) => {
   const errors = collectErrors(page);
   const rpc = await weekend(page, 390, 844, { hold: true });
   await expectNoVerdict(page);
@@ -59,6 +61,10 @@ test("at 390x844 the Balance and its verdict are in the first screen, and no ver
   await expect(caption(page).locator("[data-weigh-opens]")).toHaveText("opens Mon 09:30 ET");
   await expect(caption(page).locator("[data-weigh-plate]")).toHaveText(plate(FIXTURE_BLOCK));
   await page.evaluate(() => document.fonts.ready);
+  expect(await strip(page).evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(
+    await page.locator("#top [data-weighbook]").evaluate((el) => el.getBoundingClientRect().bottom),
+  );
+  await strip(page).evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 16));
   const box = (await figure(page).locator("svg.balance").boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(390);

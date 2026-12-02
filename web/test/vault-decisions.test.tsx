@@ -6,6 +6,7 @@ import type { LedgerDeps } from "@/components/ledger/useLedger";
 import { HeroCard } from "@/components/sections/HeroCard";
 import { PROBE_GLOSS, probeGlossAt, VaultBarStatus, VaultCard, VERDICT_PLATE } from "@/components/sections/Vault";
 import { VaultDecisionsProvider } from "@/components/sections/VaultDecisions";
+import { WeighbookLive } from "@/components/sections/WeighbookLive";
 import { intentText, RECORDED_ROWS, RECORDED_TOTAL, recordedRows, toVaultRow, type VaultRow } from "@/components/sections/vault-rows";
 import { MAINNET_DECISIONS, RECORDED_DECIMALS } from "@/content/recorded-decisions";
 import { formatInt } from "@/content/format";
@@ -141,11 +142,16 @@ function deps(c: FakeChain): LedgerDeps {
   };
 }
 
+/**
+ * The landing's parts that read the vault: the bar, the engine card and the Weighbook's lamp (row 2's plate), which
+ * since 2026-12-02 says what the card's footnote said: recorded, read live, or kept because Base could not be read.
+ */
 function landing(d: LedgerDeps) {
   return render(
     <VaultDecisionsProvider deps={d}>
       <VaultBarStatus />
       <VaultCard />
+      <WeighbookLive recorded={RECORDED.length} />
     </VaultDecisionsProvider>,
   );
 }
@@ -156,7 +162,7 @@ const latestLine = (c: HTMLElement) => card(c).querySelector<HTMLElement>("[data
 const latestWhen = (c: HTMLElement) => card(c).querySelector<HTMLElement>("[data-latest-when]")!;
 /** The line over the latest Decision: "LATEST DECISION", then its age once the live read has landed. */
 const kicker = (c: HTMLElement) => card(c).querySelector<HTMLElement>("[data-latest-kicker]")!;
-const footnote = (c: HTMLElement) => card(c).querySelector<HTMLElement>("[data-vault-footnote]")!;
+const lamp = (c: HTMLElement) => c.querySelector<HTMLElement>("[data-wb-lamp]")!;
 /** The Basescan link of the card's first row, the latest Decision. */
 const firstLink = (c: HTMLElement) =>
   within(within(card(c)).getByRole("list", { name: "Recent decisions" }).querySelector("li")!).getByRole("link");
@@ -208,7 +214,9 @@ describe("the landing's view of the mainnet vault", () => {
     // AAPLc"): it sits whole in one unbreakable span.
     expect(latestLine(container).textContent).toBe("SELL 0.0039 AAPLc");
     expect(latestLine(container).querySelector(".whitespace-nowrap")).toHaveTextContent(/^0\.0039 AAPLc$/);
-    expect(card(container)).toHaveTextContent(`${RECORDED.length} Decisions recorded in this build. Reading the vault on Base…`);
+    // Since 2026-12-02 the card has no footnote: the Weighbook's row 2 counts the Decisions, and its lamp says how.
+    expect(card(container).querySelector("[data-vault-footnote]")).toBeNull();
+    expect(card(container)).not.toHaveTextContent("recorded in this build");
     // The latest recorded Decision is the agent's and the two listed under it are probes, so the static card says what
     // a probe is once, under the list.
     expect(card(container).querySelectorAll("[data-probe-gloss]")).toHaveLength(1);
@@ -243,7 +251,7 @@ describe("the landing's view of the mainnet vault", () => {
     expect(within(rows[1]!).getByRole("link")).toHaveAttribute("href", basescanDecision(NEWEST.txHash));
     // A Decision whose transaction this read did not label keeps none; a recorded one keeps the label this build records.
     expect(rows.map((r) => r.querySelector("[data-sender]")?.textContent ?? null)).toEqual([null, ...RECORDED_ROWS.slice(0, 2).map((r) => ` · ${r.sender}`)]);
-    expect(c).toHaveTextContent(`${RECORDED.length + 1} Decisions on Base mainnet, read from Base by your browser.`);
+    expect(lamp(container).textContent).toBe(`Base · live to block ${formatInt(Number(HEAD))} · +1 since build`);
     expect(container.textContent).not.toMatch(/fork/i);
   }, WAITS);
 
@@ -321,54 +329,49 @@ describe("the landing's view of the mainnet vault", () => {
 
     const c = card(container);
     expect(c).toHaveTextContent("The vault has made no Decision yet.");
-    expect(c).toHaveTextContent("0 Decisions on Base mainnet, read from Base by your browser.");
+    expect(lamp(container).textContent).toBe(`Base · live to block ${formatInt(Number(HEAD))}`);
     expect(within(c).queryByRole("list", { name: "Recent decisions" })).toBeNull();
     expect(c.querySelector("[data-verdict]:not(svg)")).toBeNull();
     expect(container.querySelector("[data-vault-bar]")).toBeNull();
   }, WAITS);
 
-  it("keeps its footnote as tall as a failed read's: those words are its room, unseen and out of its text", async () => {
-    const words = (n: number) => ({
-      reading: `${n} Decisions recorded in this build. Reading the vault on Base…`,
-      live: `${n} Decisions on Base mainnet, read from Base by your browser.`,
-      recorded: `Could not read the vault on Base, so this shows the ${n} Decisions recorded in this build. Read again`,
-    });
-    const n = RECORDED.length;
-    // The failed state's words are the longest by a third, so the room they keep holds the other two at any width.
-    for (const other of [words(n).reading, words(n + 1).live]) expect(words(n).recorded.length).toBeGreaterThan(other.length * 1.4);
+  it("keeps the lamp as tall as its longest words: those words are its room, unseen and out of its text", async () => {
     const room = (c: HTMLElement) => {
-      const rooms = footnote(c).querySelectorAll<HTMLElement>("[data-footnote-room]");
+      const rooms = lamp(c).querySelectorAll<HTMLElement>("[data-room]");
       expect(rooms).toHaveLength(1);
       const r = rooms[0]!;
       // Unseen, skipped by screen readers, and empty: the words are drawn from the attribute.
       expect(r).toHaveAttribute("aria-hidden", "true");
-      expect(r.className.split(" ")).toEqual(expect.arrayContaining(["invisible", "[grid-area:1/1]", "before:content-[attr(data-footnote-room)]"]));
+      expect(r.className.split(" ")).toEqual(expect.arrayContaining(["invisible", "[grid-area:1/1]", "before:content-[attr(data-room)]"]));
       expect(r).toBeEmptyDOMElement();
-      // The words shown share its cell at its top, never centred: centred, they would move when a failed read's longer
-      // words replace them.
-      const shown = footnote(c).querySelector<HTMLElement>(":scope > span:not([data-footnote-room])")!;
-      expect(shown.className.split(" ")).toEqual(["[grid-area:1/1]"]);
-      return r.getAttribute("data-footnote-room");
+      // The words shown share its cell at its top, never centred.
+      expect(lamp(c).querySelector<HTMLElement>(":scope > span:not([data-room])")!.className.split(" ")).toEqual(["[grid-area:1/1]"]);
+      return r.getAttribute("data-room")!;
     };
-
-    const still = render(<VaultCard />);
-    expect(footnote(still.container)).toHaveAttribute("data-vault-footnote", "reading");
-    expect(footnote(still.container).textContent).toBe(words(n).reading);
-    expect(room(still.container)).toBe(words(n).recorded);
+    const still = render(<WeighbookLive recorded={RECORDED.length} />);
+    expect(lamp(still.container)).toHaveAttribute("data-wb-lamp", "reading");
+    expect(lamp(still.container).textContent).toBe("Base · recorded in this build, reading…");
+    const words = room(still.container);
+    // The room is the longest a lamp can say, with the read again key: every state fits in it.
+    for (const w of [
+      "Base · recorded in this build, reading…",
+      "Base unreachable · recorded counts Read again",
+      `Base · live to block ${formatInt(Number(HEAD))} · +1 since build`,
+    ])
+      expect(words.length).toBeGreaterThanOrEqual(w.length);
     still.unmount();
 
     const { container } = landing(deps(chain()));
-    await waitFor(() => expect(card(container)).toHaveAttribute("data-vault-card", "live"), READ);
-    expect(footnote(container).textContent).toBe(words(n + 1).live);
-    expect(room(container)).toBe(words(n + 1).recorded);
+    await waitFor(() => expect(lamp(container)).toHaveAttribute("data-wb-lamp", "live"), READ);
+    expect(room(container)).toBe(words);
   }, WAITS);
 
   it("keeps the recorded Decisions when the scan of the vault's logs leaves a gap", async () => {
     const { container } = landing(deps({ ...chain(), failLogs: true }));
     await waitFor(() => expect(card(container)).toHaveAttribute("data-vault-card", "recorded"), READ);
     expect(firstLink(container)).toHaveAttribute("href", basescanDecision(NEWEST.txHash));
-    expect(card(container)).toHaveTextContent(`Could not read the vault on Base, so this shows the ${RECORDED.length} Decisions recorded in this build.`);
-    expect(screen.getByRole("button", { name: "Read again" })).toBeInTheDocument();
+    expect(lamp(container).textContent).toBe("Base unreachable · recorded counts Read again");
+    expect(within(lamp(container)).getByRole("button", { name: "Read again" })).toBeInTheDocument();
     expect(container.querySelector("[data-vault-bar]")).toBeNull();
   }, WAITS);
 
@@ -378,13 +381,11 @@ describe("the landing's view of the mainnet vault", () => {
     await waitFor(() => expect(card(container)).toHaveAttribute("data-vault-card", "recorded"), READ);
     expect(firstLink(container)).toHaveAttribute("href", basescanDecision(NEWEST.txHash));
     expect(card(container)).toHaveTextContent("recorded · could not read Base");
-    expect(card(container)).toHaveTextContent(`Could not read the vault on Base, so this shows the ${RECORDED.length} Decisions recorded in this build.`);
+    expect(lamp(container)).toHaveAttribute("data-wb-lamp", "recorded");
+    expect(lamp(container).textContent).toBe("Base unreachable · recorded counts Read again");
     expect(container.querySelector("[data-vault-bar]")).toBeNull();
     // A failed read gives no age.
     expect(kicker(container)).toHaveTextContent(/^LATEST RECORDED DECISION$/);
-    expect(footnote(container)).toHaveAttribute("data-vault-footnote", "recorded");
-    // A failed read's words are the longest: no room is kept beside them.
-    expect(footnote(container).querySelector("[data-footnote-room]")).toBeNull();
 
     // The fake client reads the chain on every call, so the next read finds the vault.
     delete (c0 as FakeChain).bytecode;

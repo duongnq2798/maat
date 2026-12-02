@@ -31,7 +31,7 @@ const scrollTo = (page: Page, selector: string, block: ScrollLogicalPosition = "
     b: block,
   });
 
-test("at 1440x900 the H1, the definition, the three steps, both CTAs, the live Readout, its block and its verdict line are in the first screen", async ({
+test("at 1440x900 the H1, the definition, the Weighbook, both CTAs, the live Readout, its block and its verdict line are in the first screen", async ({
   page,
 }) => {
   await liveWeekend(page, 1440, 900);
@@ -41,7 +41,8 @@ test("at 1440x900 the H1, the definition, the three steps, both CTAs, the live R
     ["H1", page.getByRole("heading", { level: 1 })],
     ["definition", page.locator("#top [data-hero-definition]")],
     ["audience", page.locator("#top [data-hero-audience]")],
-    ["steps", page.locator("#top [data-hero-steps]")],
+    // Since 2026-12-02 the Weighbook heads the right column in place of the steps (e2e/weighbook.spec.ts).
+    ["Weighbook", page.locator("#top [data-weighbook] [data-wb-row]").last()],
     ["Readout", s],
     ["block", s.getByRole("link", { name: "Base block 60,013,066" })],
     ["verdict line", s.locator("[data-verdict-line]")],
@@ -55,14 +56,14 @@ test("at 1440x900 the H1, the definition, the three steps, both CTAs, the live R
 
 // Spec 2026-11-30 (landing "brief the agent first", redesign item H3): a phone's first screen says how to start. The
 // H1, what Maat is, who it is for and the CTA row, "Brief the agent" then the film, end inside the first screen at
-// 390x844 and at 360x780, above the live strip; so does the strip's Balance, which the Weighing (WOW plan V1, merged
-// as #147) draws at every width. The three steps follow the strip.
+// 390x844 and at 360x780, above the live strip. Since 2026-12-02 (plan "First glance", PR C) the Weighbook follows the
+// CTAs and holds the rest of the first screen (e2e/weighbook.spec.ts), and the strip's Balance comes after it.
 const PHONES = [
   { width: 390, height: 844 },
   { width: 360, height: 780 },
 ] as const;
 for (const vp of PHONES) {
-  test(`at ${vp.width}x${vp.height} the H1, the definition, the audience, the CTA row and the strip's Balance are in the first screen`, async ({
+  test(`at ${vp.width}x${vp.height} the H1, the definition, the audience, the CTA row and the Weighbook's header are in the first screen`, async ({
     page,
   }) => {
     await liveWeekend(page, vp.width, vp.height);
@@ -81,17 +82,16 @@ for (const vp of PHONES) {
       ["audience", page.locator("#top [data-hero-audience]")],
       ["CTA row", row],
     ];
-    const balance = strip(page).locator("svg.balance");
-    await expect(balance).toHaveCount(1);
-    parts.push(["Balance", balance]);
-    // The live verdict line stays in the first screen where it fits beside the CTAs: at 390x844, with or without V1.
-    if (vp.width === 390) parts.push(["verdict line", strip(page).locator("[data-verdict-line]")]);
+    await expect(strip(page).locator("svg.balance")).toHaveCount(1);
+    parts.push(["Weighbook header", page.locator("#top [data-weighbook] .wb-head")]);
     // Soft, so a miss reports every part's bottom edge.
     for (const [name, l] of parts) expect.soft(await bottom(l), name).toBeLessThanOrEqual(vp.height);
-    // The CTAs come before the live strip, and the steps after it.
-    expect(await bottom(row)).toBeLessThanOrEqual(await strip(page).evaluate((el) => el.getBoundingClientRect().top));
-    await expect(page.locator("#top [data-live-strip] + [data-hero-steps]")).toHaveCount(1);
-    // Each CTA, and each text link under the steps, is a whole 44 px target that no neighbour's reaches. The check
+    // The CTAs come before the Weighbook, and the Weighbook before the live strip.
+    const top = (l: Locator) => l.evaluate((el) => el.getBoundingClientRect().top);
+    expect(await bottom(row)).toBeLessThanOrEqual(await top(page.locator("#top [data-weighbook]")));
+    expect(await bottom(page.locator("#top [data-weighbook]"))).toBeLessThanOrEqual(await top(strip(page)));
+    await expect(page.locator("#top [data-hero-steps]")).toHaveCount(0);
+    // Each CTA, and each text link under the strip, is a whole 44 px target that no neighbour's reaches. The check
     // scrolls each to the middle of the screen, so it runs last, without smooth scrolling.
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expectTapTargets([...(await ctas.all()), ...(await page.locator('#top a[href="#try"]').locator("..").locator("a").all())]);
@@ -121,7 +121,7 @@ const wordLines = (l: Locator) =>
     return rows.sort((a, b) => a.top - b.top).map((r) => r.words.join(" "));
   });
 
-test("at 360, 390, 768 and 1440 px neither the H1 nor a step label ends on a lone word", async ({ page }) => {
+test("at 360, 390, 768 and 1440 px the H1 never ends on a lone word", async ({ page }) => {
   // Review finding #36 of 2026-11-28: "trade." sat alone under the H1 at 768 and 390, and at 360 each step label
   // ended on one word. Balanced wrapping and the steps' no-break spaces fix both.
   await liveWeekend(page, 1440, 900);
@@ -129,7 +129,6 @@ test("at 360, 390, 768 and 1440 px neither the H1 nor a step label ends on a lon
     await page.setViewportSize({ width, height: 900 });
     const labels: [string, Locator][] = [
       ["H1", page.getByRole("heading", { level: 1 })],
-      ...(await page.locator("#top [data-hero-steps] a").all()).map((a, i): [string, Locator] => [`step ${i + 1}`, a]),
     ];
     for (const [name, l] of labels) {
       const lines = await wordLines(l);
