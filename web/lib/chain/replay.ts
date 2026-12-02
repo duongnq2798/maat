@@ -7,7 +7,7 @@ import { ACTION_CHECKS, type OtherAction } from "@/lib/live/action-checks-table"
 import { isTrade, weighMarks } from "@/lib/live/weigh";
 import type { CachedLog } from "./cache";
 import { decodeVaultLogs, type DecisionEvent } from "./events";
-import { decodeExecuteInput, EXECUTE_BYTES, type ExecuteCall } from "./rationale";
+import { claudeWrote, decodeExecuteInput, EXECUTE_BYTES, type BlobV1, type ExecuteCall } from "./rationale";
 
 /**
  * "Replay this Decision" (redesign "One Balance", X1; WOW plan V2): one Decision told again, step by step, from the bytes
@@ -74,6 +74,20 @@ function blobBytes(call: ExecuteCall): number {
   }
 }
 
+/** The vault's Decision logs in the receipt, in log order; another contract's logs are never read as one. */
+function vaultDecisions(txHash: Hash, receipt: Awaited<ReturnType<ReplayClient["getTransactionReceipt"]>>, vault: Address): DecisionEvent[] {
+  const own: CachedLog[] = receipt.logs
+    .filter((l) => getAddress(l.address) === getAddress(vault))
+    .map((l) => ({
+      blockNumber: (l.blockNumber ?? receipt.blockNumber).toString(),
+      logIndex: l.logIndex ?? 0,
+      transactionHash: txHash,
+      topics: [...l.topics],
+      data: l.data,
+    }));
+  return decodeVaultLogs(own).filter((e): e is DecisionEvent => e.name === "Decision");
+}
+
 /**
  * The replay of one Decision from its transaction and receipt as Base gave them: the vault's Decision log (at
  * `logIndex` when the caller names the row, else the receipt's first), the input split, and the blob's hash against the
@@ -86,16 +100,7 @@ export function replayOf(
   vault: Address,
   logIndex?: number,
 ): Replay {
-  const own: CachedLog[] = receipt.logs
-    .filter((l) => getAddress(l.address) === getAddress(vault))
-    .map((l) => ({
-      blockNumber: (l.blockNumber ?? receipt.blockNumber).toString(),
-      logIndex: l.logIndex ?? 0,
-      transactionHash: txHash,
-      topics: [...l.topics],
-      data: l.data,
-    }));
-  const decisions = decodeVaultLogs(own).filter((e): e is DecisionEvent => e.name === "Decision");
+  const decisions = vaultDecisions(txHash, receipt, vault);
   const decision = (logIndex === undefined ? decisions[0] : decisions.find((d) => d.logIndex === logIndex)) ?? null;
   if (!decision) throw new Error(`the receipt of ${txHash} holds no Decision log of the vault ${vault}`);
   const bytes = (tx.input.length - 2) / 2;
@@ -120,14 +125,50 @@ export function replayOf(
   };
 }
 
+/**
+ * One replay per Decision `vault` logged in the transaction, in log order: a transaction that logged two Decisions
+ * replays both, in one dialog, from the same two answers. Throws when the receipt holds no Decision of `vault`.
+ */
+export function replaysOf(
+  txHash: Hash,
+  tx: Awaited<ReturnType<ReplayClient["getTransaction"]>>,
+  receipt: Awaited<ReturnType<ReplayClient["getTransactionReceipt"]>>,
+  vault: Address,
+): Replay[] {
+  const decisions = vaultDecisions(txHash, receipt, vault);
+  if (decisions.length === 0) return [replayOf(txHash, tx, receipt, vault)];
+  return decisions.map((d) => replayOf(txHash, tx, receipt, vault, d.logIndex));
+}
+
 /** Reads the transaction and its receipt from Base now, both at once, and builds the replay. */
 export async function readReplay(client: ReplayClient, txHash: Hash, vault: Address, logIndex?: number): Promise<Replay> {
   const [tx, receipt] = await Promise.all([client.getTransaction({ hash: txHash }), client.getTransactionReceipt({ hash: txHash })]);
   return replayOf(txHash, tx, receipt, vault, logIndex);
 }
 
+/** Reads the transaction and its receipt from Base now, both at once, and builds the replay of each of its Decisions. */
+export async function readReplays(client: ReplayClient, txHash: Hash, vault: Address): Promise<Replay[]> {
+  const [tx, receipt] = await Promise.all([client.getTransaction({ hash: txHash }), client.getTransactionReceipt({ hash: txHash })]);
+  return replaysOf(txHash, tx, receipt, vault);
+}
+
 /** What the plate says above every replay, as V1's says PREVIEW: never a new Decision, every byte read now. */
 export const REPLAY_PLATE = "REPLAY · read from Base at view time · not a new Decision";
+
+/**
+ * The line under the blob step's `t`: who wrote it, said only where the blob says so. A blob that does not hash to the
+ * logged rationaleHash names no writer; a probe's or a bill's note is the code's; a template the agent's code wrote for a
+ * round that read MaatInbox briefs (`q`, or OWN_TEXT_RE) names its model for the round, never as the writer of `t`. Only
+ * Claude's own sentence (claudeWrote) reads "written by", the same test that gives it Claude's look.
+ */
+export function blobCaption(f: Pick<BlobV1, "k" | "m" | "q" | "t">, check: HashCheck): string {
+  if (check === "mismatch")
+    return "t, as this input carries it: it does not hash to the logged rationaleHash (step 03), so it is not the text the vault committed to, and this page names no writer for it.";
+  if (f.k === "probe") return "t, a probe's note (k is probe): a fixed-time check, written by no model.";
+  if (f.k === "bill") return "t, a compute bill's note (k is bill), written by code, not by a model.";
+  if (claudeWrote(f)) return `t, the sentence, written by ${f.m}.`;
+  return "t, a template the agent's code wrote for a round that read MaatInbox briefs: not Claude's words.";
+}
 
 /** The steps of a replay, in the order the page shows them. */
 export const REPLAY_STEPS = ["input", "blob", "hash", "checks", "stamp", "basescan"] as const;
