@@ -30,9 +30,9 @@ export function NavBar({ children }: { children: ReactNode }) {
  * The docked mini readout (spec 6.1): once the hero has scrolled out of view, the nav repeats the page's one reading
  * as "● 60,013,066 · Saturday · NYSE closed", from xl only. It keeps to one row of at most 340 px, so a longer detail
  * ("MarketCalendar unreadable · counted closed") ends in an ellipsis instead of wrapping the bar onto a second row; the
- * strip in the hero prints it whole. It shows a live reading and nothing else. It reads the page's
- * LiveSnapshotProvider, never a loop of its own, and it is aria-hidden, because the strip's announcer is the page's
- * one live region.
+ * strip in the hero prints it whole. It shows a live reading and nothing else, so nothing while the reading is held
+ * (Pause). It reads the page's LiveSnapshotProvider, never a loop of its own, and it is aria-hidden, because the strip's
+ * announcer is the page's one live region.
  */
 export function NavDock() {
   const live = useLiveIfAny();
@@ -47,7 +47,7 @@ export function NavDock() {
     io.observe(top);
     return () => io.disconnect();
   }, []);
-  const state = live?.state;
+  const state = live?.hold ? undefined : live?.state;
   if (!docked || state === undefined || state.status !== "live") return null;
   const { snapshot, session } = state.reading;
   return (

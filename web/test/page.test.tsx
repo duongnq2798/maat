@@ -198,10 +198,12 @@ describe("landing page", () => {
     const section = c.querySelector("#mandate") as HTMLElement;
     expect(section.querySelectorAll("dl > div")).toHaveLength(12);
     expect(within(section).getByText("timelock 24h")).toBeInTheDocument();
-    // The sheet is the default mandate (contracts/script/MaatConfig.sol) the owner deployed on Base mainnet, and the chip
-    // is that vault's mandateHash(), shortened.
+    // The sheet is the mandate the owner deployed on Base mainnet: the default of contracts/script/MaatConfig.sol, and the
+    // chip is that vault's mandateHash(), shortened (test/mandate.test.ts holds it to the committed snapshot). Its weight
+    // row is the stocks' cap on the live vault, recorded until the page reads Base (test/mandate.test.ts).
     expect(within(section).getByText("mandateHash 0x77a277…661b")).toBeInTheDocument();
-    expect(within(section).getByText("default · Base mainnet")).toBeInTheDocument();
+    expect(within(section).getByText("Base mainnet")).toBeInTheDocument();
+    expect(within(section).queryByText(/default · /)).toBeNull();
     expect(within(section).getByText(/waits 24 hours/)).toBeInTheDocument();
   });
 
