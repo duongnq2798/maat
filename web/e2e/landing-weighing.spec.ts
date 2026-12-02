@@ -117,9 +117,9 @@ test("with motion the weighing plays once on one schedule and ends on the same f
     const held = [...el.querySelectorAll(".balance-tick, .balance-unlit")].flatMap((t) => t.getAnimations()).length;
     return { played: running.length, moves, held, rotate: getComputedStyle(el.querySelector(".balance-beam")!).rotate };
   });
-  // Nine ticks, the unlit ticks under them, the beam and its two pans: opacity, transform, rotate and translate only:
-  // no tick animates its stroke colour, which the compositor cannot run.
-  expect(end).toEqual({ played: 13, moves: ["opacity", "rotate", "transform", "translate"], held: 0, rotate: "-6deg" });
+  // Nine ticks, the beam and its two pans: opacity, rotate and translate only: no tick animates its stroke colour, which
+  // the compositor cannot run, and the unlit ticks under them do not move.
+  expect(end).toEqual({ played: 12, moves: ["opacity", "rotate", "translate"], held: 0, rotate: "-6deg" });
 });
 
 test("Weigh again reads Base at the new head and weighs again from its first frame", async ({ page }) => {

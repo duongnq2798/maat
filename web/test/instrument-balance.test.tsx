@@ -186,14 +186,14 @@ describe("Balance tilt (app/globals.css)", () => {
   });
 
   it("colours the ticks by their check, an unlit one by its tone (--tick-off, set by tone=\"inverse\")", () => {
-    // The unlit ticks under the ticks are drawn as an unlit tick is, and folded to nothing at rest, so only a weighing
-    // shows them (instrument-engine-balance.test.tsx).
+    // The unlit ticks under the ticks are drawn as an unlit tick is, always, under each tick (instrument-engine-balance).
     // Every tick's stroke width, lit or not, is set once here, as BALANCE.tickWidth (brand/card.tsx draws it inline);
     // their caps are SVG's initial butt, which no ancestor changes.
     expect(rule(".balance-tick,\n  .balance-unlit")).toBe(
       `stroke: var(--tick-off, var(--color-tick)); stroke-width: ${BALANCE.tickWidth};`,
     );
-    expect(css).toMatch(/\}\s*\.balance-unlit\s*\{\s*transform:\s*scale\(0\);\s*\}/);
+    // Nothing folds, moves or animates them: no rule but that one, so no weighing leaves the Balance on a layer of its own.
+    expect([...css.matchAll(/\.balance-unlit\s*\{/g)]).toHaveLength(1);
     expect(rule('.balance[data-tone="inverse"]')).toBe("--tick-off: var(--color-chassis-line);");
     expect(rule('.balance-tick[data-tick="PASS"]')).toBe("stroke: var(--color-lamp-pass);");
     expect(rule('.balance-tick[data-tick="FAIL"]')).toBe("stroke: var(--color-lamp-refuse);");
