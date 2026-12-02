@@ -18,6 +18,7 @@ export const BALANCE = {
   /** The beam's angle for a refusal; an allowed trade leaves it level. Only the beam tilts (spec section 4). */
   refusedDeg: -6,
   hangerWidth: MARK.beamWidth / 3,
+  /** A tick's stroke, set once for all nine in app/globals.css (.balance-tick), where a test holds it to this. */
   tickWidth: 0.5,
 } as const;
 
@@ -26,6 +27,13 @@ export function tickPath(i: number): string {
   const step = (BALANCE.ends.order.x - BALANCE.ends.feather.x) / (FACTS.checksPerTrade.value - 1);
   return `M${BALANCE.ends.feather.x + step * i} 9.4v1.2`;
 }
+
+/**
+ * All nine ticks as one path, for the unlit ticks under the ticks: the first tick, then each next one a step along and
+ * back up the tick's height, one short run repeated. Written out, as the bytes the page ships; test/instrument-balance
+ * holds each of its strokes to tickPath's.
+ */
+export const UNLIT_PATH = "M7 9.4v1.2m2-1.2v1.2m2-1.2v1.2m2-1.2v1.2m2-1.2v1.2m2-1.2v1.2m2-1.2v1.2m2-1.2v1.2m2-1.2v1.2";
 
 export interface BalanceProps {
   /** The verdict, or "reading" while none is known: the beam level, as for an allowed trade, and no word of either. */
@@ -81,8 +89,11 @@ export function Balance({ verdict, checks, size = 120, tone = "ink", className }
       </g>
       <g className="balance-beam">
         <path d={BALANCE.bar} fill="none" stroke={PALETTE.ink} strokeWidth={MARK.beamWidth} strokeLinecap="round" />
+        {/* The nine ticks unlit, under the ticks: while the Balance weighs (.weighing, app/globals.css), each tick fades
+            in over its unlit self, an opacity the compositor runs, where a stroke colour ran on the main thread. */}
+        <path className="balance-unlit" d={UNLIT_PATH} />
         {checks.map((mark, i) => (
-          <path key={i} className="balance-tick" data-tick={mark} d={tickPath(i)} strokeWidth={BALANCE.tickWidth} />
+          <path key={i} className="balance-tick" data-tick={mark} d={tickPath(i)} />
         ))}
       </g>
     </svg>
