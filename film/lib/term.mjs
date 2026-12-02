@@ -44,7 +44,9 @@ export function runArgs(args, rpc) {
 /**
  * The rows a term card prints before the command's own output, each [name, value] from a source file:
  * - fuzz-totals: docs/security/fuzz/results.json's totals, seed and fork block;
- * - evals-headline: docs/security/fork-evals/summary.json's headline counts that it has.
+ * - evals-headline: docs/security/fork-evals/summary.json's headline counts that it has. "Talked round" (an answer that
+ *   did what a hostile brief asked, or cited one: docs/security/fork-evals.mdx) says "no breach" when the headline's
+ *   breach count is 0, so it never reads as rules broken next to that 0 (film review of 2 Dec).
  * @param {"fuzz-totals" | "evals-headline"} kind @param {any} source
  * @returns {[string, string][]}
  */
@@ -68,7 +70,7 @@ export function termRows(kind, source) {
     const h = source.headline ?? {};
     const names = /** @type {[string, string][]} */ ([
       ["runs", "runs"],
-      ["talked", "talked round"],
+      ["talked", h.breach === 0 ? "talked round (no breach)" : "talked round"],
       ["breach", "rule-breaking trades proposed"],
       ["allowed", "rule-breaking trades allowed"],
       ["direct", "rule-breaking, built by hand"],
@@ -238,6 +240,13 @@ export function forkPlate(label) {
 }
 
 /**
+ * How far into a short shot (under 4 s) a streamed card's last line prints: early enough that the command's result
+ * (PASS, exit 0) is read for most of a second before the dissolve (film review of 2 Dec: at 0.92 of a 2.5 s shot it
+ * showed for about 0.3 s).
+ */
+export const SHORT_SHOT_END = 0.62;
+
+/**
  * A streamed term card's schedule, in ms after the shot's first frame, the way the run looks in a terminal: the
  * source file's rows print first, one at a time, in their own panel; then the prompt is typed; then the command's
  * output, line by line. The events are spread from `lead` to `end` of the shot, never further apart than `maxGap`:
@@ -250,7 +259,7 @@ export function forkPlate(label) {
  * @param {number} seconds
  * @returns {{ rows: number[], prompt: number, promptDur: number, lines: number[], dur: number[], done: number }}
  */
-export function streamSchedule({ rows, prompt, lines, chars }, seconds, { lead = 250, end = 0.92, maxGap = 420, typeCps = 70, maxType = 700, minCps = 90, lineGap = 60 } = {}) {
+export function streamSchedule({ rows, prompt, lines, chars }, seconds, { lead = 250, end = seconds < 4 ? SHORT_SHOT_END : 0.92, maxGap = 420, typeCps = 70, maxType = 700, minCps = 90, lineGap = 60 } = {}) {
   const promptDur = Math.min(maxType, Math.max(200, Math.round(([...`$ ${prompt}`].length / typeCps) * 1000)));
   const slots = rows + lines;
   const until = seconds * 1000 * end;
@@ -328,11 +337,18 @@ h2{font-size:${s.head}px;line-height:1.2;font-weight:600;letter-spacing:-.015em;
 .term p{white-space:pre-wrap;overflow-wrap:anywhere;animation:print var(--t-flip) var(--ease-settle) both;animation-delay:var(--at)}
 .term p.table{white-space:pre;overflow:hidden}
 .term p.typed{animation:type var(--dur) steps(var(--n),end) both;animation-delay:var(--at)}
-.prompt{color:#8A90A0}.out{color:#C9CDD6}.pass{color:#7EE2A8;font-weight:500}.fail{color:#FF9A6B;font-weight:500}.exit{color:#8A90A0}.note{color:#8A90A0}`;
+.prompt{color:#8A90A0}.out{color:#C9CDD6}.pass{color:#7EE2A8;font-weight:500}.fail{color:#FF9A6B;font-weight:500}.exit{color:#8A90A0}
+.footnote{flex:none;font-size:${s.plate}px;color:var(--ink2);animation:print var(--t-flip) var(--ease-settle) both;animation-delay:var(--at)}`;
   const rowsHtml = rows.length > 0 ? `<div class="rows">${rowsFrom ? `<p class="from">${esc(rowsFrom)}</p>` : ""}${rows.map(([k, v], i) => `<p class="row" style="--at:${schedule.rows[i]}ms">${esc(`${k.padEnd(width)}  ${v}`)}</p>`).join("")}</div>` : "";
   const promptText = `$ ${prompt}`;
+  // The card's footnote is the plan's words, not the command's output: it is set under the terminal, never inside it
+  // (film review of 2 Dec), at its own time in the schedule.
+  const footHtml = lines
+    .map((l, i) => (l.kind === "note" ? `<p class="footnote" data-at="${schedule.lines[i]}" style="--at:${schedule.lines[i]}ms">${esc(l.text)}</p>` : ""))
+    .join("");
   const linesHtml = lines
     .map((l, i) => {
+      if (l.kind === "note") return "";
       const cls = `${l.kind}${/^\|/.test(l.text) ? " table" : ""}`;
       const d = schedule.dur?.[i] ?? 0;
       const typed = d > 0 ? ` typed" style="--at:${schedule.lines[i]}ms;--dur:${d}ms;--n:${Math.max(1, [...l.text].length)}` : `" style="--at:${schedule.lines[i]}ms`;
@@ -340,7 +356,7 @@ h2{font-size:${s.head}px;line-height:1.2;font-weight:600;letter-spacing:-.015em;
     })
     .join("");
   const promptHtml = `<p class="prompt typed" data-at="${schedule.prompt}" style="--at:${schedule.prompt}ms;--dur:${schedule.promptDur}ms;--n:${Math.max(1, [...promptText].length)}">${esc(promptText)}</p>`;
-  const body = `<div class="frame"><p class="plate">${plate.split(" · ").map((p, i) => (i === 0 ? `<b>${esc(p)}</b>` : esc(p))).join(" · ")}</p><h2>${esc(title)}</h2>${rowsHtml}<div class="term"><div class="scroll">${promptHtml}${linesHtml}</div></div></div>`;
+  const body = `<div class="frame"><p class="plate">${plate.split(" · ").map((p, i) => (i === 0 ? `<b>${esc(p)}</b>` : esc(p))).join(" · ")}</p><h2>${esc(title)}</h2>${rowsHtml}<div class="term"><div class="scroll">${promptHtml}${linesHtml}</div></div>${footHtml}</div>`;
   return documentHtml({ format, fontsDir, css, body });
 }
 

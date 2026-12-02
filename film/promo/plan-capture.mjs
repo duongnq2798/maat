@@ -21,7 +21,7 @@ import { PROMO_FRAME_CSS, textLinesInPage } from "../lib/frame.mjs";
 import { JOURNAL_RAW_URL } from "../lib/journal.mjs";
 import { KARAOKE_STYLE } from "../lib/karaoke.mjs";
 import { END_CARD_V2_AT, placeholderSlateHtml, promoEndCardHtml, siteMotion } from "../lib/kinetic.mjs";
-import { CAPTURES, lineEnd, planOf, planTimeline, resolvePlan, segmentFrames, validatePlan } from "../lib/plans.mjs";
+import { CAPTURES, lineEnd, planOf, planTimeline, resolvePlan, scrollIn, segmentFrames, validatePlan } from "../lib/plans.mjs";
 import { PROMO_DPR, PROMO_FPS, framingProblems, legibilityProblems, screenDpr, screenScale, screenViewport } from "../lib/promo.mjs";
 import { CHAIN_CAPTURES, chainCapturedValue, chainValues, planFileSources, recordedTxHashes } from "../lib/sources.mjs";
 import { stepperInit } from "../lib/stepper.mjs";
@@ -279,7 +279,7 @@ export async function capturePlan({ plan: planId, site, work, formats, final = f
           if (!(await loadScreen(page, site, screen, 60_000))) ready = false;
           else {
             await frameScreen(page, screen.frame[format]);
-            const filmed = await filmFrames(page, { dir: shotDir, seconds: shot.seconds, rules, where, existing: screen.arm ?? "restart", openAt: screen.openAt ?? 0, scroll: screen.scroll ?? null });
+            const filmed = await filmFrames(page, { dir: shotDir, seconds: shot.seconds, rules, where, existing: screen.arm ?? "restart", openAt: screen.openAt ?? 0, scroll: screen.scroll ? scrollIn(screen.scroll, format) : null });
             const reads = await readsCheck(page, screen, where);
             const push = await pushOf(page, screen, format);
             if (!screen.scroll) {

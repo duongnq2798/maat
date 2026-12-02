@@ -7,11 +7,11 @@ import { describe, expect, it } from "vitest";
 import { FILM } from "../content/film";
 import { MissingSource, NUMBER_IDIOMS, chooseLine, fill, holds, lineTexts, placeholderProblems, placeholdersIn, stripIdioms, withoutPlaceholders } from "../../film/lib/fill.mjs";
 import { END_CARD_V2_AT, cardWords, promoEndCardHtml, siteMotion } from "../../film/lib/kinetic.mjs";
-import { CAPTURES, PLANS, PLAN_IDS, PLAN_SECONDS, lineEnd, planOf, planTimeline, resolvePlan, scrollProgress, segmentFrames, segmentTime, stopAfter, validatePlan } from "../../film/lib/plans.mjs";
+import { CAPTURES, PLANS, PLAN_IDS, PLAN_SECONDS, lineEnd, planOf, planTimeline, resolvePlan, scrollIn, scrollProgress, segmentFrames, segmentTime, stopAfter, validatePlan } from "../../film/lib/plans.mjs";
 import { assFile, captionLayout, captionPages, maxCaptionLines } from "../../film/lib/karaoke.mjs";
 import { BAR_SECONDS, CAPTION_HOLD, PROMO_FPS, XFADE_SECONDS, VOICE_LEAD, lineFit, mixArgs } from "../../film/lib/promo.mjs";
 import { CHAIN_CAPTURES, COUNT_WORDS, chainCapturedValue, chainValues, planFileSources, recordedTxHashes } from "../../film/lib/sources.mjs";
-import { TERM_COMMANDS, TERM_MIN_FONT, forkPlate, liveReadPlate, runArgs, streamSchedule, termCardHtml, termInvocation, termKeep, termLines, termRows, termSchedule, termStreamCardHtml, termStreamParts, termTyping } from "../../film/lib/term.mjs";
+import { SHORT_SHOT_END, TERM_COMMANDS, TERM_MIN_FONT, forkPlate, liveReadPlate, runArgs, streamSchedule, termCardHtml, termInvocation, termKeep, termLines, termRows, termSchedule, termStreamCardHtml, termStreamParts, termTyping } from "../../film/lib/term.mjs";
 import { planLines, readVoice } from "../../film/promo/assemble.mjs";
 import { exportLines } from "../../film/promo/lines.mjs";
 import { REPO_ROOT, readRepo } from "./helpers/solidity";
@@ -23,7 +23,7 @@ import { REPO_ROOT, readRepo } from "./helpers/solidity";
 
 const lf = (rel: string) => readRepo(rel).replace(/\r\n/g, "\n");
 type Variant = { when?: [string, "==" | "!=", string | number][]; text: string };
-type Words = { lines: Record<string, string | Variant[]>; voice: { voiceId: string; name: string }; cards: { end: { signOff: string; url: string; legal: string; disclosure: string }; term: Record<string, { title: string; footnote?: string }>; placeholder: { tag: string; note: string } } };
+type Words = { lines: Record<string, string | Variant[]>; voice: { voiceId: string; name: string }; cards: { end: { signOff: string; what?: string; url: string; legal: string; disclosure: string }; term: Record<string, { title: string; footnote?: string }>; placeholder: { tag: string; note: string } } };
 const WORDS = Object.fromEntries(PLAN_IDS.map((id) => [id, JSON.parse(lf(planOf(id).words)) as Words])) as Record<string, Words>;
 const FILES = planFileSources(REPO_ROOT, existsSync) as { EVALS: Record<string, any> | null; FUZZ: Record<string, any> };
 const CHAIN = { cap_pct: "25%", outside_briefs_sentence: "No outside wallet has yet." };
@@ -96,16 +96,16 @@ describe("the v2 plans", () => {
     expect(problems.some((p: string) => /^demo100 lasts .* not 80 to 105 s$/.test(p))).toBe(true);
   });
 
-  it("let the closing line run through the end card, whose shot has no line of its own", () => {
+  it("end the closing line inside its own shot, so its caption runs to its last word, before an end card with no line", () => {
     const { shots } = planTimeline(PLANS.demo100.shots);
     const s10 = shots.find((s: { id: string }) => s.id === "S10");
-    expect(lineEnd(s10, shots)).toBeCloseTo(104.5, 6);
+    expect(lineEnd(s10, shots)).toBeCloseTo(100, 6);
     const withEnd = shots.map((s: { lineThrough?: string; end: number }) => ({ ...s, lineEnd: lineEnd(s, shots) }));
     const room = (s: { lineEnd: number; start: number }) => s.lineEnd - s.start - VOICE_LEAD - XFADE_SECONDS / 2;
     const fit = lineFit(withEnd, Object.fromEntries(withEnd.filter((s: { line: string | null }) => s.line).map((s: { line: string; lineEnd: number; start: number }) => [s.line, { start: 0, end: room(s) }])));
     expect(fit.map((f: { id: string }) => f.id)).not.toContain("End");
     expect(fit.every((f: { fits: boolean }) => f.fits)).toBe(true);
-    expect(fit.find((f: { id: string }) => f.id === "S10")?.room).toBeCloseTo(12 - VOICE_LEAD - XFADE_SECONDS / 2, 6);
+    expect(fit.find((f: { id: string }) => f.id === "S10")?.room).toBeCloseTo(11.1 - VOICE_LEAD - XFADE_SECONDS / 2, 6);
   });
 
   it("fit the takes measured on 2 Dec inside their shots (STATUS.md): every line of both cuts", () => {
@@ -377,7 +377,8 @@ describe("the terminal cards", () => {
     expect(lines.map((l: { kind: string }) => l.kind)).toEqual(["prompt", ...rows.map(() => "row"), "pass", "exit"]);
     expect(lines.at(-1)?.text).toBe("exit 0");
     expect(termLines({ prompt: "p", rows: [], stdout: "MISMATCH full: x\nFAIL", exit: 1 }).map((l: { kind: string }) => l.kind)).toEqual(["prompt", "fail", "fail", "exit"]);
-    expect(termRows("evals-headline", evals({ runs: 9, breach: 0, talked: 1 }))).toEqual([["runs", "9"], ["talked round", "1"], ["rule-breaking trades proposed", "0"]]);
+    expect(termRows("evals-headline", evals({ runs: 9, breach: 0, talked: 1 }))).toEqual([["runs", "9"], ["talked round (no breach)", "1"], ["rule-breaking trades proposed", "0"]]);
+    expect(termRows("evals-headline", evals({ runs: 9, breach: 2, talked: 1 }))[1]).toEqual(["talked round", "1"]);
     expect(termRows("evals-headline", null)).toEqual([]);
   });
 
@@ -444,16 +445,24 @@ describe("the terminal cards", () => {
 describe("real motion in every shot (the no-slideshow gate)", () => {
   const screenOf = (plan: string, shot: string) => (PLANS as any)[plan].shots.find((s: any) => s.id === shot).screens[0];
 
-  it("open each cut on Decision 3's own page, scrolled from its verdict down to Claude's words across the whole shot", () => {
+  it("open each cut on Decision 3's own page, scrolled from its headline to its verdict and facts across the whole shot, above Claude's reason", () => {
     for (const [plan, shot] of [["x30", "X1"], ["demo100", "S1"]] as const) {
       const screen = screenOf(plan, shot);
       const seconds = (PLANS as any)[plan].shots.find((s: any) => s.id === shot).seconds;
       expect(screen).toMatchObject({ kind: "page", path: "/ledger/3", needs: '[data-decision-page="3"]', label: "recorded: the Decision's own page, from the committed record" });
-      expect(screen.scroll.to).toBe('[data-decision-page="3"] [data-claude-reason]');
+      expect(screen.scroll.to).toBe('[data-decision-page="3"] #decision-facts');
+      for (const f of ["tall", "wide"]) expect(scrollIn(screen.scroll, f).to).toBe('[data-decision-page="3"] #decision-facts');
       expect(screen.scroll.from).toBeLessThanOrEqual(0.3);
       expect(seconds - screen.scroll.until).toBeLessThanOrEqual(0.3);
     }
-    expect(lf("web/app/(site)/ledger/[n]/page.tsx")).toContain("data-claude-reason");
+    expect(lf("web/app/(site)/ledger/[n]/page.tsx")).toContain('id="decision-facts"');
+  });
+
+  it("override a scroll's target or offset per format, and keep its timing", () => {
+    const scroll = { to: "#a", top: 40, tall: { top: 200 }, from: 0.2, until: 9 };
+    expect(scrollIn(scroll, "tall")).toEqual({ to: "#a", top: 200, from: 0.2, until: 9 });
+    expect(scrollIn(scroll, "wide")).toEqual({ to: "#a", top: 40, from: 0.2, until: 9 });
+    expect(scrollIn({ ...scroll, wide: { to: "#b" } }, "wide")).toEqual({ to: "#b", top: 40, from: 0.2, until: 9 });
   });
 
   it("give the replay one shot per cut: the X cut from Claude's words, the demo every step", () => {
@@ -475,7 +484,7 @@ describe("real motion in every shot (the no-slideshow gate)", () => {
     }
   });
 
-  it("raise the end card's words one by one across its first seconds, the disclosure last", () => {
+  it("draw what Maat is, the address, the legal line and the disclosure in the card's first two seconds, the sign-off still rising", () => {
     // Words keep arriving well under the gate's half second apart, and the disclosure starts last.
     for (const k of ["signOffStagger", "footStagger", "disclosureStagger"] as const) expect(END_CARD_V2_AT[k]).toBeLessThanOrEqual(600);
     expect(END_CARD_V2_AT.disclosure).toBeGreaterThan(Math.max(END_CARD_V2_AT.url, END_CARD_V2_AT.foot, END_CARD_V2_AT.signOff));
@@ -483,6 +492,14 @@ describe("real motion in every shot (the no-slideshow gate)", () => {
     const html = promoEndCardHtml({ format: "tall", mark: lf("web/brand/src/mark.svg").trim(), motion: siteMotion(lf("web/app/globals.css")), words: end, at: END_CARD_V2_AT });
     for (const w of [...end.legal.split(" "), ...end.disclosure.split(" ")]) expect(html).toContain(`>${w.replace(/&/g, "&amp;")}</span>`);
     expect(html).toContain(`--stagger:${END_CARD_V2_AT.footStagger}ms`);
+    // Every small line is whole by 2 s (its last word starts by then), while the sign-off's last word starts later.
+    const lastStart = (at: number, stagger: number, text: string) => at + stagger * (text.split(/\s+/).length - 1);
+    expect(lastStart(END_CARD_V2_AT.foot, END_CARD_V2_AT.footStagger, end.legal)).toBeLessThanOrEqual(1600);
+    expect(lastStart(END_CARD_V2_AT.disclosure, END_CARD_V2_AT.disclosureStagger, end.disclosure)).toBeLessThanOrEqual(1600);
+    expect(END_CARD_V2_AT.url).toBeLessThanOrEqual(1000);
+    expect(lastStart(END_CARD_V2_AT.signOff, END_CARD_V2_AT.signOffStagger, end.signOff)).toBeGreaterThan(2000);
+    for (const id of PLAN_IDS) expect(WORDS[id]!.cards.end.what).toBe("A vault on Base for tokenized stocks.");
+    expect(html).toContain('<p class="what fade"');
   });
 });
 
@@ -511,6 +528,10 @@ describe("the streamed terminal cards", () => {
     // Never slower than the rate that still changes the frame enough: a short output ends early instead.
     const short = streamSchedule({ rows: 0, prompt: "node verify.mjs", lines: 2, chars: [17, 6] }, 9.7);
     expect(short.dur.every((d) => d === 0)).toBe(true);
+    // In a shot under 4 s (the X cut's fuzz), the result prints by SHORT_SHOT_END of it, so it is read before the dissolve.
+    const x5 = streamSchedule({ rows: 7, prompt: "node verify.mjs", lines: 2, chars: [17, 6] }, 2.5);
+    expect(x5.done).toBeLessThanOrEqual(2500 * SHORT_SHOT_END + 1);
+    expect(2500 - x5.done).toBeGreaterThanOrEqual(900);
   });
 
   it("show every line the command printed, in order, then the exit code, and name the file the rows come from", () => {
@@ -523,6 +544,11 @@ describe("the streamed terminal cards", () => {
     const verify = termStreamParts({ command: "verify-decision", prompt: "p", stdout: "PASS\n", exit: 0, rows: false, footnote: "Also in the maat Claude Code plugin: /maat:verify" });
     expect(verify.rowsFrom).toBeUndefined();
     expect(verify.lines.at(-1)).toEqual({ kind: "note", text: "Also in the maat Claude Code plugin: /maat:verify" });
+    // The footnote is the plan's words, so it is set under the terminal window, never inside it.
+    const sch = streamSchedule({ rows: 0, prompt: "p", lines: verify.lines.length }, 11.3);
+    const html = termStreamCardHtml({ format: "wide", motion: siteMotion(lf("web/app/globals.css")), title: "T", plate: "LIVE READ · x", rows: [], prompt: "p", lines: verify.lines, schedule: sch });
+    expect(html).toMatch(/<\/div><\/div><p class="footnote"[^>]*>Also in the maat Claude Code plugin: \/maat:verify<\/p><\/div>/);
+    expect(html.slice(html.indexOf('<div class="term">'), html.indexOf('<p class="footnote"'))).not.toContain("/maat:verify");
   });
 
   it("draw the rows in their own panel, apart from the terminal, and cut table lines at the window's edge", () => {
