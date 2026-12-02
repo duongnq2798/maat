@@ -157,7 +157,7 @@ describe("the README and the docs that tell the first sell", () => {
   });
   const senderOf = (txHash: string) => RECORDED.find((l) => l.transactionHash === txHash)!.sender;
   const sentByAgent = decisions.filter((d) => senderOf(d.txHash) === "agent");
-  /** The agent's Decisions from Claude's proposals: every one but its compute bills, which its code sends with no Claude call. */
+  /** The agent's Decisions from Claude's proposals: every one but its compute bills, which its code sends, not a Claude proposal. */
   const agent = sentByAgent.filter((d) => d.action !== "PAY_EXPENSE");
   const bills = sentByAgent.length - agent.length;
   const probes = decisions.filter((d) => senderOf(d.txHash) === "probe").length;

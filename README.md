@@ -525,7 +525,7 @@ links; the docs show the same table on
 | 63,059,534 | 2026-11-27 17:58:02 | The agent; owner-scheduled `MAAT_PROBES` intent, no Claude call | `BUY` AAPLc, 1,000,000 | 0 | 0.00279064 AAPLc | [`0x605ea741...e0e2`](https://basescan.org/tx/0x605ea741681e3a105020a2de2491829b2cc58707b5f2f89b8f7c7cf58986e0e2#eventlog) |
 | 63,060,437 | 2026-11-27 18:01:03 | The agent; owner-scheduled `MAAT_PROBES` intent, no Claude call | `BUY` GOOGLc, 1,000,000 | 6 | – | [`0x7c086145...1f0f`](https://basescan.org/tx/0x7c086145003fde5a42437d9d3637d51e694f6b371d63fbb9669a9538745c1f0f#eventlog) |
 | 64,351,463 | 2026-11-30 17:44:28 | The agent; Claude, live round `1796060659501-4d61fafb` | `SELL` AAPLc, 385,131 | 0 | 1.362136 USDC | [`0x62a15360...80fe`](https://basescan.org/tx/0x62a15360f264f2862fe85ba8ce1039b8c1f0e14da281fb3af40efde0b9d580fe#eventlog) |
-| 64,878,849 | 2026-12-01 23:02:25 | The agent; its compute bill, no Claude call | `PAY_EXPENSE` USDC, 1,002,822 | 0 | – (paid to the owner's address) | [`0xffd994b8...0c10`](https://basescan.org/tx/0xffd994b8a8e9be5a17dbde64e7b44d3e11a2ef5984d0050dae8217d85d2e0c10#eventlog) |
+| 64,878,849 | 2026-12-01 23:02:25 | The agent; its compute bill, written by its code, no Claude proposal | `PAY_EXPENSE` USDC, 1,002,822 | 0 | – (paid to the owner's address) | [`0xffd994b8...0c10`](https://basescan.org/tx/0xffd994b8a8e9be5a17dbde64e7b44d3e11a2ef5984d0050dae8217d85d2e0c10#eventlog) |
 
 - **Hashes.** The Thanksgiving refusal's intent id is
   `0x22b5b771641eee43c5b450b8ec57bacdfeb2f0e3f4ffcb7070bfb1cce1b6b4ed` and its `rationaleHash`
