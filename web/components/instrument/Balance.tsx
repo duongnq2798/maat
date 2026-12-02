@@ -22,18 +22,18 @@ export const BALANCE = {
   tickWidth: 0.5,
 } as const;
 
-const TICK_STEP = (BALANCE.ends.order.x - BALANCE.ends.feather.x) / (FACTS.checksPerTrade.value - 1);
-
 /** The nine ticks along the crossbar, one per check in order, from the feather end to the order end. */
 export function tickPath(i: number): string {
-  return `M${BALANCE.ends.feather.x + TICK_STEP * i} 9.4v1.2`;
+  const step = (BALANCE.ends.order.x - BALANCE.ends.feather.x) / (FACTS.checksPerTrade.value - 1);
+  return `M${BALANCE.ends.feather.x + step * i} 9.4v1.2`;
 }
 
 /**
  * All nine ticks as one path, for the unlit ticks under the ticks: the first tick, then each next one a step along and
- * back up the tick's height, so the HTML repeats one short run instead of nine places.
+ * back up the tick's height, one short run repeated. Written out, as the bytes the page ships; test/instrument-balance
+ * holds each of its strokes to tickPath's.
  */
-export const UNLIT_PATH = tickPath(0) + `m${TICK_STEP}-1.2v1.2`.repeat(FACTS.checksPerTrade.value - 1);
+export const UNLIT_PATH = "M7 9.4v1.2m2-1.2v1.2m2-1.2v1.2m2-1.2v1.2m2-1.2v1.2m2-1.2v1.2m2-1.2v1.2m2-1.2v1.2m2-1.2v1.2";
 
 export interface BalanceProps {
   /** The verdict, or "reading" while none is known: the beam level, as for an allowed trade, and no word of either. */
