@@ -79,6 +79,21 @@ const OLDER: readonly RecordedLog[] = [
     gasUsed: "765024",
     sender: "agent",
   },
+  {
+    address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+    blockNumber: "63059534",
+    logIndex: 239,
+    transactionHash: "0x605ea741681e3a105020a2de2491829b2cc58707b5f2f89b8f7c7cf58986e0e2",
+    topics: [
+      "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a33bfa2df322",
+      "0x6c8dad97c451bb7768d8a3cca0d6b477c4c9765b4676e6ee48f549fc6bfcb2b3",
+      "0x000000000000000000000000b200000000000000000000c2e324d24d7eecd1fb",
+    ],
+    data: "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f424000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000506270df3ab0a0b7b3bf4fb0192a9b62cd266640ddbcf5b0cf0bd0b601e6006a",
+    blockTime: 1795802282,
+    gasUsed: "737962",
+    sender: "probe",
+  },
 ];
 
 /**
@@ -93,9 +108,10 @@ export const MAINNET_DECISIONS = fact<readonly RecordedLog[]>(
   // senderLabel does against the vault's owner() 0x3c3a66f7...1D6a, read from base-rpc.publicnode.com and
   // mainnet.base.org: the owner's two smoke-test Decisions on 2026-11-24 UTC; on 2026-11-27 UTC the first Decision of
   // Maat's agent (02:14), sent by its executor 0x9bC6E49d...115A, its two allowed buys (15:15) and two probes (17:58,
-  // 18:01), whose maat:v1 blobs carry k=probe; on 2026-11-30 UTC the agent's allowed sell of AAPLc (17:44). The
-  // snapshot's scan from the deploy block 61,698,517 through block 64,403,674 found these eight Decision logs and no
-  // other; /ledger and the landing read any later one from Base.
+  // 18:01), whose maat:v1 blobs carry k=probe; on 2026-11-30 UTC the agent's allowed sell of AAPLc (17:44); on
+  // 2026-12-01 UTC the agent's compute bill (23:02), a PAY_EXPENSE of 1.002822 USDC to the owner's address, the only
+  // payee the vault allows, whose maat:v1 blob carries k=bill. The snapshot's scan from the deploy block 61,698,517
+  // through block 64,939,215 found these nine Decision logs and no other; /ledger and the landing read any later one from Base.
   "test/recorded-decisions.test.ts: each log is the committed snapshot's, and its block time, gas and sender are its tx's on Base (test/fixtures/decision-txs.json)",
 );
 

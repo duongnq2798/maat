@@ -256,8 +256,9 @@ test("in session the vault can refuse past the market checks, and the caption sa
 });
 
 // The card weighs its latest Decision on a Balance too. Below sm (40rem) the Decision's line spans the card and the
-// Balance sits under it, beside the lines that follow; from sm it sits beside the line. Either way the line keeps its
-// one line: at 360 px a Balance beside it broke "BUY GOOGLc · $1.00" after its "·".
+// Balance sits under it, beside the lines that follow; from sm it sits beside the line. Either way a trade's line keeps
+// its one line: at 360 px a Balance beside it broke "BUY GOOGLc · $1.00" after its "·". A paid compute bill's line, set
+// smaller and to wrap ("Compute bill paid · $1.00 · to the owner's allowlisted address"), takes at most three.
 for (const width of [320, 360, 1440] as const) {
   test(`at ${width} px the card's latest Decision keeps its line whole, with its Balance ${width < 640 ? "under" : "beside"} it`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -272,7 +273,8 @@ for (const width of [320, 360, 1440] as const) {
       range.selectNodeContents(el);
       return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
     });
-    expect(lines).toBe(1);
+    const bill = (await card.locator("[data-verdict]:not(svg)").getAttribute("data-verdict")) === "bill";
+    expect(lines).toBeLessThanOrEqual(bill ? 3 : 1);
     const [l, b] = await Promise.all([line.boundingBox(), card.locator("svg.balance").boundingBox()]);
     if (width < 640) {
       expect(b!.y).toBeGreaterThanOrEqual(l!.y + l!.height);

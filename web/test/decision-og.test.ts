@@ -27,7 +27,8 @@ describe("a recorded Decision's card", () => {
       expect(svg.startsWith("<svg")).toBe(true);
       for (const part of [
         `Recorded Decision ${p.n}`,
-        p.row.allowed ? "ALLOWED" : `REFUSED`,
+        // A paid compute bill is PAID, never ALLOWED, which reads as a trade.
+        p.row.allowed ? (p.bill !== null ? "PAID" : "ALLOWED") : `REFUSED`,
         decisionLine(p),
         `Sender: ${p.sender}`,
         `Block ${Number(p.log.blockNumber).toLocaleString("en-US")}`,
@@ -45,6 +46,12 @@ describe("a recorded Decision's card", () => {
         expect(drawn).toContain("A probe: a fixed-time check the owner scheduled, not a Claude proposal");
         expect(drawn).toContain(p.probe.split(" ").slice(0, 6).join(" "));
         expect(drawn).not.toContain("Claude's reason");
+      } else if (p.bill) {
+        // A compute bill says its code wrote its note, a cost and not income, in the note's own words.
+        expect(drawn).toContain("The agent's compute bill, a note its code wrote: a cost, not income");
+        expect(drawn).toContain(p.bill.split(" ").slice(0, 6).join(" "));
+        expect(drawn).not.toContain("Claude's reason");
+        expect(drawn).not.toContain("ALLOWED");
       } else expect(drawn).not.toMatch(/Claude/);
       for (const t of texts) {
         expect(t.left, t.text).toBeGreaterThanOrEqual(72);

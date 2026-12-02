@@ -139,8 +139,9 @@ function recordedRow(l: RecordedLog): VaultRow {
     allowed,
     reason,
     gasUsed: l.gasUsed,
-    // A recorded log carries neither the calldata nor the owner: a recorded payment is an expense, payee not read.
-    bill: billOf(action, amountLabel, allowed, {}),
+    // A recorded payment carries what its transaction says of the bill (RecordedLog.bill), held to the calldata and the
+    // vault's owner() by test/recorded-decisions.test.ts; without it, it is an expense, payee not read.
+    bill: billOf(action, amountLabel, allowed, l.bill ?? {}),
     rationaleHash: `0x${l.data.slice(2 + 4 * 64, 2 + 5 * 64)}`,
     sender: l.sender,
   };

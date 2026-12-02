@@ -14,7 +14,8 @@ import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { basescanDecision } from "@/lib/chain/basescan";
 import { decisionIntent, senderLabel } from "@/lib/chain/ledger";
-import { claudeWrote, decodeExecuteInput, PROBE_TEXT_PREFIX } from "@/lib/chain/rationale";
+import { BILL_TEXT_PREFIX, claudeWrote, decodeExecuteInput, PROBE_TEXT_PREFIX } from "@/lib/chain/rationale";
+import { intentPayee } from "@/components/sections/vault-live";
 import txs from "./fixtures/decision-txs.json";
 
 vi.mock("next/navigation", () => ({
@@ -52,6 +53,7 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
       "Allowed: BUY AAPLc $1.00",
       "Refused: BUY GOOGLc $1.00",
       "Allowed: SELL 0.0039 AAPLc",
+      "Paid: Compute bill $1.00",
     ]);
   });
 
@@ -77,8 +79,8 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
     }
   });
 
-  it("give Claude's sentence only where the calldata carries one a model wrote: the agent's Decisions", () => {
-    for (const p of DECISION_PAGES) expect(p.claude !== null, `Decision ${p.n}, ${p.sender}`).toBe(p.sender === "agent");
+  it("give Claude's sentence only where the calldata carries one a model wrote: the agent's Decisions but its bill", () => {
+    for (const p of DECISION_PAGES) expect(p.claude !== null, `Decision ${p.n}, ${p.sender}`).toBe(p.sender === "agent" && p.bill === null);
     // The hero quotes two of them; the pages carry the same words.
     for (const hero of [HERO_REASON_TX, HERO_REASON_NEXT]) {
       const page = DECISION_PAGES.find((p) => p.log.transactionHash === hero.txHash)!;
@@ -136,6 +138,35 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
       expect(container.querySelector("[data-claude-reason]")).toBeNull();
       unmount();
     }
+  });
+
+  it("show the agent's compute bill as a bill paid to the owner's address, in its note's own words, never as a trade", async () => {
+    const bills = DECISION_PAGES.filter((p) => p.row.action === "PAY_EXPENSE");
+    expect(bills).toHaveLength(1);
+    for (const p of DECISION_PAGES) expect(p.bill !== null, `Decision ${p.n}`).toBe(p.row.action === "PAY_EXPENSE");
+    for (const p of bills) {
+      expect(p.bill!.startsWith(BILL_TEXT_PREFIX)).toBe(true);
+      expect(p.sender).toBe("agent");
+      expect(p.claude).toBeNull();
+      // Its payee is the intent's, read from the committed calldata, and the vault's owner().
+      expect(p.log.bill!.payee).toBe(intentPayee(RECORDED_CALLDATA[p.log.transactionHash]!.input)!.toLowerCase());
+      expect(p.log.bill!.owner).toBe(txs.owner);
+      const { container, unmount } = await view(String(p.n));
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(`Paid: Compute bill ${p.row.amountLabel}`);
+      expect(screen.getByRole("heading", { level: 2, name: "Bill note, in the calldata" })).toBeInTheDocument();
+      expect(container.querySelector("[data-bill-note]")).toHaveTextContent(p.bill!);
+      expect(container.querySelector("[data-paid-to]")).toHaveTextContent(p.log.bill!.payee);
+      expect(container).toHaveTextContent("The vault's owner, the only payee on its allowlist when it paid.");
+      expect(container).toHaveTextContent("a cost, not income, and no trade");
+      expect(container.querySelector("[data-amount]")!.textContent).toBe("1.002822 USDC");
+      expect(container.querySelector("[data-claude-reason]")).toBeNull();
+      expect(container.querySelector("[data-replay-lead]")).toHaveTextContent("the checks the vault runs on a payment");
+      // Nothing on it reads as a trade or as money earned.
+      expect(container.querySelector("[data-decision-page]")!.textContent).not.toMatch(/(revenue|profit|earned|BUY|SELL)/);
+      unmount();
+    }
+    expect(txs.payees.list).toEqual([txs.owner]);
+    expect(String(txs.payees.block)).toBe(bills[0]!.log.blockNumber);
   });
 
   it("say nothing in Claude's name on a Decision the owner sent by hand or a probe", async () => {

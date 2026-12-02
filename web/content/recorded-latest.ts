@@ -7,25 +7,10 @@ import type { RecordedLog } from "./facts";
 // test/recorded-decisions.test.ts holds both to that list and to the committed snapshot.
 
 /** How many Decisions this build records: content/recorded-decisions.ts MAINNET_DECISIONS, the newest three included. */
-export const RECORDED_TOTAL = 8;
+export const RECORDED_TOTAL = 9;
 
 /** The newest three Decisions this build records, oldest first. */
 export const RECORDED_LATEST: readonly RecordedLog[] = [
-  {
-    address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
-    blockNumber: "63059534",
-    logIndex: 239,
-    transactionHash: "0x605ea741681e3a105020a2de2491829b2cc58707b5f2f89b8f7c7cf58986e0e2",
-    topics: [
-      "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a33bfa2df322",
-      "0x6c8dad97c451bb7768d8a3cca0d6b477c4c9765b4676e6ee48f549fc6bfcb2b3",
-      "0x000000000000000000000000b200000000000000000000c2e324d24d7eecd1fb",
-    ],
-    data: "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f424000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000506270df3ab0a0b7b3bf4fb0192a9b62cd266640ddbcf5b0cf0bd0b601e6006a",
-    blockTime: 1795802282,
-    gasUsed: "737962",
-    sender: "probe",
-  },
   {
     address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
     blockNumber: "63060437",
@@ -55,5 +40,25 @@ export const RECORDED_LATEST: readonly RecordedLog[] = [
     blockTime: 1796060668,
     gasUsed: "548215",
     sender: "agent",
+  },
+  {
+    address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+    blockNumber: "64878849",
+    logIndex: 104,
+    transactionHash: "0xffd994b8a8e9be5a17dbde64e7b44d3e11a2ef5984d0050dae8217d85d2e0c10",
+    topics: [
+      "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a33bfa2df322",
+      "0xae21d28e67a78ead1b3658bbcd94dd0f9fb370bc0a97ff512627e50772adebb7",
+      "0x000000000000000000000000833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+    ],
+    data: "0x000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000f4d46000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000002e3c3a9501fd8757292808f82b5797b912897eef956300e73719962f5b7ea885",
+    blockTime: 1796166145,
+    gasUsed: "127718",
+    sender: "agent",
+    bill: {
+      compute: true,
+      payee: "0x3c3a66f713dae7e4a03bbd81db79ff65f42c1d6a",
+      owner: "0x3c3a66f713dae7e4a03bbd81db79ff65f42c1d6a",
+    },
   },
 ];

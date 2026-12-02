@@ -60,6 +60,12 @@ export interface RecordedLog {
   gasUsed: string;
   /** Who sent it, as /ledger labels it (lib/chain/ledger.ts senderLabel): the tx's sender against the vault's owner(). */
   sender: SenderLabel;
+  /**
+   * A PAY_EXPENSE only: what its transaction says of the bill beyond the log, as the landing's live read finds it
+   * (components/sections/vault-live.ts): whether its calldata carries a maat:v1 blob of kind "bill" whose keccak256 is
+   * the logged rationaleHash, the intent's payee, and the vault's owner(). Absent on every other Decision.
+   */
+  bill?: { compute: boolean; payee: `0x${string}`; owner: `0x${string}` };
 }
 
 const SPEC = "docs/superpowers/specs/2026-11-06-mandate-treasury-design.md";

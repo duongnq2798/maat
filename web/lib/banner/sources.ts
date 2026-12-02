@@ -41,7 +41,7 @@ export interface RecordedDecision {
   /** The token the Decision names, in lowercase. */
   token: string;
   symbol: string;
-  /** "$4.68" for a BUY's USDC amount, "0.0039 AAPLc" for a SELL's stock amount, as /ledger prints each. */
+  /** "$4.68" for a BUY's or a PAY_EXPENSE's USDC amount, "0.0039 AAPLc" for a SELL's stock amount, as /ledger prints each. */
   amount: string;
   allowed: boolean;
   reason: ReasonCode;
@@ -50,14 +50,14 @@ export interface RecordedDecision {
 }
 
 /**
- * A Decision's amount as /ledger prints it: a BUY's in USDC, a SELL's in the stock, in the decimals the record holds
- * for it (content/recorded-decisions.ts RECORDED_DECIMALS). A banner prints no other action's amount.
+ * A Decision's amount as /ledger prints it: a BUY's and a PAY_EXPENSE's in USDC, a SELL's in the stock, in the decimals
+ * the record holds for it (content/recorded-decisions.ts RECORDED_DECIMALS). A banner prints no other action's amount.
  */
 function amountOf(event: DecisionEvent): string {
-  if (event.action === "BUY") return formatUsd6(event.amount);
+  if (event.action === "BUY" || event.action === "PAY_EXPENSE") return formatUsd6(event.amount);
   const decimals = RECORDED_DECIMALS[event.token.toLowerCase()];
   if (event.action === "SELL" && decimals !== undefined) return `${formatQty(event.amount, decimals)} ${symbolOf(event.token)}`;
-  throw new Error(`${event.txHash} is a ${event.action}: a banner prints a BUY's USDC amount or a SELL's stock amount only`);
+  throw new Error(`${event.txHash} is a ${event.action}: a banner prints a BUY's or a PAY_EXPENSE's USDC amount or a SELL's stock amount only`);
 }
 
 /** Every recorded Decision, oldest first, decoded with lib/chain/events.ts decodeVaultLogs. */

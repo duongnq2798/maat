@@ -83,11 +83,13 @@ describe("the Weighbook's numbers, each recounted from its source", () => {
       .filter(([, c]) => c > 0)
       .map(([k, c]) => `${c} ${words[k]}${(k === "probe" || k === "bill") && c !== 1 ? "s" : ""}`);
     const split = r.querySelector("[data-wb-senders]")!;
-    expect(text(split)).toBe(want.join(" · "));
+    // With four kinds or more, a phone gets its shorter split in its own span, and wider screens get this one.
+    const wide = split.querySelector("[data-wb-split=\"wide\"]") ?? split;
+    expect(text(wide)).toBe(want.join(" · "));
     expect(split.className.split(" ")).toEqual(expect.arrayContaining(["wb-big", "wb-split"]));
     // A phone gets the same split while it has three kinds or fewer.
     if (want.length <= 3) expect(DECISIONS.phoneSenders).toBe(want.join(" · "));
-    expect(text(split)).not.toMatch(/(^|· )0 /);
+    expect(text(wide)).not.toMatch(/(^|· )0 /);
     expect(all.reduce((a, d) => a + 1, 0)).toBe(DECISIONS.senders.reduce((a, s) => a + s.n, 0));
     // Claude's own words match the hash its Decision logged, m of m.
     const claude = all.filter((d) => d.kind === "claude");
@@ -202,7 +204,7 @@ describe("the Weighbook's words", () => {
    * (the cadence, the declines and the cost in row 1; the split, the hash matches and the two picks in row 2; the fork
    * rows' denominators; the closing line) is about 130 words, and every one of them carries a figure or its limit.
    */
-  it("keeps its own words short: at most 135, the fork labels and the numbers not counted", () => {
+  it("keeps its own words short: at most 137, the fork labels and the numbers not counted", () => {
     // Every text node a reader gets, apart: not the chart's day names (aria-hidden), not the fork rows' labels, which
     // are their files' words.
     const b = book();
@@ -212,12 +214,16 @@ describe("the Weighbook's words", () => {
       if (n.parentElement?.closest('[aria-hidden="true"]')) continue;
       // The fork plates are their files' labels, word for word (checked above), so none of their words counts here.
       if (n.parentElement?.closest('[data-wb-row="red-team"] [data-wb-plate], [data-wb-row="fuzz"] [data-wb-plate]')) continue;
+      // A reader gets one of the two sender splits, never both: the phone one is the shorter, so the wide one counts.
+      if (n.parentElement?.closest('[data-wb-split="phone"]')) continue;
       parts.push(n.textContent ?? "");
     }
     let own = parts.join(" ").replace(/ /g, " ");
     for (const label of [RED_TEAM.label, FUZZ.label]) own = own.replace(label, " ");
     const words = own.split(/\s+/).filter((w) => /[A-Za-z]/.test(w));
-    expect(words.length, words.join(" ")).toBeLessThanOrEqual(135);
+    // 135 until Decision 9 (2026-12-01), the agent's first compute bill, gave the sender split a fourth kind and its two
+    // words ("compute bill"); the limit follows the record, not new copy.
+    expect(words.length, words.join(" ")).toBeLessThanOrEqual(137);
   });
 
   it("links each row to its proof, and every link is a page the site builds", () => {
