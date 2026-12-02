@@ -74,6 +74,20 @@ function blobBytes(call: ExecuteCall): number {
   }
 }
 
+/** The vault's Decision logs in the receipt, in log order; another contract's logs are never read as one. */
+function vaultDecisions(txHash: Hash, receipt: Awaited<ReturnType<ReplayClient["getTransactionReceipt"]>>, vault: Address): DecisionEvent[] {
+  const own: CachedLog[] = receipt.logs
+    .filter((l) => getAddress(l.address) === getAddress(vault))
+    .map((l) => ({
+      blockNumber: (l.blockNumber ?? receipt.blockNumber).toString(),
+      logIndex: l.logIndex ?? 0,
+      transactionHash: txHash,
+      topics: [...l.topics],
+      data: l.data,
+    }));
+  return decodeVaultLogs(own).filter((e): e is DecisionEvent => e.name === "Decision");
+}
+
 /**
  * The replay of one Decision from its transaction and receipt as Base gave them: the vault's Decision log (at
  * `logIndex` when the caller names the row, else the receipt's first), the input split, and the blob's hash against the
@@ -86,16 +100,7 @@ export function replayOf(
   vault: Address,
   logIndex?: number,
 ): Replay {
-  const own: CachedLog[] = receipt.logs
-    .filter((l) => getAddress(l.address) === getAddress(vault))
-    .map((l) => ({
-      blockNumber: (l.blockNumber ?? receipt.blockNumber).toString(),
-      logIndex: l.logIndex ?? 0,
-      transactionHash: txHash,
-      topics: [...l.topics],
-      data: l.data,
-    }));
-  const decisions = decodeVaultLogs(own).filter((e): e is DecisionEvent => e.name === "Decision");
+  const decisions = vaultDecisions(txHash, receipt, vault);
   const decision = (logIndex === undefined ? decisions[0] : decisions.find((d) => d.logIndex === logIndex)) ?? null;
   if (!decision) throw new Error(`the receipt of ${txHash} holds no Decision log of the vault ${vault}`);
   const bytes = (tx.input.length - 2) / 2;
@@ -120,10 +125,31 @@ export function replayOf(
   };
 }
 
+/**
+ * One replay per Decision `vault` logged in the transaction, in log order: a transaction that logged two Decisions
+ * replays both, in one dialog, from the same two answers. Throws when the receipt holds no Decision of `vault`.
+ */
+export function replaysOf(
+  txHash: Hash,
+  tx: Awaited<ReturnType<ReplayClient["getTransaction"]>>,
+  receipt: Awaited<ReturnType<ReplayClient["getTransactionReceipt"]>>,
+  vault: Address,
+): Replay[] {
+  const decisions = vaultDecisions(txHash, receipt, vault);
+  if (decisions.length === 0) return [replayOf(txHash, tx, receipt, vault)];
+  return decisions.map((d) => replayOf(txHash, tx, receipt, vault, d.logIndex));
+}
+
 /** Reads the transaction and its receipt from Base now, both at once, and builds the replay. */
 export async function readReplay(client: ReplayClient, txHash: Hash, vault: Address, logIndex?: number): Promise<Replay> {
   const [tx, receipt] = await Promise.all([client.getTransaction({ hash: txHash }), client.getTransactionReceipt({ hash: txHash })]);
   return replayOf(txHash, tx, receipt, vault, logIndex);
+}
+
+/** Reads the transaction and its receipt from Base now, both at once, and builds the replay of each of its Decisions. */
+export async function readReplays(client: ReplayClient, txHash: Hash, vault: Address): Promise<Replay[]> {
+  const [tx, receipt] = await Promise.all([client.getTransaction({ hash: txHash }), client.getTransactionReceipt({ hash: txHash })]);
+  return replaysOf(txHash, tx, receipt, vault);
 }
 
 /** What the plate says above every replay, as V1's says PREVIEW: never a new Decision, every byte read now. */

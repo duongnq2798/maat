@@ -87,6 +87,17 @@ test.describe("/ledger's first paint is its final layout", () => {
         test.info().annotations.push({ type: "CLS", description: `${width}px: ${cls.toFixed(4)} over ${seen.length} shifts` });
         console.log(`/ledger CLS at ${width}px: ${cls.toFixed(4)}`, JSON.stringify(seen.sort((a, b) => b.value - a.value).slice(0, 4)));
         expect(seen).toEqual([]);
+        // The card's own links end on its right edge, under the jump link "All N Decisions", wherever they share the
+        // time's line: never mid-card on a wide screen (review V2). On a phone they wrap under the time.
+        const links = await page.locator("[data-latest-decision]").evaluate((card) => {
+          const jump = card.querySelector('a[href="#decisions"]')!.getBoundingClientRect();
+          const line = card.querySelector("[data-latest-links-line]")!;
+          const time = line.firstElementChild!.getBoundingClientRect();
+          const own = line.lastElementChild!.getBoundingClientRect();
+          return { sameLine: Math.abs(own.top - time.top) < 2, offRight: Math.round(Math.abs(own.right - jump.right)), offLeft: Math.round(own.left - time.left) };
+        });
+        if (width >= 768) expect(links).toMatchObject({ sameLine: true, offRight: 0 });
+        else expect(links.sameLine ? links.offRight : links.offLeft).toBe(0);
         expect(errors).toEqual([]);
       });
     }

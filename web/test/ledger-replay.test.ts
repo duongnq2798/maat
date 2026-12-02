@@ -8,12 +8,13 @@ import { CHECK_LABELS } from "@/content/engine";
 import { FACTS } from "@/content/facts";
 import { numberWord } from "@/content/format";
 import { REASON_LABEL, type ReasonCode } from "@/content/reasons";
-import { checkList, checkRun, checksLine, groupsOf, LIST_PASSED, readReplay, replayOf, REPLAY_STEPS, type ReplayClient } from "@/lib/chain/replay";
+import { checkList, checkRun, checksLine, groupsOf, LIST_PASSED, readReplay, readReplays, replayOf, replaysOf, REPLAY_STEPS, type ReplayClient } from "@/lib/chain/replay";
 import { byOwnList, notATrade } from "@/lib/live/action-checks";
 import { ACTION_CHECKS } from "@/lib/live/action-checks-table";
 import { isTrade, weighMarks } from "@/lib/live/weigh";
 import type { ActionName } from "@/content/decisions";
 import txs from "./fixtures/decision-txs.json";
+import { decisionLog } from "./helpers/fake-ledger";
 
 // "Replay this Decision" (X1) builds every step from the two answers Base gives at view time: the transaction (its input)
 // and its receipt (its status and the vault's Decision log). These tests give it the recorded answers of Base mainnet
@@ -128,6 +129,43 @@ describe("a Decision's replay, from Base's answers", () => {
       expect(r.decision!.reason).toBe(p.row.reason);
       expect(r.check).toBe(decodeExecuteInput(tx.input)!.blob.status === "none" ? "none" : "match");
     }
+  });
+
+  it("replays each Decision a transaction logged, in log order, from the same two answers", async () => {
+    const { hash, tx, receipt } = answers(agent);
+    const second = decisionLog(9002, BigInt(agent.log.blockNumber), { reason: "SIZE_LIMIT" });
+    const two = {
+      ...receipt,
+      logs: [
+        ...receipt.logs,
+        { address: VAULT, topics: second.topics as Hex[], data: second.data as Hex, logIndex: agent.log.logIndex + 1, blockNumber: BigInt(agent.log.blockNumber), transactionHash: hash },
+      ],
+    };
+    const rs = replaysOf(hash, tx, two, VAULT);
+    expect(rs.map((r) => [r.decision!.logIndex, r.decision!.reason])).toEqual([
+      [agent.log.logIndex, agent.row.reason],
+      [agent.log.logIndex + 1, "SIZE_LIMIT"],
+    ]);
+    // The transaction's own parts are the same for both; each Decision's checks are its own.
+    expect(rs[1]!.input).toBe(rs[0]!.input);
+    expect(rs[1]!.blobHash).toBe(rs[0]!.blobHash);
+    expect(rs[1]!.marks).toEqual(weighMarks("SIZE_LIMIT", true));
+    // One Decision: one replay, the one replayOf builds.
+    expect(replaysOf(hash, tx, receipt, VAULT)).toEqual([replayOf(hash, tx, receipt, VAULT)]);
+    // readReplays reads the two answers once, at once.
+    const reads: string[] = [];
+    const client: ReplayClient = {
+      async getTransaction() {
+        reads.push("tx");
+        return tx;
+      },
+      async getTransactionReceipt() {
+        reads.push("receipt");
+        return two;
+      },
+    };
+    expect((await readReplays(client, hash, VAULT)).length).toBe(2);
+    expect(reads.sort()).toEqual(["receipt", "tx"]);
   });
 
   it("refuses to replay a transaction whose receipt holds no Decision of the vault", () => {
