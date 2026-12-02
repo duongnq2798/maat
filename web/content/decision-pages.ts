@@ -41,6 +41,12 @@ export interface DecisionPage {
    * ("PROBE v1, not a Claude proposal. ..."). Null for every other Decision.
    */
   probe: string | null;
+  /**
+   * A compute bill's note: the `t` of the maat:v1 blob whose `k` is "bill", which the agent's code writes for its own
+   * Claude API usage ("Compute bill: $1.002822 of Claude API usage unpaid as of UTC day 20788"), never a model. Null for
+   * every other Decision, a PAY_EXPENSE with no such blob included.
+   */
+  bill: string | null;
 }
 
 const USDC = getAddress(addresses.find((a) => a.name === "USDC")!.value);
@@ -65,6 +71,11 @@ function probeOf(txHash: Hash): DecisionPage["probe"] {
   return f?.k === "probe" ? f.t : null;
 }
 
+function billOf(txHash: Hash, row: MainnetDecision): DecisionPage["bill"] {
+  const f = blobOf(txHash);
+  return row.action === "PAY_EXPENSE" && f?.k === "bill" ? f.t : null;
+}
+
 const ROWS = toMainnetDecisions(
   decodeVaultLogs(ORDERED.map((l) => ({ blockNumber: l.blockNumber, logIndex: l.logIndex, transactionHash: l.transactionHash, topics: [...l.topics], data: l.data }))),
   {
@@ -86,7 +97,8 @@ function amountOf(row: MainnetDecision): DecisionPage["amount"] {
 export const DECISION_PAGES: readonly DecisionPage[] = ORDERED.map((log, i) => {
   const row = ROWS.find((r) => r.txHash.toLowerCase() === log.transactionHash.toLowerCase() && r.key.endsWith(`:${log.logIndex}`));
   if (!row) throw new Error(`content/decision-pages.ts: the recorded log ${log.transactionHash}:${log.logIndex} is no Decision`);
-  return { n: i + 1, log, row, amount: amountOf(row), sender: log.sender, claude: claudeOf(log.transactionHash), probe: probeOf(log.transactionHash) };
+  const { transactionHash: tx } = log;
+  return { n: i + 1, log, row, amount: amountOf(row), sender: log.sender, claude: claudeOf(tx), probe: probeOf(tx), bill: billOf(tx, row) };
 });
 
 /** The page of Decision `n`, or undefined when the build records no such Decision. */
@@ -99,12 +111,16 @@ export { decisionNumber, decisionPath } from "@/content/decision-numbers";
 /**
  * "BUY GOOGLc $11.50": the Decision alone, as its card draws it under the verdict's badge. An amount in the stock's own
  * units already names it, so a sell reads "SELL 0.0039 AAPLc", as the landing's card line does (intentText) and every
- * other surface (lib/chain/ledger.ts decisionIntent).
+ * other surface (lib/chain/ledger.ts decisionIntent). A compute bill reads by its name, "Compute bill $1.00", as the
+ * landing names it (content/bill.ts), never as a trade.
  */
-export const decisionLine = ({ row }: DecisionPage) => decisionIntent(row, " ", " ");
+export const decisionLine = (p: DecisionPage) => (p.bill !== null ? `Compute bill ${p.row.amountLabel}` : decisionIntent(p.row, " ", " "));
 
-/** "Refused: BUY GOOGLc $11.50": the page's h1 and the start of its title. */
-export const decisionHeading = (p: DecisionPage) => `${p.row.allowed ? "Allowed" : "Refused"}: ${decisionLine(p)}`;
+/**
+ * "Refused: BUY GOOGLc $11.50": the page's h1 and the start of its title. A compute bill the vault allowed is "Paid", as
+ * the landing's card says of it, never "Allowed", which reads as a trade.
+ */
+export const decisionHeading = (p: DecisionPage) => `${p.row.allowed ? (p.bill !== null ? "Paid" : "Allowed") : "Refused"}: ${decisionLine(p)}`;
 
 /** A page's card as its metadata names it, under /og as the other cards are (app/og/ledger/[n]/route.ts draws it). */
 export function decisionOgImage(p: DecisionPage) {

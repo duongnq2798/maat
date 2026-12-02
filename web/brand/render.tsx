@@ -422,7 +422,8 @@ function PageOg({ card }: { card: PageCard }) {
 /**
  * The link preview of a recorded Decision's page, /ledger/<n> (content/decision-pages.ts), in the look of the page cards:
  * the lockup and "Recorded Decision n", the verdict with its reason code, the Decision, Claude's sentence where the
- * calldata carries one (or, for a probe, its note and that it is a fixed-time check, not a Claude proposal), then its
+ * calldata carries one (or, for a probe, its note and that it is a fixed-time check, not a Claude proposal; for a compute
+ * bill, its note and that the agent's code wrote it, a cost, never income), then its
  * sender label, block and time, and its whole transaction hash in groups of four. Every value is the committed
  * record's, which never changes, and the card says it is recorded. The verdict is said once, by the badge.
  */
@@ -448,7 +449,7 @@ function DecisionOg({ page }: { page: DecisionPage }) {
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div style={{ display: "flex" }}>
-            {row.allowed ? <Badge text="ALLOWED" /> : <Badge text={`REFUSED · ${REASON_LABEL[row.reason]}`} code={row.reason} fail />}
+            {row.allowed ? <Badge text={page.bill !== null ? "PAID" : "ALLOWED"} /> : <Badge text={`REFUSED · ${REASON_LABEL[row.reason]}`} code={row.reason} fail />}
           </div>
           <span style={{ fontSize: 60, fontWeight: 600, letterSpacing: "-0.04em", lineHeight: 1.05 }}>{decisionLine(page)}</span>
           {claude ? (
@@ -462,6 +463,13 @@ function DecisionOg({ page }: { page: DecisionPage }) {
                 A probe: a fixed-time check the owner scheduled, not a Claude proposal
               </span>
               <span style={{ fontFamily: "Geist Mono", fontSize: 20, lineHeight: 1.4, color: PALETTE.ink }}>{page.probe}</span>
+            </div>
+          ) : page.bill ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, borderLeft: `3px solid ${PALETTE.line}`, paddingLeft: 18 }}>
+              <span style={{ fontFamily: "Geist Mono", fontSize: 16, fontWeight: 500, color: PALETTE.ink2 }}>
+                The agent&apos;s compute bill, a note its code wrote: a cost, not income
+              </span>
+              <span style={{ fontFamily: "Geist Mono", fontSize: 20, lineHeight: 1.4, color: PALETTE.ink }}>{page.bill}</span>
             </div>
           ) : null}
         </div>

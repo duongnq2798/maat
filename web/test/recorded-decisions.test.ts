@@ -7,6 +7,8 @@ import snapshot from "@/content/generated/decisions-snapshot.json";
 import { decodeVaultLogs } from "@/lib/chain/events";
 import { senderLabel } from "@/lib/chain/ledger";
 import { decodeExecuteInput } from "@/lib/chain/rationale";
+import { intentPayee } from "@/components/sections/vault-live";
+import addresses from "@/content/generated/base-addresses.json";
 import decisionTxs from "./fixtures/decision-txs.json";
 
 // The Decisions this build records (content/recorded-decisions.ts) are the landing's server HTML, its rows before
@@ -52,14 +54,37 @@ describe("the Decisions this build records", () => {
     }
   });
 
-  it("name who sent each one: the owner's two smoke tests, the agent's first three Decisions, its two probes and its sell", () => {
+  it("name who sent each one: the owner's two smoke tests, the agent's first three Decisions, its two probes, its sell and its bill", () => {
     const oldestFirst = [...RECORDED].sort((a, b) => a.blockTime - b.blockTime).map((l) => l.sender);
-    expect(oldestFirst.slice(0, 8)).toEqual(["owner, by hand", "owner, by hand", "agent", "agent", "agent", "probe", "probe", "agent"]);
+    expect(oldestFirst.slice(0, 9)).toEqual(["owner, by hand", "owner, by hand", "agent", "agent", "agent", "probe", "probe", "agent", "agent"]);
+  });
+
+  it("carry what a payment's transaction says of its bill, and only on a payment", () => {
+    const owner = decisionTxs.owner;
+    const payments = RECORDED.filter((l) => BigInt(`0x${l.data.slice(2, 66)}`) === 6n);
+    expect(payments).toHaveLength(1);
+    for (const l of RECORDED) {
+      const tx = TXS[l.transactionHash]!;
+      const call = decodeExecuteInput(tx.input as Hex)!;
+      if (!payments.includes(l)) {
+        expect(l.bill, l.transactionHash).toBeUndefined();
+        continue;
+      }
+      // A compute bill: its blob is the agent's code's, of kind "bill", and its keccak256 is the logged rationaleHash.
+      const compute = call.blob.status === "v1" && call.blob.fields.k === "bill" && call.blobHash === `0x${l.data.slice(2 + 4 * 64, 2 + 5 * 64)}`;
+      expect(l.bill).toEqual({ compute, payee: intentPayee(tx.input as Hex)!.toLowerCase(), owner });
+      expect(compute).toBe(true);
+      // The vault paid its owner, the only payee on its allowlist at that block.
+      expect(l.bill!.payee).toBe(owner);
+      expect(decisionTxs.payees).toMatchObject({ block: Number(l.blockNumber), list: [owner] });
+    }
   });
 
   it("print a stock's amount in that stock's decimals on Base, for every stock they name", () => {
-    // Each Decision names a stock (a BUY's or a SELL's token), and the record holds its decimals() as read on Base.
-    const named = [...new Set(RECORDED.map((l) => `0x${l.topics[2]!.slice(26)}`.toLowerCase()))].sort();
+    // A trade names a stock (a BUY's or a SELL's token), and the record holds its decimals() as read on Base; a payment
+    // names USDC, whose decimals the record does not need.
+    const usdc = addresses.find((a) => a.name === "USDC")!.value.toLowerCase();
+    const named = [...new Set(RECORDED.map((l) => `0x${l.topics[2]!.slice(26)}`.toLowerCase()))].filter((t) => t !== usdc).sort();
     expect(Object.keys(RECORDED_DECIMALS).sort()).toEqual(named);
     expect(RECORDED_DECIMALS).toEqual(decisionTxs.decimals);
   });

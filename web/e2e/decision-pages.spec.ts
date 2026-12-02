@@ -9,13 +9,14 @@ import type { FakeScenario } from "./fake-rpc";
 
 // The page of each recorded Decision, /ledger/<n>: static HTML from the committed record, which reads nothing from Base
 // and loads nothing from outside the site. Checked at a phone's width, a tablet's and a laptop's, for a Decision of each
-// sender: the agent's (with Claude's sentence), the owner's by hand, and a probe's (with its note); and for the agent's
-// sell, whose amount is the stock's.
+// sender: the agent's (with Claude's sentence), the owner's by hand, and a probe's (with its note); for the agent's
+// sell, whose amount is the stock's; and for its compute bill (with its note and payee).
 
 const agent = DECISION_PAGES.find((p) => p.claude !== null)!;
 const owner = DECISION_PAGES.find((p) => p.sender === "owner, by hand")!;
 const probe = DECISION_PAGES.find((p) => p.sender === "probe")!;
 const sell = DECISION_PAGES.find((p) => p.row.action === "SELL")!;
+const bill = DECISION_PAGES.find((p) => p.bill !== null)!;
 
 for (const [width, height] of [
   [360, 780],
@@ -25,7 +26,7 @@ for (const [width, height] of [
   test.describe(`/ledger/<n> at ${width}px`, () => {
     test.use({ viewport: { width, height } });
 
-    for (const p of [agent, owner, probe, sell]) {
+    for (const p of [agent, owner, probe, sell, bill]) {
       test(`Decision ${p.n} (${p.sender}) reads as recorded, fits the screen and passes axe`, async ({ page }) => {
         const errors = collectErrors(page);
         const outside: string[] = [];
@@ -45,6 +46,8 @@ for (const [width, height] of [
         await expect(page.locator("[data-claude-reason]")).toHaveCount(p.claude ? 1 : 0);
         await expect(page.locator("[data-probe-note]")).toHaveCount(p.probe ? 1 : 0);
         if (p.probe) await expect(page.locator("[data-probe-note]")).toHaveText(p.probe);
+        await expect(page.locator("[data-bill-note]")).toHaveCount(p.bill ? 1 : 0);
+        if (p.bill) await expect(page.locator("[data-bill-note]")).toHaveText(p.bill);
         // Its own card, which the build drew.
         const og = await page.locator('meta[property="og:image"]').getAttribute("content");
         expect(new URL(og!).pathname).toBe(`/og/ledger/${p.n}.png`);

@@ -80,6 +80,8 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
   const prev = decisionPage(p.n - 1);
   const next = decisionPage(p.n + 1);
   const gloss = claude ? reasonGloss(claude.text) : null;
+  // A compute bill's payee, and whether it is the vault's owner, as the record holds them (RecordedLog.bill).
+  const paidTo = p.bill !== null && log.bill ? { payee: log.bill.payee, owner: log.bill.payee.toLowerCase() === log.bill.owner.toLowerCase() } : null;
   return (
     <>
       <a href="#main" className="skip-link">
@@ -97,7 +99,11 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
             </span>
             <h1 className="h2">{decisionHeading(p)}</h1>
             <p className="lead">
-              {row.allowed ? "The vault allowed it: every check passed." : `The vault refused it. ${reason.meaning}`}
+              {!row.allowed
+                ? `The vault refused it. ${reason.meaning}`
+                : p.bill !== null
+                  ? "The vault paid it: the payee is on its allowlist, it held the USDC, and the amount was within its caps."
+                  : "The vault allowed it: every check passed."}
             </p>
             <p data-recorded="" className="max-w-[720px] text-sm text-ink-2">
               Recorded with this build from Base mainnet. This page reads Base only when you replay the Decision. Basescan
@@ -124,6 +130,16 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
                   {formatInt(Number(p.amount.units))} units in the log, at {p.amount.decimals} decimals
                 </span>
               </Fact>
+              {paidTo ? (
+                <Fact term="Paid to">
+                  <span data-paid-to="" className="break-all font-mono text-[13px]">
+                    {paidTo.payee}
+                  </span>
+                  <span className="mt-1 block text-xs text-ink-2">
+                    {paidTo.owner ? "The vault's owner, the only payee on its allowlist when it paid." : "A payee on the vault's allowlist."}
+                  </span>
+                </Fact>
+              ) : null}
               <Fact term="Sent by">
                 <SenderChip label={p.sender} />
                 <span data-sender-gloss="" className="mt-1 block text-xs text-ink-2">
@@ -184,14 +200,32 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
             </section>
           ) : null}
 
+          {p.bill ? (
+            <section aria-labelledby="decision-bill" className="flex max-w-[820px] flex-col gap-4">
+              <h2 id="decision-bill" className="text-lg font-semibold tracking-[-0.01em] text-ink">
+                Bill note, in the calldata
+              </h2>
+              <blockquote data-bill-note="" className="border-l-2 border-line pl-3 font-mono text-[13px] text-ink-body">
+                {p.bill}
+              </blockquote>
+              <p className="text-xs text-ink-2">
+                The agent paying for its own Claude API usage out of the vault: a cost, not income, and no trade. The
+                agent&apos;s code wrote this note, not Claude. It is carried in the transaction&apos;s calldata as a maat:v1
+                blob marked as a bill (k is bill), whose keccak256 is the rationale hash the vault logged.
+              </p>
+            </section>
+          ) : null}
+
           <section aria-labelledby="decision-replay" className="flex max-w-[820px] flex-col gap-4">
             <h2 id="decision-replay" className="text-lg font-semibold tracking-[-0.01em] text-ink">
               Replay it from Base
             </h2>
             <p data-replay-lead="" className="max-w-[720px] text-sm text-ink-2">
               Your browser reads this transaction and its receipt from Base, then tells the Decision again, step by step: the
-              input, {claude ? "Claude's sentence" : p.probe ? "the probe's note" : "what its calldata carries"}, keccak256
-              against the logged hash, the {numberWord(FACTS.checksPerTrade.value).toLowerCase()} checks and the vault&apos;s answer.
+              input, {claude ? "Claude's sentence" : p.probe ? "the probe's note" : p.bill ? "the bill's note" : "what its calldata carries"},
+              keccak256 against the logged hash,{" "}
+              {p.bill ? "the checks the vault runs on a payment" : `the ${numberWord(FACTS.checksPerTrade.value).toLowerCase()} checks`} and the
+              vault&apos;s answer.
               Nothing is read before you press it.
             </p>
             <ReplayButton txHash={log.transactionHash} logIndex={log.logIndex} />
