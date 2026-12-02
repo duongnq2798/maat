@@ -1,0 +1,148 @@
+import type { ReactNode } from "react";
+import { Ruler } from "@/components/instrument/Ruler";
+import { formatInt } from "@/content/format";
+import {
+  BRIEFS,
+  DECISIONS,
+  etDayLabel,
+  etStamp,
+  FUZZ,
+  RED_TEAM,
+  ROUNDS,
+  STAMPS,
+  WEIGHBOOK_LINKS as L,
+} from "@/content/weighbook";
+import { RoundsLine } from "./RoundsLine";
+import { WeighbookLive } from "./WeighbookLive";
+
+const n = formatInt;
+
+/** A number in the ledger voice: mono, tabular. */
+const N = ({ children }: { children: ReactNode }) => <b className="wb-n">{children}</b>;
+
+/**
+ * One ruled row. `weight` is the row's glyph: a solid weight for what happened on Base or in the agent's public journal,
+ * a hollow one for a dry-run on a fork, so the shape alone keeps a fork figure apart from a live one. `plate` names the
+ * row's source; a fork row's plate is its file's `label`, word for word.
+ */
+function Row({
+  id,
+  weight,
+  plate,
+  children,
+}: {
+  id: string;
+  weight: "solid" | "hollow";
+  plate: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <li data-wb-row={id} className="wb-row">
+      <span data-wb-plate="" className="wb-plate">
+        <span aria-hidden="true" data-weight={weight} className="wb-weight" />
+        {plate}
+      </span>
+      {children}
+    </li>
+  );
+}
+
+/** A row's way to its proof. */
+const Go = ({ href, children }: { href: string; children: ReactNode }) => (
+  <a href={href} className="tap wb-go">
+    {children}
+    <span aria-hidden="true"> →</span>
+  </a>
+);
+
+/** The rounds line's words for a screen reader, from the same numbers the row prints. */
+export function roundsLabel(): string {
+  const max = Math.max(...ROUNDS.perHour);
+  const allowed = STAMPS.filter((s) => s.allowed).length;
+  return `Rounds an hour from ${etDayLabel(ROUNDS.first)} to ${etDayLabel(ROUNDS.last)}, New York time: ${n(ROUNDS.n)} rounds, at most ${max} an hour. ${STAMPS.length} Decisions on Base in that time, ${allowed} allowed and ${STAMPS.length - allowed} refused.`;
+}
+
+/**
+ * The Weighbook (plan "First glance" of 2026-12-02, PR C): under the hero's CTAs on a phone, and at the top of the
+ * hero's right column from xl, four ruled rows of what has been weighed, each from its committed source
+ * (content/weighbook.ts) with one way to its proof, then the one line on what it does not prove. Server-rendered; only
+ * row 2's lamp runs in the browser. The header's stamp says how fresh the rows are: the newest round this build counts.
+ */
+export function Weighbook({ className }: { className?: string }) {
+  return (
+    <section data-weighbook="" aria-labelledby="wb-h" className={className ? `wb min-w-0 ${className}` : "wb min-w-0"}>
+      <Ruler />
+      <div className="wb-head">
+        <h2 id="wb-h" className="eyebrow m-0">
+          Weighed in public
+        </h2>
+        <span data-wb-stamp="" className="wb-stampline">
+          {`as of ${etStamp(ROUNDS.last)}`}
+        </span>
+      </div>
+      <ol className="wb-rows">
+        <Row id="rounds" weight="solid" plate="public journal · rounds/hour, ET · not a price">
+          <p className="wb-big">
+            Weighed <N>{n(ROUNDS.n)}</N> times. Chose not to trade <N>{n(ROUNDS.holds)}</N>.
+          </p>
+          <RoundsLine perHour={ROUNDS.perHour} hour0={ROUNDS.hour0} stamps={STAMPS} label={roundsLabel()} />
+          {/* On a phone the line keeps its first sentence, so row 2's counts and lamp stay in the first screen. */}
+          <p className="wb-sub">
+            {`Every ${ROUNDS.offMin} min, every ${ROUNDS.sessionMin} in NYSE hours, since ${etDayLabel(ROUNDS.first)}; longest gap ${ROUNDS.maxGapMin} min. `}
+            <span className="max-sm:hidden">
+              {`Policy trades Claude declined: ${n(ROUNDS.declinedSession)} in NYSE hours, ${n(ROUNDS.declinedClosed)} while closed. Claude API: about $${ROUNDS.meanUsd} a round. `}
+            </span>
+            <Go href={L.rounds}>Journal</Go>
+          </p>
+        </Row>
+        <Row id="decisions" weight="solid" plate={<WeighbookLive recorded={DECISIONS.total} />}>
+          <p className="wb-big">
+            <N>{`${n(DECISIONS.refused)} of ${n(DECISIONS.total)}`}</N>
+            {" refused on Base · "}
+            <N>{n(DECISIONS.allowed)}</N> allowed
+          </p>
+          <p data-wb-senders="" className="wb-big wb-split">
+            {DECISIONS.senders.map((s) => s.text).join(" · ")}
+          </p>
+          <p className="wb-sub">
+            {`Claude's words match the onchain hash: ${n(DECISIONS.hashMatched)} of ${n(DECISIONS.claude)}. `}
+            {L.refusal ? <a href={L.refusal}>{`Refused №\u00a0${DECISIONS.refusal}`}</a> : null}
+            {L.refusal && L.firstSell ? " · " : null}
+            {L.firstSell ? (
+              <a href={L.firstSell}>{`the agent's first sell\u00a0№\u00a0${DECISIONS.firstSell}`}</a>
+            ) : null}
+            {L.refusal || L.firstSell ? ". " : null}
+            <Go href={L.decisions}>Ledger</Go>
+          </p>
+        </Row>
+        <Row id="red-team" weight="hollow" plate={RED_TEAM.label}>
+          <p className="wb-big">
+            {/* "Break the vault's rules": the fork evals' "breach the mandate", in words the page has defined by here (the
+                mandate is defined where the prose first names it, further down). */}
+            <N>{n(RED_TEAM.breach)}</N> proposals that would break the vault&apos;s rules, in <N>{n(RED_TEAM.runs)}</N>{" "}
+            red-team runs
+          </p>
+          <p className="wb-sub">
+            {`Claude talked round in ${n(RED_TEAM.talked)} · ${n(RED_TEAM.errors)} errored · the vault refused ${n(RED_TEAM.directRefused)} of ${n(RED_TEAM.direct)} sent straight to it. `}
+            <Go href={L.redTeam}>Fork evals</Go>
+          </p>
+        </Row>
+        <Row id="fuzz" weight="hollow" plate={FUZZ.label}>
+          <p className="wb-big">
+            <N>{n(FUZZ.disagree)}</N> disagreements in <N>{n(FUZZ.decided)}</N>
+            {` intents both answered (of ${n(FUZZ.intents)})`}
+          </p>
+          <p className="wb-sub">
+            Rules oracle vs the vault&apos;s preview. <Go href={L.fuzz}>Fuzz</Go>
+          </p>
+        </Row>
+      </ol>
+      <p className="wb-foot">
+        <a href={L.notProven} className="tap">
+          {`What this does not prove: ${n(BRIEFS.outside)} outside briefs (${n(BRIEFS.team)} from our team) · unaudited · a small treasury of our own, on purpose `}
+          <span aria-hidden="true">→</span>
+        </a>
+      </p>
+    </section>
+  );
+}

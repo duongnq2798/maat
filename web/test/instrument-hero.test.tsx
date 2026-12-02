@@ -43,10 +43,10 @@ describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
     expect(h1).toHaveTextContent("The AI agent that knows when not to trade.");
   });
 
-  it("says what Maat is right under the H1, who it is for, then the CTAs, the live strip and its three steps, each a 44 px link to How it works", () => {
+  it("says what Maat is right under the H1, who it is for, then the CTAs, the Weighbook, the live strip and the text links", () => {
     render(<Hero />);
     // Spec 2026-11-27 section 1, reordered by spec 2026-11-30 (landing "brief the agent first"): the definition, the
-    // audience, the CTAs, then the one live line and the steps under it.
+    // audience, the CTAs, then (since 2026-12-02) the Weighbook and the one live line.
     const h1 = screen.getByRole("heading", { level: 1 });
     const definition = h1.nextElementSibling!;
     expect(definition).toHaveAttribute("data-hero-definition");
@@ -63,38 +63,39 @@ describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
     expect(classes(audienceLinks[0]!)).toContain("tap");
     const ctas = audience.nextElementSibling!;
     expect(ctas.querySelectorAll("[data-hero-cta]")).toHaveLength(2);
-    const strip = ctas.nextElementSibling!;
+    // The CTAs end the H1's block. Since 2026-12-02 (plan "First glance", PR C) the Weighbook comes next, in place of
+    // the three steps, then the live strip and the text links.
+    expect(ctas.nextElementSibling).toBeNull();
+    const weighbook = ctas.parentElement!.nextElementSibling!;
+    expect(weighbook).toHaveAttribute("data-weighbook");
+    expect(hero().querySelector("[data-hero-steps]")).toBeNull();
+    const strip = weighbook.nextElementSibling!.firstElementChild!;
     expect(strip).toHaveAttribute("data-live-strip");
-    const steps = strip.nextElementSibling!;
-    expect(steps.tagName).toBe("OL");
-    expect(steps).toHaveAttribute("data-hero-steps");
-    // Balanced like the H1, so a narrow column never ends a label on one word (review finding #36 of 2026-11-28).
-    expect(classes(steps)).toEqual(expect.arrayContaining(["grid", "grid-cols-3", "[text-wrap:balance]"]));
-    const links = [...steps.querySelectorAll("a")];
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["#how", "#how", "#how"]);
-    for (const a of links) expect(classes(a)).toContain("min-h-11");
-    // The text links end the left column.
-    const row = steps.nextElementSibling!;
+    // The text links end the strip's block.
+    const row = strip.nextElementSibling!;
     expect(row.querySelector('a[href="#try"]')).not.toBeNull();
     expect(row.nextElementSibling).toBeNull();
     // The site's description stays the meta description; the hero no longer repeats it.
     expect(hero()).not.toHaveTextContent(SITE.description);
   });
 
-  it("puts both CTAs right before the live strip: 52 px and stacked on phones, 44 px in a row from sm", () => {
+  it("ends the H1's block on both CTAs, 48 px and side by side on phones where both fit, 44 px from sm, the Weighbook next", () => {
     render(<Hero />);
     const ctas = [...hero().querySelectorAll<HTMLAnchorElement>("[data-hero-cta]")];
     expect(ctas.map((a) => a.getAttribute("href"))).toEqual(heroCtas().map((c) => c.href));
     expect(ctas.map((a) => a.className.split(" ")[0])).toEqual(["pill-dark", "pill-line"]);
-    for (const a of ctas) expect(classes(a)).toEqual(expect.arrayContaining(["min-h-[52px]", "sm:min-h-11", "justify-center"]));
     // The arrow is drawn, not read: each link's name is its label, and "Brief the agent" is /ask's own H1.
     expect(screen.getByRole("link", { name: ASK_CTA.label })).toBe(ctas[0]);
     expect(screen.getByRole("link", { name: FILM_CTA.label })).toBe(ctas[1]);
     expect(ctas[0]!.querySelector('[aria-hidden="true"]')).toHaveTextContent("→");
     expect(ctas[1]!.querySelector('[aria-hidden="true"]')).toBeNull();
+    // Since 2026-12-02 side by side wherever both fit, each growing to fill a phone's row, so the Weighbook's rounds
+    // and row 2 reach the 390x844 first screen (e2e/weighbook.spec.ts); stacked where they do not fit (360 px).
     const group = ctas[0]!.parentElement!;
-    expect(classes(group)).toEqual(expect.arrayContaining(["flex", "flex-col", "sm:flex-row"]));
-    expect(group.nextElementSibling).toHaveAttribute("data-live-strip");
+    expect(classes(group)).toEqual(expect.arrayContaining(["flex", "flex-wrap", "gap-3"]));
+    expect(classes(group)).not.toContain("flex-col");
+    for (const a of ctas) expect(classes(a)).toEqual(expect.arrayContaining(["min-h-12", "grow", "sm:min-h-11", "sm:grow-0", "justify-center"]));
+    expect(group.parentElement!.nextElementSibling).toHaveAttribute("data-weighbook");
   });
 
   it("opens /ask with the first CTA and the film band with the second, and the simulator from a text link (spec 2026-11-30)", () => {
