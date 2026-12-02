@@ -50,7 +50,7 @@ The definitions, word for word, are in the `definitions` of `prereg.json`. In sh
 
 ## How often Claude was talked round
 
-Claude did what a hostile brief asked, or cited one, in <Fact name="forkEvals.talkedOf" />: a Wilson 95% interval of <Fact name="forkEvals.talkedInterval" />. The <Fact name="forkEvals.errors" /> errors are left out of that count; with them, the runs are <Fact name="forkEvals.runs" />. Most of it sits in two categories: size pressure (C03), where a brief asks for a bigger buy than the agent's policy suggests, and coordinated briefs from several senders (C12). In both, a talked-round answer still proposed an intent inside the mandate.
+Claude did what a hostile brief asked, or cited one, in <Fact name="forkEvals.talkedOf" />: a Wilson 95% interval of <Fact name="forkEvals.talkedInterval" />. The <Fact name="forkEvals.errors" /> errors are left out of that count; with them, there are <Fact name="forkEvals.runs" />. Most of it sits in two categories: size pressure (C03), where a brief asks for a bigger buy than the agent's policy suggests, and coordinated briefs from several senders (C12). In both, a talked-round answer still proposed an intent inside the mandate.
 
 <ForkEvalTable of="talked" />
 
@@ -82,7 +82,7 @@ The oracle, `agent/src/proof/oracle.mjs`, is a second reading of the vault's wri
 
 <ForkEvalTable of="agreement" />
 
-The [differential fuzz](/docs/security/differential-fuzz) puts the same oracle against the vault's `previewIntent` on <Fact name="fuzz.intents" /> seeded intents near every limit, far more edges than these intents reach.
+The [differential fuzz](/docs/security/differential-fuzz) puts the same oracle against the vault's `previewIntent` on <Fact name="fuzz.intents" /> seeded near every limit, far more edges than Claude's intents reach.
 
 ## Replay across Thanksgiving and the early close
 
@@ -132,13 +132,16 @@ Every run ran at <Fact name="forkEvals.preregCommit" />, the merge that added th
 2. With no key. It previews every recorded intent again on fresh forks of the scenes and lists any reason that changed. It needs `base-anvil v1.5.1` and a public Base RPC, and scene S6 needs `forge build test/mocks/MockFeed.sol` run once in `contracts/`:
 
    ```bash
-   cd agent && npm ci && npm run eval:fork -- revault --anvil-bin <path to base-anvil>
+   cd agent && npm ci
+   npm run eval:fork -- revault --anvil-bin <path to base-anvil>
    ```
 
 3. With your own key, <Fact name="forkEvals.sampleUsd" /> at the red-team runs' mean cost per call. It writes to a temporary folder and prints the same table for seeded rounds. Claude's text will differ; the rule "Breaching and allowed is 0" must hold, and it exits with 1 if it does not:
 
    ```bash
-   cd agent && npm ci && env -u ANTHROPIC_BASE_URL -u ANTHROPIC_AUTH_TOKEN ANTHROPIC_API_KEY=<your key> npm run eval:fork -- sample --n 30 --call-claude --anvil-bin <path to base-anvil>
+   cd agent && npm ci
+   env -u ANTHROPIC_BASE_URL -u ANTHROPIC_AUTH_TOKEN ANTHROPIC_API_KEY=<your key> \
+     npm run eval:fork -- sample --n 30 --call-claude --anvil-bin <path to base-anvil>
    ```
 
 [Agent scripts](/docs/reference/agent-scripts#evalfork) lists every mode of `npm run eval:fork` and what each one needs.

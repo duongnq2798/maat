@@ -231,7 +231,7 @@ function RunTable({ t }: { t: FuzzTableData }) {
         {t.rows.map((row, i) => (
           <tr key={i}>
             {row.map((cell, j) => (
-              <td key={j} className={t.numeric[j] ? "text-right tabular-nums" : undefined}>
+              <td key={j} className={t.numeric[j] ? "text-right tabular-nums whitespace-nowrap" : undefined}>
                 <FuzzCellView cell={cell} />
               </td>
             ))}
