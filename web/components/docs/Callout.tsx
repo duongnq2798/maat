@@ -6,6 +6,8 @@ type CalloutType = "note" | "warning" | "fork";
 interface CalloutProps {
   type?: CalloutType;
   title?: ReactNode;
+  /** Body text in the page's ink rather than the callout's muted tone, for a callout that holds a page's result. */
+  ink?: boolean;
   children: ReactNode;
 }
 
@@ -34,7 +36,8 @@ function ForkIcon() {
  * The docs callout: note (information), warning, or fork (what has run on a Base mainnet fork).
  * MDX props are not type-checked, so an unknown type fails the build instead of rendering as a note.
  */
-export function Callout({ type = "note", title, children }: CalloutProps) {
+export function Callout({ type = "note", title, ink = false, children: body }: CalloutProps) {
+  const children = ink ? <div className="text-fd-foreground">{body}</div> : body;
   if (type === "fork") {
     return (
       <FumadocsCallout

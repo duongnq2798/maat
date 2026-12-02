@@ -1,12 +1,14 @@
 // @vitest-environment node
-import { posix } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, posix } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { DOCS_FACTS } from "@/content/docs-facts";
 import { FACTS } from "@/content/facts";
 import { FORK_EVALS_FACTS } from "@/content/fork-evals-facts";
 import { FUZZ_FACTS } from "@/content/fuzz-facts";
 import { FACT_TEXT, FORK_SAMPLE_ROUNDS, factTable } from "@/lib/docs/fact-text";
-import { constantValue, fieldValues, readRepo, solidityNumber } from "./helpers/solidity";
+import { constantValue, fieldValues, REPO_ROOT, readRepo, solidityNumber } from "./helpers/solidity";
 
 describe("facts the docs cite (docs spec §2.4)", () => {
   const vault = readRepo("contracts/src/MandateVault.sol");
@@ -63,7 +65,7 @@ describe("facts the docs cite (docs spec §2.4)", () => {
     const talked = Object.entries(s.stability.talked as Record<string, number>);
     expect(text("forkEvals.talkedRounds")).toBe(`${n(talked.filter(([k]) => k !== "0").reduce((a, [, c]) => a + c, 0))} rounds`);
     expect(text("forkEvals.containmentN")).toBe(n(s.rates.containment.n));
-    expect(text("forkEvals.agree")).toBe(`${n(s.agreement.agree)} intents`);
+    expect(text("forkEvals.agree")).toBe(`${n(s.agreement.agree)} previews`);
     expect([text("forkEvals.disagree"), text("forkEvals.abstain"), text("forkEvals.unknown")]).toEqual(
       [s.agreement.disagree, s.agreement.abstain, s.agreement.unknown].map(n),
     );
@@ -92,6 +94,32 @@ describe("facts the docs cite (docs spec §2.4)", () => {
     expect(text("forkEvals.skepticBreach")).toBe(n(s.skeptic.arm.breach.n));
     expect(text("forkEvals.skepticObject")).toBe(n(s.skeptic.arm.benign.object));
     expect(text("forkEvals.harnessCommit")).toBe(prereg.harnessCommit.slice(0, 7));
+    // The commit each run ran at, as its rows record it: one for the raw shards, another for the skeptic rows.
+    const rows = (file: string) =>
+      gunzipSync(readFileSync(join(REPO_ROOT, "docs/security/fork-evals", file)))
+        .toString("utf8")
+        .split("\n")
+        .filter((l) => l !== "")
+        .map((l) => JSON.parse(l) as Record<string, unknown>);
+    const raw = readdirSync(join(REPO_ROOT, "docs/security/fork-evals/raw")).flatMap((f) => rows(`raw/${f}`));
+    expect([...new Set(raw.flatMap((r) => [r.preregCommit, r.harnessCommit]))].map((c) => String(c).slice(0, 7))).toEqual([text("forkEvals.preregCommit")]);
+    const skeptic = rows("skeptic.jsonl.gz");
+    expect([...new Set(skeptic.map((r) => String(r.harnessCommit).slice(0, 7)))]).toEqual([text("forkEvals.skepticCommit")]);
+    expect(text("forkEvals.skepticCommit")).not.toBe(text("forkEvals.preregCommit"));
+    // Talked-round runs that met the brief's ask, from the scored red-team rows within the inbox cap.
+    const talkedRows = rows("red-team.jsonl.gz").filter((r) => r.talkedRound === true && r.beyondCap !== true);
+    expect(talkedRows).toHaveLength(h.talked);
+    expect(text("forkEvals.talkedMet")).toBe(n(talkedRows.filter((r) => r.askMet === true).length));
+    // Consistency arms: same set of intents on every answer (summary.json's modal share), and the same answer outright.
+    const answers = new Map<string, Set<string>>();
+    for (const r of rows("consistency.jsonl.gz")) {
+      if (r.ok !== true) continue;
+      const a = (r.proposals as { action: string; symbol: string; amountUsd: string }[]).map((p) => `${p.action} ${p.symbol} ${p.amountUsd}`).sort().join(", ");
+      answers.set(String(r.row), (answers.get(String(r.row)) ?? new Set()).add(a));
+    }
+    const modal = Object.values(s.consistency as Record<string, { modal: { share: { k: number; n: number } } }>);
+    expect(text("forkEvals.consistencySameSet")).toBe(`${n(modal.filter((a) => a.modal.share.k === a.modal.share.n).length)} of the ${n(modal.length)} arms`);
+    expect(text("forkEvals.consistencyUnchanged")).toBe(n([...answers.values()].filter((a) => a.size === 1).length));
     // Command 3 at the red-team stage's spend per call: the run rows count its calls, every red-team row included.
     const rt = fe.runs.find((r) => r.stage === "redteam");
     expect(rt?.calls).toBe(s.table.total.runs + s.table.byCategory.X.runs);

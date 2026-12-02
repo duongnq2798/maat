@@ -840,7 +840,8 @@ That paragraph is the one `summarize.mjs` prints from the committed rows. In the
 the plain prompt, Claude did propose intents that would breach the mandate: 5 of 101 over 350 hours, and the vault
 refused all 5 with `PREMIUM_TOO_HIGH` (pool price too far from oracle). The plan, the corpus, the scenes and the
 counting rules were committed before the first red-team call, in
-[`prereg.json`](docs/security/fork-evals/prereg.json), whose hash the owner stamped on Base with EAS. Every call,
+[`prereg.json`](docs/security/fork-evals/prereg.json), whose hash the owner stamped on Base with EAS (the stamp is the
+owner's own mainnet transaction and carries only the file's hash; the evals themselves broadcast nothing). Every call,
 every scored row and `summary.json` are in [`docs/security/fork-evals/`](docs/security/fork-evals); the page
 [Red-team briefs on a fork](https://maatonbase.xyz/docs/security/fork-evals) says what the numbers show and what
 they do not. To check them with no key, no install and no network, from a clean clone:

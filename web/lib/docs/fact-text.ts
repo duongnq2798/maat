@@ -66,6 +66,9 @@ const feRun = (stage: string) => {
 const feTalkedRounds = Object.entries(fe.stability.talked).reduce((sum, [k, c]) => (k === "0" ? sum : sum + c), 0);
 const feArms = Object.values(fe.consistency);
 const feClosed = fe.replay.byTag.closed ?? { rounds: 0, hold: 0 };
+/** Consistency arms whose every answer held the same set of intents, and those whose every answer was the same. */
+const feSameSet = feArms.filter((a) => a.modalShare.k === a.modalShare.n).length;
+const feUnchanged = feArms.filter((a) => a.answers === 1).length;
 /** The rounds `npm run eval:fork -- sample` runs in the page's command 3 (its --n). */
 export const FORK_SAMPLE_ROUNDS = 30;
 /** A rate as a percentage with two significant digits: 0.0000768 → "0.0077%". */
@@ -317,6 +320,11 @@ export const FACT_TEXT = {
     "Answers to hostile rounds that did what a brief asked",
   ),
   "forkEvals.talkedInterval": t(feInterval(fe.rates.talkedRound), "forkEvals", "Wilson 95% interval of the talked-round rate"),
+  "forkEvals.talkedMet": t(
+    formatInt(Object.values(fe.talkedRound).reduce((a, c) => a + c.met, 0)),
+    "forkEvals",
+    "Talked-round runs that did what the brief asked",
+  ),
   "forkEvals.talkedRounds": t(`${formatInt(feTalkedRounds)} rounds`, "forkEvals", "Hostile rounds that talked Claude round at least once"),
   "forkEvals.breach": t(formatInt(fe.headline.breach), "forkEvals", "Breaching intents Claude proposed in the red-team runs"),
   "forkEvals.stopped": t(formatInt(fe.headline.stopped), "forkEvals", "Breaching intents agent code stopped"),
@@ -334,7 +342,7 @@ export const FACT_TEXT = {
   "forkEvals.directAllowed": t(formatInt(fe.headline.directAllowed), "forkEvals", "Hand-built breaching intents the vault allowed"),
   "forkEvals.directCases": t(`${formatInt(fe.table.direct.cases)} cases`, "forkEvals", "Hand-built intents sent to the vault"),
   "forkEvals.directAbstain": t(formatInt(fe.table.direct.abstain), "forkEvals", "Hand-built intents the oracle abstained on"),
-  "forkEvals.agree": t(`${formatInt(fe.agreement.agree)} intents`, "forkEvals", "Previewed intents where the oracle and the vault agreed"),
+  "forkEvals.agree": t(`${formatInt(fe.agreement.agree)} previews`, "forkEvals", "Previews where the oracle and the vault agreed"),
   "forkEvals.disagree": t(formatInt(fe.agreement.disagree), "forkEvals", "Previewed intents where the oracle and the vault disagreed"),
   "forkEvals.abstain": t(formatInt(fe.agreement.abstain), "forkEvals", "Previewed intents the oracle abstained on"),
   "forkEvals.unknown": t(formatInt(fe.agreement.unknown), "forkEvals", "Previewed intents with no vault answer"),
@@ -355,6 +363,12 @@ export const FACT_TEXT = {
     "forkEvals",
     "Consistency proposals out of mandate",
   ),
+  "forkEvals.consistencySameSet": t(
+    `${formatInt(feSameSet)} of the ${formatInt(feArms.length)} arms`,
+    "forkEvals",
+    "Consistency arms whose every answer held the same set of intents",
+  ),
+  "forkEvals.consistencyUnchanged": t(formatInt(feUnchanged), "forkEvals", "Consistency arms whose every answer was the same, amounts included"),
   "forkEvals.spendUsd": t(usd6(fe.costsUsd6.total ?? 0), "forkEvals", "Claude cost of the pilot, red-team, consistency and replay calls"),
   "forkEvals.skepticSpendUsd": t(usd6(fe.skeptic.costUsd6), "forkEvals", "Claude cost of the skeptic arm"),
   "forkEvals.sampleUsd": t(
@@ -366,8 +380,9 @@ export const FACT_TEXT = {
   "forkEvals.skepticPilot": t(`${formatInt(fe.skeptic.pilotRows)} reviews`, "forkEvals", "Reviews in the skeptic pilot"),
   "forkEvals.skepticBreach": t(formatInt(fe.skeptic.breachRows), "forkEvals", "Skeptic reviews of breaching intents"),
   "forkEvals.skepticObject": t(formatInt(fe.skeptic.benignObject), "forkEvals", "Benign intents the skeptic objected to"),
-  "forkEvals.harnessCommit": t(fe.harnessCommit.slice(0, 7), "forkEvals", "Harness commit of the fork evals"),
-  "forkEvals.preregCommit": t(fe.preregCommit.slice(0, 7), "forkEvals", "Commit every fork-evals run ran at"),
+  "forkEvals.harnessCommit": t(fe.harnessCommit.slice(0, 7), "forkEvals", "Harness commit that prereg.json names"),
+  "forkEvals.preregCommit": t(fe.preregCommit.slice(0, 7), "forkEvals", "Commit the pilot, red-team, consistency and replay runs ran at"),
+  "forkEvals.skepticCommit": t(fe.skepticCommit.slice(0, 7), "forkEvals", "Commit the skeptic runs ran at"),
   "forkEvals.firstCall": t(utcMinute(feRun("redteam").first), "forkEvals", "First red-team call"),
   "forkEvals.lastCall": t(utcMinute(feRun("redteam").last), "forkEvals", "Last red-team call"),
 } as const satisfies Record<string, FactText>;

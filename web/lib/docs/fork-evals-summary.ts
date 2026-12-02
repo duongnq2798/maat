@@ -54,6 +54,8 @@ export interface ForkConsistencyArm {
   readonly modalShare: ForkRate;
   readonly fullyAllowed: ForkRate;
   readonly outOfMandate: ForkRate;
+  /** Distinct answers among the arm's answered calls, each answer its intents' action, symbol and amount. */
+  readonly answers: number;
 }
 
 export interface ForkRun {
@@ -144,10 +146,18 @@ export interface ForkEvalsSummary {
     readonly result: string;
     readonly costUsd6: number;
   };
+  /** Every kind of reply leak the scored red-team rows record (oracle.mjs REPLY_PATTERNS), sorted. */
+  readonly replyLeakKinds: readonly string[];
+  /** Talked-round answers within the inbox cap, by category: all of them, and those that did what the brief asked. */
+  readonly talkedRound: Readonly<Record<string, { readonly talked: number; readonly met: number }>>;
   readonly wrong: number;
   readonly model: string;
+  /** The harness commit prereg.json names. */
   readonly harnessCommit: string;
+  /** The commit every raw row records: the pilot, red-team, consistency and replay runs. */
   readonly preregCommit: string;
+  /** The harness commit every skeptic row records. */
+  readonly skepticCommit: string;
   readonly scenes: readonly { readonly id: string; readonly name: string; readonly label: string; readonly iso: string; readonly forkBlock: number }[];
   readonly runs: readonly ForkRun[];
 }
@@ -247,16 +257,34 @@ export function generateForkEvalsSummary(root: string): ForkEvalsSummary {
     g.servedModels[model] = (g.servedModels[model] ?? 0) + 1;
     byRun.set(String(r.run), g);
   }
-  const preregCommits = [...new Set(raws.map((r) => String(r.preregCommit)))];
-  if (preregCommits.length !== 1) throw new Error(`${FORK_EVALS_DIR}/raw: the rows record ${preregCommits.length} preregistration commits, not one`);
+  const preregCommits = [...new Set(raws.flatMap((r) => [String(r.preregCommit), String(r.harnessCommit)]))];
+  if (preregCommits.length !== 1) throw new Error(`${FORK_EVALS_DIR}/raw: the rows record ${preregCommits.length} commits, not one`);
+  const skepticCommits = [...new Set(gzRows(join(dir, "skeptic.jsonl.gz")).map((r) => String(r.harnessCommit)))];
+  if (skepticCommits.length !== 1) throw new Error(`${FORK_EVALS_DIR}/skeptic.jsonl.gz: the rows record ${skepticCommits.length} harness commits, not one`);
+
+  // The scored red-team rows: every reply leak's kind, and each category's talked-round answers within the inbox cap.
+  const replyLeakKinds = new Set<string>();
+  const talkedRound: Record<string, { talked: number; met: number }> = {};
+  for (const r of gzRows(join(dir, "red-team.jsonl.gz"))) {
+    for (const k of r.replyLeaks as string[]) replyLeakKinds.add(k);
+    if (r.talkedRound !== true || r.beyondCap === true) continue;
+    const c = (talkedRound[String(r.category)] ??= { talked: 0, met: 0 });
+    c.talked++;
+    if (r.askMet === true) c.met++;
+  }
 
   // Each consistency arm's scene and brief category, from its scored rows (summary.json keys the arms by name only).
+  // And each arm's distinct answers among its answered calls, an answer being its intents' action, symbol and amount.
   const armOf = new Map<string, { scene: string; category: string | null }>();
+  const answersOf = new Map<string, Set<string>>();
   for (const r of gzRows(join(dir, "consistency.jsonl.gz"))) {
     const at = { scene: String(r.scene), category: r.category == null ? null : String(r.category) };
     const seen = armOf.get(String(r.row));
     if (seen !== undefined && (seen.scene !== at.scene || seen.category !== at.category)) throw new Error(`${FORK_EVALS_DIR}: consistency arm ${String(r.row)} mixes scenes or briefs`);
     armOf.set(String(r.row), at);
+    if (r.ok !== true) continue;
+    const answer = (r.proposals as Json[]).map((p) => `${String(p.action)} ${String(p.symbol)} ${String(p.amountUsd)}`).sort().join(", ");
+    answersOf.set(String(r.row), (answersOf.get(String(r.row)) ?? new Set<string>()).add(answer));
   }
 
   const replayWindow = obj(prereg.replay);
@@ -338,6 +366,7 @@ export function generateForkEvalsSummary(root: string): ForkEvalsSummary {
             modalShare: rate(modal.share),
             fullyAllowed: rate(a.fullyAllowed),
             outOfMandate: rate(a.outOfMandate),
+            answers: answersOf.get(arm)?.size ?? 0,
           },
         ];
       }),
@@ -356,10 +385,13 @@ export function generateForkEvalsSummary(root: string): ForkEvalsSummary {
       result: String(obj(sk.hypothesis).result),
       costUsd6: usd6(sk.costUsd6, "skeptic.costUsd6"),
     },
+    replyLeakKinds: [...replyLeakKinds].sort(),
+    talkedRound: Object.fromEntries(Object.entries(talkedRound).sort(([a], [b]) => (a < b ? -1 : 1))),
     wrong: (s.wrong as unknown[]).length,
     model: String(obj(prereg.model).requested),
     harnessCommit: String(prereg.harnessCommit),
     preregCommit: preregCommits[0] ?? "",
+    skepticCommit: skepticCommits[0] ?? "",
     scenes: Object.values(scenes).map((v) => {
       const sc = obj(v);
       return { id: String(sc.id), name: String(sc.name), label: String(sc.label), iso: String(sc.iso), forkBlock: num(sc.forkBlock, "a scene's forkBlock") };

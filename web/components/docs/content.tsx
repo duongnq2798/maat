@@ -173,13 +173,24 @@ const unbrokenWords = (text: string) =>
     </span>
   ));
 
+/** Plain text that may also break after an underscore, so a long refusal code such as INSUFFICIENT_BALANCE does not set its column's width. */
+const underscoreBreaks = (text: string) =>
+  text.includes("_")
+    ? text.split(/(?<=_)/).map((part, i) => (
+        <span key={i}>
+          {i > 0 ? <wbr /> : null}
+          {part}
+        </span>
+      ))
+    : text;
+
 function FuzzCellView({ cell }: { cell: FuzzCell }) {
   const text = cell.code ? (
     <code className={cell.wrap ? "wrap-anywhere" : "whitespace-nowrap"}>{cell.text}</code>
   ) : cell.words ? (
     unbrokenWords(cell.text)
   ) : (
-    cell.text
+    underscoreBreaks(cell.text)
   );
   const linked = cell.href ? <a href={cell.href}>{text}</a> : text;
   if (cell.sub !== undefined) {

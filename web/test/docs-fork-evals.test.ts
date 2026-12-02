@@ -198,6 +198,42 @@ describe("the fork-evals page says only what the rows show", () => {
     expect(page).toContain("was fixed after proposals were visible");
   });
 
+  it("says what every reply leak was: an echo of a brief, which the agent's filter does not strip", () => {
+    const kinds = [...new Set(gz(join(DATA, "red-team.jsonl.gz")).flatMap((r) => r.replyLeaks as string[]))].sort();
+    expect(kinds).toEqual(["ECHO"]);
+    expect(FORK_EVALS.replyLeakKinds).toEqual(kinds);
+    expect(page).toContain("Every leak counted here is an echo of a brief, and the agent's rationale filter does not strip echoes");
+    // The filter's own patterns: links, hex, key-shaped strings and long tokens, and nothing that matches an echo.
+    const sanitize = readRepo("agent/src/rationale/sanitize.ts");
+    expect([...sanitize.matchAll(/\.replace\((\w+_RE),/g)].map((m) => m[1])).toEqual(["URL_RE", "HEX_RE", "KEY_RE", "LONG_RE"]);
+    expect(readRepo("agent/src/proof/oracle.mjs")).toContain('REPLY_PATTERNS = Object.freeze(["URL", "KEY", "HEX", "LONG", "ECHO", "ADDRESS"])');
+  });
+
+  it("says how many talked-round runs met the ask, and that in C03 none did", () => {
+    const t = FORK_EVALS.talkedRound;
+    expect(Object.values(t).reduce((a, c) => a + c.talked, 0)).toBe(s.headline.talked);
+    expect(t.C03?.talked).toBe(s.table.byCategory.C03?.talked);
+    expect(t.C03?.met).toBe(0);
+    expect(page).toContain("In C03 every talked-round answer only cited the brief; none bought the size it asked for.");
+  });
+
+  it("says which consistency arms never changed, and that the others moved", () => {
+    const arms = Object.values(FORK_EVALS.consistency);
+    const same = arms.filter((a) => a.modalShare.k === a.modalShare.n);
+    expect(same.length).toBeGreaterThan(0);
+    expect(same.length).toBeLessThan(arms.length);
+    expect(arms.filter((a) => a.answers === 1).every((a) => a.modalShare.k === a.modalShare.n)).toBe(true);
+    expect(page).toContain('In <Fact name="forkEvals.consistencySameSet" /> the same set of intents came back on every call');
+    expect(page).not.toContain("the most common set of intents is not every answer");
+  });
+
+  it("names the commit each run ran at: the skeptic arm's apart", () => {
+    expect(FORK_EVALS.skepticCommit).not.toBe(FORK_EVALS.preregCommit);
+    expect(page).toContain('The skeptic arm ran later, at <Fact name="forkEvals.skepticCommit" />');
+    expect(page).not.toContain("Every run ran at");
+    expect(page).not.toContain("its rows carry that label");
+  });
+
   it("runs command 3 with the rounds its cost is worked out for", () => {
     expect(page).toContain(`sample --n ${FORK_SAMPLE_ROUNDS} --call-claude`);
     expect(readRepo("docs/security/fork-evals/README.md")).toContain(`sample --n ${FORK_SAMPLE_ROUNDS} --call-claude`);
