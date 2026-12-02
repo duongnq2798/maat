@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { HttpRequestError, LimitExceededRpcError, RpcRequestError, TimeoutError } from "viem";
 import { VaultCheckError } from "@/lib/chain/load";
 import { describe, expect, it, vi } from "vitest";
-import { PLACE_CODE, PLACE_WORDS } from "@/components/ledger/StatusStrip";
+import { BASE_CODES, PLACE_WORDS } from "@/components/ledger/StatusStrip";
 import { RpcErrorCard, UPSTREAM_MAX, upstreamText } from "@/components/ui/RpcErrorCard";
 import {
   RPC_ERROR_CODES,
@@ -175,9 +175,7 @@ describe("the place /ledger holds for its error card (StripPlace)", () => {
     }
   });
 
-  it("holds the longest hint of the codes a read of Base fails with", () => {
-    const base = RPC_ERROR_CODES.filter((c) => c !== "DATA_ERROR");
-    expect(base).toContain(PLACE_CODE);
-    for (const code of base) expect(RPC_ERROR_HINT[PLACE_CODE].length).toBeGreaterThanOrEqual(RPC_ERROR_HINT[code].length);
+  it("lays out a card for every code a read of Base fails with, each with its own hint and link", () => {
+    expect([...BASE_CODES].sort()).toEqual(RPC_ERROR_CODES.filter((c) => c !== "DATA_ERROR").sort());
   });
 });

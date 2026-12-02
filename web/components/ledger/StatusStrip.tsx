@@ -6,7 +6,7 @@ import { RpcErrorCard, upstreamText } from "@/components/ui/RpcErrorCard";
 import { formatInt } from "@/content/format";
 import { basescanAddress } from "@/lib/chain/basescan";
 import type { LedgerSnapshot } from "@/lib/chain/load";
-import { RPC_ERROR_HINT, type RpcErrorCode } from "@/lib/chain/rpc-error";
+import type { RpcErrorCode } from "@/lib/chain/rpc-error";
 import { SNAPSHOT_REORG_WINDOW, SNAPSHOT_URL } from "@/lib/chain/snapshot";
 import { shortAddress } from "@/lib/chain/tokens";
 import { repoFileUrl } from "@/lib/site";
@@ -93,38 +93,35 @@ export function ErrorStrip({
 }
 
 /**
- * The words the error card's place holds for the RPC's own: no RPC said them. As long as an HTTP 503's line from a
- * public RPC ('HTTP request failed. Status 503. "Service Unavailable"', 55 characters), so the place holds as many lines.
+ * The words the error card's place holds for the RPC's own: no RPC said them. At least as long as the line a public
+ * RPC's HTTP 503 prints (test/rpc-error-card.test.tsx), so the place holds as many lines.
  */
 export const PLACE_WORDS = "the RPC's own words, cut to their first line, print here";
 
 /**
- * Of the codes a read of Base fails with, the one whose hint is the longest, so the place holds every line of each.
- * DATA_ERROR is not Base's: it is a file this site serves, or a check of this page, that failed.
+ * The codes a read of Base fails with, each with its own hint and its own "What CODE means" link, so each lays its card
+ * out at its own height. DATA_ERROR is not Base's: it is a file this site serves, or a check of this page, that failed.
  */
-export const PLACE_CODE: RpcErrorCode = (["RATE_LIMITED", "TIMEOUT", "UNREACHABLE", "RPC_ERROR"] as const).reduce((a, b) =>
-  RPC_ERROR_HINT[b].length > RPC_ERROR_HINT[a].length ? b : a,
-);
+export const BASE_CODES = ["RATE_LIMITED", "TIMEOUT", "UNREACHABLE", "RPC_ERROR"] as const satisfies readonly RpcErrorCode[];
 
 const noop = () => {};
+const stack = { gridArea: "1 / 1" } as const;
 
 /**
  * The strip's place on /ledger, the same size from the first paint on (redesign "One Balance", L2), as LatestSlot holds
- * the card's: the strip while Base is read, and the RPC error card when it cannot be. The one not shown is laid out
- * under the one shown, invisible, never announced and never focused, so the place is as tall as the taller of the two
- * and nothing under it moves when the read fails, or when Retry brings the strip back (run 4: the card grew over the
- * strip by 44 px at 390 and 36 px at 1440, CLS 0.0089 and 0.0066). The error card's words are PLACE_WORDS and its hint
- * PLACE_CODE's. What is shown sits at the top of the place, as tall as its own lines.
+ * the card's: the strip while Base is read, and the RPC error card when it cannot be. Under what is shown, invisible,
+ * never announced and never focused, the strip and one error card per code of BASE_CODES (with PLACE_WORDS for the
+ * RPC's words) are laid out over each other, in both states. The place is as tall as the tallest of them, so it never
+ * shrinks to the card shown or grows to it: nothing under it moves when the read fails with any of those codes, at any
+ * width, or when Retry brings the strip back (run 4: the card grew over the strip by 44 px at 390 and 36 px at 1440,
+ * CLS 0.0089 and 0.0066). What is shown sits at the top of the place, as tall as its own lines.
  */
 export function StripPlace({
-  failed,
   facts,
   endpoints,
   recordedBlock,
   children,
 }: {
-  /** Whether the card is shown, so the strip is the one laid out under it. */
-  failed: boolean;
   facts: LedgerFacts | null;
   endpoints: readonly string[];
   recordedBlock: number | null;
@@ -132,14 +129,17 @@ export function StripPlace({
 }) {
   return (
     <div data-strip-place="" className="grid">
-      <div aria-hidden="true" inert data-nosnippet="" style={{ gridArea: "1 / 1", visibility: "hidden" }}>
-        {failed ? (
+      <div aria-hidden="true" inert data-nosnippet="" className="grid" style={{ ...stack, visibility: "hidden" }}>
+        <div style={stack}>
           <LedgerStrip facts={facts} endpoints={endpoints} read={null} loading={false} refreshError={null} onRetry={noop} sizer />
-        ) : (
-          <ErrorStrip message={PLACE_WORDS} code={PLACE_CODE} vault={facts?.vault} recordedBlock={recordedBlock} onRetry={noop} sizer />
-        )}
+        </div>
+        {BASE_CODES.map((code) => (
+          <div key={code} data-sizer-code={code} style={stack}>
+            <ErrorStrip message={PLACE_WORDS} code={code} vault={facts?.vault} recordedBlock={recordedBlock} onRetry={noop} sizer />
+          </div>
+        ))}
       </div>
-      <div className="grid" style={{ gridArea: "1 / 1", alignSelf: "start" }}>
+      <div className="grid" style={{ ...stack, alignSelf: "start" }}>
         {children}
       </div>
     </div>
