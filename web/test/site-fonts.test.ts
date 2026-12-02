@@ -18,4 +18,10 @@ describe("the site's web fonts", () => {
     expect(layout).toMatch(/import \{ GeistMono, GeistSans \} from "\.\/fonts";/);
     expect(layout).not.toMatch(/geist\/font\//);
   });
+
+  it("are the not-found page's faces too, so the stylesheet the site shares holds no swap rule for them", () => {
+    const notFound = readFileSync("app/global-not-found.tsx", "utf8");
+    expect(notFound).toMatch(/import \{ GeistMono, GeistSans \} from "\.\/\(site\)\/fonts";/);
+    expect(notFound).not.toMatch(/geist\/font\//);
+  });
 });
