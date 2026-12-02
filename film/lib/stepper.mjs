@@ -27,8 +27,25 @@ export const clockStep = (k, fps = STEP_FPS) => Math.round(frameMs(k, fps)) - Ma
  * - ended(ms) tells whether every finite animation has ended by `ms` and no endless one is on screen, so a shot can
  *   hold its last frame honestly.
  * A CSS animation's delay is part of its currentTime, so a delay plays as written.
+ * It also makes every smooth scroll instant (film only): Chrome runs scrollTo/scrollBy/scrollIntoView with
+ * behavior "smooth" on the compositor, outside the film's clock, so a frame would catch the scroll part way at a moment
+ * the machine's load decides. Instant, the scroll lands on the frame the page asked for it.
  */
 export function stepperInit() {
+  const instant = (/** @type {unknown} */ o) => (o && typeof o === "object" && /** @type {any} */ (o).behavior === "smooth" ? { .../** @type {object} */ (o), behavior: "instant" } : o);
+  for (const proto of [Element.prototype, window]) {
+    for (const name of /** @type {const} */ (["scrollTo", "scrollBy", "scroll"])) {
+      const own = /** @type {any} */ (proto)[name];
+      if (typeof own !== "function") continue;
+      /** @type {any} */ (proto)[name] = function (/** @type {unknown[]} */ ...args) {
+        return own.apply(this, args.length === 1 ? [instant(args[0])] : args);
+      };
+    }
+  }
+  const intoView = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (/** @type {any} */ arg) {
+    return intoView.call(this, instant(arg));
+  };
   /** @type {Map<Animation, number>} */
   const born = new Map();
   let now = 0;
@@ -46,6 +63,7 @@ export function stepperInit() {
     }
   };
   /** @type {any} */ (window).__filmStepper = {
+    instantScroll: true,
     arm(/** @type {{ existing?: "restart" | "keep" }} */ { existing = "restart" } = {}) {
       armed = true;
       now = 0;

@@ -7,6 +7,10 @@
 //   node --env-file=<the owner's ElevenLabs env file> film/promo/voice.mjs --out <dir> [--max-credits 6000] [--lines a,b] [--no-music]
 // It writes <out>/voice/<line>.mp3 and <line>.alignment.json, <out>/music/bed.mp3 and plan.json, <out>/credits.json and
 // <out>/api-log.jsonl. Nothing it writes holds the key, and none of it belongs in git.
+// Since 1 Dec 2026 (owner ruling) it is for MUSIC ONLY: run it with --lines none or not at all for the voice. Every
+// voice line, the v2 plans' included (film/plans/*.json, exported by film/promo/lines.mjs), is voiced on the free
+// voice keys through the owner's local tts.mjs, which writes the same <id>.mp3 and <id>.alignment.json that
+// film/promo/assemble.mjs reads. The key this file reads (ELEVENLABS_API_KEY) is the paid music key.
 
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

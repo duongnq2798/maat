@@ -47,6 +47,12 @@ export function risingWords(text, at) {
 
 /** When each part of the end card starts to move, in ms after the card's first frame. */
 export const END_CARD_AT = Object.freeze({ lockup: 0, signOff: 120, url: 560, foot: 820 });
+/**
+ * The v2 plans' pacing of the same card: each part lands on its own beat across the first seconds of the shot, the
+ * disclosure last, so the card moves while it is read (the no-slideshow gate counts a held frame) and each line is on
+ * screen alone for a moment.
+ */
+export const END_CARD_V2_AT = Object.freeze({ lockup: 0, signOff: 250, url: 1500, foot: 2300, disclosure: 3000 });
 
 /** The end card's sizes per format, in CSS px of the format's viewport. */
 const END_SIZE = {
@@ -57,9 +63,12 @@ const END_SIZE = {
 /**
  * The promo's last frame: the mark and "maat", the sign-off, where to brief Maat's agent, then the footer a trade asset
  * carries and the AI disclosure. No caption is burned over it: the sign-off is the line said over it, set in type.
- * @param {{ format: string, fontsDir?: string, mark: string, motion: Record<string, string>, words: { signOff: string, url: string, disclosure: string } }} o
+ * `words.legal`, when the plan's words give it (the v2 plans: "Own treasury only. Not offered to US persons." and
+ * more), replaces the trade footer, word for word.
+ * `at` sets when each part starts (END_CARD_AT, or END_CARD_V2_AT, whose disclosure fades in on its own beat).
+ * @param {{ format: string, fontsDir?: string, mark: string, motion: Record<string, string>, words: { signOff: string, url: string, disclosure: string, legal?: string }, at?: { lockup: number, signOff: number, url: number, foot: number, disclosure?: number } }} o
  */
-export function promoEndCardHtml({ format, fontsDir, mark, motion, words }) {
+export function promoEndCardHtml({ format, fontsDir, mark, motion, words, at = END_CARD_AT }) {
   const s = END_SIZE[format];
   if (!s) throw new Error(`unknown format ${format}`);
   const svg = String(mark ?? "").trim();
@@ -73,12 +82,13 @@ h1{font-size:${s.h1}px;line-height:1.02;letter-spacing:-.035em;font-weight:600;t
 .url{font-size:${s.url}px;font-weight:500;letter-spacing:-.01em;color:var(--accent)}
 .foot{align-self:stretch;display:flex;flex-direction:column;gap:${Math.round(s.gap / 3)}px;margin-top:${Math.round(s.gap / 2)}px;padding-top:${s.gap}px;border-top:1px solid var(--line)}
 .foot p{font-size:${s.small}px;color:var(--ink2);text-wrap:balance}`;
-  const a = END_CARD_AT;
+  const a = at;
+  const disclosure = a.disclosure === undefined ? `<p>${esc(words.disclosure)}</p>` : `<p class="fade" style="--at:${a.disclosure}ms">${esc(words.disclosure)}</p>`;
   return documentHtml({
     format,
     fontsDir,
     css,
-    body: `<div class="frame"><div class="lockup fade" style="--at:${a.lockup}ms">${svg}<span>maat</span></div><h1>${risingWords(words.signOff, a.signOff)}</h1><p class="url up" style="--at:${a.url}ms">${esc(words.url)}</p><div class="foot fade" style="--at:${a.foot}ms"><p>${esc(FOOTER)}</p><p>${esc(words.disclosure)}</p></div></div>`,
+    body: `<div class="frame"><div class="lockup fade" style="--at:${a.lockup}ms">${svg}<span>maat</span></div><h1>${risingWords(words.signOff, a.signOff)}</h1><p class="url up" style="--at:${a.url}ms">${esc(words.url)}</p><div class="foot fade" style="--at:${a.foot}ms"><p>${esc(words.legal ?? FOOTER)}</p>${disclosure}</div></div>`,
   });
 }
 
@@ -111,5 +121,5 @@ p{font-size:${wide ? 30 : 17}px;line-height:1.4;color:var(--ink2);text-wrap:pret
 
 /** The words a card shows, for the text rules in the web unit tests and the frame check in the capture. */
 export function cardWords({ words, title, waitsFor }) {
-  return [words?.signOff, words?.url, words?.disclosure, words?.tag, words?.note, title, waitsFor].filter((x) => typeof x === "string");
+  return [words?.signOff, words?.url, words?.legal, words?.disclosure, words?.tag, words?.note, title, waitsFor].filter((x) => typeof x === "string");
 }

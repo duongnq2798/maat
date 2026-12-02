@@ -4,6 +4,7 @@
 // pauses every CSS and WAAPI animation and steps its currentTime, and steps the page's JS clock with it
 // (lib/stepper.mjs). The type cards are stepped the same way. Read-only: it opens pages and screenshots them.
 // Usage: node film/promo/capture.mjs --work <dir> [--site <url>] [--formats tall,wide] [--input <dir>] [--fake-rpc weekend] [--final [--clip-reviewed]]
+// or, for a v2 plan (lib/plans.mjs, film/promo/plan-capture.mjs): node film/promo/capture.mjs --plan <x30|demo100> --work <dir> [--site <url>] [--final]
 // --fake-rpc films a local build (npx serve out) with Base answered by web/e2e/fake-live-rpc.ts and every other
 // request outside the site blocked. --final stops while any shot has no ready screen, so a posted cut never shows a
 // PLACEHOLDER slate. An owner recording has no page text to read, so the never-in-frame rules cannot check it: --final
@@ -15,11 +16,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { playwright } from "../capture.mjs";
-import { unsliceGoal } from "../lib/beats.mjs";
-import { frameListText } from "../lib/ffmpeg.mjs";
-import { forbiddenIn, forbiddenRules, rpcHosts, visibleTextInPage } from "../lib/forbidden.mjs";
+import { forbiddenIn, forbiddenRules, rpcHosts } from "../lib/forbidden.mjs";
 import { FORMATS } from "../lib/formats.mjs";
-import { PROMO_FRAME_CSS, textLinesInPage } from "../lib/frame.mjs";
+import { textLinesInPage } from "../lib/frame.mjs";
 import { JOURNAL_RAW_URL } from "../lib/journal.mjs";
 import { cardWords, placeholderSlateHtml, promoEndCardHtml, siteMotion } from "../lib/kinetic.mjs";
 import { KARAOKE_STYLE } from "../lib/karaoke.mjs";
@@ -29,7 +28,6 @@ import {
   PROMO_FORMATS,
   PROMO_FPS,
   chooseScreen,
-  framesOf,
   framingProblems,
   legibilityProblems,
   promoTimeline,
@@ -38,14 +36,13 @@ import {
   screenViewport,
   validatePromo,
 } from "../lib/promo.mjs";
-import { clockStep, frameMs, stepperInit } from "../lib/stepper.mjs";
+import { stepperInit } from "../lib/stepper.mjs";
+import { filmFrames, frameScreen, loadScreen, pushOf, readSizesInPage } from "./film-loop.mjs";
 import { offlineBase } from "./offline.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (rel) => readFileSync(join(ROOT, rel), "utf8").replace(/\r\n/g, "\n");
 const CLIP_EXTENSIONS = [".mp4", ".mov", ".webm", ".mkv"];
-/** How often, in frames, the capture reads what a frame shows for the never-in-frame rules (and always on the last). */
-const CHECK_EVERY = 6;
 
 /** The owner recordings for the promo in the input folder: base name → file. */
 export function findPromoClips(inputDir) {
@@ -57,108 +54,6 @@ export function findPromoClips(inputDir) {
     if (PROMO_CLIPS.includes(name.slice(0, dot)) && CLIP_EXTENSIONS.includes(name.slice(dot).toLowerCase())) found[name.slice(0, dot)] = join(inputDir, name);
   }
   return found;
-}
-
-/**
- * Stops the page's JS clock a moment ahead of its time. The clock runs in real time until then, so on a loaded machine
- * (a 16:9 frame at twice its pixels takes a while to screenshot) the moment can pass before the call lands, and
- * Playwright refuses a time in the past: it tries again a little further ahead.
- */
-async function pauseClock(page) {
-  for (const ahead of [100, 500, 2000, 5000]) {
-    const now = await page.evaluate(() => Date.now());
-    try {
-      await page.clock.pauseAt(now + ahead);
-      return;
-    } catch (e) {
-      if (!/to the past/.test(String(/** @type {Error} */ (e).message))) throw e;
-    }
-  }
-  throw new Error("the page's clock ran past every pause point");
-}
-
-/**
- * Films an armed page frame by frame until every finite animation has ended (and no endless one is on screen), or
- * until the shot's last frame; the last frame filmed then holds the rest of the shot. Frame k is the page `openAt` ms
- * plus k frames into its animations, so a shot can open on a card already printing in. Every CHECK_EVERY frames, and
- * on the last, it reads what the frame shows and stops on anything the never-in-frame rules forbid.
- */
-async function filmFrames(page, { dir, seconds, rules, where, existing, openAt = 0 }) {
-  mkdirSync(dir, { recursive: true });
-  const total = framesOf(seconds);
-  await pauseClock(page);
-  const held = await page.evaluate((e) => /** @type {any} */ (window).__filmStepper.arm({ existing: e }), existing);
-  // The page's JS clock opens where its animations do.
-  if (openAt > 0) await page.clock.runFor(Math.round(openAt));
-  const at = (/** @type {number} */ k) => openAt + frameMs(k, PROMO_FPS);
-  const frames = [];
-  const check = async (k) => {
-    const found = forbiddenIn(await page.evaluate(visibleTextInPage), rules);
-    if (found.length > 0) throw new Error(`${where}, frame ${k}: the frame shows ${found.join("; ")}`);
-  };
-  let k = 0;
-  for (; k < total; k++) {
-    if (k > 0) await page.clock.runFor(clockStep(k, PROMO_FPS));
-    await page.evaluate((ms) => /** @type {any} */ (window).__filmStepper.seek(ms), at(k));
-    const file = `f${String(k).padStart(5, "0")}.jpg`;
-    await page.screenshot({ path: join(dir, file), type: "jpeg", quality: 92, caret: "hide", animations: "allow" });
-    frames.push({ file, duration: 1 / PROMO_FPS });
-    if (k % CHECK_EVERY === 0) await check(k);
-    if (k > 0 && (await page.evaluate((ms) => /** @type {any} */ (window).__filmStepper.ended(ms), at(k)))) break;
-  }
-  await check(k);
-  const filmed = frames.length / PROMO_FPS;
-  if (seconds - filmed > 1e-6) frames[frames.length - 1].duration += seconds - filmed;
-  const list = join(dir, "frames.txt");
-  writeFileSync(list, frameListText(frames));
-  return { list, filmedFrames: frames.length, animations: held };
-}
-
-/** Loads a page screen and says whether it is ready: the page shows its `needs` selector. */
-async function loadScreen(page, site, screen, timeout) {
-  await page.clock.resume();
-  await page.goto(`${site}${screen.path}`, { waitUntil: "networkidle", timeout: 90_000 });
-  await page.addStyleTag({ content: PROMO_FRAME_CSS });
-  try {
-    await page.locator(screen.needs).first().waitFor({ state: "visible", timeout });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Puts the screen's element `top` CSS px below the top of the frame, moved so no line of text is cut by the edge. */
-async function frameScreen(page, frame) {
-  const target = page.locator(frame.scrollTo).first();
-  const at = await target.evaluate((el) => ({ y: el.getBoundingClientRect().top + window.scrollY, max: document.documentElement.scrollHeight - window.innerHeight }));
-  const goal = Math.max(0, Math.min(at.max, Math.round(at.y - frame.top)));
-  const { lines, edge } = await page.evaluate(textLinesInPage);
-  const to = unsliceGoal({ y: goal, lines, edge, limit: at.max });
-  await page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), to);
-  await page.evaluate(() => document.fonts.ready);
-}
-
-/** The centre of `selector` on the frame, in the format's pixels: where a push-in keeps still while it closes in. */
-async function focusPoint(page, selector, scale) {
-  const r = await page.locator(selector).first().evaluate((el) => {
-    const b = el.getBoundingClientRect();
-    return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-  });
-  return { x: Math.round(r.x * scale), y: Math.round(r.y * scale) };
-}
-
-/** A screen's push in one format, with its focus measured on the filmed page in the format's pixels; null without one. */
-async function pushOf(page, screen, format) {
-  if (!screen.push) return null;
-  const { from, to, zoom, focus } = screen.push;
-  return { from, to, zoom: zoom[format], focus: await focusPoint(page, focus, screenScale(screen, format)) };
-}
-
-/** Runs in the browser: each visible element matching `selector` with text, and its font size in CSS px. */
-function readSizesInPage(selector) {
-  return [...document.querySelectorAll(selector)]
-    .filter((el) => el.textContent?.trim() && el.getBoundingClientRect().width > 0)
-    .map((el) => ({ text: /** @type {string} */ (el.textContent).trim(), css: Number.parseFloat(getComputedStyle(el).fontSize) }));
 }
 
 export async function capturePromo({ site, work, formats, input, fakeRpc, final = false, clipReviewed = false }) {
@@ -291,7 +186,24 @@ export async function capturePromo({ site, work, formats, input, fakeRpc, final 
   return manifest;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv.includes("--plan")) {
+  // The v2 plans (lib/plans.mjs): node film/promo/capture.mjs --plan <x30|demo100> --work <dir> [--site <url>] [--formats tall,wide] [--final]
+  const { values } = parseArgs({ options: { plan: { type: "string" }, work: { type: "string" }, site: { type: "string" }, formats: { type: "string" }, final: { type: "boolean" } } });
+  if (!values.plan || !values.work) throw new Error("usage: node film/promo/capture.mjs --plan <x30|demo100> --work <dir> [--site <url>] [--formats tall,wide] [--final]");
+  const { capturePlan } = await import("./plan-capture.mjs");
+  const manifest = await capturePlan({
+    plan: values.plan,
+    work: resolve(values.work),
+    site: (values.site ?? "https://maatonbase.xyz").replace(/\/$/, ""),
+    formats: (values.formats ?? PROMO_FORMATS.join(",")).split(","),
+    final: values.final === true,
+    rpc: process.env.RPC,
+  });
+  process.stdout.write(`manifest: ${join(resolve(values.work), "manifest.json")} (${manifest.total} s; cut: ${manifest.cut.map((c) => c.id).join(", ") || "none"}; placeholders: ${manifest.placeholders.map((p) => p.shot).join(", ") || "none"})
+`);
+  for (const w of manifest.warnings) process.stdout.write(`warning: ${w}
+`);
+} else if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values } = parseArgs({
     options: {
       work: { type: "string" },
