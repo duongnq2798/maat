@@ -72,8 +72,11 @@ function paidBill(row: VaultRow): string | null {
 }
 
 /**
- * The announcement bar's reading, from sm: how long ago the vault's last Decision was. It shows only once the live read
- * has landed, so neither the static HTML nor a failed read claims an age.
+ * The announcement bar's reading, from lg: how long ago the vault's last Decision was. It shows only once the live read
+ * has landed, so neither the static HTML nor a failed read claims an age. It stands flush with the content's right
+ * edge (right-8 is the .wrap's padding from lg), out of the centred row, so its arrival never moves the bar's other
+ * words (lane G1: CLS 0 on arrival); below lg there is no room beside them, and the vault card's kicker gives the same
+ * age.
  */
 export function VaultBarStatus() {
   const view = useVault();
@@ -82,7 +85,7 @@ export function VaultBarStatus() {
   const age = latest === undefined ? null : ageOf(view, latest, now);
   if (age === null) return null;
   return (
-    <span data-vault-bar="" className="max-sm:hidden">
+    <span data-vault-bar="" className="absolute inset-y-0 right-8 flex items-center max-lg:hidden">
       Last Decision {age}.
     </span>
   );
@@ -130,20 +133,46 @@ function Plate({ view }: { view: VaultView }) {
   return <SourcePlate kind="edition">{view.status === "reading" ? "recorded · reading Base…" : "recorded · could not read Base"}</SourcePlate>;
 }
 
-function Footnote({ view }: { view: VaultView }) {
-  const n = view.total;
+/** The footnote's sentence in one state, for `n` Decisions. */
+function footnoteLead(status: VaultView["status"], n: number): string {
   const decisions = `${formatInt(n)} ${n === 1 ? "Decision" : "Decisions"}`;
-  if (view.status === "live") return <>{decisions} on Base mainnet, read from Base by your browser.</>;
-  if (view.status === "reading") return <>{decisions} recorded in this build. Reading the vault on Base…</>;
+  if (status === "live") return `${decisions} on Base mainnet, read from Base by your browser.`;
+  if (status === "reading") return `${decisions} recorded in this build. Reading the vault on Base…`;
+  return `Could not read the vault on Base, so this shows the ${decisions} recorded in this build.`;
+}
+
+/**
+ * The card's footnote. Until a read fails, the failed state's words, its longest by over a third
+ * (test/vault-decisions.test.tsx holds that), sit under the current state's in the same grid cell, drawn from an
+ * attribute (::before content), unseen and aria-hidden: the box is as tall as a failed read's at any width, so the card
+ * never grows when the read lands or fails and nothing under it moves (lane G1: CLS 0 on arrival), and no copy of those
+ * words is in the page's text for a reader, a crawler or a test to take for the state. The current words sit at the
+ * top of that box, never centred in it: centred, a one-line state's words would move up when a failed read's two lines
+ * replace them (CLS 0.00012 at 1440 in e2e/landing-mainnet.spec.ts), so a shorter state leaves its spare room below.
+ */
+function Footnote({ view }: { view: VaultView }) {
+  const failed = view.status === "recorded";
   return (
-    <>
-      Could not read the vault on Base, so this shows the {decisions} recorded in this build.{" "}
-      {view.retry ? (
-        <button type="button" onClick={view.retry} className="cursor-pointer border-0 bg-transparent p-0 font-medium text-accent">
-          Read again
-        </button>
-      ) : null}
-    </>
+    <p data-vault-footnote={view.status} className="m-0 grid border-t border-line-soft px-5 py-3 text-[13px] leading-relaxed text-ink-2">
+      <span className="[grid-area:1/1]">
+        {footnoteLead(view.status, view.total)}
+        {failed && view.retry ? (
+          <>
+            {" "}
+            <button type="button" onClick={view.retry} className="cursor-pointer border-0 bg-transparent p-0 font-medium text-accent">
+              Read again
+            </button>
+          </>
+        ) : null}
+      </span>
+      {failed ? null : (
+        <span
+          aria-hidden="true"
+          data-footnote-room={`${footnoteLead("recorded", view.total)} Read again`}
+          className="invisible [grid-area:1/1] before:content-[attr(data-footnote-room)]"
+        />
+      )}
+    </p>
   );
 }
 
@@ -167,7 +196,9 @@ export function VaultCard() {
       className="card overflow-hidden shadow-[0_1px_0_var(--color-line),0_30px_80px_-30px_color-mix(in_srgb,var(--color-ink)_28%,transparent)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface-head px-5 py-4">
-        <div className="flex flex-col gap-0.5">
+        {/* Below sm the ledger link always takes its own row: beside the plate it would fit or not by the plate's
+            words, which change as the read lands, and the header would grow by a row (lane G1: CLS 0 on arrival). */}
+        <div className="flex flex-col gap-0.5 max-sm:w-full">
           <span className="font-mono text-xs font-semibold">MANDATEVAULT · BASE MAINNET</span>
           <Plate view={view} />
         </div>
@@ -185,7 +216,13 @@ export function VaultCard() {
               line: at 360 px "BUY GOOGLc · $1.00" would otherwise break after its "·". From sm it sits beside the line. */}
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 px-5 pt-5">
             <div className="flex min-w-0 flex-col gap-1 max-sm:col-span-full">
-              <span className="font-mono text-[11px] text-ink-2">{view.status === "live" ? "LATEST DECISION" : "LATEST RECORDED DECISION"}</span>
+              {/* The live age sits on this one line, never on the when-line below, which it would wrap and grow by a
+                  line as the read lands (lane G1: CLS 0 on arrival). Its longest, "LATEST DECISION · 23 h 59 min ago"
+                  (formatAge gives two units, and "23 h 59 min" and "59 min 59 s" are its longest), is one line at 360 px. */}
+              <span data-latest-kicker="" className="font-mono text-[11px] text-ink-2">
+                {view.status === "live" ? "LATEST DECISION" : "LATEST RECORDED DECISION"}
+                {age === null ? null : <span data-latest-age="">{` · ${age}`}</span>}
+              </span>
               {/* Below the plate's 26 px word, so the verdict is the card's largest text; a bill's line smaller still, never a trade's. */}
               {latestBill === null ? (
                 <span data-latest-line="" className="text-[24px] font-semibold tracking-[-0.03em]">
@@ -206,7 +243,6 @@ export function VaultCard() {
               )}
               <span data-latest-when="" className="font-mono text-xs text-ink-2">
                 {latest.timestamp === null ? blockText(latest) : `${whenText(latest)} · ${blockText(latest)}`}
-                {age === null ? null : ` · ${age}`}
                 {latest.sender === null ? null : ` · ${latest.sender}`}
               </span>
               {probeAt === "latest" ? (
@@ -259,9 +295,7 @@ export function VaultCard() {
           ) : null}
         </>
       )}
-      <p className="m-0 border-t border-line-soft px-5 py-3 text-[13px] leading-relaxed text-ink-2">
-        <Footnote view={view} />
-      </p>
+      <Footnote view={view} />
     </div>
   );
 }

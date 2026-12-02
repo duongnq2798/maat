@@ -21,12 +21,17 @@ export interface VaultView {
   total: number;
   /** The block the live read reached, decimal, or null before one lands. */
   head: string | null;
+  /**
+   * The weight cap every stock on the vault shares, from its tokenConfig in the same read (the Mandate card's weight
+   * row); null before a live read lands, when the read gave no treasury, or when the stocks' caps differ.
+   */
+  cap: number | null;
   /** Starts the read again after it failed; null while there is nothing to retry. */
   retry: (() => void) | null;
 }
 
 /** The view before the read lands, in the static HTML and where no provider runs: the recorded Decisions. */
-export const RECORDED_VIEW: VaultView = { status: "reading", decisions: RECORDED_ROWS, total: RECORDED_TOTAL, head: null, retry: null };
+export const RECORDED_VIEW: VaultView = { status: "reading", decisions: RECORDED_ROWS, total: RECORDED_TOTAL, head: null, cap: null, retry: null };
 
 const VaultContext = createContext<VaultView | null>(null);
 

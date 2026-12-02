@@ -22,15 +22,18 @@ export type Sentence = (state: ShownState) => string;
 
 const headlineSentence: Sentence = (state) => headlineText(state.reading.headline);
 
-/** What the polite region says: the status and the verdict only, so a new block every refresh is not read aloud. */
-export function announcement(state: LiveState, sentence: Sentence = headlineSentence): string {
+/**
+ * What the polite region says: the status and the verdict only, so a new block every refresh is not read aloud. A live
+ * reading the visitor holds (`held`, Pause) is not called live: it is paused.
+ */
+export function announcement(state: LiveState, sentence: Sentence = headlineSentence, held = false): string {
   switch (state.status) {
     case "reading":
       return READING;
     case "error":
       return FAILED;
     case "live":
-      return `Live. ${sentence(state)}`;
+      return `${held ? "Paused" : "Live"}. ${sentence(state)}`;
     case "stale":
     case "behind":
       return `Not live. ${sentence(state)}`;
@@ -38,10 +41,10 @@ export function announcement(state: LiveState, sentence: Sentence = headlineSent
 }
 
 /** The only live region: it changes when the status or the verdict does, never for a new block alone. */
-export function LiveAnnouncer({ state, sentence }: { state: LiveState; sentence?: Sentence }) {
+export function LiveAnnouncer({ state, sentence, held }: { state: LiveState; sentence?: Sentence; held?: boolean }) {
   return (
     <span role="status" aria-live="polite" className="sr-only">
-      {announcement(state, sentence)}
+      {announcement(state, sentence, held)}
     </span>
   );
 }
@@ -64,9 +67,31 @@ export function isFresh(state: LiveState, refreshing: boolean, hold = false): bo
   return state.status === "live" && !hold && (state.ageMs < REFRESH_MS || refreshing);
 }
 
-/** LIVE for a live reading, NOT LIVE for any other reading. The LIVE dot pulses only while the reading is `fresh`. */
-export function LivePill({ live, fresh = false, palette = "faceplate" }: { live: boolean; fresh?: boolean; palette?: Surface }) {
+/**
+ * LIVE for a live reading, NOT LIVE for any other reading. The LIVE dot pulses only while the reading is `fresh`. A live
+ * reading the visitor holds (`paused`) is not live: PAUSED, in NOT LIVE's colours, its dot still (redesign "One
+ * balance", H4).
+ */
+export function LivePill({
+  live,
+  fresh = false,
+  paused = false,
+  palette = "faceplate",
+}: {
+  live: boolean;
+  fresh?: boolean;
+  paused?: boolean;
+  palette?: Surface;
+}) {
   const p = LIVE_PILL[palette];
+  if (live && paused) {
+    return (
+      <span className={`${PILL} ${p.notLive}`}>
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+        PAUSED
+      </span>
+    );
+  }
   return live ? (
     <span className={`${PILL} ${p.live}`}>
       <span aria-hidden="true" className={`${fresh ? "anim-live " : ""}size-1.5 rounded-full ${p.dot}`} />

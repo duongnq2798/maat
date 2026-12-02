@@ -1,7 +1,11 @@
 // @vitest-environment node
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { FACTS } from "@/content/facts";
-import { mandateRows } from "@/content/mandate";
+import { bpsText } from "@/content/format";
+import addresses from "@/content/generated/base-addresses.json";
+import { LIVE_CAP, mandateRows } from "@/content/mandate";
+import { sharedMaxWeightBps } from "@/lib/chain/treasury";
+import txs from "./fixtures/decision-txs.json";
 import { readRepo } from "./helpers/solidity";
 
 it("renders the 12 mandate rows with a plain-English label, the onchain field and its value", () => {
@@ -31,4 +35,32 @@ it("names only fields that exist in the Mandate or TokenConfig structs", () => {
   };
   const known = [...fields("Mandate"), ...fields("TokenConfig")];
   for (const r of mandateRows(FACTS.mandate.value)) expect(known, r.k).toContain(r.k);
+});
+
+it("holds the live vault's weight cap to the committed keyless reads, lowered from the default", () => {
+  const caps = txs.caps;
+  expect(LIVE_CAP).toEqual({ bps: caps.after, block: caps.block, blockTime: caps.blockTime });
+  // The change took the default (contracts/script/MaatConfig.sol, FACTS.mandate) down, for every stock of the basket.
+  expect(caps.before).toBe(FACTS.mandate.value.maxWeightBps);
+  expect(LIVE_CAP.bps).toBeLessThan(caps.before);
+  const stock = (name: string) => addresses.find((a) => a.name === name)!.value.toLowerCase();
+  expect([...caps.stocks].sort()).toEqual(FACTS.basket.value.map((s) => stock(s.toUpperCase())).sort());
+});
+
+it("formats a cap in basis points and in percent", () => {
+  expect(bpsText(LIVE_CAP.bps)).toBe(`${txs.caps.after} bps · ${txs.caps.after / 100}%`);
+  expect(bpsText(150)).toBe("150 bps · 1.5%");
+});
+
+describe("the weight cap every stock shares", () => {
+  const cap = (...v: (number | null)[]) => v.map((x) => ({ maxWeightBps: x === null ? ({ ok: false } as const) : ({ ok: true, value: x } as const) }));
+  it("is the one cap when every listed stock has it", () => {
+    expect(sharedMaxWeightBps(cap(2500, 2500, 2500))).toBe(2500);
+  });
+  it("is null when no stock is listed, one cap was not read, or two differ", () => {
+    expect(sharedMaxWeightBps([])).toBeNull();
+    expect(sharedMaxWeightBps(cap(2500, null, 2500))).toBeNull();
+    expect(sharedMaxWeightBps(cap(null))).toBeNull();
+    expect(sharedMaxWeightBps(cap(2500, 4000, 2500))).toBeNull();
+  });
 });

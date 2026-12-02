@@ -16,7 +16,7 @@ export function thumbLamp(state: LiveState | undefined): LampState {
 
 /** The bar's label while the reading is live, before its verdict words (cold read of 2026-11-28, gap 5). */
 export const THUMB_LEAD = "A buy right now:";
-/** The bar's label while it has no live reading: reading, failed, stale or behind. Its lamp is unlit. */
+/** The bar's label while it has no live reading: reading, failed, stale, behind or paused. Its lamp is unlit. */
 export const THUMB_NOT_LIVE = "No live reading";
 
 /**
@@ -100,7 +100,9 @@ export function ThumbBar({ href = "/ask", label = "Brief the agent" }: { href?: 
 
   if (mode === "none") return null;
   const shown = mode === "shown";
-  const word = thumbWord(live?.state);
+  // A reading the visitor holds (Pause) is not "right now": the bar says it has no live reading, its lamp unlit.
+  const state = live?.hold ? undefined : live?.state;
+  const word = thumbWord(state);
   return (
     <div
       data-thumb-bar={mode}
@@ -112,7 +114,7 @@ export function ThumbBar({ href = "/ask", label = "Brief the agent" }: { href?: 
           data-thumb-verdict=""
           className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] leading-4 text-label"
         >
-          {word === null ? THUMB_NOT_LIVE : THUMB_LEAD} <Lamp state={thumbLamp(live?.state)} word={word ?? undefined} size="label" />
+          {word === null ? THUMB_NOT_LIVE : THUMB_LEAD} <Lamp state={thumbLamp(state)} word={word ?? undefined} size="label" />
         </span>
         <a href={href} className="pill-dark min-h-11 shrink-0 px-4 py-2.5 text-sm">
           {label}
