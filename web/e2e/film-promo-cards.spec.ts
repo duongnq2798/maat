@@ -7,7 +7,7 @@ import { END_CARD_V2_AT, placeholderSlateHtml, promoEndCardHtml, siteMotion } fr
 import { PLAN_IDS, planOf } from "../../film/lib/plans.mjs";
 import { PROMO_DPR, PROMO_FORMATS, PROMO_SHOTS } from "../../film/lib/promo.mjs";
 import { frameMs, stepperInit } from "../../film/lib/stepper.mjs";
-import { forkPlate, termCardHtml, termLines, termRows, termSchedule } from "../../film/lib/term.mjs";
+import { forkPlate, termCardHtml, termLines, termRows, termSchedule, termTyping } from "../../film/lib/term.mjs";
 import { filmFrames } from "../../film/promo/film-loop.mjs";
 
 // The promo's type cards, filmed by the stepper (film/lib/stepper.mjs) the way film/promo/capture.mjs films them: every
@@ -141,6 +141,35 @@ for (const format of PROMO_FORMATS) {
       const bottom = await page.evaluate(() => document.querySelector(".term")?.getBoundingClientRect().bottom ?? Infinity);
       expect(bottom + 16).toBeLessThanOrEqual(panelTop);
       await expect(page.locator(".plate")).toHaveText(`FORK · ${fuzz.label}`);
+    });
+
+    test("type a terminal card's lines character by character across its shot", async ({ page }, info) => {
+      await page.addInitScript(stepperInit);
+      const rows = termRows("fuzz-totals", JSON.parse(read("docs/security/fuzz/results.json")));
+      const lines = termLines({ prompt: "node verify.mjs", rows, stdout: "PASS: pilot, full\n", exit: 0 });
+      const typing = termTyping(lines, 9.75);
+      const file = info.outputPath("typed.html");
+      writeFileSync(file, termCardHtml({ format, fontsDir, motion, title: "The vault against a program written apart from it", plate: forkPlate(fuzz.label), lines, ...typing }));
+      await page.goto(pathToFileURL(file).href);
+      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(() => (window as unknown as { __filmStepper: Stepper }).__filmStepper.arm({ existing: "restart" }));
+      // How much of the second line shows: its clip's right inset, as a share of its width.
+      const revealed = async (ms: number) => {
+        await page.evaluate((t) => (window as unknown as { __filmStepper: Stepper }).__filmStepper.seek(t), ms);
+        return page.evaluate(() => {
+          const p = document.querySelectorAll(".term p")[1] as HTMLElement;
+          const parts = (/inset\((.*)\)/.exec(getComputedStyle(p).clipPath)?.[1] ?? "0px").trim().split(/\s+/);
+          const right = parts[1] ?? parts[0] ?? "0px";
+          return right.endsWith("%") ? 100 - Number.parseFloat(right) : 100;
+        });
+      };
+      const [at, dur] = [typing.at[1] as number, typing.dur[1] as number];
+      expect(await revealed(at - 50)).toBe(0);
+      const mid = await revealed(at + dur / 2);
+      expect(mid).toBeGreaterThan(20);
+      expect(mid).toBeLessThan(80);
+      expect(await revealed(at + dur + 10)).toBe(100);
+      await expect(page.locator(".term p.typed")).toHaveCount(lines.length);
     });
   });
 }

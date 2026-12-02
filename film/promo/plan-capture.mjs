@@ -25,7 +25,7 @@ import { CAPTURES, lineEnd, planOf, planTimeline, resolvePlan, segmentFrames, va
 import { PROMO_DPR, PROMO_FPS, framingProblems, legibilityProblems, screenDpr, screenScale, screenViewport } from "../lib/promo.mjs";
 import { CHAIN_CAPTURES, chainCapturedValue, chainValues, planFileSources, recordedTxHashes } from "../lib/sources.mjs";
 import { stepperInit } from "../lib/stepper.mjs";
-import { TERM_COMMANDS, forkPlate, liveReadPlate, runArgs, termCardHtml, termInvocation, termLines, termRows, termSchedule } from "../lib/term.mjs";
+import { TERM_COMMANDS, forkPlate, liveReadPlate, runArgs, termCardHtml, termInvocation, termLines, termRows, termTyping } from "../lib/term.mjs";
 import { filmFrames, frameScreen, loadScreen, pushOf, readSizesInPage } from "./film-loop.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -53,7 +53,8 @@ async function readChain(page, site, name) {
   let last = null;
   for (let i = 0; i < 40; i++) {
     const text = await page.locator(spec.selector).first().innerText();
-    const guard = spec.guard ? await page.locator(spec.guard.selector).first().innerText() : undefined;
+    // textContent: the plate is upper-cased by CSS, and the guard compares the DOM's own word.
+    const guard = spec.guard ? await page.locator(spec.guard.selector).first().textContent() : undefined;
     try {
       const v = chainCapturedValue(name, text, guard);
       if (v === last) return v;
@@ -258,7 +259,7 @@ export async function capturePlan({ plan: planId, site, work, formats, final = f
             if (card.footnote) lines.push({ kind: "note", text: card.footnote });
             const found = forbiddenIn([plate, card.title, ...lines.map((l) => l.text)].join("\n"), rules);
             if (found.length > 0) throw new Error(`${where}: the terminal card would show ${found.join("; ")}`);
-            const filmed = await filmCard(termCardHtml({ format, fontsDir, motion, title: card.title, plate, lines, at: termSchedule(lines.length, shot.seconds) }), shotDir, shot.seconds, where);
+            const filmed = await filmCard(termCardHtml({ format, fontsDir, motion, title: card.title, plate, lines, ...termTyping(lines, shot.seconds) }), shotDir, shot.seconds, where);
             Object.assign(entry, { screen: screen.id, label: plate, kind: "frames", list: filmed.list, filmedFrames: filmed.filmedFrames, term: { command: screen.command, prompt: run.prompt, exit: run.exit, utc: run.utc, block: run.block ?? null }, push: null, placeholder: false });
           }
         } else if (screen.kind === "card") {

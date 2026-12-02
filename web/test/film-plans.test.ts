@@ -8,9 +8,10 @@ import { FILM } from "../content/film";
 import { MissingSource, NUMBER_IDIOMS, chooseLine, fill, holds, lineTexts, placeholderProblems, placeholdersIn, stripIdioms, withoutPlaceholders } from "../../film/lib/fill.mjs";
 import { cardWords, promoEndCardHtml, siteMotion } from "../../film/lib/kinetic.mjs";
 import { CAPTURES, PLANS, PLAN_IDS, PLAN_SECONDS, lineEnd, planOf, planTimeline, resolvePlan, scrollProgress, segmentFrames, segmentTime, stopAfter, validatePlan } from "../../film/lib/plans.mjs";
-import { BAR_SECONDS, PROMO_FPS, XFADE_SECONDS, VOICE_LEAD, lineFit, mixArgs } from "../../film/lib/promo.mjs";
+import { assFile, captionLayout, captionPages, maxCaptionLines } from "../../film/lib/karaoke.mjs";
+import { BAR_SECONDS, CAPTION_HOLD, PROMO_FPS, XFADE_SECONDS, VOICE_LEAD, lineFit, mixArgs } from "../../film/lib/promo.mjs";
 import { CHAIN_CAPTURES, COUNT_WORDS, chainCapturedValue, chainValues, planFileSources, recordedTxHashes } from "../../film/lib/sources.mjs";
-import { TERM_COMMANDS, forkPlate, liveReadPlate, runArgs, termCardHtml, termInvocation, termLines, termRows, termSchedule } from "../../film/lib/term.mjs";
+import { TERM_COMMANDS, forkPlate, liveReadPlate, runArgs, termCardHtml, termInvocation, termLines, termRows, termSchedule, termTyping } from "../../film/lib/term.mjs";
 import { planLines, readVoice } from "../../film/promo/assemble.mjs";
 import { exportLines } from "../../film/promo/lines.mjs";
 import { REPO_ROOT, readRepo } from "./helpers/solidity";
@@ -388,6 +389,24 @@ describe("the terminal cards", () => {
     expect(() => termCardHtml({ format: "tall", motion: {}, title: "T", plate: "p", lines: [{ kind: "out", text: "x" }], at: [] })).toThrow(/one start time per line/);
   });
 
+  it("type the lines at one steady rate across the shot, so the frame changes every few frames", () => {
+    const lines = [{ text: "$ node verify.mjs" }, { text: "intents  50,000" }, { text: "PASS: pilot, full" }, { text: "exit 0" }];
+    const { at, dur } = termTyping(lines, 9.75);
+    expect(at[0]).toBe(250);
+    const end = (at.at(-1) as number) + (dur.at(-1) as number);
+    expect(Math.abs(end - 9750 * 0.9)).toBeLessThanOrEqual(2);
+    // One rate: ms per character is the same on every line, and each line starts after the one before it ends.
+    const rates = lines.map((l, i) => (dur[i] as number) / [...l.text].length);
+    for (const r of rates) expect(Math.abs(r - (rates[0] as number))).toBeLessThan(0.1 * (rates[0] as number));
+    for (let i = 1; i < at.length; i++) expect(at[i] as number).toBeGreaterThanOrEqual((at[i - 1] as number) + (dur[i - 1] as number));
+    // Faster than freezedetect's half second: a few characters a frame, never a pause as long as a span.
+    expect(Math.max(...rates)).toBeLessThan(500);
+    const html = termCardHtml({ format: "wide", motion: {}, title: "T", plate: "FORK · x", lines: lines.map((l) => ({ kind: "out", ...l })), at, dur });
+    expect(html).toContain(`--dur:${dur[1]}ms;--n:15`);
+    expect(html).toContain("steps(var(--n),end)");
+    expect(() => termCardHtml({ format: "wide", motion: {}, title: "T", plate: "p", lines: [{ kind: "out", text: "x" }], at: [0], dur: [] })).toThrow(/one typing time per line/);
+  });
+
   it("label a chain read with its block and UTC time", () => {
     expect(liveReadPlate({ block: 64_925_682, time: 1_796_175_512 })).toBe("LIVE READ · Base mainnet, block 64,925,682, 2026-12-02 01:38 UTC");
   });
@@ -418,5 +437,40 @@ describe("the demo's sound", () => {
     };
     expect(graph({ bedSeconds: 100.011 })).toContain(`afade=t=out:st=${100.011 - BAR_SECONDS}:d=2.5,volume=0.5,apad=whole_dur=103.8[bed]`);
     expect(graph({})).toContain("afade=t=out:st=101.3:d=2.5,volume=0.5[bed]");
+  });
+});
+
+describe("a voice line too long for one caption", () => {
+  const widthOf = (line: string) => line.length * 30;
+  const timed = (text: string) => text.split(" ").map((word, i) => ({ word, start: i * 0.3, end: i * 0.3 + 0.25 }));
+
+  it("is shown in pages that each fit the format's lines, cut after a sentence where it can", () => {
+    expect(maxCaptionLines("tall")).toBe(3);
+    expect(maxCaptionLines("wide")).toBe(2);
+    const short = "Every trade is weighed.".split(" ");
+    expect(captionPages("tall", short, widthOf)).toEqual([short.length]);
+    const long =
+      "Claude reads the market and proposes a trade. The vault checks nine rules on chain before a single token moves, and it logs a refusal when one fails. Anyone can replay the Decision in a browser.".split(" ");
+    const pages = captionPages("tall", long, widthOf);
+    expect(pages.length).toBeGreaterThan(1);
+    expect(pages.reduce((a, b) => a + b, 0)).toBe(long.length);
+    let from = 0;
+    for (const n of pages) {
+      const words = long.slice(from, from + n);
+      from += n;
+      expect(captionLayout("tall", words, widthOf).lines.length).toBeLessThanOrEqual(3);
+      if (from < long.length) expect(words.at(-1)).toMatch(/[.,]$/);
+    }
+  });
+
+  it("gives each page the screen until the next page's first word, and holds only the last", () => {
+    const text =
+      "Claude reads the market and proposes a trade. The vault checks nine rules on chain before a single token moves, and it logs a refusal when one fails. Anyone can replay the Decision in a browser.";
+    const words = timed(text);
+    const file = assFile("tall", [{ words, at: 2, until: 20 }], CAPTION_HOLD, widthOf, { from: 0, to: 20, fadeOut: 0 });
+    const captions = file.split("\n").filter((l) => l.startsWith("Dialogue: 1,"));
+    expect(captions.length).toBe(captionPages("tall", text.split(" "), widthOf).length);
+    const span = (l: string) => l.split(",").slice(1, 3);
+    for (let i = 0; i < captions.length - 1; i++) expect(span(captions[i] ?? "")[1]).toBe(span(captions[i + 1] ?? "")[0]);
   });
 });

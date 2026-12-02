@@ -107,6 +107,31 @@ export function termSchedule(count, seconds, { lead = 250, spread = 0.82 } = {})
   return Array.from({ length: count }, (_, i) => Math.round(lead + i * step));
 }
 
+/**
+ * When each line starts and how long it types, in ms after the shot's first frame: the characters of all the lines
+ * typed at one steady rate from `lead` to `spread` of the shot, each line after the one before it, the way a
+ * terminal streams its output. A line printed whole changes the frame once and then holds; freezedetect (lib/freeze.mjs)
+ * counts every hold longer than half a second, so a card that prints line by line still reads as frozen. Typed, the
+ * frame changes on every few frames across the window.
+ * @param {{ text: string }[]} lines @param {number} seconds
+ * @returns {{ at: number[], dur: number[] }}
+ */
+export function termTyping(lines, seconds, { lead = 250, spread = 0.9, gap = 60 } = {}) {
+  if (lines.length === 0) return { at: [], dur: [] };
+  const chars = lines.map((l) => Math.max(1, [...l.text].length));
+  const room = Math.max(1, seconds * 1000 * spread - lead - gap * (lines.length - 1));
+  const per = room / chars.reduce((a, b) => a + b, 0);
+  /** @type {number[]} */ const at = [];
+  /** @type {number[]} */ const dur = [];
+  let t = lead;
+  for (const n of chars) {
+    at.push(Math.round(t));
+    dur.push(Math.max(1, Math.round(n * per)));
+    t += n * per + gap;
+  }
+  return { at, dur };
+}
+
 /** The term card's sizes per format, in CSS px of the format's viewport. */
 const TERM_SIZE = {
   wide: { pad: 160, top: 48, font: 27, plate: 21, head: 30, gap: 10, bottom: 260 },
@@ -117,24 +142,28 @@ const TERM_SIZE = {
  * A term card: a dark terminal panel (the site's chassis colour) in Geist Mono, with the shot's plate over it (FORK's
  * label as its source file gives it, or LIVE READ with the block and the UTC time), the prompt, then each line rising
  * in on the site's settle spring at its time. The content is centred in the room above the caption panel.
- * @param {{ format: string, fontsDir?: string, motion: Record<string, string>, title: string, plate: string, lines: { kind: string, text: string }[], at: number[] }} o
+ * With `dur` (termTyping), each line types out character by character over its time instead.
+ * @param {{ format: string, fontsDir?: string, motion: Record<string, string>, title: string, plate: string, lines: { kind: string, text: string }[], at: number[], dur?: number[] }} o
  */
-export function termCardHtml({ format, fontsDir, motion, title, plate, lines, at }) {
+export function termCardHtml({ format, fontsDir, motion, title, plate, lines, at, dur }) {
   const s = TERM_SIZE[format];
   if (!s) throw new Error(`unknown format ${format}`);
   if (at.length !== lines.length) throw new Error("one start time per line");
+  if (dur && dur.length !== lines.length) throw new Error("one typing time per line");
   const tokens = `:root{${Object.entries(motion).map(([k, v]) => `${k}:${v}`).join(";")}}`;
   const css = `${tokens}
 @keyframes print{from{opacity:0;translate:0 .35em}}
+@keyframes type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 .frame{justify-content:safe center;padding:${s.top}px ${s.pad}px ${s.bottom}px;gap:${s.gap * 2}px;background:var(--soft)}
 .plate{font-family:"Geist Mono",ui-monospace,monospace;font-size:${s.plate}px;color:var(--ink2);letter-spacing:.02em}
 .plate b{color:var(--accent);font-weight:500}
 h2{font-size:${s.head}px;line-height:1.2;font-weight:600;letter-spacing:-.015em;text-wrap:balance}
 .term{background:var(--chassis);color:#E6E8EC;border-radius:${format === "wide" ? 18 : 12}px;padding:${format === "wide" ? "34px 40px" : "16px 14px"};display:flex;flex-direction:column;gap:${s.gap}px;font-family:"Geist Mono",ui-monospace,monospace;font-size:${s.font}px;line-height:1.35;overflow:hidden}
 .term p{white-space:pre-wrap;overflow-wrap:anywhere;animation:print var(--t-flip) var(--ease-settle) both;animation-delay:var(--at)}
+.term p.typed{animation:type var(--dur) steps(var(--n),end) both;animation-delay:var(--at)}
 .prompt{color:#8A90A0}.row{color:#C9CDD6}.pass{color:#7EE2A8;font-weight:500}.fail{color:#FF9A6B;font-weight:500}.exit{color:#8A90A0}`;
   const body = `<div class="frame"><p class="plate">${plate.split(" · ").map((p, i) => (i === 0 ? `<b>${esc(p)}</b>` : esc(p))).join(" · ")}</p><h2>${esc(title)}</h2><div class="term">${lines
-    .map((l, i) => `<p class="${l.kind}" style="--at:${at[i]}ms">${esc(l.text)}</p>`)
+    .map((l, i) => (dur ? `<p class="${l.kind} typed" style="--at:${at[i]}ms;--dur:${dur[i]}ms;--n:${Math.max(1, [...l.text].length)}">${esc(l.text)}</p>` : `<p class="${l.kind}" style="--at:${at[i]}ms">${esc(l.text)}</p>`))
     .join("")}</div></div>`;
   return documentHtml({ format, fontsDir, css, body });
 }
