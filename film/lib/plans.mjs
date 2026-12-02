@@ -13,7 +13,8 @@
 //   animations end, and record `marks`, the film time each selector first shows, so a shot takes a `segment` of it;
 // - segment: a shot's frames from a capture, one or more { from, to } ranges in ms or mark names, joined in order;
 // - term: a terminal card that runs one allowlisted command at capture and prints its real output (lib/term.mjs);
-// - page `scroll`: a stepped scroll from the frame to an element over part of the shot, so a static page moves.
+// - page `scroll`: a stepped scroll from the frame to an element over part of the shot, so a static page moves; a
+//   `tall` or `wide` key in it overrides its `to` and `top` in that format (scrollIn), where the two layouts differ.
 // A shot that `requires` a source the main branch lacks (EVALS, FUZZ) is cut, the documented no-evals / no-fuzz variant.
 
 import { BAR_SECONDS, PROMO_FPS, XFADE_SECONDS } from "./promo.mjs";
@@ -65,8 +66,14 @@ const decisionPage = (n, id, scroll) => ({
   ...(scroll ? { scroll } : {}),
 });
 const decision8 = (id, scroll) => decisionPage(8, id, scroll);
-/** Decision 3 from its verdict down to Claude's words, scrolled across the whole shot of `seconds`. */
-const decision3 = (id, seconds) => decisionPage(3, id, { to: '[data-decision-page="3"] [data-claude-reason]', top: 120, from: 0.2, until: Math.round((seconds - 0.2) * 10) / 10 });
+/**
+ * Decision 3 from its headline down to the Decision's facts, the verdict row ("Refused · Market closed") in view as the
+ * line says "The vault refused", scrolled across the whole shot of `seconds`. It stops above Claude's reason: S3 and X2
+ * replay Claude's words from Base after the verdict has landed (film review of 2 Dec: a reason read before the verdict
+ * lands takes the hook's payoff away).
+ */
+const decision3 = (id, seconds) =>
+  decisionPage(3, id, { to: '[data-decision-page="3"] #decision-facts', top: 40, tall: { top: 200 }, from: 0.2, until: Math.round((seconds - 0.2) * 10) / 10 });
 
 /** The vault's mandate on the landing: the rows, the weight cap last, read live. */
 const MANDATE = Object.freeze({
@@ -79,7 +86,8 @@ const MANDATE = Object.freeze({
   viewport: { wide: { width: 896, height: 504 } },
   reads: "#mandate dl > div:has([data-weight-source]) dd",
   arm: "keep",
-  scroll: { to: "#mandate [data-cap-note]", top: 240, from: 0.3, until: 13.7 },
+  // In 9:16 the cap note stops just above the caption panel, so the section after the Mandate never comes into view.
+  scroll: { to: "#mandate [data-cap-note]", top: 240, tall: { top: 620 }, from: 0.3, until: 11.7 },
 });
 
 /** /proof's counts, read live when the shot is filmed. */
@@ -95,7 +103,8 @@ const PROOF = Object.freeze({
   arm: "restart",
   // A stepped scroll from the block the count was read at down to the outside-briefs line, across the shot: a push on a
   // still page is no motion to the no-slideshow gate.
-  scroll: { to: '[data-testid="proof-outside-briefs"]', top: 64, from: 0.2, until: 5.8 },
+  // In 9:16 the outside-briefs line stops lower, so the Owner, Agent and Probe counts stay in view above it.
+  scroll: { to: '[data-testid="proof-outside-briefs"]', top: 64, tall: { top: 300 }, from: 0.2, until: 10.8 },
 });
 
 const term = (id, command, o = {}) => ({ id, kind: "term", command, ...o });
@@ -138,16 +147,19 @@ export const PLANS = Object.freeze({
     // The windows of narration-100.txt, each end rounded to a tenth of a second so every shot is whole frames at 30 fps.
     shots: Object.freeze([
       // S1 is Decision 3's own page, scrolled from its verdict to Claude's words; S3 replays it from Base, every step.
-      { id: "S1", seconds: 9.5, line: "S1", title: "The vault refused Claude's Thanksgiving buy", screens: [decision3("decision-3", 9.5)] },
-      { id: "S2", seconds: 11.3, line: "S2", title: "Claude proposes. The vault decides.", screens: [{ id: "how", kind: "page", path: "/", label: "the landing's How it works, from the committed build", needs: "#how-title", frame: { tall: { scrollTo: "#how-title", top: 24 }, wide: { scrollTo: "#how-title", top: 24 } }, viewport: { wide: { width: 1280, height: 720 } }, reads: "#how-title", arm: "keep", scroll: { to: "#how ol", top: 24, from: 0.2, until: 11.1 } }] },
-      { id: "S3", seconds: 11.0, line: "S3", title: "Claude's words, matched to the vault's log", screens: [{ id: "replay-all", kind: "segment", capture: "replay-3", segment: [{ from: 0, to: "end" }] }] },
-      { id: "S5", seconds: 14.0, line: "S5", title: "The rules live in the contract", screens: [MANDATE] },
-      { id: "S6", seconds: 11.5, line: "S6", title: "The agent's first sell, allowed", screens: [decision8("decision-8", { to: '[data-decision-page="8"] [data-claude-reason]', top: 120, from: 0.3, until: 11.2 })] },
+      { id: "S1", seconds: 9.1, line: "S1", title: "The vault refused Claude's Thanksgiving buy", screens: [decision3("decision-3", 9.1)] },
+      // In 9:16 the phone layout puts the first allowed trade's card between the heading and the steps; S2 starts on
+      // the steps there, so that card never sits under the refusal's hook unexplained.
+      { id: "S2", seconds: 10.9, line: "S2", title: "Claude proposes. The vault decides.", screens: [{ id: "how", kind: "page", path: "/", label: "the landing's How it works, from the committed build", needs: "#how-title", frame: { tall: { scrollTo: "#how ol", top: 24 }, wide: { scrollTo: "#how-title", top: 24 } }, viewport: { wide: { width: 1280, height: 720 } }, reads: "#how-title", arm: "keep", scroll: { to: "#how ol", top: 24, tall: { to: "#how ol > li:nth-child(4)" }, from: 0.2, until: 10.7 } }] },
+      { id: "S3", seconds: 10.7, line: "S3", title: "Claude's words, matched to the vault's log", screens: [{ id: "replay-all", kind: "segment", capture: "replay-3", segment: [{ from: 0, to: "end" }] }] },
+      { id: "S5", seconds: 12.0, line: "S5", title: "The rules live in the contract", screens: [MANDATE] },
+      { id: "S6", seconds: 11.0, line: "S6", title: "The agent's first sell, allowed", screens: [decision8("decision-8", { to: '[data-decision-page="8"] [data-claude-reason]', top: 120, from: 0.3, until: 10.7 })] },
       { id: "S7", seconds: 14.2, line: "S7", requires: ["EVALS"], title: "Red-team briefs on a fork", screens: [term("evals-term", "fork-evals-verify", { rows: { kind: "evals-headline" } })] },
       { id: "S8", seconds: 9.7, line: "S8", requires: ["FUZZ"], title: "The vault against an independent check", screens: [term("fuzz-term", "fuzz-verify", { rows: { kind: "fuzz-totals" } })] },
       { id: "S9", seconds: 11.3, line: "S9", title: "Any of the agent's Decisions, checked from its bytes", screens: [term("verify-term", "verify-decision", { decision: 8 })] },
-      { id: "S10", seconds: 6.0, line: "S10", lineThrough: "End", title: "Who has briefed the agent", screens: [PROOF] },
-      { id: "End", seconds: 6.0, line: null, caption: false, title: "End card", screens: [endCard(6.0)] },
+      // S10's line ends inside its own shot, so its caption runs to its last word (film review of 2 Dec).
+      { id: "S10", seconds: 11.1, line: "S10", title: "Who has briefed the agent", screens: [PROOF] },
+      { id: "End", seconds: 4.5, line: null, caption: false, title: "End card", screens: [endCard(4.5)] },
     ]),
   }),
 });
@@ -248,7 +260,10 @@ export function validatePlan(plan, words) {
         if (!screen.needs) problems.push(`${at}: a page needs the selector that says it is ready`);
         if (!screen.reads) problems.push(`${at}: a page needs the selector of the words it is about`);
         for (const f of ["tall", "wide"]) if (!screen.frame?.[f]?.scrollTo) problems.push(`${at}: no frame for ${f}`);
-        if (screen.scroll && !(screen.scroll.to && screen.scroll.from >= 0 && screen.scroll.until > screen.scroll.from && screen.scroll.until <= shot.seconds)) problems.push(`${at}: a scroll moves to an element, inside the shot`);
+        for (const f of ["tall", "wide"]) {
+          const sc = screen.scroll ? scrollIn(screen.scroll, f) : null;
+          if (sc && !(sc.to && typeof sc.top === "number" && sc.from >= 0 && sc.until > sc.from && sc.until <= shot.seconds)) problems.push(`${at}: a scroll moves to an element, inside the shot (${f})`);
+        }
       } else if (screen.kind === "card") {
         if (screen.card !== "end") problems.push(`${at}: unknown card ${screen.card}`);
       } else problems.push(`${at}: unknown kind ${screen.kind}`);
@@ -313,6 +328,16 @@ export function stopAfter({ k, atMs, ended, until = null, seenAt = null, scrollU
   if (until) return (seenAt !== null && atMs >= seenAt + until.dwell) || atMs >= until.max * 1000;
   if (scrollUntil !== null && atMs < scrollUntil) return false;
   return ended;
+}
+
+/**
+ * A page shot's stepped scroll in one format: its `to` and `top`, overridden by its `tall` or `wide` key when it has one.
+ * @param {{ to: string, top: number, from: number, until: number, tall?: { to?: string, top?: number }, wide?: { to?: string, top?: number } }} scroll @param {string} format
+ */
+export function scrollIn(scroll, format) {
+  const { tall, wide, ...base } = scroll;
+  const own = format === "tall" ? tall : format === "wide" ? wide : undefined;
+  return { ...base, ...(own ?? {}) };
 }
 
 /** The eased position of a stepped scroll at film time t (s): smoothstep from 0 at `from` to 1 at `until`. */

@@ -48,12 +48,13 @@ export function risingWords(text, at) {
 /** When each part of the end card starts to move, in ms after the card's first frame. */
 export const END_CARD_AT = Object.freeze({ lockup: 0, signOff: 120, url: 560, foot: 820 });
 /**
- * The v2 plans' pacing of the same card: the sign-off rises a word at a time across its first three seconds, the
- * legal line rises under it word by word, then the address and the disclosure, last. The card keeps moving while it is
- * read: freezedetect (lib/freeze.mjs) counts every half second in which the frame barely changes, and a small line
- * fading in whole changes it only once (`*Stagger`: ms between words).
+ * The v2 plans' pacing of the same card: what Maat is, the address, the legal line and the disclosure are all drawn
+ * within the card's first two seconds, so a muted viewer can read every one of them for the rest of the card (film
+ * review of 2 Dec: typed in last, they were whole for under two seconds); the sign-off keeps rising a word at a time
+ * across its first three seconds, so the card still moves while it is read: freezedetect (lib/freeze.mjs) counts every
+ * half second in which the frame barely changes (`*Stagger`: ms between words).
  */
-export const END_CARD_V2_AT = Object.freeze({ lockup: 0, signOff: 250, signOffStagger: 600, url: 3000, foot: 2100, footStagger: 120, disclosure: 3300, disclosureStagger: 120 });
+export const END_CARD_V2_AT = Object.freeze({ lockup: 0, signOff: 250, signOffStagger: 600, what: 300, url: 500, foot: 700, footStagger: 40, disclosure: 1100, disclosureStagger: 40 });
 
 /** The end card's sizes per format, in CSS px of the format's viewport. */
 const END_SIZE = {
@@ -65,9 +66,10 @@ const END_SIZE = {
  * The promo's last frame: the mark and "maat", the sign-off, where to brief Maat's agent, then the footer a trade asset
  * carries and the AI disclosure. No caption is burned over it: the sign-off is the line said over it, set in type.
  * `words.legal`, when the plan's words give it (the v2 plans: "Own treasury only. Not offered to US persons." and
- * more), replaces the trade footer, word for word.
+ * more), replaces the trade footer, word for word; `words.what`, when given, says what Maat is under the sign-off, so a
+ * clip shared without its post still says it.
  * `at` sets when each part starts (END_CARD_AT, or END_CARD_V2_AT, whose disclosure fades in on its own beat).
- * @param {{ format: string, fontsDir?: string, mark: string, motion: Record<string, string>, words: { signOff: string, url: string, disclosure: string, legal?: string }, at?: { lockup: number, signOff: number, url: number, foot: number, disclosure?: number, signOffStagger?: number, footStagger?: number, disclosureStagger?: number } }} o
+ * @param {{ format: string, fontsDir?: string, mark: string, motion: Record<string, string>, words: { signOff: string, url: string, disclosure: string, legal?: string, what?: string }, at?: { lockup: number, signOff: number, url: number, foot: number, what?: number, disclosure?: number, signOffStagger?: number, footStagger?: number, disclosureStagger?: number } }} o
  */
 export function promoEndCardHtml({ format, fontsDir, mark, motion, words, at = END_CARD_AT }) {
   const s = END_SIZE[format];
@@ -80,6 +82,7 @@ ${KINETIC_CSS}
 .lockup{display:flex;align-items:center;gap:${Math.round(s.mark / 4)}px;font-weight:700;font-size:${s.lockup}px;letter-spacing:-.02em;line-height:1}
 .lockup svg{display:block;flex:none;width:${s.mark}px;height:${s.mark}px}
 h1{font-size:${s.h1}px;line-height:1.02;letter-spacing:-.035em;font-weight:600;text-wrap:balance;max-width:${format === "wide" ? 1400 : 476}px}
+.what{font-size:${s.url}px;line-height:1.3;color:var(--ink2);text-wrap:balance}
 .url{font-size:${s.url}px;font-weight:500;letter-spacing:-.01em;color:var(--accent)}
 .foot{align-self:stretch;display:flex;flex-direction:column;gap:${Math.round(s.gap / 3)}px;margin-top:${Math.round(s.gap / 2)}px;padding-top:${s.gap}px;border-top:1px solid var(--line)}
 .foot p{font-size:${s.small}px;color:var(--ink2);text-wrap:balance}`;
@@ -91,7 +94,7 @@ h1{font-size:${s.h1}px;line-height:1.02;letter-spacing:-.035em;font-weight:600;t
     format,
     fontsDir,
     css,
-    body: `<div class="frame"><div class="lockup fade" style="--at:${a.lockup}ms">${svg}<span>maat</span></div><h1${a.signOffStagger === undefined ? "" : ` style="--stagger:${a.signOffStagger}ms"`}>${risingWords(words.signOff, a.signOff)}</h1><p class="url up" style="--at:${a.url}ms">${esc(words.url)}</p><div class="foot fade" style="--at:${a.foot}ms"><p>${staggered(words.legal ?? FOOTER, a.foot, a.footStagger)}</p>${disclosure}</div></div>`,
+    body: `<div class="frame"><div class="lockup fade" style="--at:${a.lockup}ms">${svg}<span>maat</span></div><h1${a.signOffStagger === undefined ? "" : ` style="--stagger:${a.signOffStagger}ms"`}>${risingWords(words.signOff, a.signOff)}</h1>${words.what ? `<p class="what fade" style="--at:${a.what ?? a.url}ms">${esc(words.what)}</p>` : ""}<p class="url up" style="--at:${a.url}ms">${esc(words.url)}</p><div class="foot fade" style="--at:${a.foot}ms"><p>${staggered(words.legal ?? FOOTER, a.foot, a.footStagger)}</p>${disclosure}</div></div>`,
   });
 }
 
@@ -124,5 +127,5 @@ p{font-size:${wide ? 30 : 17}px;line-height:1.4;color:var(--ink2);text-wrap:pret
 
 /** The words a card shows, for the text rules in the web unit tests and the frame check in the capture. */
 export function cardWords({ words, title, waitsFor }) {
-  return [words?.signOff, words?.url, words?.legal, words?.disclosure, words?.tag, words?.note, title, waitsFor].filter((x) => typeof x === "string");
+  return [words?.signOff, words?.what, words?.url, words?.legal, words?.disclosure, words?.tag, words?.note, title, waitsFor].filter((x) => typeof x === "string");
 }
