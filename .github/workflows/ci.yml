@@ -185,9 +185,9 @@ jobs:
         run: npm run build
       - id: check_out
         run: npm run check:out
-      # Browser binaries are cached per runner image and exact @playwright/test version, so a warm run skips the
-      # browser CDN downloads and installs only the OS packages. Restore and save are separate steps so a miss saves
-      # the browsers as soon as they are installed, even if a later step fails.
+      # Browser binaries are cached per runner image and exact @playwright/test version. On a hit the two install
+      # steps below download nothing: --with-deps still installs the OS packages, and a browser the cache entry
+      # lacks is fetched, so the chromium headless shell, WebKit and Firefox are present either way.
       - id: playwright_version
         run: |
           version="$(node -p "require('@playwright/test/package.json').version")"
@@ -198,30 +198,20 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ steps.playwright_version.outputs.key }}
       - id: browsers
-        if: ${{ steps.browser_cache.outputs.cache-hit != 'true' }}
         run: npx --no-install playwright install --with-deps --only-shell chromium
       - id: cross_browsers
-        if: ${{ steps.browser_cache.outputs.cache-hit != 'true' }}
         run: npx --no-install playwright install --with-deps webkit firefox
-      - id: browser_cache_save
-        if: ${{ steps.browser_cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ steps.playwright_version.outputs.key }}
-      - id: browser_deps
-        if: ${{ steps.browser_cache.outputs.cache-hit == 'true' }}
-        run: npx --no-install playwright install-deps chromium webkit firefox
-      # No download when the browsers are already there; it only fetches one the cache entry lacks.
-      - id: browsers_present
-        if: ${{ steps.browser_cache.outputs.cache-hit == 'true' }}
-        run: |
-          npx --no-install playwright install --only-shell chromium
-          npx --no-install playwright install webkit firefox
       - id: e2e
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/e2e.json
         run: npx --no-install playwright test --workers=1 --forbid-only --reporter=list,json
+      # Saved on a miss once both installs succeeded, even when the e2e step failed, so the next run starts warm.
+      - id: browser_cache_save
+        if: ${{ always() && steps.browser_cache.outputs.cache-hit != 'true' && steps.cross_browsers.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright_version.outputs.key }}
       - id: unit_counts
         if: ${{ !cancelled() }}
         env:
