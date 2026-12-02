@@ -10,7 +10,7 @@ import { codeBlockLabel } from "@/lib/docs/rehype-places";
 import { docsSlug } from "@/lib/docs/links";
 import { SITE } from "@/lib/site";
 import { Callout } from "./Callout";
-import { EventSignature, ForkLedger, FuzzTable, MandateTable, MarkdownTable, ReasonTable, RouterCards } from "./content";
+import { EventSignature, ForkEvalTable, ForkLedger, FuzzTable, MandateTable, MarkdownTable, ReasonTable, RouterCards } from "./content";
 import { Architecture, DecisionLoop, HealthFactorScale, MarketWeek, MultiplierFlow, TimelockFlow, TreasuryLoop } from "./diagrams";
 import { GlossaryTerm } from "./GlossaryTerm";
 import {
@@ -144,6 +144,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     EventSignature,
     ForkLedger,
     FuzzTable,
+    ForkEvalTable,
     RouterCards: () => <RouterCards exists={pageExists} />,
     // The sidebar's own tree, so a section index lists what the sidebar shows.
     SectionIndex: ({ section }: { section?: string }) => <SectionIndex tree={source.getPageTree()} section={section} />,
