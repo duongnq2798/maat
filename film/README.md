@@ -416,7 +416,8 @@ exceptions.
   the input to the checks then the stamp, X2 the blob to the checks.
 - `term`: a terminal card that runs one allowlisted, read-only command at capture (`lib/term.mjs` `TERM_COMMANDS`: the
   plugin's `verify.mjs` on a recorded Decision, the fork evals' `verify.mjs`, the fuzz's `verify.mjs`), records its
-  stdout, exit code, UTC time and, for a chain read, the head block, and prints the real lines across the shot. Its
+  stdout, exit code, UTC time and, for a chain read, the head block, and types the real lines at one steady rate across
+  the shot (`termTyping`: a line printed whole changes the frame once and then holds past freezedetect's half second). Its
   plate is `LIVE READ · Base mainnet, block N, <UTC>` or `FORK · ` and the label its results file gives, word for word.
   The RPC comes from the `RPC` environment variable and is never drawn (the prompt shows `"$RPC"`). A wrong exit code
   stops the capture.
@@ -424,6 +425,8 @@ exceptions.
   film's clock (S2, S5, S6).
 - The stepper makes every smooth scroll instant (film only), so the replay's own scrolling lands on the frame it asks
   for instead of running on the compositor.
+- A line too long for the 9:16 caption's three lines is captioned in pages (`lib/karaoke.mjs` `captionPages`), each
+  cut after a sentence or a phrase; a line that fits is one caption, as before.
 - The end card takes the plan's own `legal` line ("Own treasury only. Not offered to US persons." and more) and its
   disclosure, "Voice and music: AI-generated with ElevenLabs."
 
