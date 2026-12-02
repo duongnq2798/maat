@@ -13,7 +13,6 @@ import {
   WEIGHBOOK_LINKS as L,
 } from "@/content/weighbook";
 import { RoundsLine } from "./RoundsLine";
-import { WeighbookLive } from "./WeighbookLive";
 
 const n = formatInt;
 
@@ -65,6 +64,20 @@ const PlateWords = ({ text }: { text: string }) => (
   </span>
 );
 
+/**
+ * Row 2's plate on a page that runs no vault read (/proof): the counts are the ones this build records, and the plate
+ * says so beside the lamp's hollow dot. The landing passes its live lamp instead (WeighbookLive), so this module imports
+ * no client code and a page that renders the Weighbook static ships no lamp script.
+ */
+export const RecordedLamp = () => (
+  <span data-wb-lamp="build" className="wb-lamp">
+    <span>
+      <span aria-hidden="true" className="wb-dot" />
+      Base · recorded in this build
+    </span>
+  </span>
+);
+
 /** A row's way to its proof. */
 const Go = ({ href, children }: { href: string; children: ReactNode }) => (
   <a href={href} className="tap wb-go">
@@ -89,13 +102,14 @@ const Key = ({ verdict }: { verdict: "allowed" | "refused" }) => (
  * The Weighbook (plan "First glance" of 2026-12-02, PR C): under the hero's CTAs on a phone, and at the top of the
  * hero's right column from xl, four ruled rows of what has been weighed, each from its committed source
  * (content/weighbook.ts) with one way to its proof, then the one line on what it does not prove. Server-rendered; only
- * row 2's lamp runs in the browser. The header's stamp says how fresh the rows are: the newest round this build counts.
+ * row 2's lamp runs in the browser, and only where the page passes it: the landing gives `lamp` its live WeighbookLive,
+ * while /proof (PR D) leads with the Weighbook under its H1 and keeps the static RecordedLamp. The header's stamp says how fresh the rows are: the newest round this build counts.
  *
  * The section carries no accessible name, so it is not a region landmark: its h2 heads it in the outline. A named one
  * sends axe-core's landmark checks across the whole document, and once the hero's fork replay has mounted, Playwright's
  * Firefox crashes its content process when axe-core runs outside #top (e2e/smoke.spec.ts says more).
  */
-export function Weighbook({ className }: { className?: string }) {
+export function Weighbook({ className, lamp = <RecordedLamp /> }: { className?: string; lamp?: ReactNode }) {
   const wideSplit = DECISIONS.senders.map((s) => s.text).join(" · ");
   return (
     <section data-weighbook="" className={className ? `wb min-w-0 ${className}` : "wb min-w-0"}>
@@ -126,7 +140,7 @@ export function Weighbook({ className }: { className?: string }) {
             <Go href={L.rounds}>Journal</Go>
           </p>
         </Row>
-        <Row id="decisions" weight="solid" plate={<WeighbookLive recorded={DECISIONS.total} />}>
+        <Row id="decisions" weight="solid" plate={lamp}>
           {/* Each verdict wears the shape its stamp has on the rounds line above, so this line is that line's key. */}
           <p className="wb-big">
             <Key verdict="refused" />

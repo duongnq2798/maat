@@ -227,7 +227,18 @@ export const COUNTS_START_NOTE =
  * /data/deployments.json, keeps `initial` when that read fails or gives the same inputs, and reads Base again only when
  * it gives others.
  */
-export function ProofApp({ initial, deps = {}, askOpen = ASK_OPEN }: { initial: ProofConfig; deps?: ProofDeps; askOpen?: boolean }) {
+export function ProofApp({
+  initial,
+  deps = {},
+  askOpen = ASK_OPEN,
+  top,
+}: {
+  initial: ProofConfig;
+  deps?: ProofDeps;
+  askOpen?: boolean;
+  /** What the page shows right under its H1, rendered on the server (page.tsx gives it the Weighbook). */
+  top?: ReactNode;
+}) {
   const [config, setConfig] = useState(initial);
   // createLedgerClient builds a viem PublicClient, which has request as well.
   const [client] = useState<ProofClient>(() => deps.client ?? (createLedgerClient() as ProofClient));
@@ -250,10 +261,11 @@ export function ProofApp({ initial, deps = {}, askOpen = ASK_OPEN }: { initial: 
 
   return (
     <div className="wrap flex flex-col gap-14 py-12 md:py-20">
-      <header className="flex max-w-[820px] flex-col gap-4">
+      <header className="flex flex-col gap-4">
         <span className="eyebrow">Base mainnet</span>
         <h1 className="h2">Proof</h1>
-        <p className="lead">
+        {top}
+        <p className="lead max-w-[820px]">
           How many wallets outside the team have briefed Maat&apos;s agent, counted from the MaatInbox contract&apos;s public
           logs by a rule published before /ask {askOpen ? "opened" : "opens"}. A script in the repository rebuilds every number from Base logs, with
           no dependency.

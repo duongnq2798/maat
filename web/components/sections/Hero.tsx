@@ -1,11 +1,13 @@
 import { Ruler } from "@/components/instrument/Ruler";
 import { LiveStrip } from "@/components/live/LiveStrip";
 import { HERO_AUDIENCE, HERO_DEFINITION, heroCtas, TRY_LINK } from "@/content/hero";
+import { DECISIONS } from "@/content/weighbook";
 import { SITE } from "@/lib/site";
 import { HeroCard } from "./HeroCard";
 import { HeroNote } from "./HeroNote";
 import { HeroReason } from "./HeroReason";
 import { Weighbook } from "./Weighbook";
+import { WeighbookLive } from "./WeighbookLive";
 
 /** The CTAs' looks, in order: the first solid, the second outlined. */
 const CTA_LOOK = ["pill-dark", "pill-line"] as const;
@@ -70,7 +72,10 @@ export function Hero() {
             ))}
           </div>
         </div>
-        <Weighbook className="xl:col-start-2 xl:row-span-2 xl:row-start-1" />
+        <Weighbook
+          className="xl:col-start-2 xl:row-span-2 xl:row-start-1"
+          lamp={<WeighbookLive recorded={DECISIONS.total} />}
+        />
         <div className="flex min-w-0 flex-col gap-4 sm:gap-5 xl:col-start-1 xl:row-start-2">
           <LiveStrip />
           {/* 24 px between the rows when they wrap, so each link keeps its whole 44 px tap area. The quickstart runs the

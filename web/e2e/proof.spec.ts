@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { getAddress, type Address, type Hash, type Hex } from "viem";
@@ -251,4 +253,72 @@ test.describe("/proof at a phone's width and a desktop's", () => {
       expect(errors).toEqual([]);
     });
   }
+});
+
+test.describe("/proof's first screen: the Weighbook under the H1", () => {
+  // Plan "First glance" of 2026-12-02, PR D: at a phone's 390 × 844 the H1, the Weighbook's header and its rows 1 and 2
+  // (the rounds with their line, the Decisions) sit in the first screen; at 1440 × 900 all four rows do. Nothing on the
+  // page moves once it has painted, and the Weighbook here reads no chain: row 2 says its counts are this build's.
+  for (const [width, height, rows] of [
+    [390, 844, ["rounds", "decisions"]],
+    [1440, 900, ["rounds", "decisions", "red-team", "fuzz"]],
+  ] as const) {
+    test(`holds ${rows.join(", ")} above ${height} px at ${width} px, with CLS 0`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await installProofChain(page, chain(RECORDED?.inbox ?? INBOX, RECORDED?.deployTx ?? null, []));
+      await page.addInitScript(() => {
+        const w = window as unknown as { layoutShift: number };
+        w.layoutShift = 0;
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
+            if (!entry.hadRecentInput) w.layoutShift += entry.value;
+          }
+        }).observe({ type: "layout-shift", buffered: true });
+      });
+      await page.setViewportSize({ width, height });
+      await page.goto("/proof", { waitUntil: "networkidle" });
+      await expect(page.locator(`[data-proof-state="${RECORDED === null ? "not-recorded" : "read"}"]`)).toBeVisible({ timeout: 30_000 });
+      await page.evaluate(() => document.fonts.ready);
+
+      const h1 = page.getByRole("heading", { level: 1, name: "Proof" });
+      const book = page.locator("[data-weighbook]");
+      await expect(book).toHaveCount(1);
+      await expect(book.getByRole("heading", { level: 2, name: "Weighed in public" })).toBeVisible();
+      const h1Box = (await h1.boundingBox())!;
+      const bookBox = (await book.boundingBox())!;
+      // The Weighbook is the first thing under the H1.
+      expect(bookBox.y).toBeGreaterThanOrEqual(h1Box.y + h1Box.height);
+      expect(bookBox.y - (h1Box.y + h1Box.height)).toBeLessThan(48);
+      for (const id of rows) {
+        const box = (await page.locator(`[data-wb-row="${id}"]`).boundingBox())!;
+        expect(box.y + box.height, `row ${id}`).toBeLessThanOrEqual(height);
+      }
+      // The rounds line runs the column's full width, 64 px tall.
+      const line = (await page.locator("[data-rounds-line]").boundingBox())!;
+      expect(Math.round(line.height)).toBe(64);
+      expect(Math.abs(line.width - bookBox.width)).toBeLessThanOrEqual(1);
+      // No live read here: row 2's plate says its counts are the ones this build records.
+      await expect(page.locator('[data-wb-row="decisions"] [data-wb-lamp]')).toHaveAttribute("data-wb-lamp", "build");
+      await expect(page.locator('[data-wb-row="decisions"] [data-wb-lamp]')).toHaveText("Base · recorded in this build");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      expect(await page.evaluate(() => (window as unknown as { layoutShift: number }).layoutShift)).toBe(0);
+      // axe on the Weighbook in both colour schemes (the whole page's light pass is the describe above).
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme });
+        const { violations } = await new AxeBuilder({ page }).include("[data-weighbook]").analyze();
+        expect(violations.map((v) => `${colorScheme} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+      }
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("ships no script of the landing's live lamp", () => {
+    // Read from the static export, as e2e/weight.spec.ts weighs it: every script /proof's HTML links.
+    const out = (rel: string) => readFileSync(fileURLToPath(new URL(`../out/${rel.replace(/^\//, "")}`, import.meta.url)), "utf8");
+    const scripts = [...out("proof.html").matchAll(/<(?:script|link)\b[^>]*?\s(?:src|href)="(\/_next\/[^"?#]+\.js)"/g)].map((m) => m[1]!);
+    expect(scripts.length).toBeGreaterThanOrEqual(5);
+    for (const src of scripts) expect(out(src).includes("since build"), src).toBe(false);
+  });
 });

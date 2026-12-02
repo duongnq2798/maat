@@ -16,6 +16,8 @@ import { PROOF_TEAM } from "@/content/proof-team";
 import { memoryStorage, saveCache } from "@/lib/chain/cache";
 import { inboxDeployment } from "@/lib/chain/inbox";
 import { takeBriefsSnapshot } from "@/lib/chain/load";
+import { DECISION_PAGES } from "@/content/decision-pages";
+import tally from "@/content/generated/journal-tally.json" with { type: "json" };
 import { docsData } from "@/lib/docs/generated";
 import { answer, decisionLog, executorSetLog, newRpcLog, plainSends, proofChainClient, RpcError, vaultSnapshot, type ProofChain } from "./helpers/fake-proof-chain";
 
@@ -113,6 +115,33 @@ describe("/proof while deployments/README.md records no MaatInbox", () => {
     render(<ProofPage />);
     const recorded = inboxDeployment(docsData.deployments) !== null;
     expect(document.querySelector(`[data-proof-state="${recorded ? "reading" : "not-recorded"}"]`)).not.toBeNull();
+  });
+
+  it("leads with the Weighbook right under its H1, static: row 2 says its counts are this build's, and no lamp reads Base", () => {
+    render(<ProofPage />);
+    const h1 = screen.getByRole("heading", { level: 1, name: "Proof" });
+    const book = h1.nextElementSibling;
+    expect(book?.hasAttribute("data-weighbook")).toBe(true);
+    expect(document.querySelectorAll("[data-weighbook]")).toHaveLength(1);
+    expect([...book!.querySelectorAll("[data-wb-row]")].map((r) => r.getAttribute("data-wb-row"))).toEqual(["rounds", "decisions", "red-team", "fuzz"]);
+    // The rows' numbers are the journal tally's and the recorded Decisions', recounted here from the committed files.
+    expect(book!.querySelector('[data-wb-row="rounds"] .wb-big')?.textContent).toBe(
+      `Weighed ${tally.runs.n.toLocaleString("en-US")} times. Chose not to trade ${tally.runs.holds.toLocaleString("en-US")}.`,
+    );
+    const refused = DECISION_PAGES.filter((p) => !p.row.allowed).length;
+    expect(book!.querySelector('[data-wb-row="decisions"] .wb-big')?.textContent).toBe(
+      `${refused} of ${DECISION_PAGES.length} refused on Base · ${DECISION_PAGES.length - refused} allowed`,
+    );
+    const lamp = book!.querySelector('[data-wb-row="decisions"] [data-wb-lamp]');
+    expect(lamp?.getAttribute("data-wb-lamp")).toBe("build");
+    expect(lamp?.textContent).toBe("Base · recorded in this build");
+    expect(book!.textContent).not.toMatch(/reading…|live to block|Read again/);
+    // The rounds line is the page's own size: `.wb-page` draws it 64 px tall at the column's full width.
+    expect(book!.classList.contains("wb-page")).toBe(true);
+    // The page's lead and the counts follow it.
+    const lead = book!.nextElementSibling;
+    expect(lead?.className).toContain("lead");
+    expect(lead?.textContent).toMatch(/^How many wallets outside the team have briefed Maat's agent/);
   });
 
   it("is a public page: its canonical URL, no robots rule, and a description of 50 to 160 characters", () => {

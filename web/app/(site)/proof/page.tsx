@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Footer } from "@/components/sections/Footer";
 import { Nav } from "@/components/sections/Nav";
+import { Weighbook } from "@/components/sections/Weighbook";
 import { pageOgImage } from "@/content/page-cards";
 import { docsData } from "@/lib/docs/generated";
 import { SITE } from "@/lib/site";
@@ -31,7 +32,7 @@ export default function ProofPage() {
       </a>
       <Nav onLanding={false} />
       <main id="main" tabIndex={-1} className="outline-none">
-        <ProofApp initial={initial} />
+        <ProofApp initial={initial} top={<Weighbook className="wb-page" />} />
       </main>
       <Footer />
     </>

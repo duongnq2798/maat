@@ -264,4 +264,20 @@ describe("the Weighbook's words", () => {
     expect(css).toMatch(/\.wb-key\[data-stamp="refused"\],\s*\.wb-stamp\[data-stamp="refused"\] \{/);
     expect(css).toMatch(/\.wb-stamp,\s*\.wb-key \{/);
   });
+
+  it("keeps row 2's lamp a slot: static by default, the landing's live lamp only where a page passes it", () => {
+    // By default the plate says the counts are this build's, and reads nothing (/proof renders it so).
+    const lamp = row(book(), "decisions").querySelector("[data-wb-plate] [data-wb-lamp]")!;
+    expect(lamp.getAttribute("data-wb-lamp")).toBe("build");
+    expect(text(lamp)).toBe("Base · recorded in this build");
+    // A page's own lamp takes the plate's place.
+    const { container } = render(<Weighbook lamp={<span data-test-lamp="">lamp</span>} />);
+    const plate = container.querySelector('[data-wb-row="decisions"] [data-wb-plate]')!;
+    expect(plate.querySelector("[data-test-lamp]")).not.toBeNull();
+    expect(plate.querySelector('[data-wb-lamp="build"]')).toBeNull();
+    // The Weighbook's module imports no client code, so a page that renders it static ships no lamp script; the landing
+    // passes WeighbookLive in the hero.
+    expect(readFileSync("components/sections/Weighbook.tsx", "utf8")).not.toMatch(/^import [^;]*(WeighbookLive|VaultDecisions)/m);
+    expect(readFileSync("components/sections/Hero.tsx", "utf8")).toMatch(/lamp=\{<WeighbookLive recorded=\{DECISIONS\.total\} \/>\}/);
+  });
 });
