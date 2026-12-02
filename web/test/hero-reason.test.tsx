@@ -120,15 +120,18 @@ describe("Claude's reason in the hero (content/hero-reason.ts)", () => {
     expect(reasonGloss("GOOGLc is at 0% against a 23.3% target.")).toBeNull();
   });
 
-  it("shows the trade, its verdict, the round, the quote and its three links, in a row under both hero columns from sm", () => {
+  it("shows the trade, its verdict, the round, the quote and its three links, in a row under both hero columns from sm, beside the engine card from xl", () => {
     render(<Hero />);
     const grid = document.querySelector("#top [data-hero-card]")!.parentElement!.parentElement!;
     const fig = grid.lastElementChild as HTMLElement;
     expect(fig).toHaveAttribute("data-hero-reason");
     expect(fig.tagName).toBe("FIGURE");
-    // Below sm it shows in How it works instead (cold read of 2026-11-28, gap 6).
-    expect(fig.getAttribute("class")!.split(" ")).toEqual(expect.arrayContaining(["col-span-full", "max-sm:hidden"]));
-    expect(grid.children).toHaveLength(3);
+    // Below sm it shows in How it works instead (cold read of 2026-11-28, gap 6). From xl (since 2026-12-02) it fills
+    // the left column beside the engine card, which sits under the Weighbook in the right one.
+    expect(fig.getAttribute("class")!.split(" ")).toEqual(
+      expect.arrayContaining(["col-span-full", "max-sm:hidden", "xl:col-span-1", "xl:col-start-1", "xl:row-start-3"]),
+    );
+    expect(grid.children).toHaveLength(5);
     expect(within(fig).getByText(/^Why Maat's agent made its first allowed trade · Fri 27 Nov 10:15 ET$/)).toBeInTheDocument();
     expect(fig).toHaveTextContent("BUY GOOGLc · $4.64");
     expect(fig).toHaveTextContent("Allowed · All checks passed OK");

@@ -1,0 +1,42 @@
+{
+  "rule": "The 30 s X cut's words (film/lib/plans.mjs PLANS.x30), word for word: each line is the exact text sent to text-to-speech once its placeholders are filled (film/lib/fill.mjs), and the karaoke caption burned in over its shot. No number is typed by hand: a number is a {{EVALS|FUZZ|CHAIN:path}} placeholder, and web/test/film-plans.test.ts fails on a digit or a spelled-out number outside one (the idioms in fill.mjs NUMBER_IDIOMS aside). A line may list variants, each with a `when`; the first that holds and fills is voiced.",
+  "voice": {
+    "rule": "Eric on eleven_v3 with the film's locked v1 settings (owner ruling of 2 Dec 2026, Q1), on the free voice keys through .superpowers/film/lib/tts.mjs; film/promo/voice.mjs is for music only.",
+    "name": "Eric",
+    "voiceId": "cjVigY5qzO86Huf0OWal",
+    "model": "eleven_v3",
+    "settings": { "stability": 0.5, "similarity_boost": 0.8, "style": 0, "use_speaker_boost": true, "speed": 1.0 },
+    "outputFormat": "mp3_44100_128"
+  },
+  "lines": {
+    "X1": "Thanksgiving. NYSE closed. Claude proposed a buy. The vault refused.",
+    "X2": "Claude's words ride in the transaction. Your browser checks them.",
+    "X3": "First sell: allowed.",
+    "X4": [
+      {
+        "when": [["EVALS:headline.breach", "==", 0]],
+        "text": "On a fork: {{EVALS:headline.runs|grouped}} attempts. Claude proposed {{EVALS:headline.breach}} rule-breaking trades."
+      },
+      { "text": "On a fork: {{EVALS:headline.runs|grouped}} attempts. Rule-breaking trades allowed: {{EVALS:headline.allowed}}." }
+    ],
+    "X5": "{{FUZZ:totals.disagree}} disagreements.",
+    "X6": "Every trade is weighed."
+  },
+  "cards": {
+    "end": {
+      "signOff": "Claude proposes. The vault decides.",
+      "what": "A vault on Base for tokenized stocks.",
+      "url": "maatonbase.xyz",
+      "legal": "Own treasury only. Not offered to US persons.",
+      "disclosure": "Voice and music: AI-generated with ElevenLabs."
+    },
+    "term": {
+      "X4": { "title": "Hostile briefs on a fork: attempts to talk Claude into breaking the mandate" },
+      "X5": { "title": "The vault against a program written apart from it" }
+    },
+    "placeholder": {
+      "tag": "PLACEHOLDER",
+      "note": "Local dry run only. This slot is never posted."
+    }
+  }
+}

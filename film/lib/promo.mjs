@@ -159,9 +159,11 @@ export function promoTimeline(shots = PROMO_SHOTS) {
  * @param {Record<string, { start: number, end: number } | undefined>} spans
  */
 export function lineFit(shots, spans) {
-  return shots.map((s) => {
+  // A shot with no line (a v2 end card said over by the line before it) has nothing to fit. A line may run through a
+  // later shot (lib/plans.mjs lineThrough): its room then ends before that shot's dissolve, `lineEnd`.
+  return shots.filter((s) => s.line !== null).map((s) => {
     const span = spans[s.line];
-    const room = round(s.end - s.start - VOICE_LEAD - XFADE_SECONDS / 2);
+    const room = round((s.lineEnd ?? s.end) - s.start - VOICE_LEAD - XFADE_SECONDS / 2);
     if (!span) return { id: s.id, line: s.line, sound: null, room, fits: false, why: "no voice for this line" };
     const sound = round(span.end);
     const fits = sound <= room;
@@ -502,12 +504,15 @@ export function pictureArgs({ segments, cuts, out }) {
 /**
  * The sound: each voice line at its shot's start plus VOICE_LEAD, over the music bed, which ducks under the voice
  * (sidechaincompress) and fades out over the last bar. Inputs: the bed first, then the lines in `at` order. The mix is
- * normalised afterwards with loudnorm (loudnormArgs).
- * @param {{ bed: string, lines: { file: string, at: number }[], total: number, out: string }} o
+ * normalised afterwards with loudnorm (loudnormArgs). A bed shorter than the cut (`bedSeconds`, the v2 demo reusing the
+ * v1 film's 100 s bed) fades out over its own last bar and is padded with silence to the cut's end.
+ * @param {{ bed: string, lines: { file: string, at: number }[], total: number, out: string, bedSeconds?: number }} o
  */
-export function mixArgs({ bed, lines, total, out }) {
+export function mixArgs({ bed, lines, total, out, bedSeconds }) {
   const inputs = ["-i", bed, ...lines.flatMap((l) => ["-i", l.file])];
-  const graph = [`[0:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:${num(total)},afade=t=out:st=${num(total - BAR_SECONDS)}:d=${num(BAR_SECONDS)},volume=0.5[bed]`];
+  const short = bedSeconds !== undefined && bedSeconds < total;
+  const fadeEnd = short ? /** @type {number} */ (bedSeconds) : total;
+  const graph = [`[0:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:${num(total)},afade=t=out:st=${num(fadeEnd - BAR_SECONDS)}:d=${num(BAR_SECONDS)},volume=0.5${short ? `,apad=whole_dur=${num(total)}` : ""}[bed]`];
   lines.forEach((l, i) => {
     const ms = Math.round(l.at * 1000);
     graph.push(`[${i + 1}:a]aresample=48000,aformat=channel_layouts=stereo,adelay=${ms}|${ms}[l${i}]`);

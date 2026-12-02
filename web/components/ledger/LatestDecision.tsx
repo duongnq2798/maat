@@ -111,9 +111,11 @@ export function LatestDecision({
       </p>
       {/* The time is one text node as wide as the longest time ("Fri 27 Nov 13:01 ET", 19 characters of a mono face),
           and the links sit at the line's end, so the line wraps the same and the links stay put when "block N" turns
-          into the block's time as Base gives it (a layout shift otherwise). The line is capped, so on a wide screen the
-          links stay near the time they belong to. The Decision's own page (or its row) is the card's link to share. */}
-      <p className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-[12px] text-ink-2" style={{ maxWidth: "36rem" }}>
+          into the block's time as Base gives it (a layout shift otherwise). The line spans the card, so the links end
+          on the card's right edge under the jump link "All N Decisions", the column the rows keep their links in, at
+          every width (a cap of 36rem left them mid-card on a wide screen, review V2). The Decision's own page (or its
+          row) is the card's link to share. */}
+      <p data-latest-links-line="" className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-[12px] text-ink-2">
         <span style={{ minWidth: "19ch" }}>{d.timestamp !== null ? `${d.timeLabel} ET` : d.timeLabel}</span>
         {template ? (
           <span className="flex gap-x-4">
@@ -167,7 +169,7 @@ function LatestShim() {
         <Shim ch={13} />
         <Shim ch={6} />
       </span>
-      <span className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[12px]" style={{ maxWidth: "36rem" }}>
+      <span className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[12px]">
         <Shim ch={19} />
         <Shim ch={24} />
       </span>

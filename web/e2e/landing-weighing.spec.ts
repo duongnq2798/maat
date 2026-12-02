@@ -48,7 +48,9 @@ async function expectNoVerdict(page: Page) {
   await expect(figure(page)).not.toHaveClass(/\bweighing\b/);
 }
 
-test("at 390x844 the Balance and its verdict are in the first screen, and no verdict shows before the vault answers", async ({ page }) => {
+// Since 2026-12-02 (plan "First glance", PR C) a phone's first screen holds the Weighbook under the CTAs; the Balance
+// follows it, whole in the screen the strip opens, with its verdict.
+test("at 390x844 the Balance and its verdict follow the Weighbook in one screen, and no verdict shows before the vault answers", async ({ page }) => {
   const errors = collectErrors(page);
   const rpc = await weekend(page, 390, 844, { hold: true });
   await expectNoVerdict(page);
@@ -59,6 +61,10 @@ test("at 390x844 the Balance and its verdict are in the first screen, and no ver
   await expect(caption(page).locator("[data-weigh-opens]")).toHaveText("opens Mon 09:30 ET");
   await expect(caption(page).locator("[data-weigh-plate]")).toHaveText(plate(FIXTURE_BLOCK));
   await page.evaluate(() => document.fonts.ready);
+  expect(await strip(page).evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(
+    await page.locator("#top [data-weighbook]").evaluate((el) => el.getBoundingClientRect().bottom),
+  );
+  await strip(page).evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 16));
   const box = (await figure(page).locator("svg.balance").boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(390);
@@ -108,11 +114,18 @@ test("with motion the weighing plays once on one schedule and ends on the same f
   expect(await figure(page).evaluate((el) => el.style.getPropertyValue("--tip-at"))).toBe("620ms");
   const end = await figure(page).evaluate(async (el) => {
     const running = el.getAnimations({ subtree: true });
+    // What each animation moves: the properties its keyframes set.
+    const moves = [...new Set(running.flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k))))]
+      .filter((p) => !["offset", "computedOffset", "easing", "composite"].includes(p))
+      .sort();
     await Promise.all(running.map((a) => a.finished));
-    return { played: running.length, rotate: getComputedStyle(el.querySelector(".balance-beam")!).rotate };
+    // No tick keeps a fill once it has lit, so nothing holds the Balance on a layer of its own at rest.
+    const held = [...el.querySelectorAll(".balance-tick, .balance-unlit")].flatMap((t) => t.getAnimations()).length;
+    return { played: running.length, moves, held, rotate: getComputedStyle(el.querySelector(".balance-beam")!).rotate };
   });
-  // Nine ticks, the beam and its two pans.
-  expect(end).toEqual({ played: 12, rotate: "-6deg" });
+  // Nine ticks, the beam and its two pans: opacity, rotate and translate only: no tick animates its stroke colour, which
+  // the compositor cannot run, and the unlit ticks under them do not move.
+  expect(end).toEqual({ played: 12, moves: ["opacity", "rotate", "translate"], held: 0, rotate: "-6deg" });
 });
 
 test("Weigh again reads Base at the new head and weighs again from its first frame", async ({ page }) => {

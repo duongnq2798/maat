@@ -289,12 +289,69 @@ export function panelEvent(format, { from, to, fadeOut }) {
 
 /**
  * A format's whole ASS file: the panel, then one caption per voiced shot, each laid out with `widthOf`. `cues` are
- * { words, at, until } in cut order.
+ * { words, at, until } in cut order. A line too long for the format's caption lines is shown in pages (captionPages):
+ * a page stays until the next page's first word is said, and the last page holds as a whole line does.
  * @param {string} format @param {{ words: { word: string, start: number, end: number }[], at: number, until: number }[]} cues
  * @param {number} hold @param {(line: string) => number} widthOf @param {{ from: number, to: number, fadeOut: number }} panel
  */
 export function assFile(format, cues, hold, widthOf, panel) {
   const events = [panelEvent(format, panel)];
-  for (const c of cues) events.push(dialogue({ ...c, hold, layout: captionLayout(format, c.words.map((w) => w.word), widthOf) }));
+  for (const c of cues) {
+    let from = 0;
+    for (const count of captionPages(format, c.words.map((w) => w.word), widthOf)) {
+      const words = c.words.slice(from, from + count);
+      from += count;
+      const next = c.words[from];
+      const until = next ? Math.min(c.until, c.at + next.start) : c.until;
+      events.push(dialogue({ words, at: c.at, until, hold: next ? Infinity : hold, layout: captionLayout(format, words.map((w) => w.word), widthOf) }));
+    }
+  }
   return `${[assHeader(format), ...events].join("\n")}\n`;
+}
+
+/** How many caption lines fit between a format's textTop and its appBottom (3 in 9:16, 2 in 16:9). */
+export function maxCaptionLines(format) {
+  const f = FORMATS[format];
+  const s = /** @type {any} */ (KARAOKE_STYLE)[format];
+  if (!f || !s) throw new Error(`unknown format ${format}`);
+  return Math.floor((f.height - s.appBottom - s.textTop) / s.size);
+}
+
+/**
+ * The pages a line is captioned in, as word counts in order. A line that fits the format's lines (maxCaptionLines) is
+ * one page, captioned exactly as before. A longer one is cut into pages of as many words as fit, each ending after a
+ * sentence (or else a phrase) when that keeps at least half the words that would fit.
+ * @param {string} format @param {string[]} words @param {(line: string) => number} widthOf
+ * @returns {number[]}
+ */
+export function captionPages(format, words, widthOf) {
+  const s = /** @type {any} */ (KARAOKE_STYLE)[format];
+  if (!s) throw new Error(`unknown format ${format}`);
+  const most = maxCaptionLines(format);
+  const fits = (/** @type {string[]} */ w) => {
+    try {
+      return balancedLines(w, widthOf, s.maxWidth * WIDTH_USE).length <= most;
+    } catch {
+      return false;
+    }
+  };
+  /** @type {number[]} */
+  const pages = [];
+  let from = 0;
+  while (from < words.length) {
+    let longest = 0;
+    while (from + longest < words.length && fits(words.slice(from, from + longest + 1))) longest++;
+    if (longest === 0) throw new Error(`the word "${words[from]}" does not fit a caption`);
+    let take = longest;
+    if (from + longest < words.length) {
+      const endsWith = (/** @type {RegExp} */ re) => {
+        for (let n = longest; n >= Math.ceil(longest / 2); n--) if (re.test(words[from + n - 1] ?? "")) return n;
+        return 0;
+      };
+      take = endsWith(/[.?!:;]$/) || endsWith(/,$/) || longest;
+    }
+    pages.push(take);
+    from += take;
+  }
+  return pages;
 }

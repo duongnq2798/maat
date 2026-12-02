@@ -92,6 +92,9 @@ test("the docs' icon buttons are 44 px targets on a phone, in the header and in 
   await header.getByRole("button", { name: "Open Sidebar" }).click();
   const sidebar = page.locator("#nd-sidebar-mobile");
   await expect(sidebar.getByRole("link", { name: "GitHub" })).toBeVisible();
+  // The sidebar slides in over 250 ms (Fumadocs' fd-sidebar-in). Measured mid-slide, a 44 px button's box can read
+  // 43.99997 px, so the sizes are read once the slide has ended.
+  await sidebar.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   await expectTapTargets([
     sidebar.getByRole("link", { name: "GitHub" }),
     sidebar.getByRole("button", { name: "Toggle Theme" }),

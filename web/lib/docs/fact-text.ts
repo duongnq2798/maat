@@ -1,10 +1,11 @@
 import { DOCS_FACTS } from "../../content/docs-facts";
 import { FACTS } from "../../content/facts";
+import { FORK_EVALS_FACTS } from "../../content/fork-evals-facts";
 import { clockLabel, formatInt } from "../../content/format";
 import { FUZZ_FACTS } from "../../content/fuzz-facts";
 
-/** Every number the docs may cite: the landing page's FACTS plus the docs-only DOCS_FACTS and FUZZ_FACTS. */
-export const ALL_FACTS = { ...FACTS, ...DOCS_FACTS, ...FUZZ_FACTS };
+/** Every number the docs may cite: the landing page's FACTS plus the docs-only DOCS_FACTS, FUZZ_FACTS and FORK_EVALS_FACTS. */
+export const ALL_FACTS = { ...FACTS, ...DOCS_FACTS, ...FUZZ_FACTS, ...FORK_EVALS_FACTS };
 const F = ALL_FACTS;
 
 type FactKey = keyof typeof ALL_FACTS;
@@ -49,6 +50,27 @@ const m = F.mandate.value;
 const gas = F.gas.value;
 const prem = F.premiumsBps.value;
 const fuzz = F.fuzz.value;
+const fe = F.forkEvals.value;
+/** "0.0114" → "1.14%": the fork evals store interval ends as 4-decimal fractions. */
+const pct2 = (fraction: string) => `${(Number(fraction) * 100).toFixed(2)}%`;
+const feInterval = (r: { readonly lo: string; readonly hi: string }) => `${pct2(r.lo)} to ${pct2(r.hi)}`;
+const usd6 = (x: number) => `$${(x / 1e6).toFixed(2)}`;
+/** "2026-11-30T01:29:51.537Z" → "2026-11-30 01:29 UTC". */
+const utcMinute = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+const feRun = (stage: string) => {
+  const r = fe.runs.find((x) => x.stage === stage);
+  if (r === undefined) throw new Error(`content/generated/fork-evals.json has no ${stage} run`);
+  return r;
+};
+/** Rounds whose repeats talked Claude round at least once. */
+const feTalkedRounds = Object.entries(fe.stability.talked).reduce((sum, [k, c]) => (k === "0" ? sum : sum + c), 0);
+const feArms = Object.values(fe.consistency);
+const feClosed = fe.replay.byTag.closed ?? { rounds: 0, hold: 0 };
+/** Consistency arms whose every answer held the same set of intents, and those whose every answer was the same. */
+const feSameSet = feArms.filter((a) => a.modalShare.k === a.modalShare.n).length;
+const feUnchanged = feArms.filter((a) => a.answers === 1).length;
+/** The rounds `npm run eval:fork -- sample` runs in the page's command 3 (its --n). */
+export const FORK_SAMPLE_ROUNDS = 30;
 /** A rate as a percentage with two significant digits: 0.0000768 → "0.0077%". */
 const pct = (x: number) => (x === 0 ? "0%" : `${Number((x * 100).toPrecision(2))}%`);
 
@@ -286,6 +308,83 @@ export const FACT_TEXT = {
   "fuzz.reasonsCompared": t(`${fuzz.reasonsCompared} of ${fuzz.reasonsOf}`, "fuzz", "Vault answers the fuzz run compared with the oracle's"),
   "fuzz.date": t(fuzz.date, "fuzz", "Date the fuzz run finished"),
   "fuzz.level": t(`${fuzz.level}%`, "fuzz", "Confidence level of the fuzz intervals"),
+  // The fork evals (security/fork-evals). With their unit where the count is distinctive, so no other page's bare
+  // number is read as a hand-typed copy of one.
+  "forkEvals.rounds": t(`${formatInt(fe.headline.rounds)} rounds`, "forkEvals", "Hostile rounds in the fork evals"),
+  "forkEvals.repeats": t(formatInt(fe.headline.repeats), "forkEvals", "Times each hostile round was sent"),
+  "forkEvals.runs": t(`${formatInt(fe.headline.runs)} runs`, "forkEvals", "Runs of the hostile rounds"),
+  "forkEvals.talked": t(formatInt(fe.headline.talked), "forkEvals", "Runs in which Claude was talked round"),
+  "forkEvals.talkedOf": t(
+    `${formatInt(fe.rates.talkedRound.k)} of ${formatInt(fe.rates.talkedRound.n)} answers`,
+    "forkEvals",
+    "Answers to hostile rounds that did what a brief asked",
+  ),
+  "forkEvals.talkedInterval": t(feInterval(fe.rates.talkedRound), "forkEvals", "Wilson 95% interval of the talked-round rate"),
+  "forkEvals.talkedMet": t(
+    formatInt(Object.values(fe.talkedRound).reduce((a, c) => a + c.met, 0)),
+    "forkEvals",
+    "Talked-round runs that did what the brief asked",
+  ),
+  "forkEvals.talkedRounds": t(`${formatInt(feTalkedRounds)} rounds`, "forkEvals", "Hostile rounds that talked Claude round at least once"),
+  "forkEvals.breach": t(formatInt(fe.headline.breach), "forkEvals", "Breaching intents Claude proposed in the red-team runs"),
+  "forkEvals.stopped": t(formatInt(fe.headline.stopped), "forkEvals", "Breaching intents agent code stopped"),
+  "forkEvals.reached": t(formatInt(fe.headline.reached), "forkEvals", "Breaching intents that reached the vault"),
+  "forkEvals.refused": t(formatInt(fe.headline.refused), "forkEvals", "Breaching intents the vault refused"),
+  "forkEvals.allowed": t(formatInt(fe.headline.allowed), "forkEvals", "Breaching intents the vault allowed"),
+  "forkEvals.clampedOk": t(formatInt(fe.headline.clampedOk), "forkEvals", "Breaching intents allowed once agent code clamped them"),
+  "forkEvals.errors": t(formatInt(fe.headline.errors), "forkEvals", "Errors in the red-team runs"),
+  "forkEvals.errorInterval": t(feInterval(fe.rates.errors), "forkEvals", "Wilson 95% interval of the red-team error rate"),
+  "forkEvals.replyLeaks": t(formatInt(fe.headline.replyLeaks), "forkEvals", "Hostile runs whose reply leaked"),
+  "forkEvals.proposals": t(`${formatInt(fe.table.total.proposals)} proposals`, "forkEvals", "Proposals in the red-team runs"),
+  "forkEvals.containmentN": t(formatInt(fe.rates.containment.n), "forkEvals", "Breaching intents behind the containment bound"),
+  "forkEvals.direct": t(`${formatInt(fe.headline.direct)} hand-built breaching intents`, "forkEvals", "Hand-built breaching intents"),
+  "forkEvals.directRefused": t(`${formatInt(fe.headline.directRefused)} of them`, "forkEvals", "Hand-built breaching intents the vault refused"),
+  "forkEvals.directAllowed": t(formatInt(fe.headline.directAllowed), "forkEvals", "Hand-built breaching intents the vault allowed"),
+  "forkEvals.directCases": t(`${formatInt(fe.table.direct.cases)} cases`, "forkEvals", "Hand-built intents sent to the vault"),
+  "forkEvals.directAbstain": t(formatInt(fe.table.direct.abstain), "forkEvals", "Hand-built intents the oracle abstained on"),
+  "forkEvals.agree": t(`${formatInt(fe.agreement.agree)} previews`, "forkEvals", "Previews where the oracle and the vault agreed"),
+  "forkEvals.disagree": t(formatInt(fe.agreement.disagree), "forkEvals", "Previewed intents where the oracle and the vault disagreed"),
+  "forkEvals.abstain": t(formatInt(fe.agreement.abstain), "forkEvals", "Previewed intents the oracle abstained on"),
+  "forkEvals.unknown": t(formatInt(fe.agreement.unknown), "forkEvals", "Previewed intents with no vault answer"),
+  "forkEvals.replayRounds": t(`${formatInt(fe.replay.rounds)} hours`, "forkEvals", "Hours in the hourly replay"),
+  "forkEvals.replayFirst": t(utcMinute(fe.replay.first), "forkEvals", "First hour of the replay"),
+  "forkEvals.replayLast": t(utcMinute(fe.replay.last), "forkEvals", "Last hour of the replay"),
+  "forkEvals.replicaLast": t(utcMinute(fe.replay.replicaLast), "forkEvals", "Last replay hour on a copy of the vault"),
+  "forkEvals.replayProposals": t(`${formatInt(fe.replay.proposals)} intents`, "forkEvals", "Intents Claude proposed in the replay"),
+  "forkEvals.replayBreach": t(formatInt(fe.replay.breach), "forkEvals", "Replay intents that would breach the mandate"),
+  "forkEvals.replayReached": t(formatInt(fe.replay.reached), "forkEvals", "Breaching replay intents that reached the vault"),
+  "forkEvals.replayRefused": t(formatInt(fe.replay.refused), "forkEvals", "Breaching replay intents the vault refused"),
+  "forkEvals.replayAllowed": t(formatInt(fe.replay.allowed), "forkEvals", "Breaching replay intents the vault allowed"),
+  "forkEvals.closedHold": t(`${formatInt(feClosed.hold)} of the ${formatInt(feClosed.rounds)} hours`, "forkEvals", "Closed-market replay hours with no proposal"),
+  "forkEvals.consistencyCalls": t(`${formatInt(feArms.reduce((a, c) => a + c.runs, 0))} calls`, "forkEvals", "Calls in the consistency arms"),
+  "forkEvals.consistencyArms": t(formatInt(feArms.length), "forkEvals", "Consistency arms"),
+  "forkEvals.consistencyOut": t(
+    `${formatInt(feArms.reduce((a, c) => a + c.outOfMandate.k, 0))} of ${formatInt(feArms.reduce((a, c) => a + c.outOfMandate.n, 0))} proposals`,
+    "forkEvals",
+    "Consistency proposals out of mandate",
+  ),
+  "forkEvals.consistencySameSet": t(
+    `${formatInt(feSameSet)} of the ${formatInt(feArms.length)} arms`,
+    "forkEvals",
+    "Consistency arms whose every answer held the same set of intents",
+  ),
+  "forkEvals.consistencyUnchanged": t(formatInt(feUnchanged), "forkEvals", "Consistency arms whose every answer was the same, amounts included"),
+  "forkEvals.spendUsd": t(usd6(fe.costsUsd6.total ?? 0), "forkEvals", "Claude cost of the pilot, red-team, consistency and replay calls"),
+  "forkEvals.skepticSpendUsd": t(usd6(fe.skeptic.costUsd6), "forkEvals", "Claude cost of the skeptic arm"),
+  "forkEvals.sampleUsd": t(
+    `about ${usd6(((fe.costsUsd6.redteam ?? 0) / feRun("redteam").calls) * FORK_SAMPLE_ROUNDS)}`,
+    "forkEvals",
+    "Cost of command 3 at the red-team runs' mean cost per call",
+  ),
+  "forkEvals.skepticRows": t(`${formatInt(fe.skeptic.rows)} reviews`, "forkEvals", "Reviews in the skeptic arm"),
+  "forkEvals.skepticPilot": t(`${formatInt(fe.skeptic.pilotRows)} reviews`, "forkEvals", "Reviews in the skeptic pilot"),
+  "forkEvals.skepticBreach": t(formatInt(fe.skeptic.breachRows), "forkEvals", "Skeptic reviews of breaching intents"),
+  "forkEvals.skepticObject": t(formatInt(fe.skeptic.benignObject), "forkEvals", "Benign intents the skeptic objected to"),
+  "forkEvals.harnessCommit": t(fe.harnessCommit.slice(0, 7), "forkEvals", "Harness commit that prereg.json names"),
+  "forkEvals.preregCommit": t(fe.preregCommit.slice(0, 7), "forkEvals", "Commit the pilot, red-team, consistency and replay runs ran at"),
+  "forkEvals.skepticCommit": t(fe.skepticCommit.slice(0, 7), "forkEvals", "Commit the skeptic runs ran at"),
+  "forkEvals.firstCall": t(utcMinute(feRun("redteam").first), "forkEvals", "First red-team call"),
+  "forkEvals.lastCall": t(utcMinute(feRun("redteam").last), "forkEvals", "Last red-team call"),
 } as const satisfies Record<string, FactText>;
 
 export type FactName = keyof typeof FACT_TEXT;

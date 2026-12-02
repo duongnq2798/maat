@@ -147,7 +147,10 @@ jobs:
 
   web:
     runs-on: ubuntu-24.04
-    timeout-minutes: 34
+    # Raised from 34: on 2 Dec 2026 the browser CDN was slow and the Playwright installs alone took about 15 minutes,
+    # which cancelled passing runs. This is a CI timeout, not a product gate; the browser cache below removes that
+    # cost on warm runs.
+    timeout-minutes: 45
     env:
       NEXT_PUBLIC_SITE_URL: https://maatonbase.xyz
       NEXT_TELEMETRY_DISABLED: "1"
@@ -169,6 +172,9 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: web/package-lock.json
+      # The public agent journal, so test/journal-tally.test.ts checks its committed copy against the branch's bytes.
+      - id: journal_ref
+        run: git fetch --no-tags --depth=1 origin +refs/heads/agent-journal:refs/remotes/origin/agent-journal
       - id: install
         run: npm ci
       - id: typecheck
@@ -179,6 +185,18 @@ jobs:
         run: npm run build
       - id: check_out
         run: npm run check:out
+      # Browser binaries are cached per runner image and exact @playwright/test version. On a hit the two install
+      # steps below download nothing: --with-deps still installs the OS packages, and a browser the cache entry
+      # lacks is fetched, so the chromium headless shell, WebKit and Firefox are present either way.
+      - id: playwright_version
+        run: |
+          version="$(node -p "require('@playwright/test/package.json').version")"
+          echo "key=playwright-${RUNNER_OS}-${ImageOS}-${RUNNER_ARCH}-${version}" >> "$GITHUB_OUTPUT"
+      - id: browser_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright_version.outputs.key }}
       - id: browsers
         run: npx --no-install playwright install --with-deps --only-shell chromium
       - id: cross_browsers
@@ -187,6 +205,13 @@ jobs:
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/e2e.json
         run: npx --no-install playwright test --workers=1 --forbid-only --reporter=list,json
+      # Saved on a miss once both installs succeeded, even when the e2e step failed, so the next run starts warm.
+      - id: browser_cache_save
+        if: ${{ always() && steps.browser_cache.outputs.cache-hit != 'true' && steps.cross_browsers.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright_version.outputs.key }}
       - id: unit_counts
         if: ${{ !cancelled() }}
         env:

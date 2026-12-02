@@ -17,6 +17,7 @@ import { fetchProofConfig, sameProofConfig, type ProofConfig } from "./config";
 import { countBriefs, formatCount, type ProofLists } from "./count";
 import { readProof, type ProofClient, type ProofRead } from "./load";
 import { ProofCounts } from "./ProofCounts";
+import { ProofLampContext, READING_LAMP, type ProofLampRead } from "./ProofLamp";
 import { RuleText } from "./RuleText";
 import { RULE_SPEC } from "./rule";
 import { DECISION_NOTE, TEAM_SET_NOTE, type TeamTrace } from "./team";
@@ -77,7 +78,10 @@ function RecordedCounts({
   fetchSnapshot,
   fetchBriefsSnapshot,
   storage,
+  onLamp,
 }: {
+  /** Row 2's lamp in the Weighbook above: what this read made of the vault's Decision logs. */
+  onLamp: (lamp: ProofLampRead) => void;
   inbox: InboxDeployment;
   deployments: ProofConfig["deployments"];
   client: ProofClient;
@@ -92,14 +96,25 @@ function RecordedCounts({
   useEffect(() => {
     const controller = new AbortController();
     setRead({ state: "reading" });
+    onLamp(READING_LAMP);
     // The snapshots are fetched while the head is read: the Brief read waits for its own, the trace for the vault's.
     readProof(client, { inbox, deployments }, lists, controller.signal, { snapshot: fetchSnapshot(), briefs: fetchBriefsSnapshot(), storage })
-      .then((proof) => setRead({ state: "read", proof }))
+      .then((proof) => {
+        setRead({ state: "read", proof });
+        // Every Decision log of the vault to the block the trace read, the ones the Decision lines below count.
+        onLamp(
+          proof.decisions
+            ? { status: "live", total: proof.decisions.rows.length, head: String(proof.team.block) }
+            : { status: "build", total: null, head: null },
+        );
+      })
       .catch((e: unknown) => {
-        if (!controller.signal.aborted) setRead({ state: "error", ...rpcFailure(e) });
+        if (controller.signal.aborted) return;
+        setRead({ state: "error", ...rpcFailure(e) });
+        onLamp({ status: "recorded", total: null, head: null });
       });
     return () => controller.abort();
-  }, [client, inbox, deployments, lists, fetchSnapshot, fetchBriefsSnapshot, storage, attempt]);
+  }, [client, inbox, deployments, lists, fetchSnapshot, fetchBriefsSnapshot, storage, attempt, onLamp]);
 
   // Retry and "Read again" take their own button away: the box of the counts, the same element in every state, takes
   // focus first, so a keyboard is not left on <body> while Base is read again, nor when the read fails again.
@@ -227,7 +242,18 @@ export const COUNTS_START_NOTE =
  * /data/deployments.json, keeps `initial` when that read fails or gives the same inputs, and reads Base again only when
  * it gives others.
  */
-export function ProofApp({ initial, deps = {}, askOpen = ASK_OPEN }: { initial: ProofConfig; deps?: ProofDeps; askOpen?: boolean }) {
+export function ProofApp({
+  initial,
+  deps = {},
+  askOpen = ASK_OPEN,
+  top,
+}: {
+  initial: ProofConfig;
+  deps?: ProofDeps;
+  askOpen?: boolean;
+  /** What the page shows right under its H1, rendered on the server (page.tsx gives it the Weighbook). */
+  top?: ReactNode;
+}) {
   const [config, setConfig] = useState(initial);
   // createLedgerClient builds a viem PublicClient, which has request as well.
   const [client] = useState<ProofClient>(() => deps.client ?? (createLedgerClient() as ProofClient));
@@ -236,6 +262,10 @@ export function ProofApp({ initial, deps = {}, askOpen = ASK_OPEN }: { initial: 
   const [fetchBriefsSnapshot] = useState(() => deps.fetchBriefsSnapshot ?? (() => fetchBriefsSnapshotJson()));
   const [storage] = useState(() => (deps.storage === undefined ? browserStorage() : deps.storage));
   const lists = deps.lists ?? LISTS;
+  // Row 2's lamp in the Weighbook under the H1, from the count's own read of the vault. With no inbox recorded nothing is
+  // read, and the lamp says the counts are this build's.
+  const [lamp, setLamp] = useState<ProofLampRead>(READING_LAMP);
+  const shownLamp: ProofLampRead = config.inbox ? lamp : { status: "build", total: null, head: null };
 
   useEffect(() => {
     let live = true;
@@ -250,15 +280,22 @@ export function ProofApp({ initial, deps = {}, askOpen = ASK_OPEN }: { initial: 
 
   return (
     <div className="wrap flex flex-col gap-14 py-12 md:py-20">
-      <header className="flex max-w-[820px] flex-col gap-4">
-        <span className="eyebrow">Base mainnet</span>
-        <h1 className="h2">Proof</h1>
-        <p className="lead">
-          How many wallets outside the team have briefed Maat&apos;s agent, counted from the MaatInbox contract&apos;s public
-          logs by a rule published before /ask {askOpen ? "opened" : "opens"}. A script in the repository rebuilds every number from Base logs, with
-          no dependency.
-        </p>
-      </header>
+      {/* The page's head (eyebrow and H1), the Weighbook as its sibling, then the lead: one group, 16 px apart. */}
+      <div className="flex flex-col gap-4">
+        <header className="flex flex-col gap-4">
+          <span className="eyebrow">Base mainnet</span>
+          <h1 className="h2">Proof</h1>
+        </header>
+        <ProofLampContext value={shownLamp}>{top}</ProofLampContext>
+        {/* The lead keeps its measure in a box of its own: test/page-og.test.ts quotes the paragraph by its exact class. */}
+        <div className="max-w-[820px]">
+          <p className="lead">
+            How many wallets outside the team have briefed Maat&apos;s agent, counted from the MaatInbox contract&apos;s public
+            logs by a rule published before /ask {askOpen ? "opened" : "opens"}. A script in the repository rebuilds every number from Base logs, with
+            no dependency.
+          </p>
+        </div>
+      </div>
 
       <Section
         id="counts-title"
@@ -283,6 +320,7 @@ export function ProofApp({ initial, deps = {}, askOpen = ASK_OPEN }: { initial: 
             fetchSnapshot={fetchSnapshot}
             fetchBriefsSnapshot={fetchBriefsSnapshot}
             storage={storage}
+            onLamp={setLamp}
           />
         ) : (
           <NotRecorded lists={lists} />

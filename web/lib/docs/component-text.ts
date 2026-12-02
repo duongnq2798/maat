@@ -5,6 +5,7 @@ import { forkLedger, GROUP_OF, decisionEventSource, mandateTable } from "./conte
 import { DATA_COMPONENTS, type DataComponent } from "./data-components";
 import type { Deployment } from "./docs-data";
 import { codeParts, FACT_TABLE_HEAD, type FactCode, factTable } from "./fact-text";
+import { forkEvalTable } from "./fork-evals-table";
 import { type FuzzCell, fuzzTable } from "./fuzz-table";
 import {
   type FlowData,
@@ -312,6 +313,12 @@ const fuzzTableText: Render = (props) => {
   return blocks(mdTable(t.head, t.rows.map((r) => r.map(fuzzCellText))), t.caption);
 };
 
+const forkEvalTableText: Render = (props) => {
+  const t = forkEvalTable(str("ForkEvalTable", props, "of"));
+  if (t.rows.length === 0) return t.empty;
+  return blocks(mdTable(t.head, t.rows.map((r) => r.map(fuzzCellText))), t.caption);
+};
+
 const eventSignatureText: Render = (props) => fence("solidity", decisionEventSource(str("EventSignature", props, "name")));
 
 const routerCards: Render = (_props, ctx) =>
@@ -369,6 +376,7 @@ export const COMPONENT_TEXT: Readonly<Record<DataComponent, Render>> = {
   EventSignature: eventSignatureText,
   ForkLedger: forkLedgerText,
   FuzzTable: fuzzTableText,
+  ForkEvalTable: forkEvalTableText,
   RouterCards: routerCards,
   SectionIndex: sectionIndexText,
   StatusBadge: statusBadge,

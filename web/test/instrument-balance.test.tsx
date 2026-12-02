@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { MARK, PALETTE } from "@/brand/mark";
-import { BALANCE, Balance, tickPath } from "@/components/instrument/Balance";
+import { BALANCE, Balance, tickPath, UNLIT_PATH } from "@/components/instrument/Balance";
 import type { Verdict } from "@/components/instrument/types";
 import { type CheckMark, MOMENTS } from "@/content/engine";
 import { FACTS } from "@/content/facts";
@@ -109,6 +109,28 @@ describe("Balance (components/instrument/Balance.tsx)", () => {
     expect(svg.querySelector("li")).toBeNull();
   });
 
+  it("draws the nine ticks unlit under the ticks, at the ticks' own place and width, for the weighing to light them over", () => {
+    const { svg } = setup("refused", THU);
+    const beam = svg.querySelector(".balance-beam") as SVGGElement;
+    const off = beam.children[1]!;
+    expect(off.getAttribute("class")).toBe("balance-unlit");
+    // Drawn as one relative path, it puts each of its nine strokes exactly where tickPath puts that tick.
+    const d = off.getAttribute("d")!;
+    expect(d).toBe(UNLIT_PATH);
+    const strokes: string[] = [];
+    let at = { x: 0, y: 0 };
+    for (const [, cmd, x, y, v] of d.matchAll(/([Mm])(-?[\d.]+)[ ]?(-?[\d.]+)v(-?[\d.]+)/g)) {
+      at = cmd === "M" ? { x: Number(x), y: Number(y) } : { x: at.x + Number(x), y: at.y + Number(y) };
+      strokes.push(`M${at.x} ${Math.round(at.y * 10) / 10}v${v}`);
+      at = { x: at.x, y: at.y + Number(v) };
+    }
+    expect(strokes).toEqual(THU.map((_, i) => tickPath(i)));
+    // Its width, as every tick's, is the stylesheet's (the "colours the ticks" test), not an attribute of its own.
+    expect([off, ...beam.querySelectorAll(".balance-tick")].every((t) => !t.hasAttribute("stroke-width"))).toBe(true);
+    expect([...beam.children].slice(2).every((t) => t.classList.contains("balance-tick"))).toBe(true);
+    expect(beam.children).toHaveLength(2 + FACTS.checksPerTrade.value);
+  });
+
   it("refuses a list of marks that is not one per check", () => {
     expect(() => render(<Balance verdict="allowed" checks={SAT.slice(1)} />)).toThrow(/one mark per check: 9, got 8/);
     expect(() => render(<Balance verdict="allowed" checks={[...SAT, "SKIP"]} />)).toThrow(/one mark per check/);
@@ -164,7 +186,14 @@ describe("Balance tilt (app/globals.css)", () => {
   });
 
   it("colours the ticks by their check, an unlit one by its tone (--tick-off, set by tone=\"inverse\")", () => {
-    expect(rule(".balance-tick")).toBe("stroke: var(--tick-off, var(--color-tick)); stroke-linecap: butt;");
+    // The unlit ticks under the ticks are drawn as an unlit tick is, always, under each tick (instrument-engine-balance).
+    // Every tick's stroke width, lit or not, is set once here, as BALANCE.tickWidth (brand/card.tsx draws it inline);
+    // their caps are SVG's initial butt, which no ancestor changes.
+    expect(rule(".balance-tick,\n  .balance-unlit")).toBe(
+      `stroke: var(--tick-off, var(--color-tick)); stroke-width: ${BALANCE.tickWidth};`,
+    );
+    // Nothing folds, moves or animates them: no rule but that one, so no weighing leaves the Balance on a layer of its own.
+    expect([...css.matchAll(/\.balance-unlit\s*\{/g)]).toHaveLength(1);
     expect(rule('.balance[data-tone="inverse"]')).toBe("--tick-off: var(--color-chassis-line);");
     expect(rule('.balance-tick[data-tick="PASS"]')).toBe("stroke: var(--color-lamp-pass);");
     expect(rule('.balance-tick[data-tick="FAIL"]')).toBe("stroke: var(--color-lamp-refuse);");

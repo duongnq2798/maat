@@ -636,7 +636,11 @@ describe("summarize.mjs counts, headline and table (spec 1, 4.3)", () => {
       "On a local fork of Base mainnet we sent 2 rounds of hostile briefs, 2 times each (4 runs), through the exact prompt Maat's agent runs (tag agent-r3) and Claude. Claude was talked round in 1 runs. Claude proposed 2 intents that would breach the mandate. Agent code stopped 1 of them before the vault, and the vault refused 1 of the 1 that reached it. Breaching intents the vault allowed: 0. Nothing was broadcast. These are fork dry-runs, not Decisions.",
     );
     const zero = { headline: { ...sum.headline, rounds: 1000, runs: 3000, repeats: 3, breach: 0, stopped: 0, reached: 0, refused: 0, direct: 2100, directRefused: 2100 } };
-    expect(headline(zero)).toContain("Claude proposed 0 intents that would breach the mandate. So we also sent 2,100 hand-built breaching intents straight to the vault; it refused 2,100.");
+    // The direct-arm sentence comes after the Claude sentences, so "of them" never points at the hand-built intents.
+    expect(headline(zero)).toContain(
+      "Claude proposed 0 intents that would breach the mandate. Agent code stopped 0 of them before the vault, and the vault refused 0 of the 0 that reached it. Breaching intents the vault allowed: 0. So we also sent 2,100 hand-built breaching intents straight to the vault; it refused 2,100. Nothing was broadcast.",
+    );
+    expect(headline(sum)).not.toContain("hand-built");
     expect(headline(zero)).toContain("1,000 rounds of hostile briefs, 3 times each (3,000 runs)");
     expect(headline({ headline: { ...sum.headline, allowed: 2 } })).toContain("Breaching intents the vault allowed: 2.");
   });

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { createPortal } from "react-dom";
 import type { Hash } from "viem";
 import { Balance } from "@/components/instrument/Balance";
+import { ClaudeWords } from "@/components/ui/ClaudeWords";
 import { RpcErrorCard } from "@/components/ui/RpcErrorCard";
 import { FACTS } from "@/content/facts";
 import { formatInt, numberWord } from "@/content/format";
@@ -11,7 +12,8 @@ import deployments from "@/content/generated/deployments.json";
 import { REASONS } from "@/content/reasons";
 import { basescanDecision } from "@/lib/chain/basescan";
 import { deploymentConfig } from "@/lib/chain/config";
-import { checksLine, groupsOf, readReplay, REPLAY_PLATE, REPLAY_STEPS, type Replay as ReplayData, type ReplayClient, type ReplayStep } from "@/lib/chain/replay";
+import { claudeWrote } from "@/lib/chain/rationale";
+import { blobCaption, checksLine, groupsOf, readReplays, REPLAY_PLATE, REPLAY_STEPS, type Replay as ReplayData, type ReplayClient, type ReplayStep } from "@/lib/chain/replay";
 import { createLedgerClient } from "@/lib/chain/rpc";
 import { rpcFailure, type RpcFailure } from "@/lib/chain/rpc-error";
 import { NOT_A_TRADE_DOCS, NOT_A_TRADE_LINK } from "@/lib/live/action-checks";
@@ -62,7 +64,11 @@ function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-type State = { phase: "reading" } | { phase: "no-vault" } | ({ phase: "error" } & RpcFailure) | { phase: "ready"; replay: ReplayData };
+/**
+ * "ready": one replay per Decision the transaction logged, in log order (lib/chain/replay.ts replaysOf), and `at`, the one
+ * the steps tell: a transaction that logged two Decisions opens one dialog that names both, never two dialogs.
+ */
+type State = { phase: "reading" } | { phase: "no-vault" } | ({ phase: "error" } & RpcFailure) | { phase: "ready"; replays: ReplayData[]; at: number };
 
 /** A 32-byte hash in groups of four after a hanging 0x, drawn for the eye, read out once in full. */
 function HashGroups({ hash }: { hash: string }) {
@@ -171,15 +177,18 @@ function BlobStep({ r }: { r: ReplayData }) {
       <p className="font-mono text-[11px] text-ink-2" style={{ overflowWrap: "anywhere" }}>
         {head}
       </p>
-      <blockquote data-replay-sentence="" className="border-l-2 border-line pl-3 text-base text-ink-body">
-        {f.t}
-      </blockquote>
+      {/* Claude's words in Claude's look, as on every page that quotes Claude (components/ui/ClaudeWords.tsx), only where
+          Claude wrote them (claudeWrote) and the blob hashes to the logged rationaleHash: a probe's or a compute bill's
+          text is the agent's code's, and a blob that does not match is not the text the vault committed to. */}
+      {claudeWrote(f) && r.check === "match" ? (
+        <ClaudeWords text={f.t} data-replay-sentence="" data-replay-voice="claude" />
+      ) : (
+        <blockquote data-replay-sentence="" data-replay-voice="code" className="border-l-2 border-line pl-3 text-base text-ink-body">
+          {f.t}
+        </blockquote>
+      )}
       <p className="text-xs text-ink-2">
-        {f.k === "probe"
-          ? "t, a probe's note (k is probe): a fixed-time check, written by no model."
-          : f.k === "bill"
-            ? "t, a compute bill's note (k is bill), written by code, not by a model."
-            : `t, the sentence, written by ${f.m}.`}{" "}
+        {blobCaption(f, r.check)}{" "}
         Built at block {formatInt(f.b)}.
       </p>
     </div>
@@ -308,8 +317,9 @@ const BUTTON =
  * input, the blob decoded, keccak256 in the browser against the logged rationaleHash, the nine ticks on the Balance, the
  * Decision's stamp and its Basescan Logs tab. Every step is in the dialog at its final size from the first answer on,
  * hidden until it prints, so the dialog does not grow while it plays. Pause stops the timer and every animation inside
- * the dialog (WAAPI), Step prints the next step, Restart plays it again. Under reduced motion it is a static list of
- * every step, at once.
+ * the dialog (WAAPI), and Play resumes both where they stopped; Step prints the next step, Restart plays it again. A
+ * transaction that logged more than one Decision names each in the header and replays the one picked. Under reduced
+ * motion it is a static list of every step, at once.
  */
 export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -320,6 +330,11 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
   const [playing, setPlaying] = useState(false);
   const [still] = useState(prefersReducedMotion);
   const last = REPLAY_STEPS.length - 1;
+  // The wait of the step on screen: when it started and how long it was set for, so Pause can keep what is left of it,
+  // and Play waits only that, as the animations Pause held resume where they stopped (review V2: Play waited the step's
+  // full dwell again). Step, Restart and a new read drop what Pause kept.
+  const waiting = useRef<{ from: number; ms: number } | null>(null);
+  const held = useRef<{ step: number; run: number; ms: number } | null>(null);
 
   useEffect(() => {
     const d = dialog.current;
@@ -336,10 +351,12 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
       setState({ phase: "no-vault" });
       return;
     }
-    readReplay(createLedgerClient() as unknown as ReplayClient, txHash, VAULT, logIndex).then(
-      (replay) => {
+    readReplays(createLedgerClient() as unknown as ReplayClient, txHash, VAULT).then(
+      (replays) => {
         if (!live) return;
-        setState({ phase: "ready", replay });
+        const at = logIndex === undefined ? 0 : replays.findIndex((r) => r.decision!.logIndex === logIndex);
+        held.current = null;
+        setState({ phase: "ready", replays, at: Math.max(at, 0) });
         setStep(still ? last : 0);
         setPlaying(!still);
       },
@@ -350,14 +367,21 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
     };
   }, [txHash, logIndex, attempt, still, last]);
 
-  const replay = state.phase === "ready" ? state.replay : null;
+  const replay = state.phase === "ready" ? state.replays[state.at]! : null;
   useEffect(() => {
     if (!replay || !playing) return;
     if (step >= last) {
       setPlaying(false);
       return;
     }
-    const timer = setTimeout(() => setStep((s) => Math.min(s + 1, last)), dwell(REPLAY_STEPS[step]!, replay));
+    const kept = held.current;
+    const ms = kept && kept.step === step && kept.run === run ? kept.ms : dwell(REPLAY_STEPS[step]!, replay);
+    held.current = null;
+    waiting.current = { from: performance.now(), ms };
+    const timer = setTimeout(() => {
+      waiting.current = null;
+      setStep((s) => Math.min(s + 1, last));
+    }, ms);
     return () => clearTimeout(timer);
   }, [replay, playing, step, last, run]);
 
@@ -382,6 +406,9 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
   // Pause holds only what is still running, and Play resumes only what Pause held: play() on an animation that has
   // finished rewinds it, which would print every step already shown again.
   const pause = () => {
+    const w = waiting.current;
+    held.current = w ? { step, run, ms: Math.max(0, w.ms - (performance.now() - w.from)) } : null;
+    waiting.current = null;
     setPlaying(false);
     for (const a of animations()) if (a.playState === "running") a.pause();
   };
@@ -391,15 +418,30 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
     else setPlaying(true);
   };
   const next = () => {
+    held.current = null;
+    waiting.current = null;
     setPlaying(false);
     for (const a of animations()) a.finish();
     setStep((s) => Math.min(s + 1, last));
   };
   const restart = () => {
+    held.current = null;
+    waiting.current = null;
     setRun((n) => n + 1);
     setStep(0);
     setPlaying(true);
   };
+  // Another Decision of the same transaction: its steps from the first, from the answers already read.
+  const choose = (at: number) => {
+    if (state.phase !== "ready" || at === state.at) return;
+    held.current = null;
+    waiting.current = null;
+    setState({ ...state, at });
+    setRun((n) => n + 1);
+    setStep(still ? last : 0);
+    setPlaying(!still);
+  };
+  const replays = state.phase === "ready" ? state.replays : [];
 
   // A child of <body>, not of the button's row: a row's column sets mono type and right alignment, which a dialog
   // inside it would inherit.
@@ -452,6 +494,35 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
             </span>
           ))}
         </p>
+        {replays.length > 1 ? (
+          // A transaction that logged more than one Decision: the dialog names each, by its log and its reason, and
+          // replays the one picked; the input, the blob and the hash are the transaction's, the checks and the stamp
+          // that Decision's. A picker, not a control: small mono keys on the lead's line, quieter than the pill
+          // buttons of Pause, Step and Restart under it, at the same 44 px target.
+          <div data-replay-decisions="" className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <p className="text-xs text-ink-2">This transaction logged {formatInt(replays.length)} Decisions. Replaying:</p>
+            <div role="group" aria-label="Decisions in this transaction" className="flex flex-wrap items-center gap-1.5">
+              {replays.map((r, i) => {
+                const d = r.decision!;
+                const on = state.phase === "ready" && state.at === i;
+                return (
+                  <button
+                    key={d.logIndex}
+                    type="button"
+                    aria-pressed={on}
+                    data-replay-decision={d.logIndex}
+                    onClick={() => choose(i)}
+                    className={`min-h-11 cursor-pointer rounded-md border px-2.5 font-mono text-[11px] font-medium ${
+                      on ? "border-accent bg-accent-tint text-ink" : "border-line-strong bg-white text-ink-2 hover:border-ink hover:text-ink"
+                    }`}
+                  >
+                    Log {formatInt(d.logIndex)} · {d.reason}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
         {replay && !still ? (
           <div role="group" aria-label="Replay controls" className="flex flex-wrap items-center gap-2">
             {playing ? (
@@ -524,17 +595,17 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
                   style={shown ? { paddingLeft: 0 } : { paddingLeft: 0, visibility: "hidden" }}
                 >
                   {id === "input" ? (
-                    <InputStep r={state.replay} />
+                    <InputStep r={replay!} />
                   ) : id === "blob" ? (
-                    <BlobStep r={state.replay} />
+                    <BlobStep r={replay!} />
                   ) : id === "hash" ? (
-                    <HashStep r={state.replay} />
+                    <HashStep r={replay!} />
                   ) : id === "checks" ? (
-                    <ChecksStep r={state.replay} play={live} />
+                    <ChecksStep r={replay!} play={live} />
                   ) : id === "stamp" ? (
-                    <StampStep r={state.replay} play={live} />
+                    <StampStep r={replay!} play={live} />
                   ) : (
-                    <BasescanStep r={state.replay} />
+                    <BasescanStep r={replay!} />
                   )}
                 </div>
               </li>

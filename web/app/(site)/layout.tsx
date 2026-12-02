@@ -1,10 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { GeistMono } from "geist/font/mono";
-import { GeistSans } from "geist/font/sans";
 import type { ReactNode } from "react";
 import { OG_IMAGE as ogImage } from "@/lib/og-image";
 import { SITE, siteUrl } from "@/lib/site";
 import "../globals.css";
+import { GeistMono, GeistSans } from "./fonts";
 
 export const metadata: Metadata = {
   metadataBase: siteUrl(),

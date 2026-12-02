@@ -82,6 +82,7 @@ describe("the generator's packages", () => {
 
   it("leave the landing's weight budget where it was", () => {
     const spec = readFileSync(join(WEB, "e2e", "weight.spec.ts"), "utf8");
-    expect(spec).toContain("const BUDGET = { total: 364_000, js: 185_000, css: 18_000 } as const;");
+    // 368,000 since the owner's ruling of 2026-12-02, for the Weighbook (e2e/weight.spec.ts says why); not for banners.
+    expect(spec).toContain("const BUDGET = { total: 368_000, js: 185_000, css: 18_000 } as const;");
   });
 });

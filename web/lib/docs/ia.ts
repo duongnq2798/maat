@@ -320,6 +320,11 @@ export const DOCS_IA: readonly IaSection[] = [
         "Slither and forge lint run over the contracts, every high and medium finding checked against the code, and why Aderyn was not run.",
       ),
       page(
+        "security/fork-evals",
+        "Red-team briefs on a fork",
+        "Hostile briefs sent through the real prompt and Claude, then checked against the vault on a local fork of Base mainnet.",
+      ),
+      page(
         "security/differential-fuzz",
         "Differential fuzz",
         "Seeded intents answered by two separate readings of the vault rules, the oracle and the deployed vault, on a fork of Base, and where they disagree.",

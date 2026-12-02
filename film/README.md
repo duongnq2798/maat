@@ -382,6 +382,90 @@ node film/promo/freeze.mjs <any video>
 Everything they write holds audio, so it goes outside the repository (a folder under `.superpowers/`, which git
 ignores), never in `film/`.
 
+## The v2 plans (x30 and demo100)
+
+Film v2 of 2 Dec 2026: two cuts built with the promo's tools, each from a named plan in `lib/plans.mjs` instead of the
+single 30 Nov plan (`lib/promo.mjs` `PROMO_SHOTS`, still what `capture.mjs` films with no `--plan`).
+
+| Plan | Length window | Words | Shots |
+| --- | --- | --- | --- |
+| `x30` | 22 to 30 s, whole bars at 96 BPM (the 30 Nov promo bed fits) | `plans/x30.json` | X1 to X6 |
+| `demo100` | 80 to 105 s, whole frames | `plans/demo100.json` | S1 to S10, then the end card |
+
+**Words and numbers.** Each plan's words file holds its lines as templates. A number is never typed: it is a
+placeholder filled by `lib/fill.mjs`, with digits exactly as its source has them (`|grouped` adds thousands commas):
+
+- `{{EVALS:headline.<field>}}` from `docs/security/fork-evals/summary.json`;
+- `{{FUZZ:<path>}}` from `docs/security/fuzz/results.json`;
+- `{{CHAIN:cap_pct}}` and `{{CHAIN:outside_briefs_sentence}}`, read by the capture from the live landing (the Mandate
+  card's weight row, only while its plate says live) and from `/proof` (outside wallets; the owner's and the team's
+  briefs are never counted).
+
+A line may list variants with a `when` (for example the fork evals' breach-0 line). A shot that `requires` a results
+file the branch lacks is cut: that is the documented no-evals or no-fuzz variant (demo about 90 s without the evals,
+about 80 s without both; X cut 22.5 s without the evals). `web/test/film-plans.test.ts` fails on a digit or a number
+word outside a placeholder; the idioms in `fill.mjs` `NUMBER_IDIOMS` ("first sell", "a single word") are the only
+exceptions.
+
+**Screens added for v2.**
+
+- A shared capture (`CAPTURES` in `lib/plans.mjs`): `replay-3` opens `/ledger/3`, clicks its replay button after the
+  film's clock is paused (`action`), waits for the replay's Base read (`ready`), and films until the last step has
+  shown plus a dwell (`filmUntil`), since the replay steps on timers with no animation between its steps. It records
+  `marks` (the film time each step first shows), and shots take a `segment` of it: S1 and X1 from the checks on, S3 from
+  the input to the checks then the stamp, X2 the blob to the checks.
+- `term`: a terminal card that runs one allowlisted, read-only command at capture (`lib/term.mjs` `TERM_COMMANDS`: the
+  plugin's `verify.mjs` on a recorded Decision, the fork evals' `verify.mjs`, the fuzz's `verify.mjs`), records its
+  stdout, exit code, UTC time and, for a chain read, the head block, and shows the run the way a terminal does
+  (`termStreamCardHtml`): the results file's rows first, in their own panel named after the file (`summary.json ·
+  headline`, `results.json · totals`: the command does not print them), then the prompt typed, then every line the
+  command printed, whole and in order, never rewritten, then its exit code. The lines are spread across the shot no
+  more than 420 ms apart (`streamSchedule`), and the window keeps its newest line in view, pushing the older ones up
+  (`termStreamInPage`); table lines are cut at the window's edge, the way a terminal with wrapping off shows them. Its
+  plate is `LIVE READ · Base mainnet, block N, <UTC>` or `FORK · ` and the label its results file gives, word for word.
+  The RPC comes from the `RPC` environment variable and is never drawn (the prompt shows `"$RPC"`). A wrong exit code
+  stops the capture.
+- A page `scroll`: a stepped scroll from the frame to an element across the shot, so a static page moves on the
+  film's clock. Every page shot scrolls from its first to its last few frames: X1/S1 (Decision 3's own page, from its
+  headline to the verdict and the Decision's facts, stopping above Claude's reason, which the replay shows after the
+  verdict has landed), S2, X3, S5, S6 and S10 (/proof, scrolled instead of pushed: a push on a still page is no motion
+  to the gate). A `tall` or `wide` key in a scroll overrides its `to` and `top` in that format (`scrollIn`): in 9:16, S2
+  starts on the steps (the phone layout puts another trade's card above them), S5 stops with the cap note just above
+  the caption panel, and S10 keeps the Owner, Agent and Probe counts in view.
+- In a shot under 4 s (X5), a term card prints its result by 0.62 of the shot (`SHORT_SHOT_END`), so PASS and the exit
+  code are read before the dissolve. A card's `footnote` (S9's plugin line) is the plan's words, so it is set under the
+  terminal window, never inside it. The fork evals' "talked round" row says "(no breach)" when the headline's breach
+  count is 0.
+- The replay holds still between its steps (its own dwell timers), so each cut gives it one shot: X2 from Claude's words
+  through the hash to the checks, S3 every step from the input to the Basescan note.
+- The stepper makes every smooth scroll instant (film only), so the replay's own scrolling lands on the frame it asks
+  for instead of running on the compositor.
+- A line too long for the 9:16 caption's three lines is captioned in pages (`lib/karaoke.mjs` `captionPages`), each
+  cut after a sentence or a phrase; a line that fits is one caption, as before.
+- The end card (`END_CARD_V2_AT`) draws what Maat is (the plan's `what`: "A vault on Base for tokenized stocks."), the
+  address, the legal line and the disclosure within its first two seconds, so a muted viewer reads them for the rest
+  of the card, while the sign-off rises a word at a time over its first three seconds, so the card keeps moving. In the
+  demo, S10's line ends inside its own shot, so its caption runs to its last word before the end card.
+- The end card takes the plan's own `legal` line ("Own treasury only. Not offered to US persons." and more) and its
+  disclosure, "Voice and music: AI-generated with ElevenLabs."
+
+**Commands** (from the repository root, against a production build served on a free port; `RPC` is a keyless Base
+mainnet RPC):
+
+```bash
+node film/promo/capture.mjs --plan demo100 --work <dir>/demo100/dry --site http://localhost:4305
+node film/promo/lines.mjs --plan demo100 --out <dir>/lines/demo100 --manifest <dir>/demo100/dry/manifest.json
+# voice each <id>.txt on the free voice keys (the owner's tts.mjs); copy each chosen take to <audio>/voice/<id>.mp3
+# and <id>.alignment.json; the bed goes to <audio>/music/bed.mp3
+node film/promo/capture.mjs --plan demo100 --work <dir>/demo100/final --site http://localhost:4305 --final
+node film/promo/assemble.mjs --plan demo100 --work <dir>/demo100/final --audio <audio> --out <dir>/demo100 --final
+```
+
+`assemble` fills the lines again from the files in the checkout and the capture's CHAIN values and stops when they
+differ from the capture's, and stops when a take's text differs from its filled line. A bed up to 6 s shorter than the
+cut (the v1 film's 100 s bed under the demo) fades over its own last bar. `promo/voice.mjs` is for music only: every
+voice line is voiced on the free voice keys.
+
 ## On the landing
 
 The landing's film band, `#film` under the hero after "On the record" (`web/components/sections/Film.tsx`, spec
