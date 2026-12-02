@@ -33,12 +33,11 @@ describe("landing page", () => {
 
   it("defines the mandate where the page's prose first names it (spec 2026-11-27 section 4)", () => {
     const c = setup();
-    // The text a reader sees, in order: not a hidden tab panel, not the noscript line, and not the agent's note, which
-    // is quoted verbatim.
+    // The text a reader sees, in order: not a hidden tab panel and not the noscript line.
     let text = "";
     const walker = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (n.parentElement?.closest("[hidden], noscript, [data-hero-note]")) continue;
+      if (n.parentElement?.closest("[hidden], noscript")) continue;
       text += `${n.textContent} `;
     }
     const at = text.search(/\bmandate\b/i);

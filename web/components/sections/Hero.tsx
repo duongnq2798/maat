@@ -3,7 +3,6 @@ import { LiveStrip } from "@/components/live/LiveStrip";
 import { HERO_AUDIENCE, HERO_DEFINITION, HERO_STEPS, heroCtas, TRY_LINK } from "@/content/hero";
 import { SITE } from "@/lib/site";
 import { HeroCard } from "./HeroCard";
-import { HeroNote } from "./HeroNote";
 import { HeroReason } from "./HeroReason";
 
 /** The CTAs' looks, in order: the first solid, the second outlined. */
@@ -16,7 +15,7 @@ const CTA_LOOK = ["pill-dark", "pill-line"] as const;
  * 44 px in a row from sm), so a phone's first screen says how to start. Then the one live line, "Right now, a buy would
  * be: ...", the three steps of every trade, each linked to How it works, and two text links, the simulator and the
  * tests, which end the left column. On the right, the engine card on its mainnet face holds the vault's
- * latest Decision, dated, and under it the agent's last recorded round. Under both columns, from sm, one full-width row
+ * latest Decision, dated. Under both columns, from sm, one full-width row
  * quotes Claude's own reason for the first trade the vault allowed (HeroReason); below sm that row shows in How it works
  * instead (cold read of 2026-11-28, gap 6).
  *
@@ -25,6 +24,8 @@ const CTA_LOOK = ["pill-dark", "pill-line"] as const;
  * text links since 2026-11-30), with more air between its parts.
  * Since 2026-11-30 (WOW plan V1) the live window opens on the Weighing, so from xl the hero's top padding is 24 px, not
  * 40, and both CTAs stay in the 1440x900 first screen.
+ * Since 2026-12-02 (first-glance plan, PR B) the card stands alone in the right column: the agent's round note that sat
+ * under it was the build's copy of one round, days old by the time a judge read it, and /now reads the newest round live.
  */
 export function Hero() {
   return (
@@ -88,7 +89,6 @@ export function Hero() {
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <HeroCard />
-          <HeroNote />
         </div>
         <HeroReason className="max-sm:hidden" />
       </div>

@@ -1,15 +1,8 @@
 import { readFileSync } from "node:fs";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Hero } from "@/components/sections/Hero";
-import { HeroNote, type RecordedNote } from "@/components/sections/HeroNote";
-import type { VaultStatus, VaultView } from "@/components/sections/VaultDecisions";
-import { CLAUDE_WORDS, quoted } from "@/components/ui/ClaudeWords";
-import { RECORDED_ROWS } from "@/components/sections/vault-rows";
-import agentNote from "@/content/generated/agent-note.json";
 import { ASK_CTA, FILM_CTA, HERO_DEFINITION, heroCtas, TRY_LINK } from "@/content/hero";
-import { etLabel } from "@/lib/chain/ledger";
-import { NOTE_ROUND_SEC, noteSuperseded } from "@/lib/live/hero-note";
 import { SITE } from "@/lib/site";
 
 const css = readFileSync("app/globals.css", "utf8");
@@ -118,97 +111,14 @@ describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
     expect(screen.getByRole("link", { name: TRY_LINK.label })).toHaveAttribute("href", "#try");
   });
 
-  it("puts the agent's last recorded round under the engine card, copied from the journal with its line", () => {
+  it("keeps the engine card alone in the right column, with no round note copied into the build (first-glance plan, PR B)", () => {
     render(<Hero />);
     const card = hero().querySelector("[data-hero-card]")!;
-    const note = card.nextElementSibling!;
-    // The note is newer than every Decision recorded in this build, so the static page quotes it.
-    expect(note).toHaveAttribute("data-hero-note", "recorded");
-    expect(note).toHaveTextContent(`Maat's agent, last round recorded in this build · ${agentNote.note.when}`);
-    expect(note.querySelector("blockquote")!.textContent).toBe(quoted(agentNote.note.summary));
-    // Claude's summary in Claude's words, the one look it has on every page.
-    expect(note.querySelector("blockquote")).toHaveClass(...CLAUDE_WORDS.split(" "));
-    const line = within(note as HTMLElement).getByRole("link", { name: `journal/${agentNote.note.file} line ${agentNote.note.line}` });
-    expect(line).toHaveAttribute("href", `${SITE.repoUrl}/blob/agent-journal/journal/${agentNote.note.file}#L${agentNote.note.line}`);
-    expect(within(note as HTMLElement).getByRole("link", { name: "Newer rounds on /now" })).toHaveAttribute("href", "/now");
-  });
-
-  it("records a note that npm run agent-note wrote: a verified round's summary, its New York time and its journal line", () => {
-    expect(agentNote.head).toMatch(/^0x[0-9a-f]{64}$/);
-    expect(agentNote.rows).toBeGreaterThanOrEqual(agentNote.note.line);
-    expect(agentNote.note.file).toMatch(/^\d{4}-\d{2}-\d{2}\.jsonl$/);
-    expect(agentNote.note.when).toBe(`${etLabel(Math.floor(agentNote.note.ts))} ET`);
-    expect(agentNote.note.summary.length).toBeGreaterThan(0);
-  });
-
-  it("shows a note as text, never as markup, and nothing at all when the build records none", () => {
-    const { container, unmount } = render(
-      // No Decision newer than the note, so the quote shows whatever the build records.
-      <HeroNote
-        recorded={{ summary: "<b>no</b> trade", ts: 1_795_788_934.097, when: "Fri 27 Nov 09:15 ET", file: "2026-11-27.jsonl", line: 3 }}
-        view={{ status: "reading", decisions: [], total: 0, head: null, cap: null, retry: null }}
-      />,
-    );
-    expect(container.querySelector("b")).toBeNull();
-    expect(container.querySelector("blockquote")!.textContent).toBe(quoted("<b>no</b> trade"));
-    unmount();
-    expect(render(<HeroNote recorded={null} />).container).toBeEmptyDOMElement();
-  });
-
-  it("drops a note once the vault's latest Decision is newer than its round, never for a Decision of that round", () => {
-    // The review of PR #105: the note of journal/2026-11-27.jsonl line 19 (14:15:34 UTC, "I proposed nothing this
-    // round") beside the buy the next round sent, at 15:15:43 UTC.
-    const line19 = 1_795_788_934.097;
-    expect(noteSuperseded(line19, 1_795_792_543)).toBe(true);
-    // Line 20, the round that proposed that buy: its run row is written before the intents it sends.
-    const line20 = 1_795_792_539.35;
-    expect(noteSuperseded(line20, 1_795_792_543)).toBe(false);
-    expect(noteSuperseded(line20, Math.floor(line20) + NOTE_ROUND_SEC)).toBe(false);
-    expect(noteSuperseded(line20, Math.ceil(line20) + NOTE_ROUND_SEC)).toBe(true);
-    // An older Decision, and one whose time was not read, never drop it.
-    expect(noteSuperseded(line19, line19 - 3600)).toBe(false);
-    expect(noteSuperseded(line19, null)).toBe(false);
-  });
-
-  describe("beside the vault card's latest Decision, live or recorded", () => {
-    const recorded: RecordedNote = {
-      summary: "Market is closed, so I proposed nothing this round.",
-      ts: 1_795_788_934.097,
-      when: "Fri 27 Nov 09:15 ET",
-      file: "2026-11-27.jsonl",
-      line: 19,
-    };
-    const view = (status: VaultStatus, timestamp: number | null): VaultView => ({
-      status,
-      decisions: [{ ...RECORDED_ROWS[0]!, timestamp }, ...RECORDED_ROWS.slice(1)],
-      total: RECORDED_ROWS.length,
-      head: status === "live" ? "63010853" : null,
-      cap: null,
-      retry: null,
-    });
-    const STATUSES: readonly VaultStatus[] = ["live", "recorded", "reading"];
-
-    it.each(STATUSES)("quotes the note while the %s Decision is older than its round", (status) => {
-      for (const t of [recorded.ts - 3600, recorded.ts + 8, null]) {
-        const { container, unmount } = render(<HeroNote recorded={recorded} view={view(status, t)} />);
-        const note = container.querySelector("[data-hero-note]")!;
-        expect(note).toHaveAttribute("data-hero-note", "recorded");
-        expect(note.querySelector("blockquote")!.textContent).toBe(quoted(recorded.summary));
-        unmount();
-      }
-    });
-
-    it.each(STATUSES)("gives way to one dated line that points to /now once the %s Decision is newer", (status) => {
-      const { container } = render(<HeroNote recorded={recorded} view={view(status, 1_795_792_543)} />);
-      const note = container.querySelector<HTMLElement>("[data-hero-note]")!;
-      expect(note).toHaveAttribute("data-hero-note", "superseded");
-      expect(note.querySelector("blockquote")).toBeNull();
-      expect(note).not.toHaveTextContent("proposed nothing");
-      expect(note.textContent).toBe(
-        "The vault's latest Decision is newer than the last note from Maat's agent in this build (Fri 27 Nov 09:15 ET). Newer rounds on /now →",
-      );
-      expect(within(note).getByRole("link", { name: "Newer rounds on /now" })).toHaveAttribute("href", "/now");
-    });
+    // The card is the column's only child: the note that sat under it quoted one round, days old when a judge read it.
+    expect(card.parentElement!.children).toHaveLength(1);
+    expect(hero().querySelector("[data-hero-note]")).toBeNull();
+    expect(hero()).not.toHaveTextContent("last round recorded in this build");
+    expect(hero()).not.toHaveTextContent("Newer rounds on /now");
   });
 
   it("sets .h2 at clamp(32px, 3.6vw, 52px) and -0.045em, balanced", () => {
