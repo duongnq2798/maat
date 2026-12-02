@@ -236,3 +236,165 @@ export function forkPlate(label) {
   if (typeof label !== "string" || !/dry-run, not a live Decision/.test(label)) throw new Error(`a fork result's label must say it is a dry-run, not a live Decision; got ${JSON.stringify(label)}`);
   return `FORK · ${label}`;
 }
+
+/**
+ * A streamed term card's schedule, in ms after the shot's first frame, the way the run looks in a terminal: the
+ * source file's rows print first, one at a time, in their own panel; then the prompt is typed; then the command's
+ * output, line by line. The events are spread from `lead` to `end` of the shot, never further apart than `maxGap`:
+ * freezedetect (lib/freeze.mjs) counts any half second in which the frame barely changes. When the output, printed a
+ * whole line at a time, would end well before the shot does, and `chars` (each line's length) is given, the lines
+ * stream out character by character instead, one after the other, at no fewer than `minCps` characters a second
+ * (fewer change the frame too little to count as motion), so a few long lines (a hash, a calldata) fill the shot.
+ * A card that still runs out of output ends early and holds, and that hold is counted.
+ * @param {{ rows: number, prompt: string, lines: number, chars?: number[] }} o
+ * @param {number} seconds
+ * @returns {{ rows: number[], prompt: number, promptDur: number, lines: number[], dur: number[], done: number }}
+ */
+export function streamSchedule({ rows, prompt, lines, chars }, seconds, { lead = 250, end = 0.92, maxGap = 420, typeCps = 70, maxType = 700, minCps = 90, lineGap = 60 } = {}) {
+  const promptDur = Math.min(maxType, Math.max(200, Math.round(([...`$ ${prompt}`].length / typeCps) * 1000)));
+  const slots = rows + lines;
+  const until = seconds * 1000 * end;
+  const room = Math.max(1, until - lead - promptDur);
+  const gap = slots > 0 ? Math.min(maxGap, room / slots) : 0;
+  let t = lead;
+  /** @type {number[]} */ const rowAt = [];
+  for (let i = 0; i < rows; i++) {
+    rowAt.push(Math.round(t));
+    t += gap;
+  }
+  const promptAt = Math.round(t);
+  t += promptDur;
+  const outStart = t;
+  /** @type {number[]} */ let lineAt = [];
+  /** @type {number[]} */ let dur = [];
+  for (let i = 0; i < lines; i++) {
+    lineAt.push(Math.round(t));
+    dur.push(0);
+    t += gap;
+  }
+  let done = lines > 0 ? /** @type {number} */ (lineAt[lines - 1]) : promptAt + promptDur;
+  if (chars && chars.length === lines && lines > 0) {
+    const total = chars.reduce((a, b) => a + Math.max(1, b), 0);
+    const avail = until - outStart - lineGap * (lines - 1);
+    const cps = Math.max(minCps, total / Math.max(1, avail / 1000));
+    /** @type {number[]} */ const at = [];
+    /** @type {number[]} */ const d = [];
+    let u = outStart;
+    for (const n of chars) {
+      at.push(Math.round(u));
+      const ms = Math.max(1, Math.round((Math.max(1, n) / cps) * 1000));
+      d.push(ms);
+      u += ms + lineGap;
+    }
+    const typedDone = /** @type {number} */ (at[lines - 1]) + /** @type {number} */ (d[lines - 1]);
+    if (typedDone > done + 300) {
+      lineAt = at;
+      dur = d;
+      done = typedDone;
+    }
+  }
+  return { rows: rowAt, prompt: promptAt, promptDur, lines: lineAt, dur, done };
+}
+
+/** How long a streamed card's window glides up to its newest line, in ms. */
+export const STREAM_GLIDE = 140;
+
+/**
+ * A streamed term card: the plate, the title, the source file's rows in their own light panel, named after the file
+ * (the rows are read from it, not printed by the command), then a terminal window that types the prompt and prints the
+ * command's real output line by line, every line, never rewritten. The window keeps its newest line in view, as a
+ * terminal does: once it is full, each new line pushes the older ones up (termStreamInPage). Table lines (starting
+ * with "|") are cut at the window's right edge, as a terminal with wrapping off shows them; the other lines wrap.
+ * @param {{ format: string, fontsDir?: string, motion: Record<string, string>, title: string, plate: string, rows: [string, string][], rowsFrom?: string, prompt: string, lines: { kind: string, text: string }[], schedule: ReturnType<typeof streamSchedule> }} o
+ */
+export function termStreamCardHtml({ format, fontsDir, motion, title, plate, rows, rowsFrom, prompt, lines, schedule }) {
+  const s = TERM_SIZE[format];
+  if (!s) throw new Error(`unknown format ${format}`);
+  if (schedule.rows.length !== rows.length || schedule.lines.length !== lines.length) throw new Error("one start time per row and per line");
+  const tokens = `:root{${Object.entries(motion).map(([k, v]) => `${k}:${v}`).join(";")}}`;
+  const width = Math.max(0, ...rows.map(([k]) => k.length));
+  const css = `${tokens}
+@keyframes print{from{opacity:0;translate:0 .35em}}
+@keyframes type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.frame{justify-content:flex-start;padding:${s.top}px ${s.pad}px ${s.bottom}px;gap:${s.gap * 2}px;background:var(--soft)}
+.plate{font-family:"Geist Mono",ui-monospace,monospace;font-size:${s.plate}px;color:var(--ink2);letter-spacing:.02em}
+.plate b{color:var(--accent);font-weight:500}
+h2{font-size:${s.head}px;line-height:1.2;font-weight:600;letter-spacing:-.015em;text-wrap:balance}
+.rows{flex:none;background:var(--bg);border:1px solid var(--line);border-radius:${format === "wide" ? 14 : 10}px;padding:${format === "wide" ? "18px 28px" : "10px 12px"};display:flex;flex-direction:column;gap:${Math.round(s.gap / 2)}px;font-family:"Geist Mono",ui-monospace,monospace;font-size:${Math.round(s.font * 1.25)}px;line-height:1.3}
+.rows .from{font-size:${s.plate}px;color:var(--ink3);letter-spacing:.02em}
+.rows .row{white-space:pre;color:var(--ink);animation:print var(--t-flip) var(--ease-settle) both;animation-delay:var(--at)}
+.term{flex:1 1 auto;min-height:0;background:var(--chassis);color:#E6E8EC;border-radius:${format === "wide" ? 18 : 12}px;padding:${format === "wide" ? "28px 40px" : "14px 14px"};font-family:"Geist Mono",ui-monospace,monospace;font-size:${s.font}px;line-height:1.35;overflow:hidden;position:relative}
+.term .scroll{position:relative;display:flex;flex-direction:column;gap:${Math.round(s.gap / 2)}px}
+.term p{white-space:pre-wrap;overflow-wrap:anywhere;animation:print var(--t-flip) var(--ease-settle) both;animation-delay:var(--at)}
+.term p.table{white-space:pre;overflow:hidden}
+.term p.typed{animation:type var(--dur) steps(var(--n),end) both;animation-delay:var(--at)}
+.prompt{color:#8A90A0}.out{color:#C9CDD6}.pass{color:#7EE2A8;font-weight:500}.fail{color:#FF9A6B;font-weight:500}.exit{color:#8A90A0}.note{color:#8A90A0}`;
+  const rowsHtml = rows.length > 0 ? `<div class="rows">${rowsFrom ? `<p class="from">${esc(rowsFrom)}</p>` : ""}${rows.map(([k, v], i) => `<p class="row" style="--at:${schedule.rows[i]}ms">${esc(`${k.padEnd(width)}  ${v}`)}</p>`).join("")}</div>` : "";
+  const promptText = `$ ${prompt}`;
+  const linesHtml = lines
+    .map((l, i) => {
+      const cls = `${l.kind}${/^\|/.test(l.text) ? " table" : ""}`;
+      const d = schedule.dur?.[i] ?? 0;
+      const typed = d > 0 ? ` typed" style="--at:${schedule.lines[i]}ms;--dur:${d}ms;--n:${Math.max(1, [...l.text].length)}` : `" style="--at:${schedule.lines[i]}ms`;
+      return `<p class="${cls}${typed}" data-at="${schedule.lines[i]}">${l.text === "" ? "&#8203;" : esc(l.text)}</p>`;
+    })
+    .join("");
+  const promptHtml = `<p class="prompt typed" data-at="${schedule.prompt}" style="--at:${schedule.prompt}ms;--dur:${schedule.promptDur}ms;--n:${Math.max(1, [...promptText].length)}">${esc(promptText)}</p>`;
+  const body = `<div class="frame"><p class="plate">${plate.split(" · ").map((p, i) => (i === 0 ? `<b>${esc(p)}</b>` : esc(p))).join(" · ")}</p><h2>${esc(title)}</h2>${rowsHtml}<div class="term"><div class="scroll">${promptHtml}${linesHtml}</div></div></div>`;
+  return documentHtml({ format, fontsDir, css, body });
+}
+
+/**
+ * In a streamed term card's page (page.evaluate, after the fonts load and before the film's clock starts): adds the
+ * WAAPI animation that keeps the terminal's newest line in view, gliding the lines up over `glide` ms whenever a line
+ * that prints would end below the window. The animation ends with the last glide, so the frames after it are held and
+ * counted as held. Returns how far the window scrolls in all, and whether the last line ends inside the window.
+ * @param {number} glide
+ * @returns {{ scrolled: number, lines: number, fits: boolean, view: number }}
+ */
+export function termStreamInPage(glide) {
+  const term = /** @type {HTMLElement | null} */ (document.querySelector(".term"));
+  const scroll = /** @type {HTMLElement | null} */ (document.querySelector(".term .scroll"));
+  if (!term || !scroll) return { scrolled: 0, lines: 0, fits: false, view: 0 };
+  const cs = getComputedStyle(term);
+  const view = term.clientHeight - (Number.parseFloat(cs.paddingTop) || 0) - (Number.parseFloat(cs.paddingBottom) || 0);
+  const ps = /** @type {HTMLElement[]} */ ([...scroll.children]);
+  let y = 0;
+  /** @type {{ at: number, from: number, to: number }[]} */
+  const moves = [];
+  for (const p of ps) {
+    const at = Number(p.dataset.at ?? 0);
+    const need = Math.max(0, p.offsetTop + p.offsetHeight - view);
+    if (need > y + 0.5) {
+      moves.push({ at, from: y, to: need });
+      y = need;
+    }
+  }
+  const tail = ps.at(-1);
+  const fits = Boolean(tail) && /** @type {HTMLElement} */ (tail).offsetTop + /** @type {HTMLElement} */ (tail).offsetHeight - y <= view + 0.5;
+  const move = moves.at(-1);
+  if (move) {
+    const total = move.at + glide;
+    /** @type {Keyframe[]} */
+    const frames = [{ offset: 0, transform: "translateY(0px)" }];
+    for (const m of moves) {
+      frames.push({ offset: m.at / total, transform: `translateY(${-m.from}px)` });
+      frames.push({ offset: Math.min(1, (m.at + glide) / total), transform: `translateY(${-m.to}px)` });
+    }
+    scroll.animate(frames, { duration: total, fill: "both", easing: "linear" });
+  }
+  return { scrolled: Math.round(y), lines: ps.length, fits, view: Math.round(view) };
+}
+
+/**
+ * What a streamed term card shows of one run: every line the command printed, in order and never rewritten, then its
+ * exit code and the card's footnote, if any; and the name of the file its rows are read from (rows are never printed
+ * by the command, so they sit in their own panel under that name).
+ * @param {{ command: string, prompt: string, stdout: string, exit: number, rows: boolean, footnote?: string }} o
+ */
+export function termStreamParts({ command, prompt, stdout, exit, rows, footnote }) {
+  const lines = termLines({ prompt, rows: [], stdout, exit }).slice(1);
+  if (footnote) lines.push({ kind: "note", text: footnote });
+  const rowsFrom = rows ? (command === "fork-evals-verify" ? "summary.json · headline" : command === "fuzz-verify" ? "results.json · totals" : undefined) : undefined;
+  return { lines, rowsFrom };
+}

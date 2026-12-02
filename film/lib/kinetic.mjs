@@ -48,11 +48,12 @@ export function risingWords(text, at) {
 /** When each part of the end card starts to move, in ms after the card's first frame. */
 export const END_CARD_AT = Object.freeze({ lockup: 0, signOff: 120, url: 560, foot: 820 });
 /**
- * The v2 plans' pacing of the same card: each part lands on its own beat across the first seconds of the shot, the
- * disclosure last, so the card moves while it is read (the no-slideshow gate counts a held frame) and each line is on
- * screen alone for a moment.
+ * The v2 plans' pacing of the same card: the sign-off rises a word at a time across its first three seconds, the
+ * legal line rises under it word by word, then the address and the disclosure, last. The card keeps moving while it is
+ * read: freezedetect (lib/freeze.mjs) counts every half second in which the frame barely changes, and a small line
+ * fading in whole changes it only once (`*Stagger`: ms between words).
  */
-export const END_CARD_V2_AT = Object.freeze({ lockup: 0, signOff: 250, url: 1500, foot: 2300, disclosure: 3000 });
+export const END_CARD_V2_AT = Object.freeze({ lockup: 0, signOff: 250, signOffStagger: 600, url: 3000, foot: 2100, footStagger: 120, disclosure: 3300, disclosureStagger: 120 });
 
 /** The end card's sizes per format, in CSS px of the format's viewport. */
 const END_SIZE = {
@@ -66,7 +67,7 @@ const END_SIZE = {
  * `words.legal`, when the plan's words give it (the v2 plans: "Own treasury only. Not offered to US persons." and
  * more), replaces the trade footer, word for word.
  * `at` sets when each part starts (END_CARD_AT, or END_CARD_V2_AT, whose disclosure fades in on its own beat).
- * @param {{ format: string, fontsDir?: string, mark: string, motion: Record<string, string>, words: { signOff: string, url: string, disclosure: string, legal?: string }, at?: { lockup: number, signOff: number, url: number, foot: number, disclosure?: number } }} o
+ * @param {{ format: string, fontsDir?: string, mark: string, motion: Record<string, string>, words: { signOff: string, url: string, disclosure: string, legal?: string }, at?: { lockup: number, signOff: number, url: number, foot: number, disclosure?: number, signOffStagger?: number, footStagger?: number, disclosureStagger?: number } }} o
  */
 export function promoEndCardHtml({ format, fontsDir, mark, motion, words, at = END_CARD_AT }) {
   const s = END_SIZE[format];
@@ -83,12 +84,14 @@ h1{font-size:${s.h1}px;line-height:1.02;letter-spacing:-.035em;font-weight:600;t
 .foot{align-self:stretch;display:flex;flex-direction:column;gap:${Math.round(s.gap / 3)}px;margin-top:${Math.round(s.gap / 2)}px;padding-top:${s.gap}px;border-top:1px solid var(--line)}
 .foot p{font-size:${s.small}px;color:var(--ink2);text-wrap:balance}`;
   const a = at;
-  const disclosure = a.disclosure === undefined ? `<p>${esc(words.disclosure)}</p>` : `<p class="fade" style="--at:${a.disclosure}ms">${esc(words.disclosure)}</p>`;
+  /** A part's words, risen one by one at its own stagger when `at` gives one, else as plain text. */
+  const staggered = (/** @type {string} */ text, /** @type {number} */ start, /** @type {number | undefined} */ stagger) => (stagger === undefined ? esc(text) : `<span style="--stagger:${stagger}ms">${risingWords(text, start)}</span>`);
+  const disclosure = a.disclosure === undefined ? `<p>${esc(words.disclosure)}</p>` : `<p class="fade" style="--at:${a.disclosure}ms">${staggered(words.disclosure, a.disclosure, a.disclosureStagger)}</p>`;
   return documentHtml({
     format,
     fontsDir,
     css,
-    body: `<div class="frame"><div class="lockup fade" style="--at:${a.lockup}ms">${svg}<span>maat</span></div><h1>${risingWords(words.signOff, a.signOff)}</h1><p class="url up" style="--at:${a.url}ms">${esc(words.url)}</p><div class="foot fade" style="--at:${a.foot}ms"><p>${esc(words.legal ?? FOOTER)}</p>${disclosure}</div></div>`,
+    body: `<div class="frame"><div class="lockup fade" style="--at:${a.lockup}ms">${svg}<span>maat</span></div><h1${a.signOffStagger === undefined ? "" : ` style="--stagger:${a.signOffStagger}ms"`}>${risingWords(words.signOff, a.signOff)}</h1><p class="url up" style="--at:${a.url}ms">${esc(words.url)}</p><div class="foot fade" style="--at:${a.foot}ms"><p>${staggered(words.legal ?? FOOTER, a.foot, a.footStagger)}</p>${disclosure}</div></div>`,
   });
 }
 
