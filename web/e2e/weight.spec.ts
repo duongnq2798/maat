@@ -16,8 +16,16 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
  * "Weight"); the JS and CSS budgets did not move. The Weighing (spec 2026-11-30, landing "the Weighing", section
  * "Weight") fits inside it: rendering the fork panel on click gives back 943 B of HTML and 1,375 B of script, measured
  * alone on a real build, and the landing with the Weighing weighs 363,604 B on CI (main at 1d40fe9).
+ *
+ * The owner's ruling of 2026-12-02 ("go freely"; a gate may rise by the measured need plus at most 2%, with this
+ * comment) raised it to 368,000 for the Weighbook (plan "First glance" of 2026-12-02, PR C): the landing weighs
+ * 367,452 B on a local build with it (main at 4d5b4f3 weighs 363,974 B: +2,758 B of HTML, the rows server-rendered and
+ * their RSC payload, and +717 B of CSS; JS +3 B), rounded up to the next 500 B with 500 B more for the journal-tally
+ * refreshes, which lengthen the rounds line: 368,000 is the measured need plus 0.15%. The cuts the plan lists
+ * ("Pay · armed", the day ticks) give back about 250 B, too little to fit; the live lamp and the fuzz row are never cut
+ * silently. When a lighter landing lands, this number moves back down by the same rule.
  */
-const BUDGET = { total: 364_000, js: 185_000, css: 18_000 } as const;
+const BUDGET = { total: 368_000, js: 185_000, css: 18_000 } as const;
 /** The two Geist woff2 files the landing preloads, gzipped, measured at P-1 (main at 66bd0d0 gives 140,786). */
 const FONT_BASELINE = 140_786;
 const FONT_TOLERANCE = 1_000;
