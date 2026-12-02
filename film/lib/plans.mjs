@@ -87,7 +87,9 @@ const PROOF = Object.freeze({
   viewport: { wide: { width: 1280, height: 720 } },
   reads: '[data-testid="proof-outside-briefs"], [data-testid="proof-outside-wallets"]',
   arm: "restart",
-  push: { from: 0.3, to: 5.5, zoom: { tall: 1.03, wide: 1.03 }, focus: '[data-testid="proof-outside-briefs"]' },
+  // 9:16 closes in less: the counts fill the room from the frame's top to the captions, and 1.03 lifts the first line
+  // out of the frame and the last into the caption panel (a dry run's framing check on the live page).
+  push: { from: 0.3, to: 5.5, zoom: { tall: 1.02, wide: 1.03 }, focus: '[data-testid="proof-outside-briefs"]' },
 });
 
 const term = (id, command, o = {}) => ({ id, kind: "term", command, ...o });

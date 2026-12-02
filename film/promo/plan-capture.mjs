@@ -25,7 +25,7 @@ import { CAPTURES, lineEnd, planOf, planTimeline, resolvePlan, segmentFrames, va
 import { PROMO_DPR, PROMO_FPS, framingProblems, legibilityProblems, screenDpr, screenScale, screenViewport } from "../lib/promo.mjs";
 import { CHAIN_CAPTURES, chainCapturedValue, chainValues, planFileSources, recordedTxHashes } from "../lib/sources.mjs";
 import { stepperInit } from "../lib/stepper.mjs";
-import { TERM_COMMANDS, forkPlate, liveReadPlate, runArgs, termCardHtml, termInvocation, termLines, termRows, termTyping } from "../lib/term.mjs";
+import { TERM_COMMANDS, TERM_MIN_FONT, forkPlate, liveReadPlate, runArgs, termCardHtml, termFitInPage, termInvocation, termLines, termRows, termTyping } from "../lib/term.mjs";
 import { filmFrames, frameScreen, loadScreen, pushOf, readSizesInPage } from "./film-loop.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -185,13 +185,18 @@ export async function capturePlan({ plan: planId, site, work, formats, final = f
       };
       const pageFor = (screen) => pageAt(screenViewport(screen, format), screenDpr(screen, format));
       const cardPage = await (await pageAt(f.viewport, PROMO_DPR[format])).context().newPage();
-      const filmCard = async (html, shotDir, seconds, where) => {
+      const filmCard = async (html, shotDir, seconds, where, { fit = false } = {}) => {
         mkdirSync(shotDir, { recursive: true });
         const file = join(shotDir, "card.html");
         writeFileSync(file, html);
         await cardPage.clock.resume();
         await cardPage.goto(pathToFileURL(file).href);
         await cardPage.evaluate(() => document.fonts.ready);
+        // A term card: every line it types must land inside the card, or the frames hold on text typed into hidden space.
+        if (fit) {
+          const fitted = await cardPage.evaluate(termFitInPage, TERM_MIN_FONT[format]);
+          if (!fitted.fits) dryOrStop(`${where}: the terminal card's ${fitted.lines} lines end at ${fitted.bottom} px of its ${fitted.height} px even at ${fitted.font} px type; show fewer lines (lib/term.mjs termKeep)`);
+        }
         return filmFrames(cardPage, { dir: shotDir, seconds, rules, where, existing: "restart" });
       };
       const readsCheck = async (page, screen, where) => {
@@ -255,11 +260,11 @@ export async function capturePlan({ plan: planId, site, work, formats, final = f
             let rows = screen.rows ? termRows(screen.rows.kind, source) : [];
             if (screen.rows?.only) rows = screen.rows.only.map((k) => rows.find(([n]) => n === k)).filter(Boolean);
             const card = words.cards.term[shot.id];
-            const lines = termLines({ prompt: run.prompt, rows, stdout: run.stdout, exit: run.exit });
+            const lines = termLines({ prompt: run.prompt, rows, stdout: run.stdout, exit: run.exit, command: screen.command });
             if (card.footnote) lines.push({ kind: "note", text: card.footnote });
             const found = forbiddenIn([plate, card.title, ...lines.map((l) => l.text)].join("\n"), rules);
             if (found.length > 0) throw new Error(`${where}: the terminal card would show ${found.join("; ")}`);
-            const filmed = await filmCard(termCardHtml({ format, fontsDir, motion, title: card.title, plate, lines, ...termTyping(lines, shot.seconds) }), shotDir, shot.seconds, where);
+            const filmed = await filmCard(termCardHtml({ format, fontsDir, motion, title: card.title, plate, lines, ...termTyping(lines, shot.seconds) }), shotDir, shot.seconds, where, { fit: true });
             Object.assign(entry, { screen: screen.id, label: plate, kind: "frames", list: filmed.list, filmedFrames: filmed.filmedFrames, term: { command: screen.command, prompt: run.prompt, exit: run.exit, utc: run.utc, block: run.block ?? null }, push: null, placeholder: false });
           }
         } else if (screen.kind === "card") {

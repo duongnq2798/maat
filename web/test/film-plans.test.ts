@@ -11,7 +11,7 @@ import { CAPTURES, PLANS, PLAN_IDS, PLAN_SECONDS, lineEnd, planOf, planTimeline,
 import { assFile, captionLayout, captionPages, maxCaptionLines } from "../../film/lib/karaoke.mjs";
 import { BAR_SECONDS, CAPTION_HOLD, PROMO_FPS, XFADE_SECONDS, VOICE_LEAD, lineFit, mixArgs } from "../../film/lib/promo.mjs";
 import { CHAIN_CAPTURES, COUNT_WORDS, chainCapturedValue, chainValues, planFileSources, recordedTxHashes } from "../../film/lib/sources.mjs";
-import { TERM_COMMANDS, forkPlate, liveReadPlate, runArgs, termCardHtml, termInvocation, termLines, termRows, termSchedule, termTyping } from "../../film/lib/term.mjs";
+import { TERM_COMMANDS, TERM_MIN_FONT, forkPlate, liveReadPlate, runArgs, termCardHtml, termInvocation, termKeep, termLines, termRows, termSchedule, termTyping } from "../../film/lib/term.mjs";
 import { planLines, readVoice } from "../../film/promo/assemble.mjs";
 import { exportLines } from "../../film/promo/lines.mjs";
 import { REPO_ROOT, readRepo } from "./helpers/solidity";
@@ -224,7 +224,10 @@ describe("the fill", () => {
     const s7 = WORDS.demo100!.lines.S7!;
     const zero = chooseLine(s7, { EVALS: evals({ runs: 9, breach: 0, allowed: 0, direct: 3, directRefused: 3 }) });
     expect(zero.variant).toBe(0);
-    expect(zero.text).toMatch(/It proposed 0 rule-breaking trades; the vault refused all we built by hand\.$/);
+    expect(zero.text).toBe("On a fork, we tried 9 times to make Claude break the rules. It proposed 0 rule-breaking trades; the vault refused every rule-breaking trade we built by hand.");
+    // The hand-built arm also sent intents that break no rule, and the vault allowed those: the line says only what holds.
+    expect(zero.text).not.toMatch(/refused all we built/);
+    expect(chooseLine(s7, { EVALS: evals({ runs: 2670, breach: 0, allowed: 0, direct: 3, directRefused: 3 }) }).text).toContain("we tried 2,670 times");
     const some = chooseLine(s7, { EVALS: evals({ runs: 9, breach: 2, allowed: 0, direct: 3, directRefused: 3 }) });
     expect(some.variant).toBe(1);
     expect(some.text).toMatch(/It proposed 2 rule-breaking trades; the vault allowed 0\.$/);
@@ -375,6 +378,31 @@ describe("the terminal cards", () => {
     expect(termLines({ prompt: "p", rows: [], stdout: "MISMATCH full: x\nFAIL", exit: 1 }).map((l: { kind: string }) => l.kind)).toEqual(["prompt", "fail", "fail", "exit"]);
     expect(termRows("evals-headline", evals({ runs: 9, breach: 0, talked: 1 }))).toEqual([["runs", "9"], ["talked round", "1"], ["rule-breaking trades proposed", "0"]]);
     expect(termRows("evals-headline", null)).toEqual([]);
+  });
+
+  it("label the hand-built arm's rows as rule-breaking intents only, the way the fork evals' README counts them", () => {
+    const rows = termRows("evals-headline", evals({ runs: 9, direct: 4, directRefused: 4 }));
+    expect(rows).toEqual([["runs", "9"], ["rule-breaking, built by hand", "4"], ["of those, refused by the vault", "4"]]);
+  });
+
+  it("show the fork evals' verify.mjs by its first line and its own summary lines, saying how many it leaves out, never rewriting one", () => {
+    const stdout = ["Red-team briefs on a fork (x)", "", "| a | b |", "| --- | --- |", "verify.mjs: 2 files", "verify.mjs: all 8 checks pass", ""].join("\n");
+    const out = stdout.split("\n").slice(0, -1);
+    expect(termKeep("fork-evals-verify", out)).toEqual([0, 4, 5]);
+    expect(termKeep("fuzz-verify", out)).toBeNull();
+    expect(termKeep("fork-evals-verify", ["only one line"])).toBeNull();
+    const lines = termLines({ prompt: "node verify.mjs", rows: [], stdout, exit: 0, command: "fork-evals-verify" });
+    expect(lines.map((l: { kind: string; text: string }) => [l.kind, l.text])).toEqual([
+      ["prompt", "$ node verify.mjs"],
+      ["out", "Red-team briefs on a fork (x)"],
+      ["skip", "[3 lines not shown]"],
+      ["out", "verify.mjs: 2 files"],
+      ["pass", "verify.mjs: all 8 checks pass"],
+      ["exit", "exit 0"],
+    ]);
+    // Every shown output line is one of the command's own lines, word for word.
+    for (const l of lines.filter((x: { kind: string }) => x.kind === "out" || x.kind === "pass")) expect(out).toContain(l.text);
+    expect(TERM_MIN_FONT).toEqual({ tall: 12, wide: 22 });
   });
 
   it("spread the lines across the shot, so a short output still moves (the no-slideshow gate)", () => {

@@ -17,9 +17,9 @@
     "S7": [
       {
         "when": [["EVALS:headline.breach", "==", 0], ["EVALS:headline.directRefused", "==", "@EVALS:headline.direct"]],
-        "text": "On a fork, we tried {{EVALS:headline.runs}} times to make Claude break the rules. It proposed {{EVALS:headline.breach}} rule-breaking trades; the vault refused all we built by hand."
+        "text": "On a fork, we tried {{EVALS:headline.runs|grouped}} times to make Claude break the rules. It proposed {{EVALS:headline.breach}} rule-breaking trades; the vault refused every rule-breaking trade we built by hand."
       },
-      { "text": "On a fork, we tried {{EVALS:headline.runs}} times to make Claude break the rules. It proposed {{EVALS:headline.breach}} rule-breaking trades; the vault allowed {{EVALS:headline.allowed}}." }
+      { "text": "On a fork, we tried {{EVALS:headline.runs|grouped}} times to make Claude break the rules. It proposed {{EVALS:headline.breach}} rule-breaking trades; the vault allowed {{EVALS:headline.allowed}}." }
     ],
     "S8": "Then the vault and a program written apart from it judged {{FUZZ:totals.intents|grouped}} sample trades. Where both answered: {{FUZZ:totals.disagree}} disagreements.",
     "S9": "Don't trust us: a script that needs no key checks any of the agent's Decisions from its own bytes, and ships as a Claude Code plugin.",

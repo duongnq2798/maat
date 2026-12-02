@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -7,7 +8,8 @@ import { END_CARD_V2_AT, placeholderSlateHtml, promoEndCardHtml, siteMotion } fr
 import { PLAN_IDS, planOf } from "../../film/lib/plans.mjs";
 import { PROMO_DPR, PROMO_FORMATS, PROMO_SHOTS } from "../../film/lib/promo.mjs";
 import { frameMs, stepperInit } from "../../film/lib/stepper.mjs";
-import { forkPlate, termCardHtml, termLines, termRows, termSchedule, termTyping } from "../../film/lib/term.mjs";
+import { recordedTxHashes } from "../../film/lib/sources.mjs";
+import { TERM_MIN_FONT, forkPlate, liveReadPlate, termCardHtml, termFitInPage, termInvocation, termLines, termRows, termSchedule, termTyping } from "../../film/lib/term.mjs";
 import { filmFrames } from "../../film/promo/film-loop.mjs";
 
 // The promo's type cards, filmed by the stepper (film/lib/stepper.mjs) the way film/promo/capture.mjs films them: every
@@ -82,6 +84,20 @@ for (const format of PROMO_FORMATS) {
 // The v2 plans (film/lib/plans.mjs): their end cards and terminal cards, the stepper's instant scrolling, and the frame
 // loop's action and filmUntil on a page that steps the way the replay does.
 const fuzz = JSON.parse(read("docs/security/fuzz/results.json")) as { label: string };
+const evalsSummary = JSON.parse(read("docs/security/fork-evals/summary.json")) as { label: string };
+/**
+ * A term command's real output: fork-evals and fuzz verify.mjs run here from the files on main (keyless, no network),
+ * and the chain read of Decision 8 from web/test/fixtures/film-verify-decision-8.txt, its stdout as run on Base.
+ */
+const termOutput = (command: string) => {
+  if (command === "verify-decision") {
+    const tx = recordedTxHashes(ROOT)[7] as string;
+    return { prompt: termInvocation({ command, tx }).prompt, stdout: read("web/test/fixtures/film-verify-decision-8.txt"), exit: 0 };
+  }
+  const inv = termInvocation({ command });
+  const r = spawnSync(process.execPath, [`${ROOT}${inv.script}`, ...inv.args], { cwd: ROOT, encoding: "utf8", timeout: 60_000 });
+  return { prompt: inv.prompt, stdout: r.stdout, exit: r.status ?? -1 };
+};
 type PlanWords = { cards: { end: { signOff: string; url: string; legal: string; disclosure: string } } };
 
 for (const format of PROMO_FORMATS) {
@@ -170,6 +186,53 @@ for (const format of PROMO_FORMATS) {
       expect(mid).toBeLessThan(80);
       expect(await revealed(at + dur + 10)).toBe(100);
       await expect(page.locator(".term p.typed")).toHaveCount(lines.length);
+    });
+
+    test("fit every plan's terminal card with its command's real output, the exit line in view when the shot ends", async ({ page }, info) => {
+      test.setTimeout(120_000);
+      await page.addInitScript(stepperInit);
+      for (const id of PLAN_IDS) {
+        const plan = planOf(id) as unknown as { words: string; shots: { id: string; seconds: number; screens: { kind: string; command?: string; rows?: { kind: "fuzz-totals" | "evals-headline"; only?: string[] } }[] }[] };
+        const cards = (JSON.parse(read(plan.words)) as { cards: { term: Record<string, { title: string; footnote?: string }> } }).cards.term;
+        for (const shot of plan.shots) {
+          const screen = shot.screens.find((s) => s.kind === "term");
+          if (!screen?.command) continue;
+          const where = `${id} ${shot.id} [${format}]`;
+          const run = termOutput(screen.command);
+          const source = screen.command === "fork-evals-verify" ? evalsSummary : screen.command === "fuzz-verify" ? fuzz : null;
+          let rows = screen.rows ? termRows(screen.rows.kind, source) : [];
+          if (screen.rows?.only) rows = screen.rows.only.map((k) => rows.find(([n]: [string, string]) => n === k)).filter(Boolean) as [string, string][];
+          const lines = termLines({ prompt: run.prompt, rows, stdout: run.stdout, exit: run.exit, command: screen.command });
+          const card = cards[shot.id];
+          if (!card) throw new Error(`${where}: no term card words`);
+          if (card.footnote) lines.push({ kind: "note", text: card.footnote });
+          const plate = source ? forkPlate(source.label) : liveReadPlate({ block: 64_925_682, time: 1_796_175_512 });
+          const file = info.outputPath(`term-${id}-${shot.id}.html`);
+          writeFileSync(file, termCardHtml({ format, fontsDir, motion, title: card.title, plate, lines, ...termTyping(lines, shot.seconds) }));
+          await page.goto(pathToFileURL(file).href);
+          await page.evaluate(() => document.fonts.ready);
+          const fit = await page.evaluate(termFitInPage, TERM_MIN_FONT[format as "tall" | "wide"]);
+          expect(fit.fits, `${where}: ${JSON.stringify(fit)}`).toBe(true);
+          await page.evaluate(() => (window as unknown as { __filmStepper: Stepper }).__filmStepper.arm({ existing: "restart" }));
+          await page.evaluate((t) => (window as unknown as { __filmStepper: Stepper }).__filmStepper.seek(t), shot.seconds * 1000);
+          // Every line typed out in full and inside the card; the exit line among them; the card above the captions.
+          const box = await page.evaluate(() => {
+            const term = document.querySelector(".term") as HTMLElement;
+            const r = term.getBoundingClientRect();
+            const ps = [...term.querySelectorAll("p")];
+            // Typed in full: no inset left on the line's clip (Chromium serialises a percentage inset as e.g. "inset(0px 0% 0px 0px)").
+            const typed = (p: Element) => (/inset\((.*)\)/.exec(getComputedStyle(p).clipPath)?.[1] ?? "0").trim().split(/\s+/).every((v) => Number.parseFloat(v) === 0);
+            const hidden = ps.filter((p) => p.getBoundingClientRect().bottom > r.bottom + 0.5 || !typed(p)).map((p) => `${p.textContent} (${getComputedStyle(p).clipPath})`);
+            const exit = ps.find((p) => p.classList.contains("exit"));
+            return { hidden, bottom: r.bottom, scroll: term.scrollHeight, client: term.clientHeight, exit: exit ? exit.getBoundingClientRect().bottom <= r.bottom + 0.5 : false };
+          });
+          expect(box.hidden, where).toEqual([]);
+          expect(box.exit, where).toBe(true);
+          const panelTop = KARAOKE_STYLE[format as "tall" | "wide"].panelTop / (f.width / f.viewport.width);
+          expect(box.bottom + 16, where).toBeLessThanOrEqual(panelTop);
+          await expect(page.locator(".term .exit"), where).toHaveText(`exit ${run.exit}`);
+        }
+      }
     });
   });
 }
