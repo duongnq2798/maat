@@ -4,7 +4,6 @@ import { HERO_AUDIENCE, HERO_DEFINITION, heroCtas, TRY_LINK } from "@/content/he
 import { DECISIONS } from "@/content/weighbook";
 import { SITE } from "@/lib/site";
 import { HeroCard } from "./HeroCard";
-import { HeroNote } from "./HeroNote";
 import { HeroReason } from "./HeroReason";
 import { Weighbook } from "./Weighbook";
 import { WeighbookLive } from "./WeighbookLive";
@@ -19,7 +18,7 @@ const CTA_LOOK = ["pill-dark", "pill-line"] as const;
  * 44 px in a row from sm), so a phone's first screen says how to start. Then the one live line, "Right now, a buy would
  * be: ...", the three steps of every trade, each linked to How it works, and two text links, the simulator and the
  * tests, which end the left column. On the right, the engine card on its mainnet face holds the vault's
- * latest Decision, dated, and under it the agent's last recorded round. Under both columns, from sm, one full-width row
+ * latest Decision, dated. Under both columns, from sm, one full-width row
  * quotes Claude's own reason for the first trade the vault allowed (HeroReason); below sm that row shows in How it works
  * instead (cold read of 2026-11-28, gap 6).
  *
@@ -36,6 +35,9 @@ const CTA_LOOK = ["pill-dark", "pill-line"] as const;
  * 1440x900 first screen beside the H1, the CTAs and the live strip, and the engine card sits under it. The grid's
  * second row is flexible, so a Weighbook taller than the H1's block never pushes the live strip down; from xl the quote
  * of Claude's reason fills the left column beside the engine card.
+ *
+ * Since 2026-12-02 (first-glance plan, PR B) the engine card stands alone: the agent's round note that sat
+ * under it was the build's copy of one round, days old by the time a judge read it, and /now reads the newest round live.
  */
 export function Hero() {
   return (
@@ -93,7 +95,6 @@ export function Hero() {
         </div>
         <div className="mt-5 flex min-w-0 flex-col gap-4 xl:col-start-2 xl:row-start-3 xl:mt-0">
           <HeroCard />
-          <HeroNote />
         </div>
         <HeroReason className="mt-5 max-sm:hidden xl:col-span-1 xl:col-start-1 xl:row-start-3 xl:mt-0" />
       </div>

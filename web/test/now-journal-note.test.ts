@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { keccak256, toBytes, type Hash } from "viem";
 import { describe, expect, it } from "vitest";
-import { readJournal, verifyJournal, type JournalRead } from "@/lib/chain/ledger";
+import agentNote from "@/content/generated/agent-note.json";
+import { etLabel, readJournal, verifyJournal, type JournalRead } from "@/lib/chain/ledger";
 import { canon } from "@/lib/chain/rationale";
 import { latestNote } from "@/lib/live/journal-note";
 import { JOURNAL_HASHES, JOURNAL_LINES } from "./helpers/maat-v1";
@@ -104,5 +105,18 @@ describe("latestNote", () => {
   it("is null for the branch as it is today: GitHub answers 404 for journal/index.json", async () => {
     const fetch404 = (async () => new Response("404: Not Found", { status: 404 })) as typeof fetch;
     expect(latestNote(await readJournal(fetch404))).toBeNull();
+  });
+});
+
+// The file npm run agent-note writes. Since 2026-12-02 no page quotes it (the landing's round note left with the
+// first-glance plan's PR B; /now reads the newest round live); the file stays a checked copy of the journal's newest
+// summary for the data lanes that read the same branch.
+describe("content/generated/agent-note.json", () => {
+  it("records a note that npm run agent-note wrote: a verified round's summary, its New York time and its journal line", () => {
+    expect(agentNote.head).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(agentNote.rows).toBeGreaterThanOrEqual(agentNote.note.line);
+    expect(agentNote.note.file).toMatch(/^\d{4}-\d{2}-\d{2}\.jsonl$/);
+    expect(agentNote.note.when).toBe(`${etLabel(Math.floor(agentNote.note.ts))} ET`);
+    expect(agentNote.note.summary.length).toBeGreaterThan(0);
   });
 });

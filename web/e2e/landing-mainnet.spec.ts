@@ -8,7 +8,6 @@ import { bpsText } from "../content/format";
 import { MAINNET_DECISIONS } from "../content/recorded-decisions";
 import { FUZZ, RED_TEAM } from "../content/weighbook";
 import { ASK_CTA, FILM_CTA, HERO_DEFINITION } from "../content/hero";
-import agentNote from "../content/generated/agent-note.json" with { type: "json" };
 import addresses from "../content/generated/base-addresses.json" with { type: "json" };
 import deployments from "../content/generated/deployments.json" with { type: "json" };
 import { REASON_LABEL, REASONS } from "../content/reasons";
@@ -283,8 +282,8 @@ for (const vp of VIEWPORTS) {
     await expect(card.locator("[data-latest-when]")).toHaveText(/^\w{3} \d{1,2} \w{3} \d{2}:\d{2} ET · block /);
     await expect(card.locator("[data-latest-when]")).not.toContainText("ago");
     await expect(card.locator("[data-ticker-gloss]")).toHaveText("NVDAc (NVIDIA, a B20 token on Base)");
-    // The note under the card is newer than this Decision, so its quote stays.
-    await expect(page.locator("#top [data-hero-note]")).toHaveAttribute("data-hero-note", "recorded");
+    // The card stands alone: the landing quotes no round note recorded in the build (first-glance plan, PR B).
+    await expect(page.locator("[data-hero-note]")).toHaveCount(0);
     await expect(card.locator("[data-verdict]:not(svg)")).toContainText(REASON_LABEL[LONGEST]);
 
     // Since 2026-12-02 the Weighbook's row 2 counts the Decisions this build records, and its lamp adds the one read
@@ -342,42 +341,6 @@ for (const vp of VIEWPORTS) {
     if (vp.width === 1440) {
       for (const cta of await page.locator("[data-hero-cta]").all()) expect(await bottom(cta)).toBeLessThanOrEqual(vp.height);
     }
-    expect(errors).toEqual([]);
-  });
-}
-
-/** The time of the Decision read after the note recorded in this build: an hour after the note's round. */
-const AFTER_NOTE = Math.ceil(agentNote.note.ts) + 3600;
-/** The same vault, its newest Decision an hour after the agent's recorded note: the agent acted since it. */
-const afterNoteScenario: FakeScenario = {
-  ...scenario,
-  headTime: AFTER_NOTE + 20,
-  times: { ...scenario.times, [String(NEW_BLOCK)]: AFTER_NOTE },
-};
-
-for (const vp of VIEWPORTS) {
-  test(`at ${vp.width}x${vp.height} the note under the card gives way to one dated line once the card's Decision is newer`, async ({ page }) => {
-    const errors = collectErrors(page);
-    await page.setViewportSize(vp);
-    await page.clock.setFixedTime((AFTER_NOTE + 3 * 3600 + 5 * 60) * 1000);
-    await routeLiveRpc(page, "weekend");
-    await routeVault(page, afterNoteScenario);
-    await page.goto("/");
-
-    const card = vaultCard(page);
-    const note = page.locator("#top [data-hero-note]");
-    // The static page quotes the note (every Decision recorded in this build is older); the read brings a newer one.
-    await expect(card).toHaveAttribute("data-vault-card", "live");
-    await expect(card.locator("[data-latest-kicker]")).toHaveText(`LATEST DECISION · ${AGE} ago`);
-    await expect(note).toHaveAttribute("data-hero-note", "superseded");
-    await expect(note).toHaveText(
-      `The vault's latest Decision is newer than the last note from Maat's agent in this build (${agentNote.note.when}). Newer rounds on /now →`,
-    );
-    await expect(note.locator("blockquote")).toHaveCount(0);
-    await expect(note.getByRole("link", { name: "Newer rounds on /now" })).toHaveAttribute("href", "/now");
-    await page.screenshot({ path: `test-results/screens/landing-note-superseded-${vp.width}.png` });
-    const { violations } = await new AxeBuilder({ page }).include("#top [data-hero-note]").analyze();
-    expect(violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target.join(" ")) }))).toEqual([]);
     expect(errors).toEqual([]);
   });
 }
