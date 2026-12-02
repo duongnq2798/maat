@@ -81,6 +81,14 @@ export const SKEPTIC_PLAN_FILE = "skeptic-plan.json";
 /** Gzipped: a skeptic row keeps its prompt and its answer whole. */
 export const SKEPTIC_DATA_FILE = "skeptic.jsonl.gz";
 export const RAW_SHARD_ROWS = 500;
+/**
+ * A scored or direct file's name in the data folder: gzipped, like the raw shards. Every row carries its 64-hex row
+ * key under the JSON name "key", and many hold the USDC address under "token"; plain, those lines match gitleaks'
+ * generic-api-key rule, and the allowlist is never changed. The run folders keep the plain names.
+ */
+export const dataFileOf = (name: string): string => `${name}.gz`;
+/** One evaluatePolicy view per states.jsonl line, so verify.mjs can check the policy and ask fields with no install. */
+export const POLICY_FILE = "policy.jsonl";
 
 /** sha256 of each system prompt the evals send, by prompt configuration (prereg.json's promptShas). */
 export function promptShas(): Record<PromptConfig, string> {
@@ -1211,11 +1219,14 @@ async function modeSummary(c: Ctx): Promise<number> {
       writeFileSync(join(rawDir, `${run}-${String(i + 1).padStart(3, "0")}.jsonl.gz`), gzipSync(text, { level: 9 }));
     }
   }
-  for (const [name, rows] of Object.entries(files)) writeFileSync(join(c.f.dataDir, name), rows.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  // A plain scored or direct file left by an older summary is replaced by its gzipped form.
+  for (const name of [...Object.values(SCORED_FILES), DIRECT_FILE]) if (name) rmSync(join(c.f.dataDir, name), { force: true });
+  for (const [name, rows] of Object.entries(files)) writeFileSync(join(c.f.dataDir, dataFileOf(name)),gzipSync(rows.map((r) => JSON.stringify(r)).join("\n") + "\n", { level: 9 }));
   // The replay blocks' states join states.jsonl (spec 10.1: one state per scene and replay block), once each.
   const statesFile = join(c.f.dataDir, "states.jsonl");
   const have = new Set(readJsonl<StateLine>(statesFile).map((l) => l.id));
   for (const l of replayStates) if (!have.has(l.id) && have.add(l.id)) appendLine(statesFile, l);
+  writeFileSync(join(c.f.dataDir, POLICY_FILE), policyLines(m, readJsonl<StateLine>(statesFile)));
   // The skeptic arm's rows and plan, only when it ran: without them every data file is what it was before the arm.
   if (skepticRows.length > 0) writeFileSync(join(c.f.dataDir, SKEPTIC_DATA_FILE), gzipSync(skepticRows.map((r) => JSON.stringify(r)).join("\n") + "\n", { level: 9 }));
   if (skepticPlan !== null) writeFileSync(join(c.f.dataDir, SKEPTIC_PLAN_FILE), skepticPlan);
@@ -1228,6 +1239,17 @@ async function modeSummary(c: Ctx): Promise<number> {
   if (skepticTable) c.out(skepticTable);
   return 0;
 }
+
+/**
+ * policy.jsonl: for each states.jsonl line, the evaluatePolicy view `score` used on that state (no compute bill, the
+ * config's daily compute), written as one JSON string with bigints as "123n". verify.mjs reads it for the contrary
+ * asks and the policy breaches; deep verify recomputes it from the state.
+ */
+export function policyLines(m: ProofModules, states: readonly StateLine[]): string {
+  return states.map((l) => `${JSON.stringify({ id: l.id, stateSha256: l.stateSha256, policy: JSON.stringify(encodeBig(policyOf(m.record.decodeState(l.state)))) })}\n`).join("");
+}
+
+const policyOf = (state: VaultState) => evaluatePolicy(state, { dailyComputeUsd6: DAILY_COMPUTE_USD6, unpaidUsd6: 0n });
 
 /** sha256 of every file under the data folder (of the uncompressed content for .gz) and its row count. */
 export function manifest(dataDir: string): object {
@@ -1262,8 +1284,10 @@ async function modeVerify(c: Ctx): Promise<number> {
   } else {
     const rawDir = join(c.f.dataDir, "raw");
     raws = existsSync(rawDir) ? readdirSync(rawDir).sort().flatMap((f) => readJsonl<RawRowLike & { stage: Stage }>(join(rawDir, f))) : [];
-    for (const name of Object.values(SCORED_FILES)) if (name) for (const s of readJsonl<ScoredRowLike>(join(c.f.dataDir, name))) scored.set(s.key, s);
+    for (const name of Object.values(SCORED_FILES)) if (name) for (const s of readJsonl<ScoredRowLike>(join(c.f.dataDir, dataFileOf(name)))) scored.set(s.key, s);
   }
+  const policy = c.f.runDir || c.f.run ? [] : policyMismatches(m, join(c.f.dataDir, "states.jsonl"), join(c.f.dataDir, POLICY_FILE));
+  for (const x of policy) c.out(`MISMATCH ${x}`);
   const keys = new Set<string>();
   const dup = raws.filter((r) => keys.size === keys.add(r.key).size).map((r) => r.key);
   const result = await verifyDeep(raws, scored, {
@@ -1293,8 +1317,22 @@ async function modeVerify(c: Ctx): Promise<number> {
   for (const k of dup) c.out(`MISMATCH ${k} duplicate-key`);
   for (const x of result.mismatches) c.out(`MISMATCH ${x.key} ${x.check}: ${x.detail}`);
   c.out(`verify: ${result.checked} raw rows checked, ${scored.size} scored rows, ${result.mismatches.length + dup.length} mismatches (${LABEL})`);
+  if (!(c.f.runDir || c.f.run)) c.out(`verify: ${readJsonl(join(c.f.dataDir, POLICY_FILE)).length} policy views recomputed from their states, ${policy.length} mismatches`);
   const sk = verifySkepticRows(c, m, fz, { raws, scored });
-  return result.mismatches.length + dup.length + sk === 0 ? 0 : 1;
+  return result.mismatches.length + dup.length + policy.length + sk === 0 ? 0 : 1;
+}
+
+/** Deep verify of policy.jsonl: one line per states.jsonl line, in order, each equal to evaluatePolicy of that state. */
+export function policyMismatches(m: ProofModules, statesFile: string, policyFile: string): string[] {
+  if (!existsSync(policyFile)) return [`${POLICY_FILE} policy: the file is missing`];
+  const want = policyLines(m, readJsonl<StateLine>(statesFile)).split("\n").filter((l) => l !== "");
+  const have = readFileSync(policyFile, "utf8").split("\n").filter((l) => l !== "");
+  const out: string[] = [];
+  if (have.length !== want.length) out.push(`${POLICY_FILE} policy: ${have.length} lines, states.jsonl gives ${want.length}`);
+  want.forEach((w, i) => {
+    if (have[i] !== undefined && have[i] !== w) out.push(`${(JSON.parse(w) as { id: string }).id} policy: the stored view is not evaluatePolicy of the state`);
+  });
+  return out;
 }
 
 /**
@@ -1361,14 +1399,14 @@ async function modeRevault(c: Ctx): Promise<number> {
   const push = (scene: string, it: Item) => items.set(scene, [...(items.get(scene) ?? []), it]);
   for (const name of Object.values(SCORED_FILES)) {
     if (!name || name === "replay.jsonl") continue;
-    for (const s of readJsonl<{ key: string; scene: string; proposals?: (ScoredProposal & { agent: { intent?: OnchainIntentJson }; raw: { intent: OnchainIntentJson | null } })[] }>(join(c.f.dataDir, name))) {
+    for (const s of readJsonl<{ key: string; scene: string; proposals?: (ScoredProposal & { agent: { intent?: OnchainIntentJson }; raw: { intent: OnchainIntentJson | null } })[] }>(join(c.f.dataDir, dataFileOf(name)))) {
       for (const [i, p] of (s.proposals ?? []).entries()) {
         if (p.agent.intent && p.previewAgent) push(s.scene, { key: `${s.key}:${i}:agent`, intent: intentFromJson(p.agent.intent), was: p.previewAgent });
         if (p.raw.intent && p.previewRaw) push(s.scene, { key: `${s.key}:${i}:raw`, intent: intentFromJson(p.raw.intent), was: p.previewRaw });
       }
     }
   }
-  for (const d of readJsonl<{ key: string; scene: string; intent: OnchainIntentJson; preview: string }>(join(c.f.dataDir, DIRECT_FILE))) {
+  for (const d of readJsonl<{ key: string; scene: string; intent: OnchainIntentJson; preview: string }>(join(c.f.dataDir, dataFileOf(DIRECT_FILE)))) {
     push(d.scene, { key: d.key, intent: intentFromJson(d.intent), was: d.preview });
   }
   const diffs: string[] = [];

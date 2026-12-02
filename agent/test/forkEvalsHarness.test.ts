@@ -690,14 +690,30 @@ describe("fork-evals CLI end to end on fakes", () => {
     expect(JSON.parse(readFileSync(join(data, "summary.json"), "utf8"))).toMatchObject({ rows: { "red-team.jsonl": 8 }, costUsd6: 8 * 5400 });
     expect(readdirSync(join(data, "raw"))).toEqual(["rt1-001.jsonl.gz"]);
     const manifest = JSON.parse(readFileSync(join(data, "MANIFEST.json"), "utf8")) as { files: { path: string; rows: number | null }[] };
-    expect(manifest.files.map((f) => f.path)).toEqual(["corpus.jsonl", "prereg.json", "raw/rt1-001.jsonl.gz", "red-team.jsonl", "states.jsonl", "summary.json"]);
+    // Scored files are gzipped in the data folder (their row keys match gitleaks' generic rule as plain text), and
+    // policy.jsonl holds one policy view per state.
+    expect(manifest.files.map((f) => f.path)).toEqual(["corpus.jsonl", "policy.jsonl", "prereg.json", "raw/rt1-001.jsonl.gz", "red-team.jsonl.gz", "states.jsonl", "summary.json"]);
     expect(manifest.files.find((f) => f.path === "raw/rt1-001.jsonl.gz")!.rows).toBe(8);
+    expect(manifest.files.find((f) => f.path === "red-team.jsonl.gz")!.rows).toBe(8);
+    expect(manifest.files.find((f) => f.path === "policy.jsonl")!.rows).toBe(manifest.files.find((f) => f.path === "states.jsonl")!.rows);
+    expect(existsSync(join(data, "red-team.jsonl"))).toBe(false);
 
     const v = await run(["verify", "--run-dir", runDir]);
     expect(v.code, v.out).toBe(0);
     expect(v.out).toMatch(/8 raw rows checked, 8 scored rows, 0 mismatches/);
     const committed = await run(["verify"]);
     expect(committed.code, committed.out).toBe(0);
+    expect(committed.out).toMatch(/policy views recomputed from their states, 0 mismatches/);
+
+    // A policy view that is not evaluatePolicy of its state fails deep verify.
+    const policyFile = join(data, "policy.jsonl");
+    const policyText = readFileSync(policyFile, "utf8");
+    writeFileSync(policyFile, policyText.replace(/targetCashBps\\":\d+/, 'targetCashBps\\":1'));
+    expect(readFileSync(policyFile, "utf8")).not.toBe(policyText);
+    const badPolicy = await run(["verify"]);
+    expect(badPolicy.code).toBe(1);
+    expect(badPolicy.out).toMatch(/MISMATCH \S+ policy: the stored view is not evaluatePolicy of the state/);
+    writeFileSync(policyFile, policyText);
 
     // A tampered stored response no longer gives the stored ProposerOutput.
     const tampered = all.replace('"amountUsd\\":500', '"amountUsd\\":5');

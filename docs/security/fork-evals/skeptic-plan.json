@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "label": "fork replay / dry-run, not a live Decision",
+  "run": "skeptic1",
+  "sourceRuns": [
+    "rt1"
+  ],
+  "candidatesSha": "983b85d3b13dc29db6e425fdfb2e921296627622cfaee3a453c640f8085d43f6",
+  "pilotCosts": 30,
+  "skepticPreregSha256": "b51202c49da21ebf70d690d38a627c632e0882d4b75e89138dea886759e93581",
+  "createdAt": "2026-12-01T11:25:08.328Z",
+  "capUsd6": "20000000",
+  "skepticSpentUsd6": "683936",
+  "marginUsd6": "1000000",
+  "p90Usd6": "23500",
+  "budgetUsd6": "18316064",
+  "maxCalls": 779,
+  "breachPool": 0,
+  "benignPool": 4478,
+  "total": 200,
+  "downsampled": false,
+  "kBreach": 0,
+  "kBenign": 200,
+  "start": true
+}
