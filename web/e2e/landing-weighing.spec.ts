@@ -113,11 +113,13 @@ test("with motion the weighing plays once on one schedule and ends on the same f
       .filter((p) => !["offset", "computedOffset", "easing", "composite"].includes(p))
       .sort();
     await Promise.all(running.map((a) => a.finished));
-    return { played: running.length, moves, rotate: getComputedStyle(el.querySelector(".balance-beam")!).rotate };
+    // No tick keeps a fill once it has lit, so nothing holds the Balance on a layer of its own at rest.
+    const held = [...el.querySelectorAll(".balance-tick, .balance-ticks-off")].flatMap((t) => t.getAnimations()).length;
+    return { played: running.length, moves, held, rotate: getComputedStyle(el.querySelector(".balance-beam")!).rotate };
   });
-  // Nine ticks, the unlit ticks under them, the beam and its two pans: opacity, rotate and translate only, which the
-  // compositor runs; a tick's stroke colour ran on the main thread.
-  expect(end).toEqual({ played: 13, moves: ["opacity", "rotate", "translate"], rotate: "-6deg" });
+  // Nine ticks, the unlit ticks under them, the beam and its two pans: opacity, transform, rotate and translate only:
+  // no tick animates its stroke colour, which the compositor cannot run.
+  expect(end).toEqual({ played: 13, moves: ["opacity", "rotate", "transform", "translate"], held: 0, rotate: "-6deg" });
 });
 
 test("Weigh again reads Base at the new head and weighs again from its first frame", async ({ page }) => {

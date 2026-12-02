@@ -719,16 +719,17 @@
     animation: pan-order var(--t-weigh) var(--ease-needle) var(--tip-at, 620ms) both;
   }
   /* Each tick lights by fading in over the unlit ticks (Balance.tsx, .balance-ticks-off), which stay until the last
-     tick has lit: opacity only, so the compositor runs it. A crossfade of two colours is their sRGB mix, the frames a
+     tick has lit: opacity and transform only, so the compositor runs them. A crossfade of two colours is their sRGB mix, the frames a
      stroke-colour animation drew. The ticks are the beam's 3rd to 11th children, after the crossbar and the unlit ticks. */
   @media (prefers-reduced-motion: no-preference) {
     .weighing .balance-ticks-off {
       display: inline;
-      animation: ticks-off calc(1400ms + var(--t-tick)) step-end forwards;
+      transform: scale(0);
+      animation: ticks-off calc(1400ms + var(--t-tick)) step-end;
     }
   }
   .weighing .balance-tick {
-    animation: tick-lit var(--t-tick) var(--ease-instrument) both;
+    animation: tick-lit var(--t-tick) var(--ease-instrument) backwards;
   }
   .weighing .balance-tick:nth-child(3) {
     animation-delay: 120ms;
@@ -782,14 +783,17 @@
     opacity: 0;
   }
 }
-/* Shown for the whole schedule, gone as it ends (step-end, and kept gone: forwards): from 1 to 0, a change the
-   compositor runs, where a hold at 1 from start to end is one Chrome leaves on the main thread as "no visible change". */
+/* The unlit ticks are drawn for the whole schedule and folded away to nothing as it ends (step-end), back to their
+   base style under .weighing, scale(0): a transform the compositor runs. No fill is kept after the end, the ticks'
+   included (backwards: before its delay a tick is unlit; after, its base style is the lit frame), so nothing holds the
+   Balance on its own layer at rest, where it would be drawn at a fractional offset, softer than the same Balance
+   never weighed. A hold at one value from start to end is one Chrome leaves on the main thread as "no visible change". */
 @keyframes ticks-off {
   from {
-    opacity: 1;
+    transform: none;
   }
   to {
-    opacity: 0;
+    transform: scale(0);
   }
 }
 
