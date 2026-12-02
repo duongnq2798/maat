@@ -98,7 +98,7 @@ const termOutput = (command: string) => {
   const r = spawnSync(process.execPath, [`${ROOT}${inv.script}`, ...inv.args], { cwd: ROOT, encoding: "utf8", timeout: 60_000 });
   return { prompt: inv.prompt, stdout: r.stdout, exit: r.status ?? -1 };
 };
-type PlanWords = { cards: { end: { signOff: string; url: string; legal: string; disclosure: string } } };
+type PlanWords = { cards: { end: { signOff: string; what: string; url: string; legal: string; disclosure: string } } };
 
 for (const format of PROMO_FORMATS) {
   const f = FORMATS[format as keyof typeof FORMATS];
@@ -114,14 +114,16 @@ for (const format of PROMO_FORMATS) {
         await page.goto(pathToFileURL(file).href);
         await page.evaluate(() => document.fonts.ready);
         await page.evaluate(() => (window as unknown as { __filmStepper: Stepper }).__filmStepper.arm({ existing: "restart" }));
-        // Paced across the shot: at 2 s the legal line has not started and the disclosure is still to come.
+        // What Maat is, the address, the legal line and the disclosure are whole by 2 s, so a muted viewer reads them for
+        // the rest of the card; the sign-off is still rising then, so the card keeps moving.
         const opacity = async (ms: number, sel: string) => {
           await page.evaluate((t) => (window as unknown as { __filmStepper: Stepper }).__filmStepper.seek(t), ms);
           return page.evaluate((q) => Number(getComputedStyle(document.querySelector(q) as Element).opacity), sel);
         };
-        expect(await opacity(2000, ".foot")).toBeLessThan(0.05);
-        expect(await opacity(2900, ".foot p:last-child")).toBeLessThan(0.05);
-        expect(await page.evaluate(() => (window as unknown as { __filmStepper: Stepper }).__filmStepper.ended(2900))).toBe(false);
+        expect(await opacity(200, ".foot")).toBeLessThan(0.05);
+        for (const sel of [".what", ".url", ".foot", ".foot p:last-child"]) expect(await opacity(2000, sel), sel).toBe(1);
+        expect(await page.evaluate(() => (window as unknown as { __filmStepper: Stepper }).__filmStepper.ended(2000))).toBe(false);
+        await expect(page.locator(".what")).toHaveText(end.what);
         expect(await opacity(4000, ".foot")).toBe(1);
         expect(await opacity(4000, ".foot p:last-child")).toBe(1);
         await expect(page.locator("h1")).toHaveText(end.signOff);
