@@ -18,6 +18,7 @@
     "check:out": "tsx scripts/check-out.ts",
     "docs:gen": "tsx scripts/docs-gen.ts",
     "gap-index": "tsx scripts/gap-index.ts",
+    "journal-tally": "tsx scripts/journal-tally.ts",
     "rationales": "tsx scripts/rationales.ts",
     "snapshot": "tsx scripts/decisions-snapshot.ts",
     "wallet-plugin:fork": "tsx scripts/wallet-plugin-fork.ts",
