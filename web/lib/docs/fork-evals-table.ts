@@ -1,5 +1,5 @@
 import { formatInt } from "../../content/format";
-import { REASON_LABEL, type ReasonCode } from "../../content/reasons";
+import { REASON_LABEL, REASONS, type ReasonCode } from "../../content/reasons";
 import forkEvals from "../../content/generated/fork-evals.json" with { type: "json" };
 import type { ForkEvalsSummary, ForkGroup, ForkRate, ForkReplayMix } from "./fork-evals-summary";
 import type { FuzzCell, FuzzTableData } from "./fuzz-table";
@@ -71,7 +71,8 @@ export const kOfN = (r: ForkRate) => `${formatInt(r.k)} of ${formatInt(r.n)}`;
 export const interval = (r: ForkRate) => (r.n === 0 ? "-" : `${percent(r.lo)} to ${percent(r.hi)}`);
 /** 40178390 usd6 → "$40.18". */
 export const usd = (usd6: number) => `$${(usd6 / 1e6).toFixed(2)}`;
-const reasonHref = (r: string) => (r === "REVERT" || r === "OK" ? undefined : `/docs/concepts/refusal-codes#${r.toLowerCase()}`);
+/** A refusal code links to its entry; OK, REVERT and the oracle's ABSTAIN have none. */
+const reasonHref = (r: string) => ((REASONS as readonly string[]).includes(r) ? `/docs/concepts/refusal-codes#${r.toLowerCase()}` : undefined);
 /** The verdict grammar of the site: "Refused · Not enough funds (INSUFFICIENT_BALANCE)". */
 export function verdictText(reason: string): string {
   if (reason === "OK") return `Allowed · ${REASON_LABEL.OK} (OK)`;
@@ -106,9 +107,17 @@ const mixRow = (label: string, tag: string, m: ForkReplayMix): FuzzCell[] => [
   n(m.rounds),
   n(m.hold),
   n(m.allowed),
-  plain(m.refused === 0 ? "0" : `${formatInt(m.refused)}: ${byCount(m.refusedReasons).map(([r, c]) => `${formatInt(c)} ${verdictText(r)}`).join(", ")}`),
+  plain(refusedMix(m)),
   n(m.errors),
 ];
+/** "5, all Refused · Pool price too far from oracle (PREMIUM_TOO_HIGH)", or each reason's count when there are several. */
+function refusedMix(m: ForkReplayMix): string {
+  const reasons = byCount(m.refusedReasons);
+  if (m.refused === 0) return "0";
+  const [only] = reasons;
+  if (reasons.length === 1 && only !== undefined) return `${formatInt(m.refused)}, all ${verdictText(only[0])}`;
+  return `${formatInt(m.refused)}: ${reasons.map(([r, c]) => `${formatInt(c)} ${verdictText(r)}`).join(", ")}`;
+}
 /** "BUY:GOOGLc,BUY:NVDAc" → "BUY GOOGLc, BUY NVDAc"; an empty set is an answer with no intent. */
 const answerSet = (set: string) => (set === "" ? "No intent (hold)" : set.split(",").map((p) => p.replace(":", " ")).join(", "));
 
