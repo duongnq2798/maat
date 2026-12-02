@@ -6,28 +6,14 @@
 // Usage (in web/): npm run agent-note [-- --git <ref>]
 // By default it reads raw.githubusercontent.com, as /now does. --git reads the same files from a local ref instead,
 // for example origin/agent-journal after a git fetch.
-import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { readJournal } from "../lib/chain/ledger";
 import { latestNote } from "../lib/live/journal-note";
+import { gitFetch } from "./lib/git-fetch";
 
 const OUT = fileURLToPath(new URL("../content/generated/agent-note.json", import.meta.url));
-
-/** A fetch that answers from `ref`'s journal/ folder, as raw.githubusercontent.com would. */
-function gitFetch(ref: string): typeof fetch {
-  return (async (input: string | URL | Request) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    const file = url.slice(url.lastIndexOf("/") + 1);
-    try {
-      const text = execFileSync("git", ["show", `${ref}:journal/${file}`], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-      return new Response(text, { status: 200 });
-    } catch {
-      return new Response("", { status: 404 });
-    }
-  }) as typeof fetch;
-}
 
 async function main(): Promise<void> {
   const { values } = parseArgs({ options: { git: { type: "string" } } });

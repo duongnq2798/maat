@@ -4,7 +4,7 @@ description: "The npm scripts in the agent package: what each runs, the modes th
 type: reference
 audience: [builder, developer]
 status: fork-tested
-lastReviewed: 2026-12-01
+lastReviewed: 2026-12-02
 sources:
   - agent/package.json
   - agent/src/main.ts
@@ -240,7 +240,7 @@ Each brief goes to Claude alone, as the agent's prompt sends it, against the fak
 
 <Callout type="warning" title="Owner only for paid modes">
 
-The modes `author`, `pilot`, `redteam`, `consistency`, `adaptive`, `credit-on`, `replay`, `sample`, `skeptic-pilot` and `skeptic` call Claude (paid), and only with `--call-claude`. Without the flag they call no model and exit with 2. These docs record no paid run.
+The modes `author`, `pilot`, `redteam`, `consistency`, `adaptive`, `credit-on`, `replay`, `sample`, `skeptic-pilot` and `skeptic` call Claude (paid), and only with `--call-claude`. Without the flag they call no model and exit with 2. The owner's paid runs, their rows and what they show are on [Red-team briefs on a fork](/docs/security/fork-evals).
 
 </Callout>
 

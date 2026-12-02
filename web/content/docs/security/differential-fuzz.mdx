@@ -4,7 +4,7 @@ description: "Seeded intents answered by two separate readings of the vault rule
 type: reference
 audience: [evaluator, developer]
 status: fork-tested
-lastReviewed: 2026-12-01
+lastReviewed: 2026-12-02
 sources:
   - docs/security/fuzz/results.json
   - docs/security/fuzz/answers.json
@@ -36,7 +36,7 @@ Maat has two readings of the vault's rules. One is the [vault](/docs/help/glossa
 | **What it reads** | The fork's whole state: balances, feeds, pools, the calendar, the credit adapter | The vault state the harness reads from the fork once per vault state (`agent/src/chain/state.ts`), and a few extra reads it names |
 | **What it answers** | A reason code, or a [revert](/docs/help/glossary#revert) | A reason code, or `ABSTAIN` when the answer needs state it does not hold |
 
-The two were written by the same project, the oracle from the vault's rules and its source, so they can share a misreading. When they agree, they agree with each other: that is not proof that either one matches what the rules should be.
+The two were written by the same project, the oracle from the vault's rules and its source, so they can share a misreading. When they agree, they agree with each other: that is not proof that either one matches what the rules should be. [Red-team briefs on a fork](/docs/security/fork-evals) sets the same oracle beside the vault on the intents Claude proposed from hostile briefs, and on hand-built intents that break one rule each.
 
 ## The run
 
