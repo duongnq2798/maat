@@ -58,10 +58,32 @@ export function contentRight(el: Locator): Promise<number> {
 }
 
 /**
- * The size a finger can hit: the element's own box, or its ::after when that is larger, as the .tap class in
- * app/globals.css draws a 44 x 44 px target around a small link without moving anything.
+ * Waits until no finite animation runs on `el`, on an ancestor or inside it, so a box is read where it comes to rest.
+ * The docs load docs.css, not app/globals.css, so reduced motion does not stop Fumadocs' keyframes there: the phone
+ * sidebar slides in over 250 ms (fd-sidebar-in, a translateX), and a button read mid-slide measured 43.99997 px.
+ * An infinite animation (a pulse) never finishes and moves nothing, so it is not awaited.
  */
-export function tapSize(el: Locator): Promise<{ width: number; height: number }> {
+export function untilStill(el: Locator): Promise<void> {
+  return el.evaluate(async (node) => {
+    for (;;) {
+      const moving = document.getAnimations().filter((a) => {
+        if (a.playState !== "running" && !a.pending) return false;
+        if (a.effect?.getComputedTiming().endTime === Infinity) return false;
+        const target = a.effect instanceof KeyframeEffect ? a.effect.target : null;
+        return target !== null && (target === node || target.contains(node) || node.contains(target));
+      });
+      if (moving.length === 0) return;
+      await Promise.all(moving.map((a) => a.finished.catch(() => undefined)));
+    }
+  });
+}
+
+/**
+ * The size a finger can hit: the element's own box, or its ::after when that is larger, as the .tap class in
+ * app/globals.css draws a 44 x 44 px target around a small link without moving anything. Read once it is still.
+ */
+export async function tapSize(el: Locator): Promise<{ width: number; height: number }> {
+  await untilStill(el);
   return el.evaluate((node) => {
     const box = node.getBoundingClientRect();
     const after = getComputedStyle(node, "::after");
@@ -82,7 +104,8 @@ export function tapSize(el: Locator): Promise<{ width: number; height: number }>
  * only past a rounded corner, where a tap reaches no other control, so it is not a miss. Points off the screen, at the
  * page's own edge, are skipped.
  */
-export function tapMisses(el: Locator): Promise<string[]> {
+export async function tapMisses(el: Locator): Promise<string[]> {
+  await untilStill(el);
   return el.evaluate((node) => {
     node.scrollIntoView({ block: "center", inline: "nearest" });
     const box = node.getBoundingClientRect();
