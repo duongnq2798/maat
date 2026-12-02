@@ -20,9 +20,10 @@ interface ResultsCounts {
 }
 interface ResultsFile {
   seed: number;
-  totals: ResultsCounts & { decided: number; contexts: number };
+  totals: ResultsCounts & { decided: number; contexts: number; reasonsReached: { vault: number; oracle: number; of: number } };
   interval: { lo: number; hi: number; upper: number };
   vaultReasons: Record<string, number>;
+  matrix: Record<string, number>;
   byAction: Record<string, ResultsCounts>;
   contexts: (ResultsCounts & { id: string; label: string; timestamp: number })[];
   groups: { signature: string; count: number; class: string }[];
@@ -77,6 +78,56 @@ describe("the differential-fuzz page reads every number from the committed run",
       .flatMap((l) => [...l.matchAll(/`([A-Z_]+)`/g)].map((m) => m[1]));
     const never = ["OK", ...REASONS].filter((r) => (results.vaultReasons[r] ?? 0) === 0);
     expect([...named].sort()).toEqual([...never].sort());
+  });
+
+  it("names as reached but not compared exactly the codes the vault gave only where the oracle abstained", () => {
+    const compared = ["OK", ...REASONS].filter((r) => (results.matrix[`${r} > ${r}`] ?? 0) > 0);
+    expect(compared).toHaveLength(results.totals.reasonsReached.oracle);
+    expect(factFor("fuzz.reasonsCompared").text).toBe(`${compared.length} of ${results.totals.reasonsReached.of}`);
+    const reached = ["OK", ...REASONS].filter((r) => (results.vaultReasons[r] ?? 0) > 0);
+    expect(factFor("fuzz.reasonsReached").text).toBe(`${reached.length} of ${results.totals.reasonsReached.of}`);
+    const m = /^((?:`[A-Z_]+`(?:, | and )?)+) were reached but not compared\./m.exec(page);
+    const named = [...(m?.[1] ?? "").matchAll(/`([A-Z_]+)`/g)].map((x) => x[1]);
+    expect([...named].sort()).toEqual(reached.filter((r) => !compared.includes(r)).sort());
+  });
+
+  it("every abstain stands beside a vault answer from after the oracle's stopping point, and the table lists them all", () => {
+    // MandateVault._checkBorrow: past the collateral checks only the adapter's projected health factor is left
+    const after = ["CREDIT_FAILED", "DERISK_WINDOW", "HEALTH_FACTOR_LOW", "OK"];
+    const cells = Object.entries(results.matrix).filter(([cell]) => cell.startsWith("ABSTAIN > "));
+    expect(cells.reduce((sum, [, c]) => sum + c, 0)).toBe(results.totals.abstain);
+    for (const [cell] of cells) expect(after).toContain(cell.slice("ABSTAIN > ".length));
+    expect(results.byAction.BORROW?.abstain).toBe(results.totals.abstain);
+    expect(text("abstains").map(([r, c]) => [r, Number(String(c).replace(/,/g, ""))]).sort()).toEqual(
+      cells.map(([cell, c]) => [cell.slice("ABSTAIN > ".length), c]).sort(),
+    );
+  });
+
+  it("says every revert is an intent with an action number the enum does not have only when the counts show it", () => {
+    const unknown = Object.entries(results.byAction)
+      .filter(([a]) => a.startsWith("UNKNOWN("))
+      .reduce((sum, [, c]) => sum + c.intents, 0);
+    const reverts = Object.entries(results.matrix).filter(([cell]) => cell.endsWith(" > REVERT"));
+    expect(reverts).toEqual([["REVERT > REVERT", unknown]]);
+    expect(results.vaultReasons.REVERT).toBe(unknown);
+    expect(fuzzTable("reasons").caption).toContain(`all ${int(unknown)} reverts are the intents with an action number the enum does not have`);
+  });
+
+  it("the Limits section's no-debt, one-collateral line is what the committed vault states hold", () => {
+    const answers = JSON.parse(readRepo("docs/security/fuzz/answers.json")) as { contexts: { id: string; stateJson: string }[] };
+    const states = answers.contexts.map((c) => ({ id: c.id, s: JSON.parse(c.stateJson) as { credit: { debt: string }; tokens: { supplied: string }[] } }));
+    expect(states.filter(({ s }) => s.credit.debt !== "0n")).toEqual([]);
+    const withCollateral = states.filter(({ s }) => s.tokens.some((t) => t.supplied !== "0n")).map(({ id }) => id);
+    expect(withCollateral).toEqual(["credit-supplied"]);
+    // under live feeds: in that state the vault never refused for a stale, unusable or cooling-down feed
+    const reasons = (results.contexts.find((c) => c.id === "credit-supplied") as unknown as { vaultReasons: Record<string, number> }).vaultReasons;
+    for (const r of ["FEED_STALE", "BAD_PRICE", "MULTIPLIER_COOLDOWN"]) expect(reasons[r] ?? 0).toBe(0);
+    const limits = page.split("## Limits")[1] ?? "";
+    expect(limits).toContain("In every vault state the credit debt was zero, and only `credit-supplied` held collateral, under live feeds.");
+  });
+
+  it("shows each vault state's clock in New York time beside UTC", () => {
+    expect(text("contexts").find((r) => r[0] === results.contexts.find((c) => c.id === "closed-evening")?.label)?.[1]).toMatch(/UTC \(Mon \d{2}:\d{2} in New York\)$/);
   });
 
   it("each disagreement group is a row with its count, its class and a reproduce command; none is unclassified", () => {

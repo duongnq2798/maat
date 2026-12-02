@@ -57,7 +57,9 @@ export declare function generateIntents(state: OracleState, o: { seed: number; c
 
 export type VaultAnswer = OracleReason | "UNKNOWN";
 export type Verdict = "agree" | "disagree" | "abstain" | "error";
-export declare function verdict(oracle: OracleReason, vault: VaultAnswer | undefined | null): Verdict;
+export declare const ABSTAIN_ANSWERS: { readonly borrow: readonly VaultAnswer[]; readonly zeroAddress: readonly VaultAnswer[] };
+export declare function abstainAnswers(note: string | undefined): readonly VaultAnswer[];
+export declare function verdict(oracle: OracleReason, vault: VaultAnswer | undefined | null, note?: string): Verdict;
 
 export interface Compared {
   case: number;

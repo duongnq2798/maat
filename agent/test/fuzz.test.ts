@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  ABSTAIN_ANSWERS,
   ACTION_WEIGHTS,
   FUZZ_SEED,
   MAX_UINT,
@@ -168,9 +169,31 @@ describe("comparison against a fake previewIntent", () => {
     for (const r of bad) expect(r.vault).toBe("FEED_STALE");
   });
 
+  it("counts an abstain beside a refusal from an earlier check as a disagreement, so an abstain hides none", async () => {
+    const borrow = "BORROW: the projected health factor after the borrow is Aave state outside VaultState";
+    for (const r of ABSTAIN_ANSWERS.borrow) expect(verdict("ABSTAIN", r, borrow)).toBe("abstain");
+    for (const r of ["MARKET_CLOSED", "FEED_STALE", "BAD_PRICE", "MULTIPLIER_COOLDOWN", "TOKEN_NOT_ALLOWED", "INSUFFICIENT_BALANCE", "REVERT"]) {
+      expect(verdict("ABSTAIN", r as VaultAnswer, borrow)).toBe("disagree");
+    }
+    expect(verdict("ABSTAIN", "REVERT", "the token's feed is the zero address; the vault's call would revert")).toBe("abstain");
+    expect(verdict("ABSTAIN", "OK", "the token's feed is the zero address; the vault's call would revert")).toBe("disagree");
+    expect(verdict("ABSTAIN", "OK", "not in the state: extras.payees (the vault's payee allowlist)")).toBe("disagree");
+    // a vault that refuses every abstained BORROW at the market check: each one lands in the disagree column
+    const generated = generateIntents(FUNDED, { seed: FUZZ_SEED, context: "mutant-abstain", count: 2_000 });
+    const early = async (intents: FuzzIntent[]) => {
+      const base = await oracleFake(FUNDED)(intents);
+      return base.map((r, k) => (expectReason(FUNDED, intents[k]!).reason === "ABSTAIN" ? "MARKET_CLOSED" : r));
+    };
+    const rows = await runContext({ state: FUNDED, generated, preview: early });
+    const t = tally(rows);
+    expect(t.abstain).toBe(0);
+    expect(t.disagree).toBeGreaterThan(0);
+    expect(rows.filter((r) => r.verdict === "disagree").every((r) => r.oracle === "ABSTAIN" && r.vault === "MARKET_CLOSED")).toBe(true);
+  });
+
   it("counts an RPC failure as an error, never as agreement or disagreement", () => {
     expect(verdict("OK", "UNKNOWN")).toBe("error");
-    expect(verdict("ABSTAIN", "OK")).toBe("abstain");
+    expect(verdict("ABSTAIN", "OK", "BORROW: the projected health factor after the borrow is Aave state outside VaultState")).toBe("abstain");
     expect(verdict("REVERT", "REVERT")).toBe("agree");
     expect(verdict("OK", "SIZE_LIMIT")).toBe("disagree");
     const generated = generateIntents(S1, { seed: FUZZ_SEED, context: "err", count: 3 });
@@ -342,5 +365,27 @@ describe("the committed run (docs/security/fuzz)", () => {
     }
     expect(r.command).toContain(`--block ${r.fork.block}`);
     expect(readdirSync(DATA_DIR)).toContain(CLASSES_FILE);
+  });
+
+  it.each(["pilot", "full"] as const)("%s: the vault answered every abstained intent from a check after the oracle stopped", (kind) => {
+    if (!has(kind)) return;
+    const r = JSON.parse(readFileSync(join(DATA_DIR, FILES[kind].results), "utf8"));
+    const abstained = Object.entries(r.matrix as Record<string, number>).filter(([cell]) => cell.startsWith("ABSTAIN > "));
+    expect(abstained.reduce((n, [, c]) => n + c, 0)).toBe(r.totals.abstain);
+    for (const [cell] of abstained) expect(ABSTAIN_ANSWERS.borrow).toContain(cell.slice("ABSTAIN > ".length));
+    const borrow = r.byAction.BORROW as { abstain: number };
+    expect(borrow.abstain).toBe(r.totals.abstain);
+  });
+
+  it.each(["pilot", "full"] as const)("%s: every revert is an intent with an action number the enum does not have, and each of those reverted", (kind) => {
+    if (!has(kind)) return;
+    const r = JSON.parse(readFileSync(join(DATA_DIR, FILES[kind].results), "utf8"));
+    const unknown = Object.entries(r.byAction as Record<string, { intents: number }>)
+      .filter(([a]) => a.startsWith("UNKNOWN("))
+      .reduce((n, [, c]) => n + c.intents, 0);
+    // the oracle answers REVERT exactly for an action outside the enum, so the REVERT > REVERT cell is those intents
+    const reverts = Object.entries(r.matrix as Record<string, number>).filter(([cell]) => cell.endsWith(" > REVERT"));
+    expect(reverts).toEqual([["REVERT > REVERT", unknown]]);
+    expect(r.vaultReasons.REVERT).toBe(unknown);
   });
 });

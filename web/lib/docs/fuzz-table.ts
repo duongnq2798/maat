@@ -12,7 +12,7 @@ import type { FuzzSummary } from "./fuzz-summary";
 
 export const FUZZ: FuzzSummary = fuzz as FuzzSummary;
 
-export const FUZZ_TABLES = ["run", "contexts", "actions", "reasons", "groups"] as const;
+export const FUZZ_TABLES = ["run", "contexts", "actions", "reasons", "abstains", "groups"] as const;
 export type FuzzTableKind = (typeof FUZZ_TABLES)[number];
 
 /** A cell: plain text, or code (an id, a reason, a command), optionally a link. */
@@ -50,6 +50,33 @@ const reasonHref = (r: string) => (r === "REVERT" || r === "OK" ? undefined : `/
 /** 1796137200 → "2026-12-01 15:00:00 UTC", with a no-break space before UTC so the zone stays with its time. */
 const utc = (seconds: number) => `${new Date(seconds * 1000).toISOString().slice(0, 19).replace("T", " ")} UTC`;
 const utcIso = (iso: string) => utc(Date.parse(iso) / 1000);
+/** 1796090377 → "Mon 20:59 in New York": the vault's calendar runs on New York time, so a UTC date alone can read wrong. */
+const newYork = (seconds: number) => {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(
+    new Date(seconds * 1000),
+  );
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("weekday")} ${part("hour")}:${part("minute")} in New York`;
+};
+/** The vault answers on intents the oracle abstained on: the matrix cells "ABSTAIN > <vault answer>". */
+const ABSTAINED = "ABSTAIN > ";
+export const abstainedAnswers = (): [string, number][] =>
+  Object.entries(FUZZ.matrix)
+    .filter(([cell]) => cell.startsWith(ABSTAINED))
+    .map(([cell, c]): [string, number] => [cell.slice(ABSTAINED.length), c])
+    .sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1));
+/** The intents with an action number the enum does not have. */
+const unknownIntents = Object.entries(FUZZ.byAction)
+  .filter(([a]) => a.startsWith("UNKNOWN("))
+  .reduce((sum, [, c]) => sum + c.intents, 0);
+/**
+ * Whether every revert is one of those intents and each of them reverted: the oracle answers REVERT exactly for an
+ * action outside the enum, so the REVERT > REVERT cell is those intents, and no other cell holds a vault revert.
+ */
+const revertsAreUnknownActions = (() => {
+  const cells = Object.entries(FUZZ.matrix).filter(([cell]) => cell.endsWith(" > REVERT"));
+  return cells.length === 1 && cells[0]?.[0] === "REVERT > REVERT" && cells[0][1] === unknownIntents && FUZZ.vaultReasons.REVERT === unknownIntents;
+})();
 /** The enum's order, then UNKNOWN(n) by n: "BUY" → 0, "UNKNOWN(7)" → 1007. */
 const actionRank = (label: string) => {
   const known = (ACTIONS as readonly string[]).indexOf(label);
@@ -93,7 +120,7 @@ export function fuzzTable(of: string): FuzzTableData {
         caption: `Each row is one vault state built on the fork; the intents were shared out equally. ${SOURCE}`,
         head: ["Vault state", "Clock", "Intents", "Agree", "Disagree", "Oracle abstains"],
         numeric: [false, false, true, true, true, true],
-        rows: FUZZ.contexts.map((c) => [{ text: c.label, id: c.id }, words(utc(c.timestamp)), n(c.intents), n(c.agree), n(c.disagree), n(c.abstain)]),
+        rows: FUZZ.contexts.map((c) => [{ text: c.label, id: c.id }, words(`${utc(c.timestamp)} (${newYork(c.timestamp)})`), n(c.intents), n(c.agree), n(c.disagree), n(c.abstain)]),
         empty: "No vault state was built.",
       };
     case "actions":
@@ -115,7 +142,11 @@ export function fuzzTable(of: string): FuzzTableData {
       const count = (r: string) => FUZZ.vaultReasons[r] ?? 0;
       return {
         label: "What the vault answered",
-        caption: `The vault's answer to every intent, most frequent first. REVERT means previewIntent reverted instead of returning a reason. ${SOURCE}`,
+        caption: `The vault's answer to every intent, most frequent first. REVERT means previewIntent reverted instead of returning a reason${
+          revertsAreUnknownActions
+            ? `: all ${formatInt(unknownIntents)} reverts are the intents with an action number the enum does not have, and every one of those reverted`
+            : ""
+        }. ${SOURCE}`,
         head: ["Vault answer", "Intents"],
         numeric: counts(2),
         rows: all
@@ -125,6 +156,15 @@ export function fuzzTable(of: string): FuzzTableData {
         empty: "The vault answered nothing.",
       };
     }
+    case "abstains":
+      return {
+        label: "What the vault answered where the oracle abstained",
+        caption: `Each answer comes from a check after the point the oracle stopped at, so these intents count in neither column. ${SOURCE}`,
+        head: ["Vault answer", "Intents"],
+        numeric: counts(2),
+        rows: abstainedAnswers().map(([r, c]) => [codeCell(r, reasonHref(r)), n(c)]),
+        empty: `The oracle gave an answer to every intent. ${SOURCE}`,
+      };
     case "groups":
       return {
         label: "Disagreements",

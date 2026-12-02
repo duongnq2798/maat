@@ -16,7 +16,7 @@ export { READER_PATHS, type ReaderPath };
  * A table that scrolls inside its own region on small screens, never the page; the region is a tab stop only while it
  * scrolls (ScrollRegion.tsx).
  */
-function ScrollTable({ label, caption, children }: { label: string; caption?: string; children: ReactNode }) {
+function ScrollTable({ label, caption, children }: { label: string; caption?: ReactNode; children: ReactNode }) {
   return (
     <figure className="my-6">
       <ScrollRegion label={label} className="relative overflow-x-auto">
@@ -188,12 +188,24 @@ function FuzzCellView({ cell }: { cell: FuzzCell }) {
   );
 }
 
+/** A caption with each date ("2026-12-01") and block ("block 64,500,000") kept on one line. */
+const captionText = (text: string) =>
+  text.split(/(\d{4}-\d{2}-\d{2}|block [\d,]+)/).map((part, i) =>
+    i % 2 === 1 ? (
+      <span key={i} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+
 /** One table of the differential-fuzz page, from the committed run (lib/docs/fuzz-table.ts); a sentence when it has no rows. */
 export function FuzzTable({ of }: { of: string }) {
   const t = fuzzTable(of);
-  if (t.rows.length === 0) return <p>{t.empty}</p>;
+  if (t.rows.length === 0) return <p>{captionText(t.empty)}</p>;
   return (
-    <ScrollTable label={t.label} caption={t.caption}>
+    <ScrollTable label={t.label} caption={captionText(t.caption)}>
       <thead>
         <tr>
           {t.head.map((h, j) => (

@@ -45,5 +45,9 @@ carries a `repro` command that rebuilds one vault state and prints that one case
 A fork at one block, not live traffic. `previewIntent` is the vault's own read of its checks; `execute` then runs the
 swap, the transfer or the credit call, which can still fail. Feeds held at an edge are replaced by a mock feed, and the
 multiplier cooldown and the pause are set in storage, each read back through the vault's views. The oracle assumes the
-token transfer policies allow every sender and abstains on a borrow past its collateral checks. Agreement shows the two
-readings match each other, not that either matches what the rules should be.
+token transfer policies allow every sender and abstains on a borrow past its collateral checks. An abstain counts
+only when the vault's answer comes from a check after the point the oracle stopped at (`abstainAnswers` in
+`agent/src/proof/fuzz.mjs`); a refusal from an earlier check counts as a disagreement. In both runs every vault state
+had no credit debt and only `credit-supplied` held collateral, under live feeds, so a borrow never met failing
+collateral and a collateral withdrawal against debt never ran. Agreement shows the two readings match each other, not
+that either matches what the rules should be.

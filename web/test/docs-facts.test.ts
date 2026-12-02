@@ -152,6 +152,7 @@ describe("facts the docs cite (docs spec §2.4)", () => {
       hi: r.interval.hi,
       upper: r.interval.upper,
       reasonsReached: r.totals.reasonsReached.vault,
+      reasonsCompared: r.totals.reasonsReached.oracle,
       reasonsOf: r.totals.reasonsReached.of,
       date: r.finishedAt.slice(0, 10),
       level,

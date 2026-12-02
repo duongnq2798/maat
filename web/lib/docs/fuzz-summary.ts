@@ -58,6 +58,8 @@ export interface FuzzSummary {
     readonly upper: number;
   };
   readonly vaultReasons: Readonly<Record<string, number>>;
+  /** "<oracle answer> > <vault answer>" to its count of intents. */
+  readonly matrix: Readonly<Record<string, number>>;
   readonly byAction: Readonly<Record<string, Counts>>;
   readonly contexts: readonly (Counts & {
     readonly id: string;
@@ -105,6 +107,7 @@ export function generateFuzzSummary(root: string): FuzzSummary {
     },
     interval: { ...r.interval },
     vaultReasons: { ...r.vaultReasons },
+    matrix: { ...r.matrix },
     byAction: Object.fromEntries(Object.entries(r.byAction).map(([a, c]) => [a, counts(c)])),
     contexts: r.contexts.map((c) => ({
       id: c.id,

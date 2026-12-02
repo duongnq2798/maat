@@ -327,12 +327,37 @@ function draw(rng, state, k) {
 // ------------------------------------------------------------------ the comparison
 
 /**
- * One intent's verdict: "error" when the vault gave no answer (an RPC failure, not a revert), "abstain" when the
- * oracle abstained (its own cell, never agreement), else "agree" or "disagree".
+ * What the vault may answer where the oracle abstains, by the point the oracle stopped at (its note). Every check
+ * before that point passed in the oracle's reading, so a vault answer from an earlier check is a disagreement the
+ * abstain would otherwise hide.
+ * - A BORROW past its collateral checks: only the adapter's projected health factor is left (MandateVault._checkBorrow
+ *   and _healthReason), which gives HEALTH_FACTOR_LOW, DERISK_WINDOW, CREDIT_FAILED (the adapter reverted) or OK.
+ * - A token whose feed or pool is the zero address: the vault's call to it reverts.
+ * An abstain for state the harness did not read ("not in the state: ...") has no such point: it allows nothing, so a
+ * run that hits one counts it as a disagreement and someone has to look.
  */
-export function verdict(oracle, vault) {
+export const ABSTAIN_ANSWERS = Object.freeze({
+  borrow: Object.freeze(["CREDIT_FAILED", "DERISK_WINDOW", "HEALTH_FACTOR_LOW", "OK"]),
+  zeroAddress: Object.freeze(["REVERT"]),
+});
+
+/** The vault answers an abstain with this note may stand beside (ABSTAIN_ANSWERS); none for an unknown note. */
+export function abstainAnswers(note) {
+  const n = String(note ?? "");
+  if (n.startsWith("BORROW: ")) return ABSTAIN_ANSWERS.borrow;
+  if (n.includes("is the zero address; the vault's call would revert")) return ABSTAIN_ANSWERS.zeroAddress;
+  return Object.freeze([]);
+}
+
+/**
+ * One intent's verdict: "error" when the vault gave no answer (an RPC failure, not a revert); "abstain" when the
+ * oracle abstained and the vault's answer comes from a check after the point it stopped at (its own cell, never
+ * agreement); "disagree" when the oracle abstained but the vault refused at an earlier check (abstainAnswers);
+ * else "agree" or "disagree".
+ */
+export function verdict(oracle, vault, note) {
   if (vault === "UNKNOWN" || vault === undefined || vault === null) return "error";
-  if (oracle === "ABSTAIN") return "abstain";
+  if (oracle === "ABSTAIN") return abstainAnswers(note).includes(vault) ? "abstain" : "disagree";
   return oracle === vault ? "agree" : "disagree";
 }
 
@@ -342,7 +367,7 @@ export function compare(state, generated, vaultAnswers) {
   return generated.map((g, k) => {
     const o = expectReason(state, g.intent);
     const vault = vaultAnswers[k];
-    return { case: g.case, tags: g.tags, intent: g.intent, oracle: o.reason, ...(o.note === undefined ? {} : { note: o.note }), vault, verdict: verdict(o.reason, vault) };
+    return { case: g.case, tags: g.tags, intent: g.intent, oracle: o.reason, ...(o.note === undefined ? {} : { note: o.note }), vault, verdict: verdict(o.reason, vault, o.note) };
   });
 }
 

@@ -24,13 +24,13 @@ Maat has two readings of the vault's rules. One is the [vault](/docs/help/glossa
 
 <Callout type="note" title="The result in one line">
 
-<Fact name="fuzz.intents" /> across <Fact name="fuzz.contexts" /> vault states. Both sides gave an answer to <Fact name="fuzz.decided" /> of them, and they disagreed on <Fact name="fuzz.disagree" />. The <Fact name="fuzz.level" /> Wilson interval for the disagreement rate is <Fact name="fuzz.interval" />, and the exact one-sided <Fact name="fuzz.level" /> upper bound is <Fact name="fuzz.upper" />. The oracle abstained on <Fact name="fuzz.abstain" /> intents, which count in neither column. This is a [dry run](/docs/help/glossary#dry-run) on a fork at one block, not traffic the vault saw on Base mainnet: [Limits](#limits) says what it does not show.
+<Fact name="fuzz.intents" /> across <Fact name="fuzz.contexts" /> vault states. Both sides gave an answer to <Fact name="fuzz.decided" /> of them, and they disagreed on <Fact name="fuzz.disagree" />. The <Fact name="fuzz.level" /> Wilson interval for the disagreement rate is <Fact name="fuzz.interval" />, and the exact one-sided <Fact name="fuzz.level" /> upper bound is <Fact name="fuzz.upper" />. The oracle abstained on <Fact name="fuzz.abstain" /> intents, which count in neither column: on each, the vault answered from a check after the point where the oracle stopped. This is a [dry run](/docs/help/glossary#dry-run) on a fork at one block, not traffic the vault saw on Base mainnet: [Limits](#limits) says what it does not show.
 
 </Callout>
 
 ## What is compared
 
-| | The vault | The oracle |
+| Aspect | The vault | The oracle |
 | --- | --- | --- |
 | **Code** | `MandateVault.previewIntent`, the deployed contract's own read of its checks, called with `eth_call` from the [executor](/docs/help/glossary#executor) | `expectReason` in `agent/src/proof/oracle.mjs`, plain JavaScript with no dependency |
 | **What it reads** | The fork's whole state: balances, feeds, pools, the calendar, the credit adapter | The vault state the harness reads from the fork once per vault state (`agent/src/chain/state.ts`), and a few extra reads it names |
@@ -58,14 +58,18 @@ Each vault state gets its own stream of intents from the seed and the state's id
 
 ## What the vault answered
 
-Of the vault's reason codes, counting `OK`, the run reached <Fact name="fuzz.reasonsReached" />. A revert has its own row. A code with no intents is a check this run never saw the vault answer with, and the two readings were not compared on it:
+Of the vault's reason codes, counting `OK`, the vault answered with <Fact name="fuzz.reasonsReached" />, and the two readings were compared on <Fact name="fuzz.reasonsCompared" />: those are the codes the oracle also gave on an intent it decided. A revert has its own row. A code with no intents is a check this run never saw the vault answer with, and the two readings were not compared on it:
 
 - `SWAP_FAILED` and `TRANSFER_FAILED` come only from `execute`, once the swap or the transfer is tried, so `previewIntent` never returns them.
 - `ACTION_NOT_SUPPORTED` needs a vault with no credit adapter, and the deployed vault has one.
-- `TOKEN_PAUSED` and `POLICY_BLOCKED` need a credit token that is paused, or whose transfer policy blocks the credit path, and no vault state set one up.
+- `TOKEN_PAUSED` and `POLICY_BLOCKED` need a listed stock or credit token that is paused, or whose transfer policy blocks the swap or credit path, and no vault state set one up.
 - `DERISK_WINDOW` needs a health factor under the mandate's target in the hours before the feeds freeze on a Friday or the day before a holiday, and no vault state set the clock there.
 
 <FuzzTable of="reasons" />
+
+`HEALTH_FACTOR_LOW` and `CREDIT_FAILED` were reached but not compared. The vault gave them only on borrows the oracle abstained on: a borrow that passes the collateral checks depends on the health factor the credit adapter projects, which is Aave state the oracle does not read. The table below shows what the vault answered on those intents. Each answer comes from a check after the point where the oracle stopped, so none of them hides a disagreement. A refusal from an earlier check, such as `MARKET_CLOSED`, would count as a disagreement, not as an abstain.
+
+<FuzzTable of="abstains" />
 
 ## Disagreements
 
@@ -75,7 +79,7 @@ Each disagreement is classified as one of three things: an **oracle bug**, where
 
 ## How the interval is computed
 
-The rate is disagreements over decided intents: those where the oracle did not abstain and the vault answered. An intent the oracle abstains on is not agreement and is left out of both counts, and an RPC failure is not an answer: the harness previews it again, and an intent still unanswered counts as an error (<Fact name="fuzz.errors" /> in this run). The interval is the Wilson score interval, two-sided, at <Fact name="fuzz.level" />. With few or no disagreements its upper end is the useful number, so the run also gives the exact one-sided upper bound (Clopper-Pearson). Both come from `agent/src/proof/summarize.mjs`, the code the fork evals use.
+The rate is disagreements over decided intents: every intent the vault answered, except those where the oracle abstained and the vault's answer comes from a check after the point where the oracle stopped. Those are not agreement and are left out of both counts. An abstain beside a refusal from an earlier check is a disagreement, and counts as one. An RPC failure is not an answer: the harness previews it again, and an intent still unanswered counts as an error (<Fact name="fuzz.errors" /> in this run). The interval is the Wilson score interval, two-sided, at <Fact name="fuzz.level" />. With few or no disagreements its upper end is the useful number, so the run also gives the exact one-sided upper bound (Clopper-Pearson). Both come from `agent/src/proof/summarize.mjs`, the code the fork evals use.
 
 ## Run it again
 
@@ -94,5 +98,6 @@ It generates every intent again from the seed, asks the oracle again, sets each 
 - **One block, not real traffic.** Every vault state is built on a fork of one Base block, and the clock is moved to the session and the weekend. Live prices, pools and the live vault's balances move every block, and none of the intents was sent on Base mainnet.
 - **The preview, not execute.** `previewIntent` is the vault's own read of its checks. `execute` runs the same checks, then the swap, the transfer or the credit call, which can still fail, and the oracle does not model them: [Preview cannot see everything](/docs/security/not-claimed#preview-cannot-see-everything) says where the two can differ.
 - **Edits to the fork.** Feeds held at an edge are replaced with a mock feed, and the multiplier cooldown and the pause are set in storage. The harness reads each edit back through the vault's own views, but a state set this way may be one the live vault never reaches.
+- **No debt, and collateral in one vault state.** In every vault state the credit debt was zero, and only `credit-supplied` held collateral, under live feeds. So a borrow never met collateral under a stale, unusable or cooling-down feed, and a collateral withdrawal against debt never ran: the two readings were not compared on those paths.
 - **The oracle's assumptions.** It takes the token transfer policies as allowing every sender, as measured on the live tokens, and it abstains on a borrow that passes the collateral checks, because the health factor it would need is Aave state it does not read.
 - **One seed, random cases.** The intents are many and lean toward edges, but they are random, not every case. A rule both sides read the same wrong way does not show here.

@@ -283,6 +283,7 @@ export const FACT_TEXT = {
   "fuzz.interval": t(`${pct(fuzz.lo)} to ${pct(fuzz.hi)}`, "fuzz", "Wilson interval of the fuzz disagreement rate"),
   "fuzz.upper": t(pct(fuzz.upper), "fuzz", "One-sided upper bound of the fuzz disagreement rate"),
   "fuzz.reasonsReached": t(`${fuzz.reasonsReached} of ${fuzz.reasonsOf}`, "fuzz", "Vault answers the fuzz run reached"),
+  "fuzz.reasonsCompared": t(`${fuzz.reasonsCompared} of ${fuzz.reasonsOf}`, "fuzz", "Vault answers the fuzz run compared with the oracle's"),
   "fuzz.date": t(fuzz.date, "fuzz", "Date the fuzz run finished"),
   "fuzz.level": t(`${fuzz.level}%`, "fuzz", "Confidence level of the fuzz intervals"),
 } as const satisfies Record<string, FactText>;

@@ -24,6 +24,8 @@ export const FUZZ_FACTS = {
       hi: fuzz.interval.hi,
       upper: fuzz.interval.upper,
       reasonsReached: fuzz.totals.reasonsReached.vault,
+      /** Codes the oracle answered on a decided intent: with no disagreement, the codes both readings were compared on. */
+      reasonsCompared: fuzz.totals.reasonsReached.oracle,
       reasonsOf: fuzz.totals.reasonsReached.of,
       date: fuzz.finishedAt.slice(0, 10),
       /** The confidence level, as the method states it ("two-sided 95%"). */
