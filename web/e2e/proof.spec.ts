@@ -349,6 +349,12 @@ test.describe("/proof's first screen: the Weighbook under the H1", () => {
       await page.waitForTimeout(1_800);
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       expect(await page.evaluate(() => (window as unknown as { shifts: unknown[] }).shifts)).toEqual([]);
+      // The header's stamp keeps one line beside the heading, in the fallback faces as in Geist.
+      const head = await page.evaluate(() => {
+        const top = (s: string) => document.querySelector(`.wb-head ${s}`)!.getBoundingClientRect().bottom;
+        return { h2: top("h2"), stamp: top("[data-wb-stamp]") };
+      });
+      expect(Math.abs(head.h2 - head.stamp)).toBeLessThanOrEqual(4);
       expect(errors).toEqual([]);
     });
   }

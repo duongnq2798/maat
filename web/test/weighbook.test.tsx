@@ -235,7 +235,7 @@ describe("the Weighbook's words", () => {
   });
 
   it("stamps how fresh it is: the newest round this build counts, in New York time", () => {
-    expect(text(book().querySelector("[data-wb-stamp]")!)).toMatch(/^journal to (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2} \d{2}:\d{2} ET$/);
+    expect(text(book().querySelector("[data-wb-stamp]")!)).toMatch(/^journal to \d{1,2} [A-Z][a-z]{2} \d{2}:\d{2} ET$/);
     expect(ROUNDS.last).toBe(Math.floor(Date.parse(tally.runs.last) / 1000));
   });
 

@@ -24,12 +24,15 @@ import { RECORDED_CALLDATA } from "./recorded-calldata";
 /** "Thu 26 Nov" in New York, for a unix second. */
 export const etDayLabel = (sec: number) => dayLabel(isoOfDay(localTime(sec).etDay));
 
-/** "Wed 2 Dec 00:02 ET", for a unix second. */
+/**
+ * "2 Dec 00:02 ET", for a unix second: no weekday, so the Weighbook's "journal to 12 Dec 00:02 ET" keeps one line beside
+ * its heading at 360 px.
+ */
 export function etStamp(sec: number): string {
   const { minuteOfDay } = localTime(sec);
   const hh = String(Math.floor(minuteOfDay / 60)).padStart(2, "0");
   const mm = String(minuteOfDay % 60).padStart(2, "0");
-  return `${etDayLabel(sec)} ${hh}:${mm} ET`;
+  return `${etDayLabel(sec).replace(/^\S+ /, "")} ${hh}:${mm} ET`;
 }
 
 /**
