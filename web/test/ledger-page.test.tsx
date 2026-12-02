@@ -6,6 +6,7 @@ import { HowWeRead } from "@/components/ledger/HowWeRead";
 import { REVERT_WHY } from "@/components/ledger/LatestDecision";
 import { LedgerApp } from "@/components/ledger/LedgerApp";
 import { RECORDED_NEWEST_BLOCK, RECORDED_ROWS } from "@/components/ledger/recorded";
+import { BASE_CODES } from "@/components/ledger/StatusStrip";
 import type { LedgerState } from "@/components/ledger/useLedger";
 import { FACTS } from "@/content/facts";
 import { mandateRows } from "@/content/mandate";
@@ -17,6 +18,9 @@ import { loadLedger, type LedgerSnapshot } from "@/lib/chain/load";
 import { basescanRefusalNote } from "@/lib/live/basescan";
 import type { Treasury } from "@/lib/chain/treasury";
 import { decisionLog, FAKE_USDC, FAKE_VAULT, fakeLedgerClient, hash32, memoryStorage, NVDAC } from "./helpers/fake-ledger";
+
+/** Text queries that skip what the page lays out invisible to hold a place (the strip's place, StripPlace). */
+const SHOWN = { ignore: "script, style, [aria-hidden=true] *" } as const;
 
 const hook = vi.hoisted(() => ({ state: { mode: "waiting" } as LedgerState, retry: vi.fn() }));
 vi.mock("@/components/ledger/useLedger", () => ({ useLedger: () => ({ ...hook.state, retry: hook.retry }) }));
@@ -136,7 +140,7 @@ describe("/ledger as the build exports it", () => {
   it("connects instead of waiting, because the committed deployments table records the vault", () => {
     hook.state = { mode: "loading-config" };
     render(<LedgerPage />);
-    expect(screen.getByText(/Connecting to Base/)).toBeInTheDocument();
+    expect(screen.getByText(/Connecting to Base/, SHOWN)).toBeInTheDocument();
     expect(screen.queryByText("Waiting for the mainnet deploy")).toBeNull();
   });
 });
@@ -176,7 +180,7 @@ describe("/ledger while the deployments file has no vault", () => {
   it("says it is connecting when the build recorded a vault", () => {
     hook.state = { mode: "loading-config" };
     render(<LedgerApp initial="loading" />);
-    expect(screen.getByText(/Connecting to Base/)).toBeInTheDocument();
+    expect(screen.getByText(/Connecting to Base/, SHOWN)).toBeInTheDocument();
   });
 
   it("keeps the fork ledger on the page, and the nav points back to the landing", () => {
@@ -198,7 +202,7 @@ describe("/ledger reading mainnet", () => {
   it("names the block it read and links the vault on Basescan", () => {
     const { container } = render(<LedgerApp initial="loading" />);
     expect(screen.getByText("Reading Base mainnet")).toBeInTheDocument();
-    expect(container.querySelector("[data-strip-head]")).toHaveTextContent(`Head block ${formatInt(Number(HEAD))}`);
+    expect(container.querySelector("[data-ledger-strip] [data-strip-head]")).toHaveTextContent(`Head block ${formatInt(Number(HEAD))}`);
     expect(screen.getByRole("link", { name: /vault on Basescan/ })).toHaveAttribute("href", `https://basescan.org/address/${FAKE_VAULT}`);
   });
 
@@ -304,6 +308,20 @@ describe("/ledger reading mainnet", () => {
     expect(screen.getByRole("img", { name: /Health factor 2.40/ })).toBeInTheDocument();
   });
 
+  it("holds the error card's place under the strip, invisible, so a failed read moves nothing under it", () => {
+    const { container } = render(<LedgerApp initial="loading" />);
+    const [sizer, shown] = [...container.querySelector("[data-strip-place]")!.children] as [HTMLElement, HTMLElement];
+    expect(sizer).toHaveAttribute("aria-hidden", "true");
+    expect(sizer).toHaveAttribute("inert");
+    expect(sizer).toHaveAttribute("data-nosnippet");
+    expect(sizer.style.visibility).toBe("hidden");
+    expect(sizer.querySelector("[data-ledger-error], [data-ledger-strip], [role=alert], [role=status]")).toBeNull();
+    expect([...sizer.querySelectorAll("[data-sizer-code]")].map((e) => e.getAttribute("data-sizer-code"))).toEqual([...BASE_CODES]);
+    expect(sizer).not.toHaveTextContent("Connecting to Base…");
+    expect(shown.querySelector("[data-ledger-strip]")).not.toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("reports a refresh that failed without dropping the data", () => {
     hook.state = { ...mainnet(), refreshError: "rpc down" } as LedgerState;
     render(<LedgerApp initial="loading" />);
@@ -319,11 +337,24 @@ describe("/ledger when Base cannot be read", () => {
 
   it("shows the error, a retry and the vault's events on Basescan", () => {
     render(<LedgerApp initial="loading" />);
-    expect(screen.getByText("Base could not be read.")).toBeInTheDocument();
+    expect(screen.getByText("Base could not be read.", SHOWN)).toBeInTheDocument();
     expect(screen.getByText(`${FAKE_VAULT} has no contract on Base mainnet.`)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(hook.retry).toHaveBeenCalledOnce();
     expect(screen.getByRole("link", { name: /events on Basescan/ })).toHaveAttribute("href", `https://basescan.org/address/${FAKE_VAULT}#events`);
+  });
+
+  it("lays the strip out under the card, invisible, never announced and never focused, so nothing under them moves", () => {
+    const { container } = render(<LedgerApp initial="loading" />);
+    const [sizer, shown] = [...container.querySelector("[data-strip-place]")!.children] as [HTMLElement, HTMLElement];
+    expect(sizer).toHaveAttribute("aria-hidden", "true");
+    expect(sizer).toHaveAttribute("inert");
+    expect(sizer.style.visibility).toBe("hidden");
+    expect(sizer).toHaveTextContent("Connecting to Base…");
+    expect(sizer.querySelector("[data-ledger-strip], [data-ledger-error], [role=status], [role=alert]")).toBeNull();
+    expect([...sizer.querySelectorAll("[data-sizer-code]")].map((e) => e.getAttribute("data-sizer-code"))).toEqual([...BASE_CODES]);
+    expect(shown.querySelector("[data-ledger-error]")).toHaveTextContent("Base could not be read.");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 
   it("shows the Decisions this build records, each marked as recorded, and never as read now", () => {
@@ -563,7 +594,7 @@ describe("/ledger's latest Decision, near the top", () => {
   it("shows the committed snapshot's Decisions at once, labelled as confirming, while Base is read", () => {
     hook.state = { mode: "loading-config", preview: { block: HEAD - 5n, decisions: [...snapshot.decisions] } };
     const { container } = render(<LedgerApp initial="loading" />);
-    expect(screen.getByText("Connecting to Base…")).toBeInTheDocument();
+    expect(screen.getByText("Connecting to Base…", SHOWN)).toBeInTheDocument();
     const card = container.querySelector<HTMLElement>("[data-latest-decision]")!;
     expect(card).toHaveAttribute("data-latest-decision", "confirming");
     expect(card).toHaveTextContent("Committed snapshot, confirming on Base…");

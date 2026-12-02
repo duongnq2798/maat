@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { MAINNET_DECISIONS } from "../content/recorded-decisions";
+import { LIVE_RPCS } from "../lib/live/rpc";
 import { installFakeChain } from "./fake-rpc";
 import { collectErrors } from "./helpers";
 import { recordedScenario, withNewerRefusal } from "./recorded-chain";
@@ -37,6 +38,49 @@ async function watchShifts(page: Page) {
 }
 
 const shifts = (page: Page) => page.evaluate(() => (window as unknown as { shifts: Shift[] }).shifts);
+
+const CORS = { "access-control-allow-origin": "*" };
+
+/**
+ * Both RPC hosts failing as `down` says, with hold() and release() as fake-live-rpc.ts has them: every request from
+ * hold() on waits for release().
+ */
+async function routeBaseDown(page: Page, down: "503" | "429" | "429 JSON" | "no answer") {
+  let gate: Promise<void> | undefined;
+  let open = () => {};
+  const handler = async (route: Route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: { ...CORS, "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST" } });
+      return;
+    }
+    const held = gate !== undefined;
+    if (gate) await gate;
+    // A held request the page gave up on has nowhere to go: that failure is expected, so it is dropped.
+    const done = (p: Promise<void>) => (held ? p.catch(() => {}) : p);
+    if (down === "no answer") return done(route.abort("failed"));
+    if (down === "503") return done(route.fulfill({ status: 503, headers: CORS, contentType: "text/plain", body: "Service Unavailable" }));
+    if (down === "429") return done(route.fulfill({ status: 429, headers: CORS, contentType: "text/plain", body: "Too Many Requests" }));
+    const body = request.postDataJSON() as { id?: unknown } | null;
+    const id = body && !Array.isArray(body) ? (body.id ?? null) : null;
+    return done(
+      route.fulfill({
+        status: 429,
+        headers: CORS,
+        contentType: "application/json",
+        body: JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32005, message: "Request exceeds defined limit" } }),
+      }),
+    );
+  };
+  for (const url of LIVE_RPCS) await page.route(`${url}/**`, handler);
+  return {
+    hold: () => void (gate = new Promise<void>((resolve) => (open = resolve))),
+    release: () => {
+      gate = undefined;
+      open();
+    },
+  };
+}
 
 test.describe("/ledger's first paint is its final layout", () => {
   test.beforeEach(async ({ page }) => {
@@ -88,6 +132,57 @@ test.describe("/ledger's first paint is its final layout", () => {
         console.log(`/ledger CLS at ${width}px: ${cls.toFixed(4)}`, JSON.stringify(seen.sort((a, b) => b.value - a.value).slice(0, 4)));
         expect(seen).toEqual([]);
         expect(errors).toEqual([]);
+      });
+    }
+  }
+
+  // Base down, as a public RPC fails (both hosts alike): HTTP 503 (RPC_ERROR), HTTP 429 as text and as a JSON-RPC
+  // error (RATE_LIMITED), and no answer at all (UNREACHABLE). The error card takes the strip's place, which has held the
+  // tallest of the strip and every code's card since the first paint (StripPlace), so the Latest Decision under it, the
+  // record's newest, does not move (run 4 measured CLS 0.0089 at 390 px and 0.0066 at 1440 px when the card grew over
+  // the strip). Then Retry, with Base held for 1.5 s and still down: the strip comes back in the same place, and the card
+  // after it.
+  for (const [down, code] of [
+    ["503", "RPC_ERROR"],
+    ["429", "RATE_LIMITED"],
+    ["429 JSON", "RATE_LIMITED"],
+    ["no answer", "UNREACHABLE"],
+  ] as const) {
+    for (const [width, height] of [
+      [360, 780],
+      [375, 812],
+      [390, 844],
+      [412, 915],
+      [768, 1024],
+      [1440, 900],
+    ] as const) {
+      test(`at ${width}px nothing moves when Base fails with ${down} (${code}), as the error card takes the strip's place and Retry brings it back`, async ({ page }) => {
+        const rpc = await routeBaseDown(page, down);
+        await page.setViewportSize({ width, height });
+        await page.goto("/fonts-first");
+        await page.evaluate(() => Promise.allSettled([...document.fonts].map((f) => f.load())));
+        const errors = collectErrors(page);
+        await page.goto("/ledger");
+        const card = page.locator("[data-ledger-error]");
+        await expect(card.getByRole("alert")).toHaveText("Base could not be read.", { timeout: 30_000 });
+        await expect(card.getByRole("link", { name: `What ${code} means` })).toBeVisible();
+        await expect(page.locator("[data-latest-decision]")).toContainText("As recorded");
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForTimeout(1_000);
+        let seen = await shifts(page);
+        console.log(`/ledger CLS with Base down (${down}) at ${width}px: ${seen.reduce((n, s) => n + s.value, 0).toFixed(4)}`, JSON.stringify(seen.slice(0, 4)));
+        expect(seen).toEqual([]);
+
+        rpc.hold();
+        await card.getByRole("button", { name: "Retry" }).click();
+        await expect(page.locator("[data-ledger-strip]")).toBeVisible();
+        await page.waitForTimeout(1_500);
+        rpc.release();
+        await expect(card.getByRole("alert")).toBeVisible({ timeout: 30_000 });
+        await page.waitForTimeout(1_000);
+        seen = await shifts(page);
+        expect(seen).toEqual([]);
+        expect(errors.filter((e) => !/Failed to load resource|net::ERR_FAILED/.test(e))).toEqual([]);
       });
     }
   }

@@ -14,11 +14,9 @@ const WIDTHS = [360, 390, 768, 1440] as const;
 /** Console errors other than the browser's own line for each RPC answer of 503 or 429. */
 const pageErrors = (errors: readonly string[]) => errors.filter((e) => !/Failed to load resource: the server responded with a status of (503|429)/.test(e));
 
-/** axe on the whole page in its error state; `exclude` leaves out a part this card does not touch, said where it is used. */
-async function axeClean(page: Page, exclude?: string) {
-  const axe = new AxeBuilder({ page });
-  if (exclude) axe.exclude(exclude);
-  const { violations } = await axe.analyze();
+/** axe on the whole page in its error state. */
+async function axeClean(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
 }
 
@@ -68,9 +66,7 @@ test.describe("the RPC error card", () => {
     const lines = page.locator('[data-testid^="proof-"]');
     await expect(lines).toHaveCount(10);
     for (const text of await lines.allTextContents()) expect(text).toBe("—not read");
-    // The "Recount it yourself" command block scrolls sideways on a phone and is not focusable (axe
-    // scrollable-region-focusable): it is the same with Base up, so it is left to its own change.
-    await axeClean(page, "section[aria-labelledby=recount-title] pre");
+    await axeClean(page);
     await matrix(page, card, "proof");
 
     // Keyboard: Tab reaches Retry, Enter reads again; while Base is asked the card gives way to the reading line.
