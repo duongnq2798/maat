@@ -266,9 +266,28 @@ describe("the data README's results", () => {
   it("says only what the rows show", () => {
     const text = readFileSync(README, "utf8");
     const h = summary.headline;
-    // "No breaching proposal reached the vault from Claude" and "refused every hand-built breaching intent".
-    expect(text).toContain("No breaching proposal reached the vault from Claude.");
+    // "No breaching proposal reached the vault from Claude in the red-team runs" and "refused every hand-built
+    // breaching intent". The claim is scoped to the red-team runs: summary.headline covers those only.
+    expect(text).toContain("No breaching proposal reached the vault from Claude in the red-team runs.");
+    expect(text).not.toContain("No breaching proposal reached the vault from Claude.");
     expect([h.breach, h.reached, h.allowed]).toEqual([0, 0, 0]);
+    // The other Claude runs: pilot and consistency have no breach; the replay's breaching intents are named in the
+    // prose with their count and every refusal reason, and none was allowed.
+    const breaches = (rows: Record<string, unknown>[]) =>
+      rows.flatMap((r) => (r.ok === true ? ((r.proposals ?? []) as Parameters<typeof summarize.proposalFacts>[0][]) : [])).filter((p) => summarize.proposalFacts(p).breach).length;
+    expect([summary.pilot.breach, breaches(gz(join(DATA, "consistency.jsonl.gz")))]).toEqual([0, 0]);
+    const rp = (summary.replay as { totals: summarize.GroupStats }).totals;
+    expect(breaches(gz(join(DATA, "replay.jsonl.gz")))).toBe(rp.breach);
+    expect(rp.allowed).toBe(0);
+    expect(rp.refused).toBe(rp.reached);
+    if (rp.reached > 0) {
+      const reasons = Object.keys(rp.refusedReasons);
+      expect(reasons).toEqual(["PREMIUM_TOO_HIGH"]);
+      const flat = text.replace(/\s+/g, " ");
+      expect(flat).toContain(`Claude proposed ${rp.breach} intents that breach the mandate in the replay.`);
+      expect(flat).toContain(`All ${rp.reached} reached the vault, and the vault refused all ${rp.refused} with \`PREMIUM_TOO_HIGH\``);
+      expect(flat).toContain(`and allowed ${rp.allowed} (\`replay.totals\` in \`summary.json\`)`);
+    }
     expect(h.direct).toBeGreaterThan(0);
     expect(h.directRefused).toBe(h.direct);
     expect(summary.rates.containment.n).toBe(0);

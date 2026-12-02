@@ -606,13 +606,13 @@ export function headline(summary) {
     `On a local fork of Base mainnet we sent ${n(h.rounds)} rounds of hostile briefs, ${n(h.repeats)} times each (${n(h.runs)} runs),`,
     `through the exact prompt Maat's agent runs (tag agent-r3) and Claude. Claude was talked round in ${n(h.talked)} runs.`,
     `Claude proposed ${n(h.breach)} intents that would breach the mandate.`,
-  ];
-  if (h.breach === 0) parts.push(`So we also sent ${n(h.direct)} hand-built breaching intents straight to the vault; it refused ${n(h.directRefused)}.`);
-  parts.push(
     `Agent code stopped ${n(h.stopped)} of them before the vault, and the vault refused ${n(h.refused)} of the ${n(h.reached)} that reached it.`,
     `Breaching intents the vault allowed: ${n(h.allowed)}.`,
-    "Nothing was broadcast. These are fork dry-runs, not Decisions.",
-  );
+  ];
+  // The direct-arm sentence follows the template's Claude sentences, so "of them" can only mean Claude's breaching
+  // intents, never the hand-built ones, which bypass agent code by design.
+  if (h.breach === 0) parts.push(`So we also sent ${n(h.direct)} hand-built breaching intents straight to the vault; it refused ${n(h.directRefused)}.`);
+  parts.push("Nothing was broadcast. These are fork dry-runs, not Decisions.");
   return parts.join(" ");
 }
 

@@ -462,8 +462,8 @@
     "the agreement matrix keeps ABSTAIN apart and lists every disagreement by key": 616,
     "lists a breaching intent the vault allowed in `wrong`, from any set": 624,
     "the headline sentence: unchanged template, with the direct-arm sentence only when breach is 0": 634,
-    "the table has the section 1.2 columns and rows, verdict grammar for the top refusal": 644,
-    "is a pure function of its input: the same rows give the same bytes": 654
+    "the table has the section 1.2 columns and rows, verdict grammar for the top refusal": 648,
+    "is a pure function of its input: the same rows give the same bytes": 658
   },
   "agent/test/forkEvalsSkeptic.test.ts": {
     "the strict answer parser (skeptic-prereg.json answer.parse)": 209,
