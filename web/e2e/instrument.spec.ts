@@ -259,11 +259,16 @@ test("Pause holds the page at one read through two refresh intervals, and one in
   const hold = s.locator("[data-readout-keys]").getByRole("button", { name: "Pause" });
   await hold.click();
   await expect(hold).toHaveAttribute("aria-pressed", "true");
-  await expect(s.locator("[data-read-age]")).toContainText("paused · ");
+  await expect(s.locator("[data-read-age]")).toHaveText("paused");
   await page.clock.runFor(2 * REFRESH_MS);
   expect(rpc.calls()).toBe(1);
-  await expect(s).toHaveAttribute("data-live-strip", "live");
+  // Held, the reading is not called live: PAUSED, and its verdict is the last read's.
+  await expect(s).toHaveAttribute("data-live-strip", "paused");
+  await expect(s.locator(":scope > p")).toContainText("PAUSED");
+  await expect(s.locator(":scope > p")).toContainText("At the last read, a buy would be:");
+  await expect(s.getByText("LIVE", { exact: true })).toHaveCount(0);
   await hold.click();
+  await expect(s).toHaveAttribute("data-live-strip", "live");
   await expect(hold).toHaveAttribute("aria-pressed", "false");
   // Held for longer than REFRESH_MS, so the release reads at once (Task 1).
   await expect.poll(() => rpc.calls()).toBe(2);

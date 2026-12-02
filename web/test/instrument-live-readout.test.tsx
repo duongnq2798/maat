@@ -111,13 +111,32 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
     expect(rows()[1]).toHaveTextContent("11:43 ET");
   });
 
-  it("holds the line as it is while Pause is pressed, and says At the last read once it is not live", async () => {
+  it("holds the line as it is while Pause is pressed, never calls a held reading live, and says At the last read", async () => {
     const fake = await mount({ timestamp: SAT }, SAT + 14);
+    expect(rows()[1]!.querySelector("span")).toHaveTextContent(/^LIVE$/);
     const pause = screen.getByRole("button", { name: "Pause" });
     fireEvent.click(pause);
+    // Held, the frame stays as it was read, but it is not "right now": the pill says PAUSED, its dot still, and the
+    // verdict is the last read's, muted, as a stale one is (redesign H4).
+    const held = () => {
+      expect(strip()).toHaveAttribute("data-live-strip", "paused");
+      expect(rows()[0]).toHaveTextContent("At the last read, a buy would be: Refused · Market closed");
+      // The live line's shape, its lead on a line of its own, muted: Pause moves nothing.
+      expect(rows()[0]!.querySelector("[data-verdict-lead]")).toHaveTextContent(/^At the last read, a buy would be:$/);
+      expect(rows()[0]!.querySelector("[data-verdict-line]")).toHaveAttribute("data-tone", "muted");
+      expect(strip()).not.toHaveTextContent("Right now");
+      expect(screen.queryByText("LIVE", { exact: true })).toBeNull();
+      const pill = rows()[1]!.querySelector("span")!;
+      expect(pill).toHaveTextContent(/^PAUSED$/);
+      expect(pill.querySelector(".anim-live")).toBeNull();
+      expect(strip().querySelector('[role="status"]')).toHaveTextContent(/^Paused\. At the last read, a buy would be:/);
+      // The bezel says only paused, which an hour on the clock does not change; the line gives the block's own time.
+      expect(readAge()).toBe("paused");
+      expect(rows()[1]).toHaveTextContent("10:00 ET");
+    };
+    held();
     await advance(3_600_000);
-    expect(strip()).toHaveAttribute("data-live-strip", "live");
-    expect(rows()[0]).toHaveTextContent("Right now, a buy would be:");
+    held();
     fake.hold();
     fireEvent.click(pause);
     // Released: the held reading is an hour old, so it is stale, and its label no longer says "Right now".
@@ -161,7 +180,9 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
     expect(readAge()).toBe(`read 5 s ago · ${HOST}`);
     const pause = screen.getByRole("button", { name: "Pause" });
     fireEvent.click(pause);
-    expect(readAge()).toBe(`paused · ${HOST}`);
+    // Held, the frame stands still, so the bezel says only paused, not an age that would go stale on screen, nor a
+    // second clock beside the block's own time on the line.
+    expect(readAge()).toBe("paused");
     fireEvent.click(pause);
     fake.hold();
     const again = strip().querySelector<HTMLButtonElement>("[data-refresh-key]")!;

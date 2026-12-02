@@ -55,6 +55,8 @@ export interface FakeChain {
   /** The contract every log's receipt says emitted it (default FAKE_VAULT): the inbox, for a chain of Brief logs. */
   logAddress?: Address;
   failTreasury?: boolean;
+  /** Lists NVDAc in tokens() with this weight cap in its tokenConfig, as the live vault lists its stocks; none when unset. */
+  maxWeightBps?: number;
   /** eth_getBlockByNumber fails for these blocks, as an RPC that is down does. */
   failBlocks?: readonly bigint[];
   /** eth_getTransactionReceipt fails for these transactions, as an RPC that is down does. */
@@ -96,9 +98,12 @@ export function fakeLedgerClient(chain: FakeChain): FakeLedgerClient {
     paused: false,
     mandate,
     mandateHash: hash32(77),
-    tokens: [],
+    tokens: chain.maxWeightBps === undefined ? [] : [NVDAC],
     usdc: FAKE_USDC,
     balanceOf: 30_000_000n,
+    ...(chain.maxWeightBps === undefined
+      ? {}
+      : { tokenConfig: [true, "0x0000000000000000000000000000000000000000", "0x0000000000000000000000000000000000000d01", chain.maxWeightBps] }),
   };
   const client = {
     logCalls,

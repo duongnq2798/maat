@@ -75,6 +75,17 @@ export function valueUsd6(raw: bigint, price8: bigint, decimals: number): bigint
   return (raw * price8) / 10n ** BigInt(decimals + 2);
 }
 
+/**
+ * The weight cap every listed token shares, from each one's tokenConfig: null when no token is listed, when a cap was
+ * not read, or when two differ. The cap is per token onchain; the mandate sheet has one row for it.
+ */
+export function sharedMaxWeightBps(tokens: readonly Pick<TokenHolding, "maxWeightBps">[]): number | null {
+  const [first] = tokens;
+  if (first === undefined || !first.maxWeightBps.ok) return null;
+  const cap = first.maxWeightBps.value;
+  return tokens.every((t) => t.maxWeightBps.ok && t.maxWeightBps.value === cap) ? cap : null;
+}
+
 export function weightBps(part: bigint, whole: bigint): number | null {
   return whole <= 0n ? null : Number((part * 10_000n) / whole);
 }

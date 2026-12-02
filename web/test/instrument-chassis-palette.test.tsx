@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { BlockLink, isFresh, LivePill, NotLiveWhy, ReadButton } from "@/components/live/LiveStatus";
+import { announcement, BlockLink, isFresh, LivePill, NotLiveWhy, ReadButton } from "@/components/live/LiveStatus";
 import { CHASSIS_TONE, TONE, VerdictLine } from "@/components/live/VerdictLine";
 import { classify, REFRESH_MS } from "@/lib/live/freshness";
 import { readingAt, SAT } from "./helpers/fake-reader";
@@ -76,6 +76,35 @@ describe("the live pieces on the faceplate and on the chassis (spec 2026-11-23 s
       expect(dot).not.toHaveAttribute("data-fresh");
       expect(dot).toHaveAttribute("aria-hidden", "true");
     }
+  });
+
+  // A live reading the visitor holds (Pause) is not called live: PAUSED, in NOT LIVE's colours, its dot still.
+  it("draws a held live reading as PAUSED in NOT LIVE's colours, its dot still, on both surfaces", () => {
+    render(
+      <>
+        <LivePill live fresh paused palette="chassis" />
+        <LivePill live fresh paused />
+        <LivePill live={false} palette="chassis" />
+        <LivePill live={false} />
+      </>,
+    );
+    expect(screen.queryByText("LIVE")).toBeNull();
+    const [chassis, faceplate] = screen.getAllByText("PAUSED");
+    const [chassisNotLive, faceplateNotLive] = screen.getAllByText("NOT LIVE");
+    expect(chassis!.className).toBe(chassisNotLive!.className);
+    expect(faceplate!.className).toBe(faceplateNotLive!.className);
+    for (const pill of [chassis!, faceplate!]) {
+      expect(pill.firstElementChild!.className.split(" ")).not.toContain("anim-live");
+      expect(pill.firstElementChild).toHaveAttribute("aria-hidden", "true");
+    }
+  });
+
+  it("announces a held live reading as Paused, never as Live", () => {
+    const live = classify(readingAt(SAT, { readAtMs: 0, wallAtReadSec: SAT + 14 }), false, 0, SAT + 14);
+    expect(announcement(live)).toMatch(/^Live\. /);
+    expect(announcement(live, undefined, true)).toMatch(/^Paused\. /);
+    expect(announcement(live, undefined, true).slice("Paused".length)).toBe(announcement(live).slice("Live".length));
+    expect(announcement(staleState(), undefined, true)).toMatch(/^Not live\. /);
   });
 
   it("calls a reading fresh while it is live, not held, and younger than one refresh or being read again", () => {
