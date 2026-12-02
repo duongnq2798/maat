@@ -274,13 +274,13 @@ test.describe("Replay this Decision", () => {
     await page.waitForTimeout(1_000);
     await expect(dialog).toHaveCount(1);
     await expect(page.locator(`[id="${hash}"]`)).toHaveCount(1);
-    // The one dialog names both Decisions, in log order, by log and verdict, and replays the first drawn row's (the
+    // The one dialog names both Decisions, in log order, by log and reason, and replays the first drawn row's (the
     // newest first, so the later log); the other is a press away.
     const both = dialog.getByRole("group", { name: "Decisions in this transaction" }).getByRole("button");
     await expect(dialog.locator("[data-replay-decisions]")).toContainText("This transaction logged 2 Decisions.");
     await expect(both).toHaveCount(2);
-    await expect(both.nth(0)).toHaveText(/^Log \d+ · Refused · CONCENTRATION$/);
-    await expect(both.nth(1)).toHaveText(/^Log \d+ · Refused · SIZE_LIMIT$/);
+    await expect(both.nth(0)).toHaveText(/^Log \d+ · CONCENTRATION$/);
+    await expect(both.nth(1)).toHaveText(/^Log \d+ · SIZE_LIMIT$/);
     await expect(both.nth(1)).toHaveAttribute("aria-pressed", "true");
     await expect(both.nth(0)).toHaveAttribute("aria-pressed", "false");
     await expect(dialog.locator("[data-replay-stamp]")).toHaveText("Refused · SIZE_LIMIT");

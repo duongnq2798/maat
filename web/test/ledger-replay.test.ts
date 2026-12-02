@@ -8,7 +8,7 @@ import { CHECK_LABELS } from "@/content/engine";
 import { FACTS } from "@/content/facts";
 import { numberWord } from "@/content/format";
 import { REASON_LABEL, type ReasonCode } from "@/content/reasons";
-import { checkList, checkRun, checksLine, groupsOf, LIST_PASSED, readReplay, readReplays, replayOf, replaysOf, REPLAY_STEPS, type ReplayClient } from "@/lib/chain/replay";
+import { blobCaption, checkList, checkRun, checksLine, groupsOf, LIST_PASSED, readReplay, readReplays, replayOf, replaysOf, REPLAY_STEPS, type ReplayClient } from "@/lib/chain/replay";
 import { byOwnList, notATrade } from "@/lib/live/action-checks";
 import { ACTION_CHECKS } from "@/lib/live/action-checks-table";
 import { isTrade, weighMarks } from "@/lib/live/weigh";
@@ -266,5 +266,28 @@ describe("the replay's steps and labels", () => {
         expect(weighMarks(reason, isTrade(action)).every((m) => m === "SKIP")).toBe(true);
       }
     }
+  });
+});
+
+describe("blobCaption: the blob step names a writer only where the blob says Claude wrote t", () => {
+  const sentence = { m: "claude-opus-4-1", t: "Concentration is above the cap, so the vault should refuse." };
+  it("says \"written by\" the model for Claude's own sentence", () => {
+    expect(blobCaption(sentence, "match")).toBe("t, the sentence, written by claude-opus-4-1.");
+  });
+  it("names no writer for a blob that does not hash to the logged rationaleHash", () => {
+    expect(blobCaption(sentence, "mismatch")).toContain("this page names no writer for it");
+    expect(blobCaption(sentence, "mismatch")).not.toContain("written by");
+  });
+  it("calls a brief round's template the code's, never the model's, whether it adopts briefs (q) or reads them", () => {
+    const adopted = { m: "claude-opus-4-1", q: [3], t: "Brief-driven: BUY 25.00 USD of NVDAc, adopting MaatInbox brief 3." };
+    const own = { m: "claude-opus-4-1", t: "Agent: BUY 25.00 USD of NVDAc, its own intent in a round that read MaatInbox brief 3." };
+    for (const f of [adopted, own]) {
+      expect(blobCaption(f, "match")).toBe("t, a template the agent's code wrote for a round that read MaatInbox briefs: not Claude's words.");
+      expect(blobCaption(f, "match")).not.toContain("written by claude");
+    }
+  });
+  it("keeps the probe's and the bill's notes the code's", () => {
+    expect(blobCaption({ k: "probe", t: "x" }, "match")).toContain("written by no model");
+    expect(blobCaption({ k: "bill", t: "x" }, "match")).toContain("written by code, not by a model");
   });
 });

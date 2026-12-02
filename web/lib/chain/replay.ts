@@ -7,7 +7,7 @@ import { ACTION_CHECKS, type OtherAction } from "@/lib/live/action-checks-table"
 import { isTrade, weighMarks } from "@/lib/live/weigh";
 import type { CachedLog } from "./cache";
 import { decodeVaultLogs, type DecisionEvent } from "./events";
-import { decodeExecuteInput, EXECUTE_BYTES, type ExecuteCall } from "./rationale";
+import { claudeWrote, decodeExecuteInput, EXECUTE_BYTES, type BlobV1, type ExecuteCall } from "./rationale";
 
 /**
  * "Replay this Decision" (redesign "One Balance", X1; WOW plan V2): one Decision told again, step by step, from the bytes
@@ -154,6 +154,21 @@ export async function readReplays(client: ReplayClient, txHash: Hash, vault: Add
 
 /** What the plate says above every replay, as V1's says PREVIEW: never a new Decision, every byte read now. */
 export const REPLAY_PLATE = "REPLAY · read from Base at view time · not a new Decision";
+
+/**
+ * The line under the blob step's `t`: who wrote it, said only where the blob says so. A blob that does not hash to the
+ * logged rationaleHash names no writer; a probe's or a bill's note is the code's; a template the agent's code wrote for a
+ * round that read MaatInbox briefs (`q`, or OWN_TEXT_RE) names its model for the round, never as the writer of `t`. Only
+ * Claude's own sentence (claudeWrote) reads "written by", the same test that gives it Claude's look.
+ */
+export function blobCaption(f: Pick<BlobV1, "k" | "m" | "q" | "t">, check: HashCheck): string {
+  if (check === "mismatch")
+    return "t, as this input carries it: it does not hash to the logged rationaleHash (step 03), so it is not the text the vault committed to, and this page names no writer for it.";
+  if (f.k === "probe") return "t, a probe's note (k is probe): a fixed-time check, written by no model.";
+  if (f.k === "bill") return "t, a compute bill's note (k is bill), written by code, not by a model.";
+  if (claudeWrote(f)) return `t, the sentence, written by ${f.m}.`;
+  return "t, a template the agent's code wrote for a round that read MaatInbox briefs: not Claude's words.";
+}
 
 /** The steps of a replay, in the order the page shows them. */
 export const REPLAY_STEPS = ["input", "blob", "hash", "checks", "stamp", "basescan"] as const;

@@ -13,7 +13,7 @@ import { REASONS } from "@/content/reasons";
 import { basescanDecision } from "@/lib/chain/basescan";
 import { deploymentConfig } from "@/lib/chain/config";
 import { claudeWrote } from "@/lib/chain/rationale";
-import { checksLine, groupsOf, readReplays, REPLAY_PLATE, REPLAY_STEPS, type Replay as ReplayData, type ReplayClient, type ReplayStep } from "@/lib/chain/replay";
+import { blobCaption, checksLine, groupsOf, readReplays, REPLAY_PLATE, REPLAY_STEPS, type Replay as ReplayData, type ReplayClient, type ReplayStep } from "@/lib/chain/replay";
 import { createLedgerClient } from "@/lib/chain/rpc";
 import { rpcFailure, type RpcFailure } from "@/lib/chain/rpc-error";
 import { NOT_A_TRADE_DOCS, NOT_A_TRADE_LINK } from "@/lib/live/action-checks";
@@ -188,13 +188,7 @@ function BlobStep({ r }: { r: ReplayData }) {
         </blockquote>
       )}
       <p className="text-xs text-ink-2">
-        {r.check === "mismatch"
-          ? "t, as this input carries it: it does not hash to the logged rationaleHash (step 03), so it is not the text the vault committed to, and this page names no writer for it."
-          : f.k === "probe"
-          ? "t, a probe's note (k is probe): a fixed-time check, written by no model."
-          : f.k === "bill"
-            ? "t, a compute bill's note (k is bill), written by code, not by a model."
-            : `t, the sentence, written by ${f.m}.`}{" "}
+        {blobCaption(f, r.check)}{" "}
         Built at block {formatInt(f.b)}.
       </p>
     </div>
@@ -501,12 +495,13 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
           ))}
         </p>
         {replays.length > 1 ? (
-          // A transaction that logged more than one Decision: the dialog names each, with its log and verdict, and
+          // A transaction that logged more than one Decision: the dialog names each, by its log and its reason, and
           // replays the one picked; the input, the blob and the hash are the transaction's, the checks and the stamp
-          // that Decision's. The chips are /ledger's filter chips (DecisionTimeline), whose classes the site has.
-          <div data-replay-decisions="" className="flex flex-col gap-2">
-            <p className="text-sm text-ink-body">This transaction logged {formatInt(replays.length)} Decisions. Replaying:</p>
-            <div role="group" aria-label="Decisions in this transaction" className="flex flex-wrap items-center gap-2">
+          // that Decision's. A picker, not a control: small mono keys on the lead's line, quieter than the pill
+          // buttons of Pause, Step and Restart under it, at the same 44 px target.
+          <div data-replay-decisions="" className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <p className="text-xs text-ink-2">This transaction logged {formatInt(replays.length)} Decisions. Replaying:</p>
+            <div role="group" aria-label="Decisions in this transaction" className="flex flex-wrap items-center gap-1.5">
               {replays.map((r, i) => {
                 const d = r.decision!;
                 const on = state.phase === "ready" && state.at === i;
@@ -517,11 +512,11 @@ export function Replay({ txHash, logIndex, onClose }: ReplayProps) {
                     aria-pressed={on}
                     data-replay-decision={d.logIndex}
                     onClick={() => choose(i)}
-                    className={`min-h-11 cursor-pointer rounded-full border px-[18px] py-2.5 text-sm font-medium ${
-                      on ? "border-ink bg-ink text-white" : "border-line-strong bg-white text-ink hover:border-ink"
+                    className={`min-h-11 cursor-pointer rounded-md border px-2.5 font-mono text-[11px] font-medium ${
+                      on ? "border-accent bg-accent-tint text-ink" : "border-line-strong bg-white text-ink-2 hover:border-ink hover:text-ink"
                     }`}
                   >
-                    Log {formatInt(d.logIndex)} · {d.allowed ? "Allowed" : "Refused"} · {d.reason}
+                    Log {formatInt(d.logIndex)} · {d.reason}
                   </button>
                 );
               })}
