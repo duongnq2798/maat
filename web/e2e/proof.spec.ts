@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { getAddress, type Address, type Hash, type Hex } from "viem";
@@ -258,7 +256,7 @@ test.describe("/proof at a phone's width and a desktop's", () => {
 test.describe("/proof's first screen: the Weighbook under the H1", () => {
   // Plan "First glance" of 2026-12-02, PR D: at a phone's 390 × 844 the H1, the Weighbook's header and its rows 1 and 2
   // (the rounds with their line, the Decisions) sit in the first screen; at 1440 × 900 all four rows do. Nothing on the
-  // page moves once it has painted, and the Weighbook here reads no chain: row 2 says its counts are this build's.
+  // page moves once it has painted, and row 2's lamp takes its words from the page's own count.
   for (const [width, height, rows] of [
     [390, 844, ["rounds", "decisions"]],
     [1440, 900, ["rounds", "decisions", "red-team", "fuzz"]],
@@ -297,9 +295,14 @@ test.describe("/proof's first screen: the Weighbook under the H1", () => {
       const line = (await page.locator("[data-rounds-line]").boundingBox())!;
       expect(Math.round(line.height)).toBe(64);
       expect(Math.abs(line.width - bookBox.width)).toBeLessThanOrEqual(1);
-      // No live read here: row 2's plate says its counts are the ones this build records.
-      await expect(page.locator('[data-wb-row="decisions"] [data-wb-lamp]')).toHaveAttribute("data-wb-lamp", "build");
-      await expect(page.locator('[data-wb-row="decisions"] [data-wb-lamp]')).toHaveText("Base · recorded in this build");
+      // Row 2's lamp is fed by the page's own count of the vault's Decision logs: once it lands, the lamp names the block.
+      const lamp = page.locator('[data-wb-row="decisions"] [data-wb-lamp]');
+      if (RECORDED === null) {
+        await expect(lamp).toHaveAttribute("data-wb-lamp", "build");
+      } else {
+        await expect(lamp).toHaveAttribute("data-wb-lamp", "live");
+        await expect(lamp).toHaveText(/^Base · live to block [\d,]+( · \+\d+ since build)?$/);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
 
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -314,11 +317,39 @@ test.describe("/proof's first screen: the Weighbook under the H1", () => {
     });
   }
 
-  test("ships no script of the landing's live lamp", () => {
-    // Read from the static export, as e2e/weight.spec.ts weighs it: every script /proof's HTML links.
-    const out = (rel: string) => readFileSync(fileURLToPath(new URL(`../out/${rel.replace(/^\//, "")}`, import.meta.url)), "utf8");
-    const scripts = [...out("proof.html").matchAll(/<(?:script|link)\b[^>]*?\s(?:src|href)="(\/_next\/[^"?#]+\.js)"/g)].map((m) => m[1]!);
-    expect(scripts.length).toBeGreaterThanOrEqual(5);
-    for (const src of scripts) expect(out(src).includes("since build"), src).toBe(false);
-  });
+  // The cold path: with the web fonts 1.2 s late, the first paint is the final layout. The site's Geist faces are
+  // font-display: optional (app/(site)/fonts.ts), so a late font is not swapped in; and row 2's lamp keeps the room of
+  // its longest words, so the count's read landing moves nothing either.
+  for (const [width, height] of [
+    [360, 780],
+    [390, 844],
+    [1440, 900],
+  ] as const) {
+    test(`moves nothing at ${width} px when the fonts arrive 1.2 s late and the count lands (CLS 0)`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await installProofChain(page, chain(RECORDED?.inbox ?? INBOX, RECORDED?.deployTx ?? null, []));
+      await page.route("**/*.woff2", async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1_200));
+        await route.continue();
+      });
+      await page.addInitScript(() => {
+        const w = window as unknown as { shifts: { value: number; sources: string[] }[] };
+        w.shifts = [];
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean; sources?: { node?: Node }[] }[]) {
+            if (!entry.hadRecentInput)
+              w.shifts.push({ value: entry.value, sources: (entry.sources ?? []).map((s) => (s.node instanceof Element ? s.node.outerHTML.slice(0, 80) : String(s.node))) });
+          }
+        }).observe({ type: "layout-shift", buffered: true });
+      });
+      await page.setViewportSize({ width, height });
+      await page.goto("/proof", { waitUntil: "load" });
+      await expect(page.locator(`[data-proof-state="${RECORDED === null ? "not-recorded" : "read"}"]`)).toBeVisible({ timeout: 30_000 });
+      // Past the fonts' delay, with a frame for any swap to paint.
+      await page.waitForTimeout(1_800);
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      expect(await page.evaluate(() => (window as unknown as { shifts: unknown[] }).shifts)).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  }
 });

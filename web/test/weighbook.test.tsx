@@ -235,7 +235,7 @@ describe("the Weighbook's words", () => {
   });
 
   it("stamps how fresh it is: the newest round this build counts, in New York time", () => {
-    expect(text(book().querySelector("[data-wb-stamp]")!)).toMatch(/^as of (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2} \d{2}:\d{2} ET$/);
+    expect(text(book().querySelector("[data-wb-stamp]")!)).toMatch(/^journal to (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2} \d{2}:\d{2} ET$/);
     expect(ROUNDS.last).toBe(Math.floor(Date.parse(tally.runs.last) / 1000));
   });
 
@@ -266,7 +266,7 @@ describe("the Weighbook's words", () => {
   });
 
   it("keeps row 2's lamp a slot: static by default, the landing's live lamp only where a page passes it", () => {
-    // By default the plate says the counts are this build's, and reads nothing (/proof renders it so).
+    // By default the plate says the counts are this build's, and reads nothing.
     const lamp = row(book(), "decisions").querySelector("[data-wb-plate] [data-wb-lamp]")!;
     expect(lamp.getAttribute("data-wb-lamp")).toBe("build");
     expect(text(lamp)).toBe("Base · recorded in this build");
@@ -275,9 +275,13 @@ describe("the Weighbook's words", () => {
     const plate = container.querySelector('[data-wb-row="decisions"] [data-wb-plate]')!;
     expect(plate.querySelector("[data-test-lamp]")).not.toBeNull();
     expect(plate.querySelector('[data-wb-lamp="build"]')).toBeNull();
+    // /proof leaves the foot's brief counts to its own live count; by default the foot names them.
+    const proofFoot = render(<Weighbook briefs={false} />).container.querySelector(".wb-foot")!;
+    expect(text(proofFoot)).toBe("What this does not prove: unaudited · a small treasury of our own, on purpose →");
     // The Weighbook's module imports no client code, so a page that renders it static ships no lamp script; the landing
-    // passes WeighbookLive in the hero.
+    // passes WeighbookLive in the hero, and /proof its ProofLamp.
     expect(readFileSync("components/sections/Weighbook.tsx", "utf8")).not.toMatch(/^import [^;]*(WeighbookLive|VaultDecisions)/m);
     expect(readFileSync("components/sections/Hero.tsx", "utf8")).toMatch(/lamp=\{<WeighbookLive recorded=\{DECISIONS\.total\} \/>\}/);
+    expect(readFileSync("app/(site)/proof/page.tsx", "utf8")).toMatch(/lamp=\{<ProofLamp recorded=\{DECISIONS\.total\} \/>\} briefs=\{false\}/);
   });
 });

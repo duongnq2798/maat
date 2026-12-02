@@ -17,6 +17,7 @@ import { memoryStorage, saveCache } from "@/lib/chain/cache";
 import { inboxDeployment } from "@/lib/chain/inbox";
 import { takeBriefsSnapshot } from "@/lib/chain/load";
 import { DECISION_PAGES } from "@/content/decision-pages";
+import { ProofLamp } from "@/app/(site)/proof/ProofLamp";
 import tally from "@/content/generated/journal-tally.json" with { type: "json" };
 import { docsData } from "@/lib/docs/generated";
 import { answer, decisionLog, executorSetLog, newRpcLog, plainSends, proofChainClient, RpcError, vaultSnapshot, type ProofChain } from "./helpers/fake-proof-chain";
@@ -117,10 +118,13 @@ describe("/proof while deployments/README.md records no MaatInbox", () => {
     expect(document.querySelector(`[data-proof-state="${recorded ? "reading" : "not-recorded"}"]`)).not.toBeNull();
   });
 
-  it("leads with the Weighbook right under its H1, static: row 2 says its counts are this build's, and no lamp reads Base", () => {
+  it("leads with the Weighbook right under its H1, its row 2 lamp fed by the page's own count", () => {
     render(<ProofPage />);
     const h1 = screen.getByRole("heading", { level: 1, name: "Proof" });
-    const book = h1.nextElementSibling;
+    // The header holds the eyebrow and the H1 only; the Weighbook is its sibling, not inside it.
+    const header = h1.closest("header")!;
+    expect(header.querySelector("[data-weighbook]")).toBeNull();
+    const book = header.nextElementSibling;
     expect(book?.hasAttribute("data-weighbook")).toBe(true);
     expect(document.querySelectorAll("[data-weighbook]")).toHaveLength(1);
     expect([...book!.querySelectorAll("[data-wb-row]")].map((r) => r.getAttribute("data-wb-row"))).toEqual(["rounds", "decisions", "red-team", "fuzz"]);
@@ -132,10 +136,16 @@ describe("/proof while deployments/README.md records no MaatInbox", () => {
     expect(book!.querySelector('[data-wb-row="decisions"] .wb-big')?.textContent).toBe(
       `${refused} of ${DECISION_PAGES.length} refused on Base · ${DECISION_PAGES.length - refused} allowed`,
     );
-    const lamp = book!.querySelector('[data-wb-row="decisions"] [data-wb-lamp]');
-    expect(lamp?.getAttribute("data-wb-lamp")).toBe("build");
-    expect(lamp?.textContent).toBe("Base · recorded in this build");
-    expect(book!.textContent).not.toMatch(/reading…|live to block|Read again/);
+    // Before the page's count lands (and in the static HTML) the lamp says the counts are this build's, being read; with
+    // no inbox recorded nothing is read, and it says they are this build's.
+    const recorded = inboxDeployment(docsData.deployments) !== null;
+    const lamp = book!.querySelector('[data-wb-row="decisions"] [data-wb-plate] [data-wb-lamp]');
+    expect(lamp?.getAttribute("data-wb-lamp")).toBe(recorded ? "reading" : "build");
+    expect(lamp?.firstElementChild?.textContent).toBe(recorded ? "Base · recorded in this build, reading…" : "Base · recorded in this build");
+    // The stamp scopes itself to the journal; row 2's freshness is its lamp's.
+    expect(book!.querySelector("[data-wb-stamp]")?.textContent).toMatch(/^journal to /);
+    // The foot leaves the brief counts to the live count below.
+    expect(book!.querySelector(".wb-foot")?.textContent).toBe("What this does not prove: unaudited · a small treasury of our own, on purpose →");
     // The rounds line is the page's own size: `.wb-page` draws it 64 px tall at the column's full width.
     expect(book!.classList.contains("wb-page")).toBe(true);
     // The page's lead and the counts follow it.
@@ -361,6 +371,53 @@ describe("/proof with a MaatInbox recorded", () => {
     const team = within(screen.getByRole("table", { name: "Team set" })).getAllByRole("row").slice(1);
     expect(team.map((r) => r.querySelector("td")?.textContent)).toEqual([OWNER.toLowerCase(), EXECUTOR.toLowerCase()]);
     expect(team[1]?.textContent).toContain("the vault's executor()");
+  });
+
+  it("feeds the Weighbook's row 2 lamp from the same read: the block, and the Decisions on Base beyond this build's", async () => {
+    // Three agent Decisions on the fake Base; a build that records two of them shows "+1 since build".
+    const chain: ProofChain = {
+      ...CHAIN,
+      vault: { ...CHAIN.vault!, executor: EXECUTOR },
+      txs: [
+        ...CHAIN.txs!,
+        { hash: `0x${"e1".repeat(32)}`, from: OWNER, nonce: OWNER_SENDS + 1, to: VAULT, block: DEPLOY + 10n, logs: [executorSetLog(VAULT, EXECUTOR)] },
+        ...[0, 1, 2].map((i) => ({
+          hash: `0x${(0xe2 + i).toString(16).repeat(32)}` as Hash,
+          from: EXECUTOR,
+          nonce: i,
+          to: VAULT,
+          block: DEPLOY + 20n + BigInt(i),
+          logs: [decisionLog(VAULT, i + 1)],
+        })),
+      ],
+    };
+    const lamp = () => document.querySelector("[data-wb-lamp]")!;
+    const { unmount } = render(
+      <ProofApp initial={proofConfig(ROWS(true))} deps={{ client: proofChainClient(chain), fetchConfig: never }} top={<ProofLamp recorded={2} />} />,
+    );
+    expect(lamp()).toHaveAttribute("data-wb-lamp", "reading");
+    expect(lamp().firstElementChild).toHaveTextContent(/^Base · recorded in this build, reading…$/);
+    await waitFor(() => expect(lamp()).toHaveAttribute("data-wb-lamp", "live"), { timeout: 15_000 });
+    expect(lamp().firstElementChild).toHaveTextContent(/^Base · live to block 62,001,000 · \+1 since build$/);
+    expect(value("agent-decisions")).toBe("3");
+    unmount();
+    // A build that records all three adds nothing.
+    render(<ProofApp initial={proofConfig(ROWS(true))} deps={{ client: proofChainClient(chain), fetchConfig: never }} top={<ProofLamp recorded={3} />} />);
+    await waitFor(() => expect(lamp()).toHaveAttribute("data-wb-lamp", "live"), { timeout: 15_000 });
+    expect(lamp().firstElementChild).toHaveTextContent(/^Base · live to block 62,001,000$/);
+  });
+
+  it("says on row 2's lamp that Base could not be read when the count's read fails, and that the counts are this build's with no inbox", async () => {
+    const lamp = () => document.querySelector("[data-wb-lamp]")!;
+    const { unmount } = render(
+      <ProofApp initial={proofConfig(ROWS(true))} deps={{ client: proofChainClient(CHAIN, { fail: true }), fetchConfig: never }} top={<ProofLamp recorded={2} />} />,
+    );
+    await waitFor(() => expect(lamp()).toHaveAttribute("data-wb-lamp", "recorded"), { timeout: 15_000 });
+    expect(lamp().firstElementChild).toHaveTextContent(/^Base unreachable · recorded counts$/);
+    unmount();
+    render(<ProofApp initial={proofConfig(ROWS(false))} deps={{ fetchConfig: never }} top={<ProofLamp recorded={2} />} />);
+    expect(lamp()).toHaveAttribute("data-wb-lamp", "build");
+    expect(lamp().firstElementChild).toHaveTextContent(/^Base · recorded in this build$/);
   });
 
   it("gives no brief number when a team wallet sent a transaction that no vault or inbox log gives and its committed list does not hold", async () => {

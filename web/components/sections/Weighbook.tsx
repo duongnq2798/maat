@@ -65,9 +65,9 @@ const PlateWords = ({ text }: { text: string }) => (
 );
 
 /**
- * Row 2's plate on a page that runs no vault read (/proof): the counts are the ones this build records, and the plate
- * says so beside the lamp's hollow dot. The landing passes its live lamp instead (WeighbookLive), so this module imports
- * no client code and a page that renders the Weighbook static ships no lamp script.
+ * Row 2's plate on a page that runs no vault read: the counts are the ones this build records, and the plate says so
+ * beside the lamp's hollow dot. The landing passes its live lamp instead (WeighbookLive) and /proof its ProofLamp, so
+ * this module imports no client code and a page that renders the Weighbook static ships no lamp script.
  */
 export const RecordedLamp = () => (
   <span data-wb-lamp="build" className="wb-lamp">
@@ -90,7 +90,7 @@ const Go = ({ href, children }: { href: string; children: ReactNode }) => (
 export function roundsLabel(): string {
   const max = Math.max(...ROUNDS.perHour);
   const allowed = STAMPS.filter((s) => s.allowed).length;
-  return `Rounds an hour from ${etDayLabel(ROUNDS.first)} to ${etDayLabel(ROUNDS.last)}, New York time: ${n(ROUNDS.n)} rounds, at most ${max} an hour. Marked: the agent's own ${STAMPS.length} Decisions on Base in that time, ${allowed} allowed and ${STAMPS.length - allowed} refused.`;
+  return `Rounds an hour from ${etDayLabel(ROUNDS.first)} to ${etDayLabel(ROUNDS.last)}, New York time: ${n(ROUNDS.n)} rounds, at most ${max} an hour. Marked: the agent's own ${STAMPS.length} Decisions on Base this build records in that time, ${allowed} allowed and ${STAMPS.length - allowed} refused.`;
 }
 
 /** A stamp's shape, as the rounds line draws it, beside the verdict it stands for: the line's key. */
@@ -103,13 +103,25 @@ const Key = ({ verdict }: { verdict: "allowed" | "refused" }) => (
  * hero's right column from xl, four ruled rows of what has been weighed, each from its committed source
  * (content/weighbook.ts) with one way to its proof, then the one line on what it does not prove. Server-rendered; only
  * row 2's lamp runs in the browser, and only where the page passes it: the landing gives `lamp` its live WeighbookLive,
- * while /proof (PR D) leads with the Weighbook under its H1 and keeps the static RecordedLamp. The header's stamp says how fresh the rows are: the newest round this build counts.
+ * while /proof (PR D) leads with the Weighbook under its H1 and passes its own ProofLamp, fed by the page's count of the vault's Decision logs. The header's stamp says how fresh the journal's rows are: the newest round this build counts; row 2's lamp says how fresh the Decisions are.
  *
  * The section carries no accessible name, so it is not a region landmark: its h2 heads it in the outline. A named one
  * sends axe-core's landmark checks across the whole document, and once the hero's fork replay has mounted, Playwright's
  * Firefox crashes its content process when axe-core runs outside #top (e2e/smoke.spec.ts says more).
  */
-export function Weighbook({ className, lamp = <RecordedLamp /> }: { className?: string; lamp?: ReactNode }) {
+export function Weighbook({
+  className,
+  lamp = <RecordedLamp />,
+  briefs = true,
+}: {
+  className?: string;
+  lamp?: ReactNode;
+  /**
+   * Whether the foot names the brief counts of the committed Brief snapshot. /proof counts the briefs live a screen
+   * below, so its foot leaves them to that count rather than show a snapshot's figure above a live one.
+   */
+  briefs?: boolean;
+}) {
   const wideSplit = DECISIONS.senders.map((s) => s.text).join(" · ");
   return (
     <section data-weighbook="" className={className ? `wb min-w-0 ${className}` : "wb min-w-0"}>
@@ -119,7 +131,7 @@ export function Weighbook({ className, lamp = <RecordedLamp /> }: { className?: 
           Weighed in public
         </h2>
         <span data-wb-stamp="" className="wb-stampline">
-          {`as of ${etStamp(ROUNDS.last)}`}
+          {`journal to ${etStamp(ROUNDS.last)}`}
         </span>
       </div>
       <ol className="wb-rows">
@@ -135,7 +147,7 @@ export function Weighbook({ className, lamp = <RecordedLamp /> }: { className?: 
             <span className="max-sm:hidden">{`, since ${etDayLabel(ROUNDS.first)}; longest gap ${ROUNDS.maxGapMin} min`}</span>
             {". "}
             <span className="max-sm:hidden">
-              {`Marks: the agent's Decisions. Policy trades Claude declined: ${n(ROUNDS.declinedSession)} in NYSE hours, ${n(ROUNDS.declinedClosed)} while closed. Claude API: about $${ROUNDS.meanUsd} a round. `}
+              {`Marks: the agent's Decisions this build records. Policy trades Claude declined: ${n(ROUNDS.declinedSession)} in NYSE hours, ${n(ROUNDS.declinedClosed)} while closed. Claude API: about $${ROUNDS.meanUsd} a round. `}
             </span>
             <Go href={L.rounds}>Journal</Go>
           </p>
@@ -197,7 +209,7 @@ export function Weighbook({ className, lamp = <RecordedLamp /> }: { className?: 
       </ol>
       <p className="wb-foot">
         <a href={L.notProven} className="tap">
-          {`What this does not prove: ${n(BRIEFS.outside)} outside briefs (${n(BRIEFS.team)} from our team) · unaudited · a small treasury of our own, on purpose `}
+          {`What this does not prove: ${briefs ? `${n(BRIEFS.outside)} outside briefs (${n(BRIEFS.team)} from our team) · ` : ""}unaudited · a small treasury of our own, on purpose `}
           <span aria-hidden="true">→</span>
         </a>
       </p>

@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { Footer } from "@/components/sections/Footer";
 import { Nav } from "@/components/sections/Nav";
 import { Weighbook } from "@/components/sections/Weighbook";
+import { DECISIONS } from "@/content/weighbook";
 import { pageOgImage } from "@/content/page-cards";
 import { docsData } from "@/lib/docs/generated";
 import { SITE } from "@/lib/site";
 import { proofConfig } from "./config";
 import { ProofApp } from "./ProofApp";
+import { ProofLamp } from "./ProofLamp";
 
 const TITLE = `Proof · ${SITE.name}`;
 const DESCRIPTION = "How Maat counts outside briefs to its AI agent, and the counts, rebuilt from MaatInbox logs on Base by a script anyone can run.";
@@ -32,7 +34,12 @@ export default function ProofPage() {
       </a>
       <Nav onLanding={false} />
       <main id="main" tabIndex={-1} className="outline-none">
-        <ProofApp initial={initial} top={<Weighbook className="wb-page" />} />
+        {/* Row 2's lamp reads the page's own count of the vault's Decision logs; the foot leaves the brief counts to the
+            live count below. */}
+        <ProofApp
+          initial={initial}
+          top={<Weighbook className="wb-page" lamp={<ProofLamp recorded={DECISIONS.total} />} briefs={false} />}
+        />
       </main>
       <Footer />
     </>
