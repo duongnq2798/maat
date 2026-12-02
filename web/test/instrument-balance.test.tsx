@@ -115,7 +115,8 @@ describe("Balance (components/instrument/Balance.tsx)", () => {
     const off = beam.children[1]!;
     expect(off.getAttribute("class")).toBe("balance-ticks-off");
     expect(off.getAttribute("d")).toBe(THU.map((_, i) => tickPath(i)).join(""));
-    expect(off.getAttribute("stroke-width")).toBe(String(BALANCE.tickWidth));
+    // Its width, as every tick's, is the stylesheet's (the "colours the ticks" test), not an attribute of its own.
+    expect([off, ...beam.querySelectorAll(".balance-tick")].every((t) => !t.hasAttribute("stroke-width"))).toBe(true);
     expect([...beam.children].slice(2).every((t) => t.classList.contains("balance-tick"))).toBe(true);
     expect(beam.children).toHaveLength(2 + FACTS.checksPerTrade.value);
   });
@@ -177,7 +178,10 @@ describe("Balance tilt (app/globals.css)", () => {
   it("colours the ticks by their check, an unlit one by its tone (--tick-off, set by tone=\"inverse\")", () => {
     // The unlit ticks under the ticks are drawn as an unlit tick is, and folded to nothing at rest, so only a weighing
     // shows them (instrument-engine-balance.test.tsx).
-    expect(rule(".balance-tick,\n  .balance-ticks-off")).toBe("stroke: var(--tick-off, var(--color-tick)); stroke-linecap: butt;");
+    // Every tick's stroke width, lit or not, is set once here, as BALANCE.tickWidth (brand/card.tsx draws it inline).
+    expect(rule(".balance-tick,\n  .balance-ticks-off")).toBe(
+      `stroke: var(--tick-off, var(--color-tick)); stroke-width: ${BALANCE.tickWidth}; stroke-linecap: butt;`,
+    );
     expect(css).toMatch(/\}\s*\.balance-ticks-off\s*\{\s*transform:\s*scale\(0\);\s*\}/);
     expect(rule('.balance[data-tone="inverse"]')).toBe("--tick-off: var(--color-chassis-line);");
     expect(rule('.balance-tick[data-tick="PASS"]')).toBe("stroke: var(--color-lamp-pass);");
