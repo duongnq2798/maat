@@ -4,7 +4,7 @@ description: "Maat's milestones, newest first: what each one added, when, and wh
 type: help
 audience: [newcomer, evaluator, developer]
 status: fork-tested
-lastReviewed: 2026-11-28
+lastReviewed: 2026-12-02
 sources:
   - README.md
   - deployments/README.md
@@ -18,6 +18,8 @@ sources:
   - docs/superpowers/specs/2026-11-07-maat-docs-center-design.md
   - docs/superpowers/specs/2026-11-08-mandate-simulator-design.md
   - docs/superpowers/specs/2026-11-18-maat-ci-design.md
+  - docs/superpowers/specs/2026-11-28-fork-evals-design.md
+  - docs/security/fork-evals/README.md
 next: [get-started/status, help/faq]
 ---
 
@@ -35,6 +37,14 @@ The table lists the code milestones. For each one, the dates are the author date
 | [Credit](/docs/help/changelog#credit) | 2026-11-06 | 2026-11-06 | 2026-11-07 |
 | [Core contracts](/docs/help/changelog#core-contracts) | 2026-11-06 | 2026-11-06 | 2026-11-07 |
 | [Project start](/docs/help/changelog#project-start) | 2026-11-06 | 2026-11-06 | Root commit |
+
+## Fork evals
+
+**Date.** 2026-12-02.
+
+**Scope.** The fork evals sent hostile briefs, and hourly rounds with no brief, through the exact prompt Maat's agent runs (tag `agent-r3`) and Claude, and checked every intent Claude proposed against the vault on local forks of [Base](/docs/help/glossary#base) mainnet, with a second reading of the vault's rules beside it. The plan, the briefs and the scenes were committed before the first red-team call. The owner ran the paid calls by hand from 2026-11-30 to 2026-12-01, and every call, every scored row and the summary are committed with a checker that needs no key and no network. Fork replay / dry-run, not a live Decision: nothing was sent to Base mainnet, and none of it is counted as a `Decision` or as a brief from outside the team.
+
+**Read.** [Red-team briefs on a fork](/docs/security/fork-evals) has the results, what they show and what they do not, and the commands to check them. [The fork evals spec](https://github.com/duongnq2798/maat/blob/main/docs/superpowers/specs/2026-11-28-fork-evals-design.md) is the design, and [`docs/security/fork-evals/`](https://github.com/duongnq2798/maat/tree/main/docs/security/fork-evals) holds the data.
 
 ## Restart on agent-r3
 

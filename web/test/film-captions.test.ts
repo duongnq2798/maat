@@ -4,6 +4,8 @@ import { BEATS, captionIds } from "../../film/lib/beats.mjs";
 import { captionProblems, pickCaption, renderCaption } from "../../film/lib/captions.mjs";
 import { ciHeading } from "../../film/lib/cards.mjs";
 import { cardWords } from "../../film/lib/kinetic.mjs";
+import { lineTexts, placeholderProblems, placeholdersIn, withoutPlaceholders } from "../../film/lib/fill.mjs";
+import { PLAN_IDS, planOf } from "../../film/lib/plans.mjs";
 import { PROMO_SHOTS } from "../../film/lib/promo.mjs";
 import {
   CAPTURED,
@@ -424,6 +426,32 @@ describe("the promo's words", () => {
     expect(promo.lines.thanksgiving).toBe("Thanksgiving. Claude proposed a buy, expecting a no. The vault said no.");
     expect(promo.cards.end?.signOff).toBe("Every trade is weighed.");
     expect(promo.cards.end?.url).toBe("maatonbase.xyz/ask");
+  });
+});
+
+describe("the v2 plans' lines (film/plans/*.json)", () => {
+  // The same rule as the captions: a digit typed into a line is an invented number, and so is a placeholder that names
+  // no source. web/test/film-plans.test.ts checks the number words, the variants and the fill.
+  const SOURCES = new Set(["EVALS", "FUZZ", "CHAIN"]);
+  const lines = () =>
+    PLAN_IDS.flatMap((id: string) => {
+      const words = JSON.parse(lf(planOf(id).words)) as { lines: Record<string, unknown> };
+      return Object.entries(words.lines).flatMap(([k, l]) => lineTexts(l).map((t: string): [string, string] => [`${id}/${k}`, t]));
+    });
+
+  it("carry no digit outside a placeholder, and every placeholder names a source", () => {
+    expect(lines().length).toBeGreaterThan(10);
+    for (const [id, t] of lines()) {
+      expect(withoutPlaceholders(t), id).not.toMatch(/\d/);
+      expect(placeholderProblems(id, t), id).toEqual([]);
+      for (const p of placeholdersIn(t)) expect(SOURCES.has(p.source), `${id} ${p.raw}`).toBe(true);
+    }
+  });
+
+  it("fail a typed number and a placeholder with no source", () => {
+    expect(withoutPlaceholders("We tried 40 times.")).toMatch(/\d/);
+    expect(placeholderProblems("x", "We tried {{RUNS}} times.")).toHaveLength(1);
+    expect(placeholderProblems("x", "We tried {{EVALS:headline.runs}} times.")).toEqual([]);
   });
 });
 
