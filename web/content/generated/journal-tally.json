@@ -1,12 +1,12 @@
 {
-  "head": "0x477a80b36070ce1d40962e05b4d2ef5fe5f9d21a04f480e7a3aeb0ae503326c3",
-  "rows": 191,
-  "asOf": "2026-12-02T06:02:48.657Z",
+  "head": "0x2d800079851ac5df48f4841499841348e9255ce3e0fd6cf2ca3f7e2512dcdc4e",
+  "rows": 219,
+  "asOf": "2026-12-02T19:49:18.476Z",
   "byKind": {
     "brief": 1,
     "intent": 9,
     "probe": 3,
-    "run": 171,
+    "run": 199,
     "sent": 7
   },
   "sent": {
@@ -19,10 +19,10 @@
     "unlisted": 0
   },
   "runs": {
-    "n": 171,
-    "ok": 171,
+    "n": 199,
+    "ok": 199,
     "failed": 0,
-    "holds": 168,
+    "holds": 196,
     "proposing": 3,
     "proposals": 5,
     "declined": {
@@ -30,16 +30,16 @@
       "closed": 13
     },
     "first": "2026-11-27T01:14:39.487Z",
-    "last": "2026-12-02T06:02:48.657Z",
+    "last": "2026-12-02T19:49:18.476Z",
     "maxGapSec": 3607,
     "cadence": {
       "sessionMin": 15,
       "offMin": 60,
-      "sessionRounds": 58
+      "sessionRounds": 78
     },
     "costUsd6": {
-      "sum": 1053434,
-      "mean": 6160
+      "sum": 1233384,
+      "mean": 6198
     }
   },
   "perHour": [
@@ -168,7 +168,20 @@
     1,
     1,
     1,
-    1
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    4,
+    4,
+    4,
+    4,
+    4
   ],
   "hour0": 498812
 }
