@@ -272,7 +272,7 @@ describe("the receipt", () => {
     expect(receipt).toHaveAttribute("data-brief-receipt", "7");
     const heading = within(receipt).getByRole("heading", { name: "Brief #7 is on Base" });
     expect(heading).toHaveFocus();
-    expect(receipt).toHaveTextContent("Included in block 62,000,050 as brief #7. It is in the feed below.");
+    expect(receipt).toHaveTextContent("Included in block 62,000,050 as brief #7. It is in the Briefs feed on this page.");
 
     const groups = receipt.querySelector("[data-hash-groups]")!;
     expect(groups).toHaveAttribute("aria-hidden", "true");

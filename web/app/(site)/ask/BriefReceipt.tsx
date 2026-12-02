@@ -195,7 +195,7 @@ export function BriefReceipt({ included, time, onClose }: { included: IncludedBr
       </div>
       <div className="flex flex-col gap-3 px-5 py-4">
         <p data-sent-tx={hash} className="m-0 text-[15px] text-ink">
-          Included in block {formatInt(Number(block))} as brief #{brief}. It is in the feed below.
+          Included in block {formatInt(Number(block))} as brief #{brief}. It is in the Briefs feed on this page.
         </p>
         <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-[13px]">
           <dt className="text-ink-2">Transaction</dt>

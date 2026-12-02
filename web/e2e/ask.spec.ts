@@ -323,7 +323,7 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     });
     await send.click();
 
-    await expect(page.getByText(/^Included in block 61,818,512 as brief #2\. It is in the feed below\./)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/^Included in block 61,818,512 as brief #2\. It is in the Briefs feed on this page./)).toBeVisible({ timeout: 15_000 });
     // The receipt: On Base lights only now, and focus moves to the heading of the receipt, over the page.
     await expect(page.locator("[data-send-phase]")).toHaveAttribute("data-send-phase", "done");
     await expect(page.getByRole("heading", { name: "Brief #2 is on Base" })).toBeFocused();
