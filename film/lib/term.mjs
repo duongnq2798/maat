@@ -109,14 +109,14 @@ export function termSchedule(count, seconds, { lead = 250, spread = 0.82 } = {})
 
 /** The term card's sizes per format, in CSS px of the format's viewport. */
 const TERM_SIZE = {
-  wide: { pad: 120, top: 64, font: 24, plate: 20, head: 26, gap: 10, bottom: 260 },
-  tall: { pad: 18, top: 40, font: 12.5, plate: 12, head: 14, gap: 6, bottom: 330 },
+  wide: { pad: 160, top: 48, font: 27, plate: 21, head: 30, gap: 10, bottom: 260 },
+  tall: { pad: 18, top: 32, font: 16, plate: 12.5, head: 19, gap: 7, bottom: 330 },
 };
 
 /**
  * A term card: a dark terminal panel (the site's chassis colour) in Geist Mono, with the shot's plate over it (FORK's
  * label as its source file gives it, or LIVE READ with the block and the UTC time), the prompt, then each line rising
- * in on the site's settle spring at its time. The content stays above the caption panel.
+ * in on the site's settle spring at its time. The content is centred in the room above the caption panel.
  * @param {{ format: string, fontsDir?: string, motion: Record<string, string>, title: string, plate: string, lines: { kind: string, text: string }[], at: number[] }} o
  */
 export function termCardHtml({ format, fontsDir, motion, title, plate, lines, at }) {
@@ -126,10 +126,10 @@ export function termCardHtml({ format, fontsDir, motion, title, plate, lines, at
   const tokens = `:root{${Object.entries(motion).map(([k, v]) => `${k}:${v}`).join(";")}}`;
   const css = `${tokens}
 @keyframes print{from{opacity:0;translate:0 .35em}}
-.frame{justify-content:flex-start;padding:${s.top}px ${s.pad}px ${s.bottom}px;gap:${s.gap * 2}px;background:var(--soft)}
+.frame{justify-content:safe center;padding:${s.top}px ${s.pad}px ${s.bottom}px;gap:${s.gap * 2}px;background:var(--soft)}
 .plate{font-family:"Geist Mono",ui-monospace,monospace;font-size:${s.plate}px;color:var(--ink2);letter-spacing:.02em}
 .plate b{color:var(--accent);font-weight:500}
-h2{font-size:${s.head}px;font-weight:600;letter-spacing:-.01em}
+h2{font-size:${s.head}px;line-height:1.2;font-weight:600;letter-spacing:-.015em;text-wrap:balance}
 .term{background:var(--chassis);color:#E6E8EC;border-radius:${format === "wide" ? 18 : 12}px;padding:${format === "wide" ? "34px 40px" : "16px 14px"};display:flex;flex-direction:column;gap:${s.gap}px;font-family:"Geist Mono",ui-monospace,monospace;font-size:${s.font}px;line-height:1.35;overflow:hidden}
 .term p{white-space:pre-wrap;overflow-wrap:anywhere;animation:print var(--t-flip) var(--ease-settle) both;animation-delay:var(--at)}
 .prompt{color:#8A90A0}.row{color:#C9CDD6}.pass{color:#7EE2A8;font-weight:500}.fail{color:#FF9A6B;font-weight:500}.exit{color:#8A90A0}`;

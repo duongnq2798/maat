@@ -3,7 +3,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
 import { FORMATS } from "../../film/lib/formats.mjs";
 import { KARAOKE_STYLE } from "../../film/lib/karaoke.mjs";
-import { placeholderSlateHtml, promoEndCardHtml, siteMotion } from "../../film/lib/kinetic.mjs";
+import { END_CARD_V2_AT, placeholderSlateHtml, promoEndCardHtml, siteMotion } from "../../film/lib/kinetic.mjs";
 import { PLAN_IDS, planOf } from "../../film/lib/plans.mjs";
 import { PROMO_DPR, PROMO_FORMATS, PROMO_SHOTS } from "../../film/lib/promo.mjs";
 import { frameMs, stepperInit } from "../../film/lib/stepper.mjs";
@@ -94,11 +94,20 @@ for (const format of PROMO_FORMATS) {
       for (const id of PLAN_IDS) {
         const end = (JSON.parse(read(planOf(id).words)) as PlanWords).cards.end;
         const file = info.outputPath(`end-${id}.html`);
-        writeFileSync(file, promoEndCardHtml({ format, fontsDir, mark, motion, words: end }));
+        writeFileSync(file, promoEndCardHtml({ format, fontsDir, mark, motion, words: end, at: END_CARD_V2_AT }));
         await page.goto(pathToFileURL(file).href);
         await page.evaluate(() => document.fonts.ready);
         await page.evaluate(() => (window as unknown as { __filmStepper: Stepper }).__filmStepper.arm({ existing: "restart" }));
-        await page.evaluate(() => (window as unknown as { __filmStepper: Stepper }).__filmStepper.seek(2000));
+        // Paced across the shot: at 2 s the legal line has not started and the disclosure is still to come.
+        const opacity = async (ms: number, sel: string) => {
+          await page.evaluate((t) => (window as unknown as { __filmStepper: Stepper }).__filmStepper.seek(t), ms);
+          return page.evaluate((q) => Number(getComputedStyle(document.querySelector(q) as Element).opacity), sel);
+        };
+        expect(await opacity(2000, ".foot")).toBeLessThan(0.05);
+        expect(await opacity(2900, ".foot p:last-child")).toBeLessThan(0.05);
+        expect(await page.evaluate(() => (window as unknown as { __filmStepper: Stepper }).__filmStepper.ended(2900))).toBe(false);
+        expect(await opacity(4000, ".foot")).toBe(1);
+        expect(await opacity(4000, ".foot p:last-child")).toBe(1);
         await expect(page.locator("h1")).toHaveText(end.signOff);
         await expect(page.locator(".foot p").first()).toHaveText(end.legal);
         await expect(page.locator(".foot p").nth(1)).toHaveText(end.disclosure);

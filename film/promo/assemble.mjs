@@ -209,7 +209,12 @@ export async function assemblePromo({ work, audio, out, formats, final = false }
   if (!first) throw new Error(`the capture has no ${formats[0]} cut`);
   const fit = lineFit(first.shots, Object.fromEntries(Object.entries(voice).map(([id, v]) => [id, v.span])));
   const misfits = fit.filter((f) => !f.fits);
-  if (misfits.length > 0) throw new Error(`a line does not fit its shot:\n${misfits.map((f) => `${f.id}: ${f.why}`).join("\n")}`);
+  // A v2 plan's capture-only dry run assembles with the takes that exist: a line with no take yet is silence there,
+  // and the report says so. --final, and the 30 Nov promo, stop on it.
+  const untaken = manifest.plan && !final ? misfits.filter((f) => f.sound === null) : [];
+  const stopping = misfits.filter((f) => !untaken.includes(f));
+  if (stopping.length > 0) throw new Error(`a line does not fit its shot:\n${stopping.map((f) => `${f.id}: ${f.why}`).join("\n")}`);
+  const dryWarnings = untaken.map((f) => `${f.id}: no take of its line yet, so it is silent in this dry cut`);
   const sound = buildSound({ audio, voice, shots: first.shots, total: manifest.total, dir: build, shortBed: manifest.plan ? MAX_SHORT_BED : 0 });
   const credits = existsSync(join(audio, "credits.json")) ? JSON.parse(readFileSync(join(audio, "credits.json"), "utf8")) : null;
 
@@ -220,7 +225,7 @@ export async function assemblePromo({ work, audio, out, formats, final = false }
     fakeRpc: manifest.fakeRpc,
     total: manifest.total,
     placeholders: manifest.placeholders,
-    warnings: [...manifest.warnings],
+    warnings: [...manifest.warnings, ...dryWarnings],
     lineFit: fit,
     sound: { bedSeconds: sound.bedSeconds, lines: sound.lines.map((l) => ({ line: relative(audio, l.file), at: l.at })), loudness: sound.loudness },
     credits: credits && { cap: credits.cap, before: credits.before, later: credits.later, counterDelta: credits.counterDelta, estimated: credits.estimated },

@@ -109,9 +109,10 @@ export const PLANS = Object.freeze({
     variants: [["EVALS"], ["FUZZ"]],
     captures: ["replay-3"],
     shots: Object.freeze([
-      { id: "X1", seconds: 3 * BAR_SECONDS, line: "X1", title: "The vault refused Claude's Thanksgiving buy", screens: [{ id: "replay-checks", kind: "segment", capture: "replay-3", segment: [{ from: "checks", to: "end" }] }] },
-      { id: "X2", seconds: 2 * BAR_SECONDS, line: "X2", title: "Claude's words and their hash, read from Base", screens: [{ id: "replay-hash", kind: "segment", capture: "replay-3", segment: [{ from: "blob", to: "checks" }] }] },
-      { id: "X3", seconds: 1 * BAR_SECONDS, line: "X3", title: "The agent's first sell, allowed", screens: [decision8("decision-8-verdict")] },
+      // X1 runs from the hash to the stamp and X2 from the input to the hash: no step shows twice, and each fills its bars.
+      { id: "X1", seconds: 3 * BAR_SECONDS, line: "X1", title: "The vault refused Claude's Thanksgiving buy", screens: [{ id: "replay-checks", kind: "segment", capture: "replay-3", segment: [{ from: "hash", to: "end" }] }] },
+      { id: "X2", seconds: 2 * BAR_SECONDS, line: "X2", title: "Claude's words and their hash, read from Base", screens: [{ id: "replay-input", kind: "segment", capture: "replay-3", segment: [{ from: 0, to: "hash" }] }] },
+      { id: "X3", seconds: 1 * BAR_SECONDS, line: "X3", title: "The agent's first sell, allowed", screens: [decision8("decision-8-verdict", { to: '[data-decision-page="8"] #decision-facts', top: 24, from: 0.1, until: 2.3 })] },
       { id: "X4", seconds: 3 * BAR_SECONDS, line: "X4", requires: ["EVALS"], title: "Red-team briefs on a fork", screens: [term("evals-term", "fork-evals-verify", { rows: { kind: "evals-headline" } })] },
       { id: "X5", seconds: 1 * BAR_SECONDS, line: "X5", requires: ["FUZZ"], title: "The vault against an independent check", screens: [term("fuzz-term", "fuzz-verify", { rows: { kind: "fuzz-totals", only: ["both answered", "intents", "disagree"] } })] },
       { id: "X6", seconds: 2 * BAR_SECONDS, line: "X6", caption: false, title: "End card", screens: [endCard(2 * BAR_SECONDS)] },

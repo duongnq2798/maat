@@ -20,7 +20,7 @@ import { FORMATS } from "../lib/formats.mjs";
 import { PROMO_FRAME_CSS, textLinesInPage } from "../lib/frame.mjs";
 import { JOURNAL_RAW_URL } from "../lib/journal.mjs";
 import { KARAOKE_STYLE } from "../lib/karaoke.mjs";
-import { placeholderSlateHtml, promoEndCardHtml, siteMotion } from "../lib/kinetic.mjs";
+import { END_CARD_V2_AT, placeholderSlateHtml, promoEndCardHtml, siteMotion } from "../lib/kinetic.mjs";
 import { CAPTURES, lineEnd, planOf, planTimeline, resolvePlan, segmentFrames, validatePlan } from "../lib/plans.mjs";
 import { PROMO_DPR, PROMO_FPS, framingProblems, legibilityProblems, screenDpr, screenScale, screenViewport } from "../lib/promo.mjs";
 import { CHAIN_CAPTURES, chainCapturedValue, chainValues, planFileSources, recordedTxHashes } from "../lib/sources.mjs";
@@ -262,7 +262,7 @@ export async function capturePlan({ plan: planId, site, work, formats, final = f
             Object.assign(entry, { screen: screen.id, label: plate, kind: "frames", list: filmed.list, filmedFrames: filmed.filmedFrames, term: { command: screen.command, prompt: run.prompt, exit: run.exit, utc: run.utc, block: run.block ?? null }, push: null, placeholder: false });
           }
         } else if (screen.kind === "card") {
-          const filmed = await filmCard(promoEndCardHtml({ format, fontsDir, mark, motion, words: words.cards.end }), shotDir, shot.seconds, where);
+          const filmed = await filmCard(promoEndCardHtml({ format, fontsDir, mark, motion, words: words.cards.end, at: END_CARD_V2_AT }), shotDir, shot.seconds, where);
           const push = await pushOf(cardPage, screen, format);
           Object.assign(entry, { screen: screen.id, kind: "frames", list: filmed.list, filmedFrames: filmed.filmedFrames, push, placeholder: false });
         } else if (screen.kind === "page") {
