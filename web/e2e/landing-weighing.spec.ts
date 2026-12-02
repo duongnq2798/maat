@@ -114,7 +114,7 @@ test("with motion the weighing plays once on one schedule and ends on the same f
       .sort();
     await Promise.all(running.map((a) => a.finished));
     // No tick keeps a fill once it has lit, so nothing holds the Balance on a layer of its own at rest.
-    const held = [...el.querySelectorAll(".balance-tick, .balance-ticks-off")].flatMap((t) => t.getAnimations()).length;
+    const held = [...el.querySelectorAll(".balance-tick, .balance-unlit")].flatMap((t) => t.getAnimations()).length;
     return { played: running.length, moves, held, rotate: getComputedStyle(el.querySelector(".balance-beam")!).rotate };
   });
   // Nine ticks, the unlit ticks under them, the beam and its two pans: opacity, transform, rotate and translate only:

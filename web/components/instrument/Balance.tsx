@@ -84,7 +84,7 @@ export function Balance({ verdict, checks, size = 120, tone = "ink", className }
         <path d={BALANCE.bar} fill="none" stroke={PALETTE.ink} strokeWidth={MARK.beamWidth} strokeLinecap="round" />
         {/* The nine ticks unlit, under the ticks: while the Balance weighs (.weighing, app/globals.css), each tick fades
             in over its unlit self, an opacity the compositor runs, where a stroke colour ran on the main thread. */}
-        <path className="balance-ticks-off" d={checks.map((_, i) => tickPath(i)).join("")} />
+        <path className="balance-unlit" d={checks.map((_, i) => tickPath(i)).join("")} />
         {checks.map((mark, i) => (
           <path key={i} className="balance-tick" data-tick={mark} d={tickPath(i)} />
         ))}
