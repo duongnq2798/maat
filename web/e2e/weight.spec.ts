@@ -19,7 +19,7 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
  *
  * The owner's ruling of 2026-12-02 ("go freely"; a gate may rise by the measured need plus at most 2%, with this
  * comment) raised it to 368,000 for the Weighbook (plan "First glance" of 2026-12-02, PR C): the landing weighs
- * 367,452 B on a local build with it (main at 4d5b4f3 weighs 363,974 B: +2,758 B of HTML, the rows server-rendered and
+ * 367,472 B on a local build with it (main at 4d5b4f3 weighs 363,974 B: +2,779 B of HTML, the rows server-rendered and
  * their RSC payload, and +717 B of CSS; JS +3 B), rounded up to the next 500 B with 500 B more for the journal-tally
  * refreshes, which lengthen the rounds line: 368,000 is the measured need plus 0.15%. The cuts the plan lists
  * ("Pay · armed", the day ticks) give back about 250 B, too little to fit; the live lamp and the fuzz row are never cut

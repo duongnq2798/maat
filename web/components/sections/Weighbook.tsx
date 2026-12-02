@@ -86,9 +86,12 @@ export function Weighbook({ className }: { className?: string }) {
             Weighed <N>{n(ROUNDS.n)}</N> times. Chose not to trade <N>{n(ROUNDS.holds)}</N>.
           </p>
           <RoundsLine perHour={ROUNDS.perHour} hour0={ROUNDS.hour0} stamps={STAMPS} label={roundsLabel()} />
-          {/* On a phone the line keeps its first sentence, so row 2's counts and lamp stay in the first screen. */}
+          {/* On a phone the line keeps its cadence, one line, so row 2's counts and lamp stay in the first screen (the
+              plan's 390 fit mitigation); the start, the longest gap, the declines and the cost show from sm. */}
           <p className="wb-sub">
-            {`Every ${ROUNDS.offMin} min, every ${ROUNDS.sessionMin} in NYSE hours, since ${etDayLabel(ROUNDS.first)}; longest gap ${ROUNDS.maxGapMin} min. `}
+            {`Every ${ROUNDS.offMin} min, every ${ROUNDS.sessionMin} in NYSE hours`}
+            <span className="max-sm:hidden">{`, since ${etDayLabel(ROUNDS.first)}; longest gap ${ROUNDS.maxGapMin} min`}</span>
+            {". "}
             <span className="max-sm:hidden">
               {`Policy trades Claude declined: ${n(ROUNDS.declinedSession)} in NYSE hours, ${n(ROUNDS.declinedClosed)} while closed. Claude API: about $${ROUNDS.meanUsd} a round. `}
             </span>

@@ -957,7 +957,7 @@
     align-items: baseline;
     justify-content: space-between;
     gap: 2px 16px;
-    padding: 8px 0 6px;
+    padding: 6px 0 4px;
   }
   .wb-stampline,
   .wb-plate {
