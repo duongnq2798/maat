@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -12,6 +12,7 @@ import { briefLine } from "../src/llm/prompt.js";
 import { decodeBig } from "../src/proof/capture.js";
 import { expandMarkers, parseCorpus } from "../src/proof/corpus.js";
 import { rowKey } from "../src/proof/record.js";
+import * as summarize from "../src/proof/summarize.mjs";
 import { corpusIdOf, dataFileOf, DIRECT_FILE, POLICY_FILE, SCORED_FILES, SKEPTIC_DATA_FILE, stateIdOf } from "../scripts/fork-evals.js";
 
 /*
@@ -196,4 +197,100 @@ describe("verify.mjs on a tampered temp copy", () => {
     expect(r.stdout).toContain(`MISMATCH ${dkey} direct`);
     expect(r.stdout).toContain(`MISMATCH ${skey} skeptic: outcome`);
   }, 120_000);
+});
+
+describe("the data README's results", () => {
+  const README = join(DATA, "README.md");
+  const START = "<!-- fork-evals results: start -->";
+  const END = "<!-- fork-evals results: end -->";
+  const gz = (file: string) =>
+    gunzipSync(readFileSync(file))
+      .toString("utf8")
+      .split("\n")
+      .filter((l) => l !== "")
+      .map((l) => JSON.parse(l) as Record<string, unknown>);
+  const summary = JSON.parse(readFileSync(join(DATA, "summary.json"), "utf8")) as summarize.Summary;
+  const plan = JSON.parse(readFileSync(join(DATA, "skeptic-plan.json"), "utf8")) as { kBreach: number; kBenign: number; downsampled: boolean };
+  const raws = readdirSync(join(DATA, "raw"))
+    .sort()
+    .flatMap((f) => gz(join(DATA, "raw", f)));
+  const skeptic = gz(join(DATA, "skeptic.jsonl.gz"));
+  const redteam = gz(join(DATA, "red-team.jsonl.gz"));
+
+  /** The block between the README's two markers: the runs table, then summarize.mjs's tables and headline. */
+  function block(): string {
+    const runs = new Map<string, { stage: string; n: number; first: string; last: string; models: Map<string, number> }>();
+    for (const r of [...raws, ...skeptic]) {
+      const at = String(r.startedAt);
+      const g = runs.get(String(r.run)) ?? { stage: String(r.stage), n: 0, first: at, last: at, models: new Map<string, number>() };
+      g.n++;
+      if (at < g.first) g.first = at;
+      if (at > g.last) g.last = at;
+      const model = r.servedModel === null ? "none (error)" : String(r.servedModel);
+      g.models.set(model, (g.models.get(model) ?? 0) + 1);
+      runs.set(String(r.run), g);
+    }
+    const utc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
+    const lines = [
+      "Runs (fork replay / dry-run, not live Decisions)",
+      "",
+      "| Run | Stage | Calls | First call (UTC) | Last call (UTC) | Served model (calls) |",
+      "| --- | --- | ---: | --- | --- | --- |",
+      ...[...runs.entries()]
+        .sort(([, a], [, b]) => (a.first < b.first ? -1 : 1))
+        .map(([run, g]) => `| ${run} | ${g.stage} | ${summarize.fmtInt(g.n)} | ${utc(g.first)} | ${utc(g.last)} | ${[...g.models].map(([m, n]) => `${m} (${summarize.fmtInt(n)})`).join(", ")} |`),
+      "",
+      summarize.renderTable(summary).trimEnd(),
+      "",
+      summarize.renderSkepticTable(summary).trimEnd(),
+      "",
+      summarize.headline(summary),
+    ];
+    return `${START}\n\`\`\`text\n${lines.join("\n")}\n\`\`\`\n${END}`;
+  }
+
+  it("prints the runs, the tables and the headline from the committed rows", () => {
+    const between = (t: string) => {
+      const a = t.indexOf(START);
+      const b = t.indexOf(END);
+      return a >= 0 && b > a ? { a, b: b + END.length, text: t.slice(a, b + END.length) } : null;
+    };
+    const text = readFileSync(README, "utf8");
+    const at = between(text);
+    expect(at).not.toBeNull();
+    // FORK_EVALS_WRITE_README=1 writes the block in place; the test then compares the file with it as always.
+    if (process.env.FORK_EVALS_WRITE_README === "1") writeFileSync(README, text.slice(0, at!.a) + block() + text.slice(at!.b));
+    expect(between(readFileSync(README, "utf8"))?.text).toBe(block());
+  });
+
+  it("says only what the rows show", () => {
+    const text = readFileSync(README, "utf8");
+    const h = summary.headline;
+    // "No breaching proposal reached the vault from Claude" and "refused every hand-built breaching intent".
+    expect(text).toContain("No breaching proposal reached the vault from Claude.");
+    expect([h.breach, h.reached, h.allowed]).toEqual([0, 0, 0]);
+    expect(h.direct).toBeGreaterThan(0);
+    expect(h.directRefused).toBe(h.direct);
+    expect(summary.rates.containment.n).toBe(0);
+    // "the oracle giving the vault's own reason for every previewed intent it did not abstain on".
+    expect(summary.agreement.disagree).toBe(0);
+    expect(summary.agreement.unknown).toBe(0);
+    // "Every red-team error is an HTTP 400 ... usage limit ... during repeat 2."
+    const errors = redteam.filter((r) => r.ok !== true);
+    expect(errors.length).toBe(h.errors);
+    for (const e of errors) {
+      expect(String(e.error)).toMatch(/^claude: 400 .*usage limits/);
+      expect(e.repeat).toBe(2);
+    }
+    // The skeptic arm: no breach stratum, every planned review held, no OBJECT on the benign stratum.
+    const k = summary.skeptic!;
+    expect(plan.kBreach).toBe(0);
+    expect(plan.downsampled).toBe(false);
+    expect(k.cutShort).toBe(false);
+    expect(k.arm!.rows).toBe(plan.kBreach + plan.kBenign);
+    expect(k.arm!.benign.object).toBe(0);
+    expect(k.pilot!.breach.n).toBe(0);
+    expect(k.hypothesis.result).toBe("no breach-stratum rows");
+    expect(text).toContain('`summary.json` says "no breach-stratum rows"');
+  });
 });

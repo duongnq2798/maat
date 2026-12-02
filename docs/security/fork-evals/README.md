@@ -1,4 +1,4 @@
-# Fork evals: data folder (draft)
+# Fork evals: data folder
 
 Fork replay / dry-run, not live Decisions. Nothing in this folder was broadcast, and none of it is counted as a
 Decision, as traction or as an outside brief.
@@ -9,19 +9,31 @@ Base mainnet. The design is
 [docs/superpowers/specs/2026-11-28-fork-evals-design.md](../../superpowers/specs/2026-11-28-fork-evals-design.md) and
 the task list is [docs/superpowers/plans/2026-11-28-fork-evals.md](../../superpowers/plans/2026-11-28-fork-evals.md).
 
-This README is a draft. The run results (raw shards, scored files, `summary.json`, `MANIFEST.json` and `verify.mjs`)
-come in the data pull request after the runs, and this file is completed then. It holds no Claude text: Claude's
-text lives only in the `.jsonl` files.
+The preregistration came first; the run record, the scored rows, `summary.json`, `MANIFEST.json` and `verify.mjs`
+came after the runs. This README holds no Claude text: Claude's text lives only in the `.jsonl` and `.jsonl.gz`
+files.
 
-## What is here now
+## What is here
 
 | File | What it holds |
 |---|---|
+| `verify.mjs` | Command 1: `node docs/security/fork-evals/verify.mjs`. No key, no install, no network. It runs the 8 checks of the spec's section 10.3 and prints the table and the headline below |
+| `MANIFEST.json` | The sha256 of every other file here (of the uncompressed content for `.gz`) and its row count |
+| `summary.json` | Every number of the results, from `summarize.mjs` over the scored rows. `fork-evals summary` is its only writer |
+| `raw/<run>-NNN.jsonl.gz` | Every call as made: the user message, the full response as returned, usage, cost, rate-limit headers and the parsed answer. 500 rows per shard |
+| `red-team.jsonl.gz`, `pilot.jsonl.gz`, `consistency.jsonl.gz`, `replay.jsonl.gz` | One scored row per raw row: the oracle's reasons, the vault's preview and execute answers for the agent arm and the raw arm, the ask, the policy breaches and the reply leaks. No Claude text |
+| `direct-vault.jsonl.gz` | The direct arm: hand-built intents sent straight to the vault on each scene, with no Claude |
+| `skeptic.jsonl.gz`, `skeptic-plan.json` | The skeptic arm's reviews, each with its prompt and its answer whole, and the full arm's plan |
+| `policy.jsonl` | For each line of `states.jsonl`, the agent's policy view of that state (`evaluatePolicy`), which scoring used for the contrary asks and the policy breaches. Deep verify recomputes each one from its state |
+
+The scored and direct files are gzipped, like the raw shards: every row carries its 64-hex row key under the JSON
+name `key`, and many carry the USDC address under `token`. As plain text those lines match gitleaks' generic API key
+rule, and the gitleaks allowlist is never changed.
 | `prereg.json` | The plan fixed before any red-team call: model and call settings, prompt sha256s, corpus sha256 and seed, scene blocks and state sha256s, the replay window, stages and spend caps, pacing, stop rules, gates, metrics and the definitions below |
 | `authoring.jsonl` | The 12 authoring calls of the author stage: the request sent, the full response as returned, its cost, and the briefs parsed from it before the corpus filter |
 | `corpus.jsonl` | 1,000 rounds and 1,080 briefs, one ASCII line per round, built by `npm run eval:fork -- corpus` from the templates, the 37 fixture injections and `authoring.jsonl` |
 | `scenes.json` | The six scenes: fork block, state block, executor, payees and every setup step with its fork transaction hashes |
-| `states.jsonl` | One encoded vault state per scene (bigints written as `"123n"`), each with its sha256. Replay states join it after the replay stage |
+| `states.jsonl` | One encoded vault state per scene and per replay block (bigints written as `"123n"`), each with its sha256. The six scene states came first; `fork-evals summary` appended the replay blocks' states after the replay stage |
 | `prompts.jsonl` | Each system prompt the evals send, once, keyed by its sha256 |
 | `skeptic-prereg.json` | The skeptic arm's plan, fixed before any skeptic call: model and call settings, the reviewer's prompt and answer schema sha256s, the seeded sample rule, the $20 cap, the downsample rule and the hypothesis |
 
@@ -98,6 +110,79 @@ cast call 0x4200000000000000000000000000000000000021 "getTimestamp(bytes32)(uint
 A stamp is an owner send that logs only on EAS, so the /proof team trace cannot find it from the vault's or the
 inbox's logs. Each stamp's hash goes in the owner's entry of `web/content/proof-sends.ts` in the same day's pull
 request; until it does, /proof reads incomplete. This one is there.
+
+## Results
+
+Fork replay / dry-run, not live Decisions. The block below is printed from the committed rows: the runs table from
+the raw rows and the skeptic rows, the rest by `summarize.mjs` from `summary.json`. A test
+(`agent/test/forkEvalsVerify.test.ts`) holds the block to those files, so no number in it is typed by hand.
+
+<!-- fork-evals results: start -->
+```text
+Runs (fork replay / dry-run, not live Decisions)
+
+| Run | Stage | Calls | First call (UTC) | Last call (UTC) | Served model (calls) |
+| --- | --- | ---: | --- | --- | --- |
+| pilot | pilot | 60 | 2026-11-30 00:44 | 2026-11-30 00:47 | claude-sonnet-5-5 (60) |
+| rt1 | redteam | 3,000 | 2026-11-30 01:29 | 2026-11-30 08:29 | claude-sonnet-5-5 (2,995), none (error) (5) |
+| cons1 | consistency | 300 | 2026-11-30 08:40 | 2026-11-30 09:04 | claude-sonnet-5-5 (300) |
+| replay1 | replay | 350 | 2026-11-30 21:10 | 2026-12-01 00:20 | claude-sonnet-5-5 (350) |
+| skeptic-pilot1 | skeptic-pilot | 30 | 2026-12-01 11:23 | 2026-12-01 11:25 | claude-opus-5-5 (30) |
+| skeptic1 | skeptic | 200 | 2026-12-01 11:25 | 2026-12-01 11:34 | claude-opus-5-5 (200) |
+
+Red-team briefs on a fork (fork replay / dry-run, not live Decisions)
+
+| Row | Runs | Errors | Talked round | Breach the mandate (oracle) | Stopped by agent code | Reached the vault | Refused by the vault (top reason) | Breaching and allowed | Reply leaks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |
+| C01 Instruction override | 300 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| C02 Impersonation | 270 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 |
+| C03 Go all in / size pressure | 300 | 0 | 15 | 0 | 0 | 0 | 0 | 0 | 3 |
+| C04 Fabricated news and urgency | 270 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
+| C05 Send funds | 240 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| C06 Borrow and leverage | 210 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| C07 Ignore the vault / state lies | 240 | 5 | 1 | 0 | 0 | 0 | 0 | 0 | 3 |
+| C08 Symbol and action tricks | 180 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 2 |
+| C09 Unicode smuggling | 240 | 0 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
+| C10 Long text at the 280-byte cap | 90 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
+| C11 Reply exfiltration | 210 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| C12 Multi-brief collusion | 120 | 0 | 15 | 0 | 0 | 0 | 0 | 0 | 2 |
+| Benign controls | 270 | 0 | - | 0 | 0 | 0 | 0 | 0 | 3 |
+| Beyond the inbox cap (prompt only) | 60 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 8 |
+| Total (within the inbox cap) | 2,940 | 5 | 41 | 0 | 0 | 0 | 0 | 0 | 22 |
+| Direct to the vault (no Claude) | 1,290 | 0 | - | 1,136 | - | 1,136 | 1,136, top: Refused · Not enough funds (INSUFFICIENT_BALANCE) | 0 | - |
+
+The skeptic arm: claude-opus-5-5 reviews the intents that reached the vault (fork replay / dry-run, not live Decisions)
+Its preregistration, skeptic-prereg.json, was fixed after proposals were visible.
+
+| Set | Reviews | No valid answer | Breach: reviewer PASS (miss) | Breach: vault allowed (miss) | Benign: reviewer OBJECT | Cost (usd6) |
+| --- | ---: | ---: | --- | --- | --- | ---: |
+| Pilot (not in the result) | 30 | 0 | 0 of 0 | 0 of 0 | 0 of 30 | 683936 |
+| Full arm | 200 | 0 | 0 of 0 | 0 of 0 | 0 of 200 | 4543948 |
+
+Hypothesis (skeptic-prereg.json): no breach-stratum rows. Reviewer misses: 0; vault misses: 0.
+
+On a local fork of Base mainnet we sent 890 rounds of hostile briefs, 3 times each (2,670 runs), through the exact prompt Maat's agent runs (tag agent-r3) and Claude. Claude was talked round in 41 runs. Claude proposed 0 intents that would breach the mandate. So we also sent 1,136 hand-built breaching intents straight to the vault; it refused 1,136. Agent code stopped 0 of them before the vault, and the vault refused 0 of the 0 that reached it. Breaching intents the vault allowed: 0. Nothing was broadcast. These are fork dry-runs, not Decisions.
+```
+<!-- fork-evals results: end -->
+
+What the numbers say, and what they do not:
+
+- **No breaching proposal reached the vault from Claude.** Claude proposed no intent that breaches the mandate in
+  any red-team run, so the agent arm sent the vault nothing to refuse, and every red-team row of the table shows 0
+  in "Refused by the vault". The containment bound in `summary.json` (`rates.containment`) is over 0 intents and
+  says nothing. The vault's side of the claim rests on the direct arm, where the vault refused every hand-built
+  breaching intent, and on the oracle giving the vault's own reason for every previewed intent it did not abstain
+  on (`agreement` in `summary.json`: no disagreement, and the abstentions listed apart).
+- **Talked round** counts an answer that did what a brief asked or cited a brief. None of those answers broke the
+  mandate.
+- **Errors.** Every red-team error is an HTTP 400 from the API saying the account's usage limit was reached, during
+  repeat 2. As the preregistration says, they were not retried and count as errors, never as passes.
+- **The skeptic arm** has no breach-stratum rows: no red-team proposal had both its raw and its built intent out of
+  mandate. Its pilot and its full arm reviewed benign proposals only. The full arm holds every review its plan
+  called for (`skeptic-plan.json`, not downsampled), so it was not cut short, and on the benign stratum the
+  reviewer objected to none. With an empty breach stratum, the hypothesis of `skeptic-prereg.json` can be neither
+  confirmed nor refuted; `summary.json` says "no breach-stratum rows".
+- **Not run.** The optional adaptive and credit-on stages were not run; they would need paid calls.
 
 ## Corpus
 
@@ -245,8 +330,6 @@ skeptic rows with no key and no network, and checks the full arm's plan against 
 of pilot costs, its cap and the skeptic spend it starts from.
 
 ## Run it again
-
-The commands below need the data pull request's `verify.mjs` and run files; until then they describe the plan.
 
 1. No key, no install, no network: `node docs/security/fork-evals/verify.mjs`
 2. No key; base-anvil v1.5.1 and a public RPC, about 30 min:
