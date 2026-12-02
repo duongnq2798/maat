@@ -67,13 +67,17 @@ export function roundsLabel(): string {
  * hero's right column from xl, four ruled rows of what has been weighed, each from its committed source
  * (content/weighbook.ts) with one way to its proof, then the one line on what it does not prove. Server-rendered; only
  * row 2's lamp runs in the browser. The header's stamp says how fresh the rows are: the newest round this build counts.
+ *
+ * The section carries no accessible name, so it is not a region landmark: its h2 heads it in the outline. A named one
+ * sends axe-core's landmark checks across the whole document, and once the hero's fork replay has mounted, Playwright's
+ * Firefox crashes its content process when axe-core runs outside #top (e2e/smoke.spec.ts says more).
  */
 export function Weighbook({ className }: { className?: string }) {
   return (
-    <section data-weighbook="" aria-labelledby="wb-h" className={className ? `wb min-w-0 ${className}` : "wb min-w-0"}>
+    <section data-weighbook="" className={className ? `wb min-w-0 ${className}` : "wb min-w-0"}>
       <Ruler />
       <div className="wb-head">
-        <h2 id="wb-h" className="eyebrow m-0">
+        <h2 className="eyebrow m-0">
           Weighed in public
         </h2>
         <span data-wb-stamp="" className="wb-stampline">
