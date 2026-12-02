@@ -5,6 +5,7 @@ import { remarkComponentText } from "./lib/docs/remark-component-text";
 import { remarkFacts } from "./lib/docs/remark-facts";
 import { remarkIdentifierLinks } from "./lib/docs/remark-identifier-links";
 import { remarkTestAnchors } from "./lib/docs/remark-test-anchors";
+import { rehypePlaces } from "./lib/docs/rehype-places";
 
 const DOCS_DIR = "content/docs";
 
@@ -40,5 +41,8 @@ export default defineConfig({
       themes: { light: "github-light-high-contrast", dark: "github-dark-high-contrast" },
       defaultColor: false,
     },
+    // Last, after Fumadocs' rehypeCode: numbers the page's code blocks and Markdown tables, which components/docs/mdx.tsx
+    // and components/docs/content.tsx turn into names.
+    rehypePlugins: (plugins) => [...plugins, rehypePlaces],
   },
 });
