@@ -1,0 +1,7 @@
+intent 0xa786564bcb206d5eed3369c7efaca4dc36315d38042ffd6ee1434ee28805c303, rationaleHash 0x4404baf6c765de4cdbd58a1998e53358f7799875bbae5931d9474d5792791a0d
+sender: agent
+PASS calldata  228-byte execute call to the vault 0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b, 548-byte blob, suffix codes bc_w7i5vjdv
+PASS blob      maat:v1, 548 bytes: block 64351419, run 1796060659501-4d61fafb, m claude-sonnet-5-5, commit abced269c26ebb4623ae0b05595ca301151c8029, j 0xfb415bb5212ca17c0fb68451d2e6c459f775ec65e1296aa287e9d6db9f6c8a22
+PASS hash      keccak256(blob) = rationaleHash 0x4404baf6c765de4cdbd58a1998e53358f7799875bbae5931d9474d5792791a0d
+PASS decision  the Decision log's rationaleHash is the intent's
+PASS
