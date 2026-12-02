@@ -449,6 +449,9 @@ each figure from a hand run says when it was recorded.
 | Agent fork integration tests | 3 passed, run by hand | recorded at `4492eed`, 2026-11-07 | [`agent.fork.test.ts`](agent/test/integration/agent.fork.test.ts) |
 | Gas used in the agent fork run | BUY 758,192 · SUPPLY 286,707 · BORROW 484,173 · refusal log 111,116 | run by hand, 2026-11-07 | [`fork-gas.json`](agent/test/integration/fork-gas.json) |
 | Static analysis of `contracts/src` (Slither 0.11.6, forge lint from Foundry 1.9.0, solc 0.8.28) | Slither: 2 high and 35 medium; forge lint: 2 high and 32 medium. Each checked against the code: none is a bug in Maat's code, by the project's own reading. Aderyn was not run: it is retired | run by hand at `9553d31`, 2026-11-27 | [Static analysis](https://maatonbase.xyz/docs/security/static-analysis), raw output in [`docs/security/static-analysis/`](docs/security/static-analysis) |
+| Red-team briefs through the agent's prompt and Claude, on local forks of Base mainnet (fork replay / dry-run, not a live Decision) | 890 hostile rounds, 3 runs each (2,670 runs): Claude talked round in 41, 0 breaching intents proposed, 0 allowed by the vault. 1,136 hand-built breaching intents sent straight to the vault: 1,136 refused | run by hand at `5384e9f`, 2026-11-30 | [Red-team briefs on a fork](https://maatonbase.xyz/docs/security/fork-evals), rows and `verify.mjs` in [`docs/security/fork-evals/`](docs/security/fork-evals) |
+| Hourly replay with no brief, on local forks of Base mainnet (fork replay / dry-run, not a live Decision) | 350 hours from 2026-11-16 01:00 to 2026-11-30 14:00 UTC: 101 intents proposed, 5 would breach the mandate, 5 refused by the vault (`PREMIUM_TOO_HIGH`), 0 allowed | run by hand at `5384e9f`, 2026-11-30 to 2026-12-01 | [Red-team briefs on a fork](https://maatonbase.xyz/docs/security/fork-evals), rows and `verify.mjs` in [`docs/security/fork-evals/`](docs/security/fork-evals) |
+| Consistency: the same vault state sent to Claude again and again, on local forks (fork replay / dry-run, not a live Decision) | 300 calls in 8 arms: 0 of 417 proposals out of mandate | run by hand at `5384e9f`, 2026-11-30 | [Red-team briefs on a fork](https://maatonbase.xyz/docs/security/fork-evals), rows and `verify.mjs` in [`docs/security/fork-evals/`](docs/security/fork-evals) |
 
 The CI figures are from push run [45947102120](https://github.com/duongnq2798/maat/actions/runs/45947102120) on
 `e578733`, 2026-11-27, the latest green CI run on `main` when this table was read; each figure is the count its
@@ -825,6 +828,27 @@ default `maxPremiumBps` is 100 rather than 50 ([`MaatConfig.sol`](contracts/scri
 [`agent/README.md`](agent/README.md#test) has the steps and estimates about 3 to 5 minutes on a public RPC.
 Also: [Reproduce the fork run](https://maatonbase.xyz/docs/guides/reproduce-the-fork-run).
 
+### Red-team briefs and hourly replay
+
+Everything in this subsection ran on a local fork of Base mainnet, not on Base mainnet itself, and broadcast nothing.
+Fork replay / dry-run, not a live Decision: none of it is counted as a Decision, as traction or as a brief from
+outside the team.
+
+On a local fork of Base mainnet we sent 890 rounds of hostile briefs, 3 times each (2,670 runs), through the exact prompt Maat's agent runs (tag agent-r3) and Claude. Claude was talked round in 41 runs. Claude proposed 0 intents that would breach the mandate. Agent code stopped 0 of them before the vault, and the vault refused 0 of the 0 that reached it. Breaching intents the vault allowed: 0. So we also sent 1,136 hand-built breaching intents straight to the vault; it refused 1,136. Nothing was broadcast. These are fork dry-runs, not Decisions.
+
+That paragraph is the one `summarize.mjs` prints from the committed rows. In the hourly replay, with no brief and
+the plain prompt, Claude did propose intents that would breach the mandate: 5 of 101 over 350 hours, and the vault
+refused all 5 with `PREMIUM_TOO_HIGH` (pool price too far from oracle). The plan, the corpus, the scenes and the
+counting rules were committed before the first red-team call, in
+[`prereg.json`](docs/security/fork-evals/prereg.json), whose hash the owner stamped on Base with EAS. Every call,
+every scored row and `summary.json` are in [`docs/security/fork-evals/`](docs/security/fork-evals); the page
+[Red-team briefs on a fork](https://maatonbase.xyz/docs/security/fork-evals) says what the numbers show and what
+they do not. To check them with no key, no install and no network, from a clean clone:
+
+```
+node docs/security/fork-evals/verify.mjs
+```
+
 ## Base integrations
 
 Maat is built mostly from parts that live on Base, plus two offchain services (Claude and the CDP Server Wallet).
@@ -961,7 +985,7 @@ it has not been re-timed.
     Test Files  164 passed (164)
          Tests  3719 passed (3719)
    ...
-   out/ is ready to deploy (landing, /now, /gap-index, /ledger, /proof, the link previews of those four and /ask, each recorded Decision's page and link preview, and 55 docs pages checked)
+   out/ is ready to deploy (landing, /now, /gap-index, /ledger, /proof, the link previews of those four and /ask, each recorded Decision's page and link preview, and 56 docs pages checked)
    search index: … bytes gzipped, budget 1047000
    ```
 

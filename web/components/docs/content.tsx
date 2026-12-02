@@ -1,7 +1,8 @@
 import { Children, type ComponentProps, isValidElement, type ReactNode } from "react";
 import { REASON_MEANING_DOCS, REASONS } from "@/content/reasons";
 import { decisionEventSource, forkLedger, GROUP_OF, mandateTable } from "@/lib/docs/content-data";
-import { type FuzzCell, fuzzTable } from "@/lib/docs/fuzz-table";
+import { forkEvalTable } from "@/lib/docs/fork-evals-table";
+import { type FuzzCell, type FuzzTableData, fuzzTable } from "@/lib/docs/fuzz-table";
 import { READER_PATHS, type ReaderPath } from "@/lib/docs/reader-paths";
 import { tableLabel } from "@/lib/docs/rehype-places";
 import { ScrollPre, ScrollRegion } from "./ScrollRegion";
@@ -212,9 +213,8 @@ const captionText = (text: string) =>
     ),
   );
 
-/** One table of the differential-fuzz page, from the committed run (lib/docs/fuzz-table.ts); a sentence when it has no rows. */
-export function FuzzTable({ of }: { of: string }) {
-  const t = fuzzTable(of);
+/** A table of a committed run's rows (the differential fuzz, the fork evals); a sentence when it has no rows. */
+function RunTable({ t }: { t: FuzzTableData }) {
   if (t.rows.length === 0) return <p>{captionText(t.empty)}</p>;
   return (
     <ScrollTable label={t.label} caption={captionText(t.caption)}>
@@ -240,6 +240,16 @@ export function FuzzTable({ of }: { of: string }) {
       </tbody>
     </ScrollTable>
   );
+}
+
+/** One table of the differential-fuzz page, from the committed run (lib/docs/fuzz-table.ts). */
+export function FuzzTable({ of }: { of: string }) {
+  return <RunTable t={fuzzTable(of)} />;
+}
+
+/** One table of the fork-evals page, from the committed runs (lib/docs/fork-evals-table.ts). */
+export function ForkEvalTable({ of }: { of: string }) {
+  return <RunTable t={forkEvalTable(of)} />;
 }
 
 /** The docs home router. A path whose page has not shipped yet shows without a link, never as a dead one. */

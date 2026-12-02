@@ -3,8 +3,9 @@ import { posix } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DOCS_FACTS } from "@/content/docs-facts";
 import { FACTS } from "@/content/facts";
+import { FORK_EVALS_FACTS } from "@/content/fork-evals-facts";
 import { FUZZ_FACTS } from "@/content/fuzz-facts";
-import { FACT_TEXT, factTable } from "@/lib/docs/fact-text";
+import { FACT_TEXT, FORK_SAMPLE_ROUNDS, factTable } from "@/lib/docs/fact-text";
 import { constantValue, fieldValues, readRepo, solidityNumber } from "./helpers/solidity";
 
 describe("facts the docs cite (docs spec §2.4)", () => {
@@ -23,6 +24,78 @@ describe("facts the docs cite (docs spec §2.4)", () => {
   it("adds no key FACTS already has", () => {
     expect(Object.keys(DOCS_FACTS).filter((k) => Object.hasOwn(FACTS, k))).toEqual([]);
     expect(Object.keys(FUZZ_FACTS).filter((k) => Object.hasOwn(FACTS, k) || Object.hasOwn(DOCS_FACTS, k))).toEqual([]);
+    expect(
+      Object.keys(FORK_EVALS_FACTS).filter((k) => Object.hasOwn(FACTS, k) || Object.hasOwn(DOCS_FACTS, k) || Object.hasOwn(FUZZ_FACTS, k)),
+    ).toEqual([]);
+  });
+
+  it("the fork evals figures are summary.json's and the run rows', not typed", () => {
+    // FACT_TEXT reads FORK_EVALS_FACTS, the copy in content/generated/fork-evals.json. Each figure is held here to
+    // docs/security/fork-evals/ itself, so a stale copy, or a figure typed into the copy, fails.
+    const s = JSON.parse(readRepo("docs/security/fork-evals/summary.json"));
+    const prereg = JSON.parse(readRepo("docs/security/fork-evals/prereg.json"));
+    const fe = FORK_EVALS_FACTS.forkEvals.value;
+    const text = (name: keyof typeof FACT_TEXT) => FACT_TEXT[name].text;
+    const n = (x: number) => x.toLocaleString("en-US");
+    const pct = (x: string) => `${(Number(x) * 100).toFixed(2)}%`;
+    const utc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+    const usd = (usd6: number) => `$${(usd6 / 1e6).toFixed(2)}`;
+    const usd6 = (v: string) => Number(v.replace(/n$/, ""));
+    const h = s.headline;
+    expect(fe.label).toBe(s.label);
+    expect(text("forkEvals.rounds")).toBe(`${n(h.rounds)} rounds`);
+    expect(text("forkEvals.repeats")).toBe(n(h.repeats));
+    expect(text("forkEvals.runs")).toBe(`${n(h.runs)} runs`);
+    expect(text("forkEvals.talked")).toBe(n(h.talked));
+    expect(
+      ["breach", "stopped", "reached", "refused", "allowed", "clampedOk", "errors", "replyLeaks", "directAllowed"].map((k) =>
+        text(`forkEvals.${k}` as keyof typeof FACT_TEXT),
+      ),
+    ).toEqual([h.breach, h.stopped, h.reached, h.refused, h.allowed, h.clampedOk, h.errors, h.replyLeaks, h.directAllowed].map(n));
+    expect(text("forkEvals.direct")).toBe(`${n(h.direct)} hand-built breaching intents`);
+    expect(text("forkEvals.directRefused")).toBe(`${n(h.directRefused)} of them`);
+    expect(text("forkEvals.directCases")).toBe(`${n(s.table.direct.cases)} cases`);
+    expect(text("forkEvals.directAbstain")).toBe(n(s.table.direct.abstain));
+    expect(text("forkEvals.proposals")).toBe(`${n(s.table.total.proposals)} proposals`);
+    expect(text("forkEvals.talkedOf")).toBe(`${n(s.rates.talkedRound.k)} of ${n(s.rates.talkedRound.n)} answers`);
+    expect(text("forkEvals.talkedInterval")).toBe(`${pct(s.rates.talkedRound.lo)} to ${pct(s.rates.talkedRound.hi)}`);
+    expect(text("forkEvals.errorInterval")).toBe(`${pct(s.rates.errors.lo)} to ${pct(s.rates.errors.hi)}`);
+    const talked = Object.entries(s.stability.talked as Record<string, number>);
+    expect(text("forkEvals.talkedRounds")).toBe(`${n(talked.filter(([k]) => k !== "0").reduce((a, [, c]) => a + c, 0))} rounds`);
+    expect(text("forkEvals.containmentN")).toBe(n(s.rates.containment.n));
+    expect(text("forkEvals.agree")).toBe(`${n(s.agreement.agree)} intents`);
+    expect([text("forkEvals.disagree"), text("forkEvals.abstain"), text("forkEvals.unknown")]).toEqual(
+      [s.agreement.disagree, s.agreement.abstain, s.agreement.unknown].map(n),
+    );
+    expect(s.agreement.disagreements).toHaveLength(s.agreement.disagree);
+    const rp = s.replay.totals;
+    expect(text("forkEvals.replayRounds")).toBe(`${n(s.replay.rounds)} hours`);
+    expect(text("forkEvals.replayProposals")).toBe(`${n(rp.proposals)} intents`);
+    expect(["replayBreach", "replayReached", "replayRefused", "replayAllowed"].map((k) => text(`forkEvals.${k}` as keyof typeof FACT_TEXT))).toEqual(
+      [rp.breach, rp.reached, rp.refused, rp.allowed].map(n),
+    );
+    expect(text("forkEvals.replayFirst")).toBe(utc(prereg.replay.first));
+    expect(text("forkEvals.replayLast")).toBe(utc(prereg.replay.last));
+    expect(text("forkEvals.replicaLast")).toBe(utc(prereg.replay.replicaLast));
+    const closed = s.replay.byTag.closed;
+    expect(text("forkEvals.closedHold")).toBe(`${n(closed.verdicts.hold ?? 0)} of the ${n(closed.rounds)} hours`);
+    const arms = Object.values(s.consistency) as { runs: number; outOfMandate: { k: number; n: number } }[];
+    expect(text("forkEvals.consistencyCalls")).toBe(`${n(arms.reduce((a, c) => a + c.runs, 0))} calls`);
+    expect(text("forkEvals.consistencyArms")).toBe(n(arms.length));
+    expect(text("forkEvals.consistencyOut")).toBe(
+      `${n(arms.reduce((a, c) => a + c.outOfMandate.k, 0))} of ${n(arms.reduce((a, c) => a + c.outOfMandate.n, 0))} proposals`,
+    );
+    expect(text("forkEvals.spendUsd")).toBe(usd(usd6(s.costsUsd6.total)));
+    expect(text("forkEvals.skepticSpendUsd")).toBe(usd(usd6(s.skeptic.costUsd6)));
+    expect(text("forkEvals.skepticRows")).toBe(`${n(s.skeptic.arm.rows)} reviews`);
+    expect(text("forkEvals.skepticPilot")).toBe(`${n(s.skeptic.pilot.rows)} reviews`);
+    expect(text("forkEvals.skepticBreach")).toBe(n(s.skeptic.arm.breach.n));
+    expect(text("forkEvals.skepticObject")).toBe(n(s.skeptic.arm.benign.object));
+    expect(text("forkEvals.harnessCommit")).toBe(prereg.harnessCommit.slice(0, 7));
+    // Command 3 at the red-team stage's spend per call: the run rows count its calls, every red-team row included.
+    const rt = fe.runs.find((r) => r.stage === "redteam");
+    expect(rt?.calls).toBe(s.table.total.runs + s.table.byCategory.X.runs);
+    expect(text("forkEvals.sampleUsd")).toBe(`about ${usd((usd6(s.costsUsd6.redteam) / (rt?.calls ?? Number.NaN)) * FORK_SAMPLE_ROUNDS)}`);
   });
 
   it("timelock grace period and the de-risk window cap", () => {
