@@ -377,10 +377,12 @@ export function termStreamInPage(glide) {
     const total = move.at + glide;
     /** @type {Keyframe[]} */
     const frames = [{ offset: 0, transform: "translateY(0px)" }];
-    for (const m of moves) {
+    // A glide ends early when the next line moves the window sooner, so the offsets never run backwards.
+    moves.forEach((m, i) => {
+      const next = moves[i + 1]?.at ?? Infinity;
       frames.push({ offset: m.at / total, transform: `translateY(${-m.from}px)` });
-      frames.push({ offset: Math.min(1, (m.at + glide) / total), transform: `translateY(${-m.to}px)` });
-    }
+      frames.push({ offset: Math.min(1, Math.min(m.at + glide, next) / total), transform: `translateY(${-m.to}px)` });
+    });
     scroll.animate(frames, { duration: total, fill: "both", easing: "linear" });
   }
   return { scrolled: Math.round(y), lines: ps.length, fits, view: Math.round(view) };
