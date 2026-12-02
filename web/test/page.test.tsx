@@ -24,10 +24,11 @@ describe("landing page", () => {
     const c = setup();
     const ids = new Set([...c.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute("href")!.slice(1)));
     // The nav lists pages, not the landing's sections, so the in-page links are the skip link, the home link and the
-    // hero's and the sections' own links. The hero's three steps open How it works (spec 2026-11-27 section 1); its first
-    // CTA and the footer's "Watch the film" open the film band (section 2); its audience line's "agent builders" opens
-    // the builders' section (cold read of 2026-11-28, gap 1).
-    expect([...ids].sort()).toEqual(["agents", "film", "how", "main", "reasons", "top", "try"]);
+    // hero's and the sections' own links. Its first CTA and the footer's "Watch the film" open the film band (spec
+    // 2026-11-27 section 2); its audience line's "agent builders" opens the builders' section (cold read of 2026-11-28,
+    // gap 1). The hero's three steps, which opened How it works, gave way to the Weighbook on 2026-12-02, whose links
+    // open pages.
+    expect([...ids].sort()).toEqual(["agents", "film", "main", "reasons", "top", "try"]);
     for (const id of ids) expect(c.querySelector(`#${id}`), `#${id}`).not.toBeNull();
   });
 

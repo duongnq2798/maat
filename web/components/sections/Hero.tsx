@@ -1,9 +1,12 @@
 import { Ruler } from "@/components/instrument/Ruler";
 import { LiveStrip } from "@/components/live/LiveStrip";
-import { HERO_AUDIENCE, HERO_DEFINITION, HERO_STEPS, heroCtas, TRY_LINK } from "@/content/hero";
+import { HERO_AUDIENCE, HERO_DEFINITION, heroCtas, TRY_LINK } from "@/content/hero";
+import { DECISIONS } from "@/content/weighbook";
 import { SITE } from "@/lib/site";
 import { HeroCard } from "./HeroCard";
 import { HeroReason } from "./HeroReason";
+import { Weighbook } from "./Weighbook";
+import { WeighbookLive } from "./WeighbookLive";
 
 /** The CTAs' looks, in order: the first solid, the second outlined. */
 const CTA_LOOK = ["pill-dark", "pill-line"] as const;
@@ -24,15 +27,24 @@ const CTA_LOOK = ["pill-dark", "pill-line"] as const;
  * text links since 2026-11-30), with more air between its parts.
  * Since 2026-11-30 (WOW plan V1) the live window opens on the Weighing, so from xl the hero's top padding is 24 px, not
  * 40, and both CTAs stay in the 1440x900 first screen.
- * Since 2026-12-02 (first-glance plan, PR B) the card stands alone in the right column: the agent's round note that sat
+ *
+ * Since 2026-12-02 (plan "First glance", PR C) the Weighbook, four ruled rows of what the agent and the vault have done
+ * in public, follows the CTAs and replaces the three steps (How it works keeps them). On a phone it comes right under
+ * the CTAs, which sit side by side where both fit, so its rounds line and row 2's counts and lamp are in the 390x844
+ * first screen; the live strip and the engine card follow. From xl it heads the right column, all four rows in the
+ * 1440x900 first screen beside the H1, the CTAs and the live strip, and the engine card sits under it. The grid's
+ * second row is flexible, so a Weighbook taller than the H1's block never pushes the live strip down; from xl the quote
+ * of Claude's reason fills the left column beside the engine card.
+ *
+ * Since 2026-12-02 (first-glance plan, PR B) the engine card stands alone: the agent's round note that sat
  * under it was the build's copy of one round, days old by the time a judge read it, and /now reads the newest round live.
  */
 export function Hero() {
   return (
     <header id="top" className="relative overflow-hidden">
       <Ruler className="absolute inset-x-0 top-0" />
-      <div className="wrap relative grid grid-cols-[repeat(auto-fit,minmax(min(100%,440px),1fr))] items-start gap-10 pb-16 pt-8 sm:pb-24 sm:pt-10 md:gap-14 xl:pt-6 xl:grid-cols-[minmax(0,1fr)_560px] xl:gap-12">
-        <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
+      <div className="wrap relative grid grid-cols-1 items-start gap-y-5 pb-16 pt-8 sm:pb-24 sm:pt-10 xl:grid-cols-[minmax(0,1fr)_560px] xl:grid-rows-[auto_1fr_auto] xl:gap-x-12 xl:pt-6">
+        <div className="flex min-w-0 flex-col gap-4 sm:gap-5 xl:col-start-1 xl:row-start-1">
           <h1 className="m-0 text-[clamp(44px,5.4vw,78px)] font-semibold leading-[0.96] tracking-[-0.055em] [text-wrap:balance]">
             The AI agent that knows <span className="text-accent">when not to trade.</span>
           </h1>
@@ -46,34 +58,28 @@ export function Hero() {
             </a>
             {HERO_AUDIENCE.after}
           </p>
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          {/* Side by side wherever both fit (a 390 px phone included), each growing to fill the row; stacked, full
+              width, where they do not (360 px). */}
+          <div className="flex flex-wrap gap-3">
             {heroCtas().map((cta, i) => (
-              <a key={cta.href} data-hero-cta="" className={`${CTA_LOOK[i]} min-h-[52px] justify-center sm:min-h-11`} href={cta.href}>
+              <a
+                key={cta.href}
+                data-hero-cta=""
+                className={`${CTA_LOOK[i]} min-h-12 grow justify-center px-4 sm:min-h-11 sm:grow-0 sm:px-[22px]`}
+                href={cta.href}
+              >
                 {cta.label}
                 {cta.arrow ? <span aria-hidden="true">{cta.arrow}</span> : null}
               </a>
             ))}
           </div>
+        </div>
+        <Weighbook
+          className="xl:col-start-2 xl:row-span-2 xl:row-start-1"
+          lamp={<WeighbookLive recorded={DECISIONS.total} />}
+        />
+        <div className="flex min-w-0 flex-col gap-4 sm:gap-5 xl:col-start-1 xl:row-start-2">
           <LiveStrip />
-          <ol
-            data-hero-steps=""
-            aria-label="How a trade is weighed"
-            className="m-0 grid list-none grid-cols-3 gap-3 border-t border-line p-0 [text-wrap:balance]"
-          >
-            {HERO_STEPS.map((step, i) => (
-              <li key={step} className="min-w-0">
-                <a
-                  href="#how"
-                  className="flex min-h-11 flex-col gap-1 pt-3 text-[14px] font-medium leading-[1.35] text-ink hover:text-accent sm:text-[15px]"
-                >
-                  <span aria-hidden="true" className="font-mono text-[11px] font-semibold text-accent">
-                    {i + 1}
-                  </span>
-                  {step}
-                </a>
-              </li>
-            ))}
-          </ol>
           {/* 24 px between the rows when they wrap, so each link keeps its whole 44 px tap area. The quickstart runs the
               tests offline, touching no chain, so the link says so, in the footer's words. */}
           <div className="flex flex-wrap gap-6 text-[15px] font-medium">
@@ -87,10 +93,10 @@ export function Hero() {
             </a>
           </div>
         </div>
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="mt-5 flex min-w-0 flex-col gap-4 xl:col-start-2 xl:row-start-3 xl:mt-0">
           <HeroCard />
         </div>
-        <HeroReason className="max-sm:hidden" />
+        <HeroReason className="mt-5 max-sm:hidden xl:col-span-1 xl:col-start-1 xl:row-start-3 xl:mt-0" />
       </div>
     </header>
   );
