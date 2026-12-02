@@ -6,7 +6,7 @@ import { Hero } from "@/components/sections/Hero";
 import { Nav } from "@/components/sections/Nav";
 import { STACK, TreasuryLoop } from "@/components/sections/TreasuryLoop";
 import { ASK_OPEN } from "@/content/ask-open";
-import { HERO_AUDIENCE, HERO_DEFINITION, HERO_STEPS } from "@/content/hero";
+import { HERO_AUDIENCE, HERO_DEFINITION } from "@/content/hero";
 import { SITE } from "@/lib/site";
 
 /** The bar's [short, long] phrases: CSS shows the short one below sm and the long one from sm. */
@@ -167,7 +167,7 @@ describe("nav", () => {
 });
 
 describe("hero", () => {
-  it("states the pitch, what Maat is, its three steps and the three stats from facts", () => {
+  it("states the pitch, what Maat is, who it is for, the Weighbook and the three stats from facts", () => {
     render(<Hero />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("The AI agent that knows when not to trade.");
     // Spec 2026-11-27 section 1, word for word.
@@ -186,20 +186,9 @@ describe("hero", () => {
       "For agent builders, not investors: only the owner can fund the vault.",
     );
     expect(screen.getByRole("link", { name: "agent builders" })).toHaveAttribute("href", "#agents");
-    const steps = within(screen.getByRole("list", { name: "How a trade is weighed" })).getAllByRole("link");
-    // No-break spaces keep "9 public" and "on Base" whole when a phone's column wraps the label (finding #36 of
-    // 2026-11-28); the words are the spec's.
-    expect(steps.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-      ["1Maat's agent proposes a trade", "#how"],
-      ["2The vault checks 9\u00a0public rules", "#how"],
-      ["3Yes or no is recorded on\u00a0Base", "#how"],
-    ]);
-    expect(HERO_STEPS.map((s) => s.replace(/\u00a0/g, " "))).toEqual([
-      "Maat's agent proposes a trade",
-      "The vault checks 9 public rules",
-      "Yes or no is recorded on Base",
-    ]);
-    expect(HERO_STEPS).toHaveLength(3);
+    // Since 2026-12-02 (plan "First glance", PR C) the Weighbook replaces the three steps, which How it works keeps.
+    expect(screen.queryByRole("list", { name: "How a trade is weighed" })).toBeNull();
+    expect(document.querySelector("#top [data-weighbook]")).not.toBeNull();
     // The site's description is the page's meta description, no longer a line in the hero.
     expect(screen.queryByText(SITE.description)).toBeNull();
     // Spec 2026-11-28 section 1: the spec plate left the hero for the foot of "On the record" (test/on-the-record.test.tsx).
