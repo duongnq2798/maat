@@ -171,6 +171,8 @@ test.describe("Replay this Decision", () => {
     await expect(dialog.locator("[data-replay-sentence]")).not.toHaveText(agent.claude!.text);
     // A blob that does not hash to the logged rationaleHash is not the text the vault committed to: never Claude's look.
     await expect(dialog.locator("[data-replay-sentence]")).toHaveAttribute("data-replay-voice", "code");
+    await expect(dialog.locator('[data-replay-step="blob"]')).toContainText("this page names no writer for it");
+    await expect(dialog.locator('[data-replay-step="blob"]')).not.toContainText("written by");
     // The Decision is the log's, whatever the calldata says.
     await expect(dialog.locator("[data-replay-stamp]")).toHaveText("Refused · MARKET_CLOSED");
   });
@@ -272,28 +274,31 @@ test.describe("Replay this Decision", () => {
     await page.waitForTimeout(1_000);
     await expect(dialog).toHaveCount(1);
     await expect(page.locator(`[id="${hash}"]`)).toHaveCount(1);
-    // The one dialog names both Decisions, by log and verdict, and replays the first row's; the other is a press away.
+    // The one dialog names both Decisions, in log order, by log and verdict, and replays the first drawn row's (the
+    // newest first, so the later log); the other is a press away.
     const both = dialog.getByRole("group", { name: "Decisions in this transaction" }).getByRole("button");
     await expect(dialog.locator("[data-replay-decisions]")).toContainText("This transaction logged 2 Decisions.");
     await expect(both).toHaveCount(2);
     await expect(both.nth(0)).toHaveText(/^Log \d+ · Refused · CONCENTRATION$/);
     await expect(both.nth(1)).toHaveText(/^Log \d+ · Refused · SIZE_LIMIT$/);
-    await expect(both.nth(0)).toHaveAttribute("aria-pressed", "true");
-    await expect(dialog.locator("[data-replay-stamp]")).toHaveText("Refused · CONCENTRATION");
-    await both.nth(1).click();
     await expect(both.nth(1)).toHaveAttribute("aria-pressed", "true");
     await expect(both.nth(0)).toHaveAttribute("aria-pressed", "false");
     await expect(dialog.locator("[data-replay-stamp]")).toHaveText("Refused · SIZE_LIMIT");
     await expect(dialog.locator("[data-replay-checks]")).toHaveText("01-07 passed · 08 Size limits failed · 09 not reached");
+    await both.nth(0).click();
+    await expect(both.nth(0)).toHaveAttribute("aria-pressed", "true");
+    await expect(both.nth(1)).toHaveAttribute("aria-pressed", "false");
+    await expect(dialog.locator("[data-replay-stamp]")).toHaveText("Refused · CONCENTRATION");
+    await expect(dialog.locator("[data-replay-checks]")).toHaveText("01-08 passed · 09 Concentration failed");
     const { violations } = await new AxeBuilder({ page }).include("dialog").analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     expect(await measureFit(page)).toEqual({ overflow: 0, clipped: [] });
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).toHaveCount(0);
-    // The second row's own button opens the same dialog on its own Decision.
+    // The second row's own button opens the same dialog on its own Decision, the earlier log.
     await page.locator(`[data-replay-open="${hash}"]`).nth(1).click();
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator("[data-replay-stamp]")).toHaveText("Refused · SIZE_LIMIT");
+    await expect(dialog.locator("[data-replay-stamp]")).toHaveText("Refused · CONCENTRATION");
     await dialog.getByRole("button", { name: "Close" }).click();
     expect(errors).toEqual([]);
   });

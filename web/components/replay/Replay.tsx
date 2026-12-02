@@ -188,7 +188,9 @@ function BlobStep({ r }: { r: ReplayData }) {
         </blockquote>
       )}
       <p className="text-xs text-ink-2">
-        {f.k === "probe"
+        {r.check === "mismatch"
+          ? "t, as this input carries it: it does not hash to the logged rationaleHash (step 03), so it is not the text the vault committed to, and this page names no writer for it."
+          : f.k === "probe"
           ? "t, a probe's note (k is probe): a fixed-time check, written by no model."
           : f.k === "bill"
             ? "t, a compute bill's note (k is bill), written by code, not by a model."
