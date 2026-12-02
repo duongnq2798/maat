@@ -34,7 +34,9 @@ export const PROOF_SENDS: readonly SentTransactions[] = [
   // setExecutor, left an ExecutorSet log; nonce 10, the MaatInbox deploy, left none and is listed. On
   // 2026-11-30 `--sends` at block 64,047,396 gives 19 transactions and needs 7: 6 already listed here, and nonce 15,
   // the EAS timestamp of the fork-evals prereg.json (to 0x4200…0021, block 64,042,669), which logs only on EAS and is
-  // added last. Each later owner stamp adds its hash here in the same day's pull request.
+  // added last. On 2026-12-02 `--sends` at block 65,037,066 gives 20 transactions and needs 8: 7 already listed here,
+  // and nonce 19, the EAS timestamp of the fork-evals summary.json (to 0x4200…0021, block 65,036,771), which logs only
+  // on EAS and is added last. Each later owner stamp adds its hash here in the same day's pull request.
   {
     wallet: "0x3c3a66f713dae7e4a03bbd81db79ff65f42c1d6a",
     txs: [
@@ -49,6 +51,7 @@ export const PROOF_SENDS: readonly SentTransactions[] = [
       "0x61622340a151c73c3f2b3bc910292a3e3136bd4aa7ecd55a92f59914953a23c8",
       "0x61b7f0b44ae01a6fbb34e0e7c35d53c2ffd1228fbc3f0b3dd020741826850db4",
       "0x9dd00668b740624cb96bda2931f361baf488c2396b3e852652655af22653b92c",
+      "0xeb7c7c3f09055c7134a094ba210e6d7b075f94cf38bb8c32ac2eb318d0ec227d",
     ],
   },
 ];
