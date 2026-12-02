@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { encodeAbiParameters, encodeEventTopics, getAddress, type Address, type Hash, type Hex } from "viem";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { BriefForm, LATE_SEND, PHASES } from "@/app/(site)/ask/BriefForm";
 import { baseTime, COPY_FAILED, hashRows, NEXT_STEPS, readerTime } from "@/app/(site)/ask/BriefReceipt";
 import { DOCS_FACTS } from "@/content/docs-facts";
@@ -93,7 +93,12 @@ function setup(opts: Opts = {}) {
 
 const rail = () => screen.getByRole("list", { name: "Sending a brief" });
 const lamps = () => within(rail()).getAllByRole("listitem").map((li) => li.querySelector("[data-lamp]")!.getAttribute("data-lamp"));
-const current = () => within(rail()).getAllByRole("listitem").find((li) => li.getAttribute("aria-current") === "step")?.textContent;
+/** The word of the phase in progress, from its lamp: the item also holds a hidden copy at the other size, to keep its width. */
+const current = () =>
+  within(rail())
+    .getAllByRole("listitem")
+    .find((li) => li.getAttribute("aria-current") === "step")
+    ?.querySelector("[data-lamp]")?.textContent;
 /** How each phase is drawn: the word's type, and the colour its ring takes (the item's --color-ink-3, set only on the phase in progress). */
 const looks = () =>
   within(rail())
@@ -104,6 +109,12 @@ const looks = () =>
       return `${type}${li.style.getPropertyValue("--color-ink-3") === "var(--color-lamp-pass)" ? "+pass-ring" : ""}`;
     });
 const status = () => screen.getByRole("status");
+/** What the page says to a reader: its text, less the copies that only hold a line's place (aria-hidden, inert, hidden). */
+const said = () => {
+  const page = document.body.cloneNode(true) as HTMLElement;
+  for (const e of page.querySelectorAll("[inert]")) e.remove();
+  return page.textContent;
+};
 const write = (text: string) => fireEvent.change(screen.getByLabelText("Your brief"), { target: { value: text } });
 const send = () => fireEvent.click(screen.getByRole("button", { name: "Send with Fake Wallet" }));
 
@@ -138,7 +149,9 @@ describe("the send's phases", () => {
     expect(status()).toHaveTextContent("Waiting for Base: Fake Wallet signed it. Waiting for Base to include it…");
     // Nothing says the brief is on Base while Base has not answered.
     expect(document.querySelector("[data-brief-receipt]")).toBeNull();
-    expect(document.body.textContent).not.toMatch(/is on Base|Included in block|\bconfirmed\b|\bdone\b/i);
+    expect(said()).not.toMatch(/is on Base|Included in block|\bconfirmed\b|\bdone\b/i);
+    // The lines that only hold the status line's place say nothing of the brief either.
+    expect([...document.querySelectorAll("[inert]")].map((e) => e.textContent).join(" ")).not.toMatch(/brief #|Included in block|\bconfirmed\b|\bdone\b/i);
     expect(includedCalls()).toBe(0);
 
     await act(async () => included.open());
@@ -146,8 +159,43 @@ describe("the send's phases", () => {
     expect(lamps()).toEqual(["pass", "pass", "pass", "pass"]);
     expect(current()).toBe("On Base");
     expect(looks()).toEqual(["small", "small", "small", "label"]);
-    expect(status()).toHaveTextContent("On Base: brief #7.");
+    expect(status()).toHaveTextContent("Brief #7 is on Base, in block 62,000,050.");
     expect(includedCalls()).toBe(1);
+  });
+
+  it("holds the status line's place from the click until the brief is edited, out of every reader's way", async () => {
+    const sign = gate<Hash>();
+    const { included } = setup({ sign });
+    const held = () => [...document.querySelectorAll("p[inert]")].map((p) => p.textContent);
+    // Before a click, only the why line's place is held.
+    expect(held()).toEqual(["Write a brief first."]);
+    write("sell it all");
+    send();
+    await waitFor(() => expect(rail()).toHaveAttribute("data-send-phase", "sign"));
+    // Every line the status can say on the way to Base, in the wallet's name: the longest sets the height.
+    expect(held()).toEqual([
+      "Write a brief first.",
+      "Connecting to Fake Wallet…",
+      "Checking that Fake Wallet is on Base…",
+      "Confirm the brief in Fake Wallet.",
+      "Base Account took the call. Waiting for its transaction…",
+      "You declined the request in your wallet.",
+      "Fake Wallet signed it. Waiting for Base to include it… View the transaction on Basescan",
+    ]);
+    for (const p of document.querySelectorAll("p[inert]")) {
+      expect(p).toHaveAttribute("aria-hidden", "true");
+      expect(p).toHaveStyle({ visibility: "hidden" });
+      expect(p.closest("[role=status]")).toBeNull();
+    }
+    // A screen reader hears the status line once.
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    await act(async () => sign.open(SENT));
+    await act(async () => included.open());
+    await waitFor(() => expect(rail()).toHaveAttribute("data-send-phase", "done"));
+    expect(held()).toHaveLength(7);
+    // The brief Base included is cleared from the box; a new one written there gives the place back.
+    write("buy it back");
+    expect(held()).toEqual(["Write a brief first."]);
   });
 
   it("says Base has not included it yet when no receipt comes, and never lights On Base", async () => {
@@ -214,22 +262,17 @@ describe("the receipt", () => {
   });
 
   it("shows the block, its time on Base and on the reader's clock, Basescan and what happens next, and takes the focus", async () => {
-    // jsdom has no scrollIntoView: a spy records where the receipt brings its heading.
-    const scrolled: { el: Element; opts: unknown }[] = [];
-    Element.prototype.scrollIntoView = vi.fn(function (this: Element, opts?: unknown) {
-      scrolled.push({ el: this, opts });
-    });
     const { included } = setup();
     write("sell it all");
     send();
     await act(async () => included.open());
-    const receipt = await screen.findByRole("region", { name: "Brief #7 is on Base" });
-    const heading = screen.getByRole("heading", { name: "Brief #7 is on Base" });
+    // A dialog over the page, a child of <body>: nothing in the page moves to make room for it.
+    const receipt = await screen.findByRole("dialog", { name: "Brief #7 is on Base" });
+    expect(receipt.parentElement).toBe(document.body);
+    expect(receipt).toHaveAttribute("data-brief-receipt", "7");
+    const heading = within(receipt).getByRole("heading", { name: "Brief #7 is on Base" });
     expect(heading).toHaveFocus();
-    // The heading comes to the top of the screen, with the proof under it.
-    expect(scrolled).toEqual([{ el: heading, opts: { block: "start" } }]);
-    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
-    expect(receipt).toHaveTextContent("Included in block 62,000,050 as brief #7. It is in the feed below.");
+    expect(receipt).toHaveTextContent("Included in block 62,000,050 as brief #7. It is in the Briefs feed on this page.");
 
     const groups = receipt.querySelector("[data-hash-groups]")!;
     expect(groups).toHaveAttribute("aria-hidden", "true");
@@ -259,11 +302,39 @@ describe("the receipt", () => {
     write("sell it all");
     send();
     await act(async () => included.open());
-    const receipt = await screen.findByRole("region", { name: "Brief #7 is on Base" });
+    const receipt = await screen.findByRole("dialog", { name: "Brief #7 is on Base" });
     await waitFor(() => expect(receipt.querySelector("[data-receipt-base-time]")).toHaveTextContent("Not read: Base did not answer."));
     expect(receipt.querySelector("[data-receipt-local-time]")).toHaveTextContent("Not read: Base did not answer.");
     expect(receipt.querySelector("[data-receipt-block]")).toHaveTextContent("62,000,050");
     expect(within(receipt).getByRole("link", { name: "View the transaction on Basescan" })).toBeInTheDocument();
+  });
+
+  it("opens only once the block's time is read, so it opens at its final size", async () => {
+    const { included } = setup();
+    write("sell it all");
+    send();
+    await act(async () => included.open());
+    const receipt = await screen.findByRole("dialog", { name: "Brief #7 is on Base" });
+    // Its times are there the moment it opens: no line in it waits for a read.
+    expect(receipt.querySelector("[data-receipt-base-time]")).toHaveTextContent(baseTime(BLOCK_TIME));
+    expect(receipt).not.toHaveTextContent(/Reading/);
+  });
+
+  it("closes with its Close button, gives the focus to Show the receipt, and opens again from there", async () => {
+    const { included } = setup();
+    write("sell it all");
+    send();
+    await act(async () => included.open());
+    const receipt = await screen.findByRole("dialog", { name: "Brief #7 is on Base" });
+    fireEvent.click(within(receipt).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const again = screen.getByRole("button", { name: "Show the receipt" });
+    await waitFor(() => expect(again).toHaveFocus());
+    // The page still says where the brief is, in the status line.
+    expect(status()).toHaveTextContent("Brief #7 is on Base, in block 62,000,050. Show the receipt");
+    fireEvent.click(again);
+    const reopened = await screen.findByRole("dialog", { name: "Brief #7 is on Base" });
+    expect(within(reopened).getByRole("heading", { name: "Brief #7 is on Base" })).toHaveFocus();
   });
 
   it("copies the whole hash, and says so to a screen reader", async () => {
@@ -274,7 +345,7 @@ describe("the receipt", () => {
       write("sell it all");
       send();
       await act(async () => included.open());
-      const receipt = await screen.findByRole("region", { name: "Brief #7 is on Base" });
+      const receipt = await screen.findByRole("dialog", { name: "Brief #7 is on Base" });
       const said = receipt.querySelector("[data-hash-copied]")!;
       expect(said).toHaveAttribute("aria-live", "polite");
       expect(said).toHaveTextContent("");
@@ -294,7 +365,7 @@ describe("the receipt", () => {
       write("sell it all");
       send();
       await act(async () => included.open());
-      const receipt = await screen.findByRole("region", { name: "Brief #7 is on Base" });
+      const receipt = await screen.findByRole("dialog", { name: "Brief #7 is on Base" });
       await act(async () => fireEvent.click(within(receipt).getByRole("button", { name: "Copy hash" })));
       const said = receipt.querySelector("[data-hash-copied]")!;
       expect(said).toHaveAttribute("aria-live", "polite");

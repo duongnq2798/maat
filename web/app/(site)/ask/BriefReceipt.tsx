@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Hash } from "viem";
 import { DOCS_FACTS } from "@/content/docs-facts";
 import { FACTS } from "@/content/facts";
 import { formatInt } from "@/content/format";
 import { basescanTx } from "@/lib/chain/basescan";
-import type { LedgerClient } from "@/lib/chain/load";
 import { formatDateUtc, formatUtc } from "@/lib/live/format";
 
 /** What the page found in the included transaction's calldata. */
@@ -112,83 +112,126 @@ function CopyHash({ hash }: { hash: Hash }) {
   );
 }
 
-type BlockTime = { state: "reading" } | { state: "read"; sec: number } | { state: "failed" };
+/** The block's time, as one read of Base gave it: read, or not, because Base did not answer. */
+export type BlockTime = { state: "read"; sec: number } | { state: "failed" };
+
+/** The Close button, as the replay's (components/replay/Replay.tsx): no class the site's stylesheet lacks. */
+const CLOSE =
+  "min-h-11 cursor-pointer rounded-full border border-line-strong bg-white px-[18px] py-2.5 text-sm font-medium text-ink hover:border-ink";
 
 /**
  * The receipt of an included brief (redesign 2026-11-30, X3): the transaction hash in full, its block, the block's time
- * on Base and on the reader's clock, the Basescan link, and what happens next. Focus moves to its heading when it
- * appears, so a keyboard or screen reader user lands on it. The block's time is one read of Base; when it fails, the
- * receipt says so and keeps the rest.
+ * on Base and on the reader's clock, the Basescan link, and what happens next. It opens in a modal dialog over the page,
+ * as the replay does, so nothing on the page moves when it appears (run 3: the receipt, inserted under the rail, moved
+ * the rail and the feed, CLS 0.026 at 390 and 0.033 at 1440). It opens once its block time is read (`time`), so it
+ * opens at its final size and nothing in it moves either. Focus moves to its heading; Escape or Close shut it, and
+ * BriefForm gives the focus back to its "Show the receipt" button. When the time could not be read, it says so and
+ * keeps the rest.
  */
-export function BriefReceipt({ included, client }: { included: IncludedBrief; client: Pick<LedgerClient, "getBlock"> }) {
+export function BriefReceipt({ included, time, onClose }: { included: IncludedBrief; time: BlockTime; onClose: () => void }) {
   const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const [time, setTime] = useState<BlockTime>({ state: "reading" });
   const { hash, block, brief, suffix } = included;
 
-  // The heading takes the focus, and comes to the top of the screen with the proof under it: a plain focus() scrolls
-  // only until the heading shows, at the bottom edge of a phone (review of 30 Nov). The page's smooth scroll is off
-  // under reduced motion, so the jump is instant there.
+  // Opens once, on the page's top layer, with the focus on the heading. jsdom has no showModal: there it is only open.
   useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
-    heading.current?.scrollIntoView?.({ block: "start" });
-  }, [hash]);
+    const d = dialog.current;
+    if (d && !d.open) {
+      if (typeof d.showModal === "function") d.showModal();
+      else d.setAttribute("open", "");
+    }
+    heading.current?.focus();
+  }, []);
 
   useEffect(() => {
-    let live = true;
-    setTime({ state: "reading" });
-    client.getBlock({ blockNumber: block }).then(
-      (b) => live && setTime({ state: "read", sec: Number(b.timestamp) }),
-      () => live && setTime({ state: "failed" }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [client, block]);
+    const d = dialog.current;
+    const closed = () => onClose();
+    d?.addEventListener("close", closed);
+    return () => d?.removeEventListener("close", closed);
+  }, [onClose]);
 
   const when = (f: (sec: number) => string) =>
-    time.state === "read" ? <time dateTime={new Date(time.sec * 1000).toISOString()}>{f(time.sec)}</time> : time.state === "reading" ? "Reading…" : "Not read: Base did not answer.";
-  return (
-    <section data-brief-receipt={brief} aria-labelledby={`${id}-title`} className="flex flex-col gap-3 border-t border-line pt-4">
-      <h3 id={`${id}-title`} ref={heading} tabIndex={-1} className="m-0 text-[17px] font-semibold text-ink outline-none">
-        Brief #{brief} is on Base
-      </h3>
-      <p data-sent-tx={hash} className="m-0 text-[15px] text-ink">
-        Included in block {formatInt(Number(block))} as brief #{brief}. It is in the feed below.
-      </p>
-      <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-[13px]">
-        <dt className="text-ink-2">Transaction</dt>
-        <dd className="m-0 flex flex-col items-start gap-2">
-          <HashGroups hash={hash} />
-          <CopyHash hash={hash} />
-        </dd>
-        <dt className="text-ink-2">Block</dt>
-        <dd data-receipt-block="" className="m-0 font-mono text-ink">
-          {formatInt(Number(block))}
-        </dd>
-        <dt className="text-ink-2">Base time</dt>
-        <dd data-receipt-base-time="" className="m-0 font-mono text-ink">
-          {when(baseTime)}
-        </dd>
-        <dt className="text-ink-2">Your time</dt>
-        <dd data-receipt-local-time="" className="m-0 font-mono text-ink">
-          {when(readerTime)}
-        </dd>
-      </dl>
-      <a href={basescanTx(hash)} target="_blank" rel="noopener noreferrer" className="tap self-start font-mono text-[13px]">
-        View the transaction on Basescan
-      </a>
-      {suffix ? (
-        <p data-suffix-check={suffix} className="m-0 text-[13px] text-ink-2">
-          {SUFFIX_CHECK[suffix]}
+    time.state === "read" ? <time dateTime={new Date(time.sec * 1000).toISOString()}>{f(time.sec)}</time> : "Not read: Base did not answer.";
+  // A child of <body>, as the replay: the form's card around it would lend it its layout.
+  return createPortal(
+    <dialog
+      ref={dialog}
+      data-brief-receipt={brief}
+      aria-labelledby={`${id}-title`}
+      className="text-ink"
+      style={{
+        width: "min(100vw - 24px, 40rem)",
+        maxWidth: "none",
+        // The top margin, then 12 px under the dialog: its bottom edge and last line stay on screen.
+        maxHeight: "calc(100dvh - max(12px, 4vh) - 12px)",
+        margin: "max(12px, 4vh) auto auto",
+        padding: 0,
+        border: "1px solid var(--color-line)",
+        borderRadius: 12,
+        background: "var(--color-bg)",
+        overflow: "auto",
+        overscrollBehavior: "contain",
+      }}
+    >
+      {/* The replay's backdrop, in this chunk's own style element: the site's stylesheet gains nothing. */}
+      <style>{"dialog[data-brief-receipt]::backdrop{background:rgb(11 13 18 / 0.5)}"}</style>
+      <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
+        <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className="m-0 text-lg font-semibold tracking-[-0.01em] text-ink outline-none">
+          Brief #{brief} is on Base
+        </h2>
+        <button
+          type="button"
+          onClick={() => {
+            // Its "close" event calls onClose; jsdom has no close(), so there it is called at once.
+            const d = dialog.current;
+            if (d && typeof d.close === "function") d.close();
+            else onClose();
+          }}
+          className={CLOSE}
+        >
+          Close
+        </button>
+      </div>
+      <div className="flex flex-col gap-3 px-5 py-4">
+        <p data-sent-tx={hash} className="m-0 text-[15px] text-ink">
+          Included in block {formatInt(Number(block))} as brief #{brief}. It is in the Briefs feed on this page.
         </p>
-      ) : null}
-      <h4 className="m-0 text-[15px] font-semibold text-ink">What happens next</h4>
-      <ul data-receipt-next="" className="m-0 flex max-w-[720px] list-disc flex-col gap-1.5 pl-5 text-[15px] leading-relaxed text-ink-body">
-        {NEXT_STEPS.map((s) => (
-          <li key={s}>{s}</li>
-        ))}
-      </ul>
-    </section>
+        <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-[13px]">
+          <dt className="text-ink-2">Transaction</dt>
+          <dd className="m-0 flex flex-col items-start gap-2">
+            <HashGroups hash={hash} />
+            <CopyHash hash={hash} />
+          </dd>
+          <dt className="text-ink-2">Block</dt>
+          <dd data-receipt-block="" className="m-0 font-mono text-ink">
+            {formatInt(Number(block))}
+          </dd>
+          <dt className="text-ink-2">Base time</dt>
+          <dd data-receipt-base-time="" className="m-0 font-mono text-ink">
+            {when(baseTime)}
+          </dd>
+          <dt className="text-ink-2">Your time</dt>
+          <dd data-receipt-local-time="" className="m-0 font-mono text-ink">
+            {when(readerTime)}
+          </dd>
+        </dl>
+        <a href={basescanTx(hash)} target="_blank" rel="noopener noreferrer" className="tap self-start font-mono text-[13px]">
+          View the transaction on Basescan
+        </a>
+        {suffix ? (
+          <p data-suffix-check={suffix} className="m-0 text-[13px] text-ink-2">
+            {SUFFIX_CHECK[suffix]}
+          </p>
+        ) : null}
+        <h3 className="m-0 text-[15px] font-semibold text-ink">What happens next</h3>
+        <ul data-receipt-next="" className="m-0 flex max-w-[720px] list-disc flex-col gap-1.5 pl-5 text-[15px] leading-relaxed text-ink-body">
+          {NEXT_STEPS.map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ul>
+      </div>
+    </dialog>,
+    document.body,
   );
 }

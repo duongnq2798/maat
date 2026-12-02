@@ -31,6 +31,8 @@ export interface AskChain {
   onReceipt?: (hash: string) => void;
   /** Block number → its timestamp in seconds, for the blocks the page asks for by number (the receipt's). */
   times?: Record<string, bigint>;
+  /** Awaited before a request that asks the vault's previewIntent is answered, so a test sees the page while it waits. */
+  previewHeld?: () => Promise<void>;
 }
 
 export interface AskRpcLog {
@@ -190,6 +192,17 @@ function handle(s: AskChain, seen: AskRpcLog, method: string, params: readonly u
   }
 }
 
+/** Whether one JSON-RPC request is an eth_call of the vault's previewIntent. */
+function asksPreview(s: AskChain, r: { method: string; params?: unknown[] }): boolean {
+  const tx = r.params?.[0] as { to?: string; data?: Hex } | undefined;
+  if (r.method !== "eth_call" || tx?.to?.toLowerCase() !== s.vault.toLowerCase() || !tx.data) return false;
+  try {
+    return decodeFunctionData({ abi: vaultAbi, data: tx.data }).functionName === "previewIntent";
+  } catch {
+    return false;
+  }
+}
+
 const getAddressOf = (lower: string, s: AskChain): Address => (lower === s.vault.toLowerCase() ? s.vault : (s.inbox ?? (lower as Address)));
 
 /** Answers every JSON-RPC request (single or batched) the page sends to the Base RPCs from `chain`. */
@@ -211,6 +224,7 @@ export async function installAskChain(page: Page, chain: AskChain): Promise<AskR
         }
       };
       const body = JSON.parse(req.postData() ?? "null");
+      if (chain.previewHeld && (Array.isArray(body) ? body : [body]).some((r) => asksPreview(chain, r))) await chain.previewHeld();
       const out = Array.isArray(body) ? body.map(one) : one(body);
       await route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify(out) });
     },

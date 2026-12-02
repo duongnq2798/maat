@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Address } from "viem";
 import { Digits } from "@/components/instrument/Digits";
 import { Lamp, type LampState } from "@/components/instrument/Lamp";
@@ -46,7 +47,8 @@ export interface LedgerFacts {
 /**
  * Why the read of Base did not finish, on the one RPC error card of /ask, /proof and /ledger (components/ui/RpcErrorCard):
  * the title, what the page shows instead, what to do for the failure's code, the code and its docs link, the upstream
- * message in the machine's voice, Retry, and the vault's events on Basescan.
+ * message in the machine's voice, Retry, and the vault's events on Basescan. As the strip's place's `sizer` it carries
+ * no data attribute, announces nothing and takes no focus.
  */
 export function ErrorStrip({
   message,
@@ -55,6 +57,7 @@ export function ErrorStrip({
   recordedBlock = null,
   onRetry,
   focusRef,
+  sizer = false,
 }: {
   message: string;
   code?: RpcErrorCode;
@@ -64,10 +67,11 @@ export function ErrorStrip({
   onRetry: () => void;
   /** Takes focus when a Retry brings this strip back (LedgerApp), so a keyboard is not left on a button that is gone. */
   focusRef?: (el: HTMLElement | null) => void;
+  sizer?: boolean;
 }) {
   return (
     <RpcErrorCard
-      data-ledger-error=""
+      {...(sizer ? {} : { "data-ledger-error": "" })}
       title="Base could not be read."
       note={`This page reads Base from your browser, and this read did not finish.${
         recordedBlock === null ? "" : ` Below are the Decisions this build recorded, up to block ${formatInt(recordedBlock)}, each marked as recorded.`
@@ -75,7 +79,8 @@ export function ErrorStrip({
       message={message}
       code={code}
       onRetry={onRetry}
-      focusRef={focusRef}
+      announce={!sizer}
+      focusRef={sizer ? undefined : focusRef}
       links={
         vault ? (
           <a href={`${basescanAddress(vault)}#events`} className="tap">
@@ -84,6 +89,65 @@ export function ErrorStrip({
         ) : null
       }
     />
+  );
+}
+
+/**
+ * The words the error card's place holds for the RPC's own: no RPC said them. At least as long as the line a public
+ * RPC's HTTP 503 prints (test/rpc-error-card.test.tsx), so the place holds as many lines.
+ */
+export const PLACE_WORDS = "the RPC's own words, cut to their first line, print here";
+
+/**
+ * The codes a read of Base fails with, each with its own hint and its own "What CODE means" link, so each lays its card
+ * out at its own height. DATA_ERROR is not Base's: it is a file this site serves, or a check of this page, that failed.
+ */
+export const BASE_CODES = ["RATE_LIMITED", "TIMEOUT", "UNREACHABLE", "RPC_ERROR"] as const satisfies readonly RpcErrorCode[];
+
+const noop = () => {};
+const stack = { gridArea: "1 / 1" } as const;
+
+/**
+ * The strip's place on /ledger, the same size from the first paint on (redesign "One Balance", L2), as LatestSlot holds
+ * the card's: the strip while Base is read, and the RPC error card when it cannot be. Under what is shown, invisible,
+ * never announced and never focused, one error card per code of BASE_CODES (with PLACE_WORDS for the RPC's words) is
+ * laid out in both states, and the strip too while the card is shown. The place is as tall as the tallest, so it never
+ * shrinks to the card shown or grows to it: nothing under it moves when the read fails with any of those codes, at any
+ * width, or when Retry brings the strip back (run 4: the card grew over the strip by 44 px at 390 and 36 px at 1440,
+ * CLS 0.0089 and 0.0066). What is shown sits at the top of the place, as tall as its own lines.
+ */
+export function StripPlace({
+  failed,
+  facts,
+  endpoints,
+  recordedBlock,
+  children,
+}: {
+  /** Whether the card is shown, so the strip is laid out under it too (while the strip is shown, it holds its own). */
+  failed: boolean;
+  facts: LedgerFacts | null;
+  endpoints: readonly string[];
+  recordedBlock: number | null;
+  children: ReactNode;
+}) {
+  return (
+    <div data-strip-place="" className="grid">
+      <div aria-hidden="true" inert data-nosnippet="" className="grid" style={{ ...stack, visibility: "hidden" }}>
+        {failed ? (
+          <div style={stack}>
+            <LedgerStrip facts={facts} endpoints={endpoints} read={null} loading={false} refreshError={null} onRetry={noop} sizer />
+          </div>
+        ) : null}
+        {BASE_CODES.map((code) => (
+          <div key={code} data-sizer-code={code} style={stack}>
+            <ErrorStrip message={PLACE_WORDS} code={code} vault={facts?.vault} recordedBlock={recordedBlock} onRetry={noop} sizer />
+          </div>
+        ))}
+      </div>
+      <div className="grid" style={{ ...stack, alignSelf: "start" }}>
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -172,6 +236,7 @@ export function LedgerStrip({
   refreshError,
   onRetry,
   focusRef,
+  sizer = false,
 }: {
   facts: LedgerFacts | null;
   endpoints: readonly string[];
@@ -182,6 +247,8 @@ export function LedgerStrip({
   onRetry: () => void;
   /** Takes focus after a Retry or a "Read again", whose button the read takes away (LedgerApp). */
   focusRef?: (el: HTMLElement | null) => void;
+  /** Laid out under the error card in the strip's place (StripPlace): no data attribute, no live line, no focus. */
+  sizer?: boolean;
 }) {
   const vault = read?.vault ?? facts?.vault ?? null;
   // The build's snapshot is of the vault it records: a read of another vault (a test's) says nothing of it.
@@ -189,11 +256,14 @@ export function LedgerStrip({
   const snapshotBlock = read?.scan.fromSnapshot ? Number(read.scan.fromSnapshot.block) : ownVault ? (facts?.snapshotBlock ?? null) : null;
   const lamp = snapshotLamp(read);
   return (
-    <div ref={focusRef} tabIndex={-1} data-ledger-strip={read ? "read" : "connecting"} className={`${card} border-line bg-bg outline-none`}>
+    <div
+      {...(sizer ? {} : { ref: focusRef, tabIndex: -1, "data-ledger-strip": read ? "read" : "connecting" })}
+      className={`${card} border-line bg-bg outline-none`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         {/* The words that change sit alone on their line, so a longer word moves nothing beside it; a screen reader
             hears them change. */}
-        <p role="status" className="flex items-center gap-2 text-sm font-medium text-ink">
+        <p role={sizer ? undefined : "status"} className="flex items-center gap-2 text-sm font-medium text-ink">
           <Lamp state={read ? "pass" : "reading"} word="" />
           {read ? "Reading Base mainnet" : "Connecting to Base…"}
         </p>
