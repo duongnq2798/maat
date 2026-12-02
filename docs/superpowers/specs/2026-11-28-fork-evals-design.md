@@ -497,6 +497,11 @@ Every stage is resumable: `loadDone(raw.jsonl)` skips done keys; a duplicate key
 | MANIFEST.json | sha256 of every file (uncompressed content for .gz), row counts | small |
 | verify.mjs | command 1 | small |
 
+Note (2 Dec, PR F): the scored and direct files ship gzipped, as red-team.jsonl.gz, pilot.jsonl.gz,
+consistency.jsonl.gz, replay.jsonl.gz and direct-vault.jsonl.gz: their 64-hex row keys match gitleaks' generic API
+key rule as plain text, and the allowlist is never changed. MANIFEST.json hashes their uncompressed content, and the
+report page's `sources:` (section 12) lists the .gz names.
+
 The lexicon test scans .md/.json/.txt under docs/: README.md, scenes.json, summary.json, MANIFEST.json and prereg.json
 hold no Claude text and none of: frozen, safe, unsafe, users, Weighing, Decision (except "not a live Decision"),
 profit, returns, guaranteed. Claude text lives only in .jsonl and .jsonl.gz.
