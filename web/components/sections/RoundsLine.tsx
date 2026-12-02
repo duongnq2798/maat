@@ -36,15 +36,21 @@ export function dayTicks(hour0: number, hours: number): { x: number; day: string
   return out;
 }
 
-/** Where a Decision sits on the line, in percent of its width; a second one in the same hour sits a step higher. */
+/** Two stamps closer than this, in percent of the line's width, would overlap: the later one sits a step higher. */
+export const STAMP_ROOM = 2.5;
+
+/**
+ * Where a Decision sits on the line, in percent of its width. A stamp within STAMP_ROOM of an earlier one sits a step
+ * above the highest of those, so no stamp covers another whatever hour each falls in.
+ */
 export function stampPlaces(stamps: readonly Stamp[], hour0: number, hours: number) {
-  const seen = new Map<number, number>();
+  const placed: { left: number; step: number }[] = [];
   return stamps.map((s) => {
-    const x = etHourOf(s.t) - hour0;
-    const bucket = Math.floor(x);
-    const step = seen.get(bucket) ?? 0;
-    seen.set(bucket, step + 1);
-    return { ...s, left: Math.round((x / hours) * 10_000) / 100, step };
+    const left = Math.round(((etHourOf(s.t) - hour0) / hours) * 10_000) / 100;
+    const near = placed.filter((p) => Math.abs(p.left - left) < STAMP_ROOM);
+    const step = near.length ? Math.max(...near.map((p) => p.step)) + 1 : 0;
+    placed.push({ left, step });
+    return { ...s, left, step };
   });
 }
 

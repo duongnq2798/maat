@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 import { RECORDED_CALLDATA } from "../content/recorded-calldata";
-import { WEIGHBOOK_LINKS } from "../content/weighbook";
+import { phoneSplit, WEIGHBOOK_LINKS } from "../content/weighbook";
 import { routeLiveRpc } from "./fake-live-rpc";
 import { installFakeChain, RPC_HOSTS, type FakeScenario } from "./fake-rpc";
 import { collectErrors } from "./helpers";
@@ -50,6 +50,12 @@ test("at 390x844 the first screen holds the H1, the CTAs, the Weighbook's rounds
     ["row 2 lamp", row(page, "decisions").locator("[data-wb-lamp]")],
   ];
   for (const [name, l] of parts) expect.soft(await bottom(l), name).toBeLessThanOrEqual(844);
+  // A fourth sender kind (a compute bill) keeps the phone's split on one line in the first screen.
+  const split = row(page, "decisions").locator("[data-wb-senders]");
+  const oneLine = await split.evaluate((el) => el.getBoundingClientRect().height);
+  await split.evaluate((el, t) => void (el.textContent = t), phoneSplit({ claude: 4, owner: 2, probe: 2, bill: 1 }));
+  expect.soft(await split.evaluate((el) => el.getBoundingClientRect().height), "four kinds, one line").toBe(oneLine);
+  expect.soft(await bottom(split), "four kinds").toBeLessThanOrEqual(844);
   // Both CTAs share one row at 390.
   const tops = await page.locator("#top [data-hero-cta]").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(1);

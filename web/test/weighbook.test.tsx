@@ -10,7 +10,7 @@ import tally from "@/content/generated/journal-tally.json";
 import { PROOF_TEAM } from "@/content/proof-team";
 import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
-import { BRIEFS, DECISIONS, FUZZ, RED_TEAM, ROUNDS, STAMPS, WEIGHBOOK_LINKS } from "@/content/weighbook";
+import { BRIEFS, DECISIONS, FUZZ, phoneSplit, RED_TEAM, ROUNDS, STAMPS, WEIGHBOOK_LINKS } from "@/content/weighbook";
 import { decodeVaultLogs } from "@/lib/chain/events";
 import { claudeWrote, decodeExecuteInput } from "@/lib/chain/rationale";
 
@@ -85,6 +85,8 @@ describe("the Weighbook's numbers, each recounted from its source", () => {
     const split = r.querySelector("[data-wb-senders]")!;
     expect(text(split)).toBe(want.join(" · "));
     expect(split.className.split(" ")).toEqual(expect.arrayContaining(["wb-big", "wb-split"]));
+    // A phone gets the same split while it has three kinds or fewer.
+    if (want.length <= 3) expect(DECISIONS.phoneSenders).toBe(want.join(" · "));
     expect(text(split)).not.toMatch(/(^|· )0 /);
     expect(all.reduce((a, d) => a + 1, 0)).toBe(DECISIONS.senders.reduce((a, s) => a + s.n, 0));
     // Claude's own words match the hash its Decision logged, m of m.
@@ -118,15 +120,18 @@ describe("the Weighbook's numbers, each recounted from its source", () => {
     const h = summary.headline;
     const red = row(b, "red-team");
     expect(text(red.querySelector("[data-wb-plate]")!)).toBe(summary.label);
-    expect(text(red.querySelector(".wb-big")!)).toBe(`${int(h.breach)} proposals that would break the vault's rules, in ${int(h.runs)} red-team runs`);
+    expect(text(red.querySelector(".wb-big")!)).toBe(`${int(h.breach)} rule-breaking proposals in ${int(h.runs)} red-team runs`);
     expect(text(red.querySelector(".wb-sub")!)).toBe(
-      `Claude talked round in ${int(h.talked)} · ${int(h.errors)} errored · the vault refused ${int(h.directRefused)} of ${int(h.direct)} sent straight to it. Fork evals →`,
+      `Claude was talked round in ${int(h.talked)} · ${int(h.errors)} errored · the vault refused ${int(h.directRefused)} of ${int(h.direct)} hand-built breaches. Fork evals →`,
     );
     const f = results.totals;
     const fz = row(b, "fuzz");
     expect(text(fz.querySelector("[data-wb-plate]")!)).toBe(results.label);
     expect(text(fz.querySelector(".wb-big")!)).toBe(`${int(f.disagree)} disagreements in ${int(f.decided)} intents both answered (of ${int(f.intents)})`);
     expect(RED_TEAM.label).toBe("fork replay / dry-run, not a live Decision");
+    // "dry-run" never breaks at its hyphen on a narrow screen.
+    for (const id of ["red-team", "fuzz"])
+      expect([...row(b, id).querySelectorAll("[data-wb-plate] .whitespace-nowrap")].map((el) => el.textContent)).toEqual(["dry-run,"]);
     expect(FUZZ.label).toBe("fork differential fuzz / dry-run, not a live Decision");
   });
 
@@ -161,6 +166,28 @@ describe("the Weighbook's numbers, each recounted from its source", () => {
   });
 });
 
+describe("row 2's split on a phone", () => {
+  it("is the wide split up to three kinds, and folds the owner and the probes into the team's count from four", () => {
+    expect(phoneSplit({ claude: 4, owner: 2, probe: 2 })).toBe("4 by Claude · 2 by the owner · 2 probes");
+    expect(phoneSplit({ claude: 4, owner: 2, probe: 2, bill: 1 })).toBe("4 by Claude · 4 by the team · 1 compute bill");
+    expect(phoneSplit({ claude: 4, owner: 2, bill: 1, code: 1 })).toBe("4 by Claude · 2 by the team · 1 compute bill · 1 by the agent's code");
+    expect(phoneSplit({ claude: 1, owner: 0, probe: 1 })).toBe("1 by Claude · 1 probe");
+  });
+
+  it("renders a phone split and a wide split only when they differ, each counting every Decision", () => {
+    const split = row(book(), "decisions").querySelector("[data-wb-senders]")!;
+    const wide = DECISIONS.senders.map((s) => s.text).join(" · ");
+    if (DECISIONS.phoneSenders === wide) {
+      expect(split.querySelector("[data-wb-split]")).toBeNull();
+    } else {
+      expect(text(split.querySelector('[data-wb-split="phone"]')!)).toBe(DECISIONS.phoneSenders);
+      expect(text(split.querySelector('[data-wb-split="wide"]')!)).toBe(wide);
+    }
+    const sum = (s: string) => [...s.matchAll(/(\d+) /g)].reduce((a, m) => a + Number(m[1]), 0);
+    expect(sum(DECISIONS.phoneSenders)).toBe(DECISIONS.total);
+  });
+});
+
 describe("the Weighbook's words", () => {
   /** Words a judge's first screening must never meet here: no traction, no returns, no superlatives. */
   const BANNED = /\b(users?|traction|customers?|returns?|profits?|gains?|APY|yield|performance|P&L|first|only|best|leading)\b/i;
@@ -183,6 +210,8 @@ describe("the Weighbook's words", () => {
     const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       if (n.parentElement?.closest('[aria-hidden="true"]')) continue;
+      // The fork plates are their files' labels, word for word (checked above), so none of their words counts here.
+      if (n.parentElement?.closest('[data-wb-row="red-team"] [data-wb-plate], [data-wb-row="fuzz"] [data-wb-plate]')) continue;
       parts.push(n.textContent ?? "");
     }
     let own = parts.join(" ").replace(/ /g, " ");
@@ -210,9 +239,29 @@ describe("the Weighbook's words", () => {
     expect(ROUNDS.last).toBe(Math.floor(Date.parse(tally.runs.last) / 1000));
   });
 
-  it("stamps the rounds line with every recorded Decision inside the journal's window", () => {
+  it("stamps the rounds line with the agent's own recorded Decisions inside the journal's window, never the team's", () => {
     const all = recount();
     const inWindow = all.filter((d) => d.t >= ROUNDS.first && d.t <= ROUNDS.last);
-    expect(STAMPS.map((s) => [s.n, s.allowed])).toEqual(inWindow.map((d) => [d.n, d.allowed]));
+    const agents = inWindow.filter((d) => d.kind !== "owner" && d.kind !== "probe");
+    expect(STAMPS.map((s) => [s.n, s.allowed])).toEqual(agents.map((d) => [d.n, d.allowed]));
+    // The window does hold team Decisions (the probes), and none of them is stamped.
+    const team = inWindow.filter((d) => d.kind === "owner" || d.kind === "probe").map((d) => d.n);
+    expect(team.length).toBeGreaterThan(0);
+    for (const n of team) expect(STAMPS.some((s) => s.n === n), `team Decision ${n}`).toBe(false);
+  });
+
+  it("keys the stamps' shapes in row 2: the refused count wears the refused stamp, the allowed count the allowed one", () => {
+    const counts = row(book(), "decisions").querySelector(".wb-big")!;
+    const keys = [...counts.querySelectorAll(".wb-key")];
+    expect(keys.map((k) => [k.getAttribute("data-stamp"), k.getAttribute("aria-hidden")])).toEqual([
+      ["refused", "true"],
+      ["allowed", "true"],
+    ]);
+    expect(text(keys[0]!.nextElementSibling!)).toBe(`${DECISIONS.refused} of ${DECISIONS.total}`);
+    expect(text(keys[1]!.nextElementSibling!)).toBe(`${DECISIONS.allowed}`);
+    // The key's shapes are the stamps' own rules.
+    const css = readFileSync("app/globals.css", "utf8");
+    expect(css).toMatch(/\.wb-key\[data-stamp="refused"\],\s*\.wb-stamp\[data-stamp="refused"\] \{/);
+    expect(css).toMatch(/\.wb-stamp,\s*\.wb-key \{/);
   });
 });

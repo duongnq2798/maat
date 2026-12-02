@@ -1,6 +1,6 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { dayTicks, LINE_H, linePoints, RoundsLine, stampPlaces } from "@/components/sections/RoundsLine";
+import { dayTicks, LINE_H, linePoints, RoundsLine, STAMP_ROOM, stampPlaces } from "@/components/sections/RoundsLine";
 import { roundsLabel, Weighbook } from "@/components/sections/Weighbook";
 import { localTime } from "@/content/calendar";
 import tally from "@/content/generated/journal-tally.json";
@@ -64,6 +64,38 @@ describe("the rounds line (components/sections/RoundsLine.tsx)", () => {
     expect(stampPlaces([{ n: 1, t: 10, allowed: true }, { n: 2, t: 20, allowed: false }], 0, 4).map((p) => p.step)).toEqual([0, 1]);
   });
 
+  it("stacks stamps by how close they are drawn, not by their hour, so none covers another", () => {
+    // 12:58 and 13:01 in New York, three minutes apart in two hours, on a week-long line: one sits above the other.
+    const noon = Date.parse("2026-11-27T17:00:00Z") / 1000;
+    const hour0 = Math.floor(etHourOf(noon)) - 50;
+    const close = stampPlaces(
+      [
+        { n: 6, t: noon - 120, allowed: true },
+        { n: 7, t: noon + 60, allowed: false },
+      ],
+      hour0,
+      150,
+    );
+    expect(Math.floor(etHourOf(noon - 120))).not.toBe(Math.floor(etHourOf(noon + 60)));
+    expect(close.map((p) => p.step)).toEqual([0, 1]);
+    // A third close one climbs over both; one far off stays on the line.
+    const three = stampPlaces(
+      [
+        { n: 1, t: noon, allowed: true },
+        { n: 2, t: noon + 60, allowed: true },
+        { n: 3, t: noon + 120, allowed: false },
+        { n: 4, t: noon + 40 * HOUR, allowed: true },
+      ],
+      hour0,
+      150,
+    );
+    expect(three.map((p) => p.step)).toEqual([0, 1, 2, 0]);
+    // No two of this build's stamps share a place.
+    const places = stampPlaces(STAMPS, ROUNDS.hour0, ROUNDS.perHour.length);
+    for (const [i, a] of places.entries())
+      for (const b of places.slice(i + 1)) if (a.step === b.step) expect(Math.abs(a.left - b.left)).toBeGreaterThanOrEqual(STAMP_ROOM);
+  });
+
   it("reads to a screen reader with the row's own numbers", () => {
     const { container } = render(<Weighbook />);
     const img = container.querySelector('[role="img"]')!;
@@ -72,7 +104,7 @@ describe("the rounds line (components/sections/RoundsLine.tsx)", () => {
     expect(label).toContain(`${ROUNDS.n.toLocaleString("en-US")} rounds`);
     expect(label).toContain(`at most ${Math.max(...ROUNDS.perHour)} an hour`);
     const allowed = STAMPS.filter((s) => s.allowed).length;
-    expect(label).toContain(`${STAMPS.length} Decisions on Base in that time, ${allowed} allowed and ${STAMPS.length - allowed} refused.`);
+    expect(label).toContain(`Marked: the agent's own ${STAMPS.length} Decisions on Base in that time, ${allowed} allowed and ${STAMPS.length - allowed} refused.`);
     // The drawing itself is hidden from it, and so are the day names and the stamps.
     expect(img.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     for (const el of img.querySelectorAll(".wb-day, .wb-stamp")) expect(el).toHaveAttribute("aria-hidden", "true");

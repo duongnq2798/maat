@@ -982,6 +982,8 @@
     display: flex;
     align-items: flex-start;
     gap: 8px;
+    /* A fork plate wraps in two even lines, never one word alone. */
+    text-wrap: balance;
   }
   .wb-weight {
     position: relative;
@@ -1113,16 +1115,25 @@
     line-height: 1;
     color: var(--color-ink-2);
   }
-  .wb-stamp {
-    position: absolute;
-    top: -4px;
+  .wb-stamp,
+  .wb-key {
     box-sizing: border-box;
     width: 8px;
     height: 8px;
-    translate: -50% 0;
     border-radius: 50%;
     background: var(--color-accent);
   }
+  .wb-stamp {
+    position: absolute;
+    top: -4px;
+    translate: -50% 0;
+  }
+  .wb-key {
+    display: inline-block;
+    margin: 0 7px 0 1px;
+    vertical-align: 0.1em;
+  }
+  .wb-key[data-stamp="refused"],
   .wb-stamp[data-stamp="refused"] {
     border: 1.5px solid var(--color-refuse);
     border-radius: 1px;

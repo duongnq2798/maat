@@ -70,11 +70,6 @@ export interface Stamp {
   allowed: boolean;
 }
 
-/** The recorded Decisions whose block time falls inside the journal's window, oldest first. */
-export const STAMPS: readonly Stamp[] = DECISION_PAGES.filter(
-  (p) => p.log.blockTime >= ROUNDS.first && p.log.blockTime <= ROUNDS.last,
-).map((p) => ({ n: p.n, t: p.log.blockTime, allowed: p.row.allowed }));
-
 /** Who a recorded Decision came from, as the Weighbook splits them. */
 export type SenderKind = "claude" | "owner" | "probe" | "bill" | "code";
 
@@ -92,6 +87,18 @@ export function senderKind(p: DecisionPage): SenderKind {
   return p.claude === null ? "code" : "claude";
 }
 
+/**
+ * The agent's own recorded Decisions whose block time falls inside the journal's window, oldest first: the rounds line
+ * plots the agent's rounds, so a Decision the owner sent by hand or a team probe never stamps it (review of PR C).
+ */
+export const STAMPS: readonly Stamp[] = DECISION_PAGES.filter(
+  (p) =>
+    p.log.blockTime >= ROUNDS.first &&
+    p.log.blockTime <= ROUNDS.last &&
+    senderKind(p) !== "owner" &&
+    senderKind(p) !== "probe",
+).map((p) => ({ n: p.n, t: p.log.blockTime, allowed: p.row.allowed }));
+
 const count = <T>(xs: readonly T[], f: (x: T) => boolean) => xs.filter(f).length;
 
 /** The words of each sender kind in row 2, for `n` Decisions; a kind with none is left out of the row. */
@@ -103,6 +110,27 @@ const SENDER_WORDS: Readonly<Record<SenderKind, (n: number) => string>> = {
   code: (n) => `${n} by the agent's code`,
 };
 
+const KINDS = ["claude", "owner", "probe", "bill", "code"] as const;
+
+/**
+ * Row 2's split as a phone shows it. Up to three kinds it is the wide split, word for word. With four or more, the
+ * owner's Decisions and the probes, all sent by the team, are one "by the team" count, so the split keeps one line at
+ * 360 px and row 2 stays in the 390x844 first screen (e2e/weighbook.spec.ts measures this with a fourth kind).
+ */
+export function phoneSplit(n: Readonly<Partial<Record<SenderKind, number>>>): string {
+  const kinds = KINDS.filter((k) => (n[k] ?? 0) > 0);
+  if (kinds.length <= 3) return kinds.map((k) => SENDER_WORDS[k](n[k]!)).join(" · ");
+  const team = (n.owner ?? 0) + (n.probe ?? 0);
+  return [
+    n.claude ? SENDER_WORDS.claude(n.claude) : null,
+    team ? `${team} by the team` : null,
+    n.bill ? SENDER_WORDS.bill(n.bill) : null,
+    n.code ? SENDER_WORDS.code(n.code) : null,
+  ]
+    .filter((w) => w !== null)
+    .join(" · ");
+}
+
 const claudeRows = DECISION_PAGES.filter((p) => senderKind(p) === "claude");
 
 /** Row 2: the Decisions this build records. */
@@ -111,13 +139,14 @@ export const DECISIONS = {
   refused: count(DECISION_PAGES, (p) => !p.row.allowed),
   allowed: count(DECISION_PAGES, (p) => p.row.allowed),
   /** "4 by Claude", "2 by the owner"...: every sender kind with at least one Decision, in this order. */
-  senders: (["claude", "owner", "probe", "bill", "code"] as const)
-    .map((k) => ({
+  senders: KINDS.map((k) => ({
       kind: k,
       n: count(DECISION_PAGES, (p) => senderKind(p) === k),
     }))
     .filter((s) => s.n > 0)
     .map((s) => ({ ...s, text: SENDER_WORDS[s.kind](s.n) })),
+  /** The split on a phone (phoneSplit). */
+  phoneSenders: phoneSplit(Object.fromEntries(KINDS.map((k) => [k, count(DECISION_PAGES, (p) => senderKind(p) === k)]))),
   /** Claude's Decisions, and how many of them carry words whose keccak256 is the rationaleHash the vault logged. */
   claude: claudeRows.length,
   hashMatched: count(
