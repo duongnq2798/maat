@@ -139,8 +139,7 @@ describe("/proof while deployments/README.md records no MaatInbox", () => {
     // The rounds line is the page's own size: `.wb-page` draws it 64 px tall at the column's full width.
     expect(book!.classList.contains("wb-page")).toBe(true);
     // The page's lead and the counts follow it.
-    const lead = book!.nextElementSibling;
-    expect(lead?.className).toContain("lead");
+    const lead = book!.nextElementSibling?.querySelector(".lead");
     expect(lead?.textContent).toMatch(/^How many wallets outside the team have briefed Maat's agent/);
   });
 

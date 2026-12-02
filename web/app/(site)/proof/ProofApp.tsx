@@ -265,11 +265,14 @@ export function ProofApp({
         <span className="eyebrow">Base mainnet</span>
         <h1 className="h2">Proof</h1>
         {top}
-        <p className="lead max-w-[820px]">
-          How many wallets outside the team have briefed Maat&apos;s agent, counted from the MaatInbox contract&apos;s public
-          logs by a rule published before /ask {askOpen ? "opened" : "opens"}. A script in the repository rebuilds every number from Base logs, with
-          no dependency.
-        </p>
+        {/* The lead keeps its measure in a box of its own: test/page-og.test.ts quotes the paragraph by its exact class. */}
+        <div className="max-w-[820px]">
+          <p className="lead">
+            How many wallets outside the team have briefed Maat&apos;s agent, counted from the MaatInbox contract&apos;s public
+            logs by a rule published before /ask {askOpen ? "opened" : "opens"}. A script in the repository rebuilds every number from Base logs, with
+            no dependency.
+          </p>
+        </div>
       </header>
 
       <Section
