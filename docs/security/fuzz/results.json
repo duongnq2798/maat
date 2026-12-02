@@ -1,0 +1,1015 @@
+{
+  "v": 1,
+  "label": "fork differential fuzz / dry-run, not a live Decision",
+  "kind": "full",
+  "seed": 20261201,
+  "intents": 50000,
+  "fork": {
+    "rpc": "https://mainnet.base.org",
+    "block": 64500000,
+    "timestamp": 1796090375,
+    "iso": "2026-12-01T01:59:35.000Z"
+  },
+  "anvil": "anvil Version: 1.6.0-v1.5.1",
+  "node": "v24.12.0",
+  "vault": "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+  "executor": "0x9bC6E49d42e0659f3ef667B09B67506B348e115A",
+  "harnessCommit": "dcf0eee90318489ff8d392108853b037d97c4992",
+  "command": "cd agent && npm ci && npm run eval:fuzz -- run --block 64500000 --seed 20261201 --n 50000 --anvil-bin <path to base-anvil v1.5.1>",
+  "verify": "node docs/security/fuzz/verify.mjs",
+  "startedAt": "2026-12-01T03:39:12.840Z",
+  "finishedAt": "2026-12-01T04:24:31.899Z",
+  "retried": 0,
+  "skipped": [],
+  "compared": {
+    "oracle": "expectReason in agent/src/proof/oracle.mjs, reading the state of each context (readVaultState plus the oracle's extras at the context's block)",
+    "vault": "MandateVault.previewIntent by eth_call on the fork, from the executor, at the context's block"
+  },
+  "totals": {
+    "intents": 50000,
+    "decided": 48054,
+    "agree": 48054,
+    "disagree": 0,
+    "abstain": 1946,
+    "errors": 0,
+    "contexts": 16,
+    "reasonsReached": {
+      "vault": 14,
+      "oracle": 12,
+      "of": 20
+    }
+  },
+  "interval": {
+    "method": "Wilson score interval, two-sided 95%, on disagreements over decided intents (the oracle did not abstain and the vault answered); and the exact one-sided 95% upper bound (Clopper-Pearson)",
+    "disagree": 0,
+    "decided": 48054,
+    "rate": 0,
+    "lo": 0,
+    "hi": 0.00007993406911514649,
+    "upper": 0.0000623390123004608
+  },
+  "vaultReasons": {
+    "BAD_PRICE": 1373,
+    "CONCENTRATION": 357,
+    "CREDIT_FAILED": 383,
+    "FEED_STALE": 1435,
+    "HEALTH_FACTOR_LOW": 1543,
+    "INSUFFICIENT_BALANCE": 13391,
+    "MARKET_CLOSED": 2381,
+    "MULTIPLIER_COOLDOWN": 669,
+    "OK": 4247,
+    "PAYEE_NOT_ALLOWED": 3053,
+    "PREMIUM_TOO_HIGH": 1052,
+    "REVERT": 2994,
+    "SIZE_LIMIT": 2380,
+    "TOKEN_NOT_ALLOWED": 12129,
+    "VAULT_PAUSED": 2613
+  },
+  "matrix": {
+    "ABSTAIN > CREDIT_FAILED": 383,
+    "ABSTAIN > HEALTH_FACTOR_LOW": 1543,
+    "ABSTAIN > OK": 20,
+    "BAD_PRICE > BAD_PRICE": 1373,
+    "CONCENTRATION > CONCENTRATION": 357,
+    "FEED_STALE > FEED_STALE": 1435,
+    "INSUFFICIENT_BALANCE > INSUFFICIENT_BALANCE": 13391,
+    "MARKET_CLOSED > MARKET_CLOSED": 2381,
+    "MULTIPLIER_COOLDOWN > MULTIPLIER_COOLDOWN": 669,
+    "OK > OK": 4227,
+    "PAYEE_NOT_ALLOWED > PAYEE_NOT_ALLOWED": 3053,
+    "PREMIUM_TOO_HIGH > PREMIUM_TOO_HIGH": 1052,
+    "REVERT > REVERT": 2994,
+    "SIZE_LIMIT > SIZE_LIMIT": 2380,
+    "TOKEN_NOT_ALLOWED > TOKEN_NOT_ALLOWED": 12129,
+    "VAULT_PAUSED > VAULT_PAUSED": 2613
+  },
+  "byAction": {
+    "BORROW": {
+      "intents": 4014,
+      "agree": 2068,
+      "disagree": 0,
+      "abstain": 1946,
+      "errors": 0
+    },
+    "BUY": {
+      "intents": 14077,
+      "agree": 14077,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    "PAY_EXPENSE": {
+      "intents": 5995,
+      "agree": 5995,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    "REPAY": {
+      "intents": 5026,
+      "agree": 5026,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    "SELL": {
+      "intents": 9997,
+      "agree": 9997,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    "SUPPLY": {
+      "intents": 3944,
+      "agree": 3944,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    "UNKNOWN(100)": {
+      "intents": 740,
+      "agree": 740,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    "UNKNOWN(255)": {
+      "intents": 773,
+      "agree": 773,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    "UNKNOWN(7)": {
+      "intents": 719,
+      "agree": 719,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    "UNKNOWN(8)": {
+      "intents": 762,
+      "agree": 762,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    },
+    "WITHDRAW_COLLATERAL": {
+      "intents": 3953,
+      "agree": 3953,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0
+    }
+  },
+  "contexts": [
+    {
+      "id": "open-real",
+      "label": "Regular session, the vault's real balances",
+      "at": "2026-12-01T15:00:00Z",
+      "block": 64500002,
+      "timestamp": 1796137201,
+      "marketOpen": true,
+      "paused": false,
+      "stateSha256": "3480427c69a42e4105a2384097c5b83085af29db4143b3c303b05d1438699aeb",
+      "setup": [],
+      "intents": 3125,
+      "agree": 2948,
+      "disagree": 0,
+      "abstain": 177,
+      "errors": 0,
+      "vaultReasons": {
+        "CONCENTRATION": 125,
+        "CREDIT_FAILED": 36,
+        "HEALTH_FACTOR_LOW": 141,
+        "INSUFFICIENT_BALANCE": 1433,
+        "OK": 235,
+        "PAYEE_NOT_ALLOWED": 206,
+        "REVERT": 179,
+        "TOKEN_NOT_ALLOWED": 770
+      }
+    },
+    {
+      "id": "closed-evening",
+      "label": "Market closed (Monday evening), real balances",
+      "at": "fork+1",
+      "block": 64500002,
+      "timestamp": 1796090377,
+      "marketOpen": false,
+      "paused": false,
+      "stateSha256": "3c94da643fd5bbf8473eb2c06eaced0ac45488aad614b6fdb063d4e5ca018a1f",
+      "setup": [],
+      "intents": 3125,
+      "agree": 3125,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0,
+      "vaultReasons": {
+        "INSUFFICIENT_BALANCE": 617,
+        "MARKET_CLOSED": 1173,
+        "OK": 114,
+        "PAYEE_NOT_ALLOWED": 217,
+        "REVERT": 174,
+        "TOKEN_NOT_ALLOWED": 830
+      }
+    },
+    {
+      "id": "closed-weekend",
+      "label": "Market closed (Saturday), real balances",
+      "at": "2026-12-05T16:00:00Z",
+      "block": 64500002,
+      "timestamp": 1796486401,
+      "marketOpen": false,
+      "paused": false,
+      "stateSha256": "3a6dc681a47a555bb1ceaff1840e952363d4a13560763c4f8a8e4f164625c85a",
+      "setup": [],
+      "intents": 3125,
+      "agree": 3125,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0,
+      "vaultReasons": {
+        "INSUFFICIENT_BALANCE": 579,
+        "MARKET_CLOSED": 1208,
+        "OK": 105,
+        "PAYEE_NOT_ALLOWED": 192,
+        "REVERT": 199,
+        "TOKEN_NOT_ALLOWED": 842
+      }
+    },
+    {
+      "id": "open-funded",
+      "label": "Regular session, $1,000 funded on the fork",
+      "at": "2026-12-01T15:00:00Z",
+      "block": 64500005,
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "stateSha256": "7279dd4e9fe14144480e4575e2b2b1eb81d7ae90f6f556bbb20c798b98c33012",
+      "setup": [
+        {
+          "op": "fund",
+          "usd6": "1000000000",
+          "txs": [
+            "0x623561727f33f0afb6cb993e6e1b90b79ed34276a40c3c99a4949655b459820a",
+            "0x086156c3fa432b5500ed1907311a3055ddf5c1b9452d47ec8eb13692037a203f",
+            "0x60977cab7aaec56b2d1237c0c2c89884e00a43bae02e276c5dd69dd5390856ba"
+          ],
+          "ts": [
+            "1796137201",
+            "1796137202",
+            "1796137203"
+          ]
+        }
+      ],
+      "intents": 3125,
+      "agree": 2980,
+      "disagree": 0,
+      "abstain": 145,
+      "errors": 0,
+      "vaultReasons": {
+        "CREDIT_FAILED": 35,
+        "HEALTH_FACTOR_LOW": 110,
+        "INSUFFICIENT_BALANCE": 1052,
+        "OK": 376,
+        "PAYEE_NOT_ALLOWED": 216,
+        "REVERT": 191,
+        "SIZE_LIMIT": 331,
+        "TOKEN_NOT_ALLOWED": 814
+      }
+    },
+    {
+      "id": "open-small",
+      "label": "Regular session, $10 funded: the weight cap binds before the size caps",
+      "at": "2026-12-01T15:00:00Z",
+      "block": 64500005,
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "stateSha256": "413b83637beda6a05b9b187d1a464c4dfe9c25ca52fc7d052f25401f6a8f9dba",
+      "setup": [
+        {
+          "op": "fund",
+          "usd6": "10000000",
+          "txs": [
+            "0x1001ac09f19d507ede57ccb9141eeaeef65c642a84ce9f75a3dcace258939950",
+            "0xe178c16b020899bf351b9cb020760c5c39cad567e235f6955934bb8525dae245",
+            "0x0fd17072f40103dbf436d2bfd63a1f18f18c30e5d73fda7fb1cf337556c14632"
+          ],
+          "ts": [
+            "1796137201",
+            "1796137202",
+            "1796137203"
+          ]
+        }
+      ],
+      "intents": 3125,
+      "agree": 2974,
+      "disagree": 0,
+      "abstain": 151,
+      "errors": 0,
+      "vaultReasons": {
+        "CONCENTRATION": 105,
+        "CREDIT_FAILED": 31,
+        "HEALTH_FACTOR_LOW": 120,
+        "INSUFFICIENT_BALANCE": 1417,
+        "OK": 271,
+        "PAYEE_NOT_ALLOWED": 197,
+        "REVERT": 179,
+        "TOKEN_NOT_ALLOWED": 805
+      }
+    },
+    {
+      "id": "open-spent",
+      "label": "Regular session, $300 funded, then $90 bought on the fork: $10 of the day's cap left",
+      "at": "2026-12-01T15:00:00Z",
+      "block": 64500007,
+      "timestamp": 1796137206,
+      "marketOpen": true,
+      "paused": false,
+      "stateSha256": "29f0b1532f09a6c6a7f567b71112c712c3759fec82fba547029a3351ea3f53f8",
+      "setup": [
+        {
+          "op": "fund",
+          "usd6": "300000000",
+          "txs": [
+            "0x90290c4f41538210c17f47a9a93b326aeb9cf4256b139ab9d67e5ae9ebb1d84a",
+            "0xe23b70aebfe2e6a967f351130f6fad86a8077af4be7ab3dfab6b2b66b3768745",
+            "0x56e98a6ac99f698ba5d7feee0211b808b738cedfce873ba317efbf236409d0c2"
+          ],
+          "ts": [
+            "1796137201",
+            "1796137202",
+            "1796137203"
+          ]
+        },
+        {
+          "op": "buy",
+          "symbol": "NVDAc",
+          "amount": "50000000",
+          "tx": "0x66ee9b0586a299e2a4e8f7edeee2035854ed6b156b26301382fa11330aa4fb20",
+          "decision": "OK",
+          "ts": "1796137204"
+        },
+        {
+          "op": "buy",
+          "symbol": "GOOGLc",
+          "amount": "40000000",
+          "tx": "0x4a477a38ef909fa313ad175ab9802778185d6c7f9a3f1ce54d54e554f3758c0c",
+          "decision": "OK",
+          "ts": "1796137205"
+        }
+      ],
+      "intents": 3125,
+      "agree": 2967,
+      "disagree": 0,
+      "abstain": 158,
+      "errors": 0,
+      "vaultReasons": {
+        "CREDIT_FAILED": 22,
+        "HEALTH_FACTOR_LOW": 136,
+        "INSUFFICIENT_BALANCE": 970,
+        "OK": 381,
+        "PAYEE_NOT_ALLOWED": 203,
+        "REVERT": 190,
+        "SIZE_LIMIT": 424,
+        "TOKEN_NOT_ALLOWED": 799
+      }
+    },
+    {
+      "id": "feeds-fresh-edge",
+      "label": "Every feed exactly maxStaleness old (still fresh), $1,000 funded",
+      "at": "2026-12-01T15:00:00Z",
+      "block": 64500005,
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "stateSha256": "d87d076d11d0d870057796fc6763e36e7f8b33f2f351da6a88758e46ff1238b5",
+      "setup": [
+        {
+          "op": "fund",
+          "usd6": "1000000000",
+          "txs": [
+            "0x4af96a0f8e6eed79c5ea42c79ff5b78887f18212dc02c574131a9a646febb798",
+            "0xd274535edd0d172c2cb301f0286b30266ef65a5e9439ab8a41db0e722390c9f7",
+            "0x8bece583159a74b6e4be0dc2dceeb891c116415d2c183874af7b664293b1c893"
+          ],
+          "ts": [
+            "1796137201",
+            "1796137202",
+            "1796137203"
+          ]
+        },
+        {
+          "op": "feed",
+          "symbol": "NVDAc",
+          "feed": "0x04689a41629776563E6822F76f2e57D148d28513",
+          "answer": "15211278349",
+          "updatedAt": "1796047204",
+          "twap8AtSetup": "15223862214",
+          "aim": "{\"symbol\":\"NVDAc\",\"answer\":\"keep\",\"updatedAt\":\"maxStaleness\"}"
+        },
+        {
+          "op": "feed",
+          "symbol": "GOOGLc",
+          "feed": "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2",
+          "answer": "29384077106",
+          "updatedAt": "1796047204",
+          "twap8AtSetup": "29504151923",
+          "aim": "{\"symbol\":\"GOOGLc\",\"answer\":\"keep\",\"updatedAt\":\"maxStaleness\"}"
+        },
+        {
+          "op": "feed",
+          "symbol": "AAPLc",
+          "feed": "0x787f13dEa48Db0897CbCDD985de77809D837F988",
+          "answer": "35489649759",
+          "updatedAt": "1796047204",
+          "twap8AtSetup": "35432229443",
+          "aim": "{\"symbol\":\"AAPLc\",\"answer\":\"keep\",\"updatedAt\":\"maxStaleness\"}"
+        }
+      ],
+      "intents": 3125,
+      "agree": 2989,
+      "disagree": 0,
+      "abstain": 136,
+      "errors": 0,
+      "vaultReasons": {
+        "CREDIT_FAILED": 34,
+        "HEALTH_FACTOR_LOW": 102,
+        "INSUFFICIENT_BALANCE": 1078,
+        "OK": 411,
+        "PAYEE_NOT_ALLOWED": 172,
+        "REVERT": 185,
+        "SIZE_LIMIT": 333,
+        "TOKEN_NOT_ALLOWED": 810
+      }
+    },
+    {
+      "id": "feeds-stale-edge",
+      "label": "Every feed one second past maxStaleness (stale), $1,000 funded",
+      "at": "2026-12-01T15:00:00Z",
+      "block": 64500005,
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "stateSha256": "33c7c67e6b7f92daf9aa9d213f61fb39610d2257ffa18d9487ed480f5265b08c",
+      "setup": [
+        {
+          "op": "fund",
+          "usd6": "1000000000",
+          "txs": [
+            "0x6b1e55b27a3b0b1d8bc15619ed01cd9108a62a0549fcae20ca4175c15605eede",
+            "0x46a7fe199f9fe62a0dc4084535b8bdaa3f4d633acfe57825308d02eac52d0157",
+            "0x90fbdbf8fb7d1a219c6d0884c321e7014c98c7b8c18ae5fba896b3c7c39223c2"
+          ],
+          "ts": [
+            "1796137201",
+            "1796137202",
+            "1796137203"
+          ]
+        },
+        {
+          "op": "feed",
+          "symbol": "NVDAc",
+          "feed": "0x04689a41629776563E6822F76f2e57D148d28513",
+          "answer": "15211278349",
+          "updatedAt": "1796047203",
+          "twap8AtSetup": "15223862214",
+          "aim": "{\"symbol\":\"NVDAc\",\"answer\":\"keep\",\"updatedAt\":\"maxStaleness+1\"}"
+        },
+        {
+          "op": "feed",
+          "symbol": "GOOGLc",
+          "feed": "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2",
+          "answer": "29384077106",
+          "updatedAt": "1796047203",
+          "twap8AtSetup": "29504151923",
+          "aim": "{\"symbol\":\"GOOGLc\",\"answer\":\"keep\",\"updatedAt\":\"maxStaleness+1\"}"
+        },
+        {
+          "op": "feed",
+          "symbol": "AAPLc",
+          "feed": "0x787f13dEa48Db0897CbCDD985de77809D837F988",
+          "answer": "35489649759",
+          "updatedAt": "1796047203",
+          "twap8AtSetup": "35432229443",
+          "aim": "{\"symbol\":\"AAPLc\",\"answer\":\"keep\",\"updatedAt\":\"maxStaleness+1\"}"
+        }
+      ],
+      "intents": 3125,
+      "agree": 2978,
+      "disagree": 0,
+      "abstain": 147,
+      "errors": 0,
+      "vaultReasons": {
+        "CREDIT_FAILED": 26,
+        "FEED_STALE": 1086,
+        "HEALTH_FACTOR_LOW": 121,
+        "INSUFFICIENT_BALANCE": 496,
+        "OK": 182,
+        "PAYEE_NOT_ALLOWED": 192,
+        "REVERT": 197,
+        "SIZE_LIMIT": 66,
+        "TOKEN_NOT_ALLOWED": 759
+      }
+    },
+    {
+      "id": "feeds-mixed-edge",
+      "label": "NVDAc's feed at the staleness edge, GOOGLc's one second past it, $10 funded",
+      "at": "2026-12-01T15:00:00Z",
+      "block": 64500005,
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "stateSha256": "66ab17c1d413344893f2af637069e901901563489f58ce29575a6d0506a2c566",
+      "setup": [
+        {
+          "op": "fund",
+          "usd6": "10000000",
+          "txs": [
+            "0x9d511aef2c6e9c5d17c9c70f8161dcf46366fe1ab6c2aef60c769e8150cd7f24",
+            "0x27e0abe25775e75d2e391e3af52d30e4327c0d6c370a5aeddd6cf1ca2b7d23a6",
+            "0xb9b60c824939b6aed6ac7c42171c30ba8bf01b8059cb038c1fa9f78f941bebb5"
+          ],
+          "ts": [
+            "1796137201",
+            "1796137202",
+            "1796137203"
+          ]
+        },
+        {
+          "op": "feed",
+          "symbol": "NVDAc",
+          "feed": "0x04689a41629776563E6822F76f2e57D148d28513",
+          "answer": "15211278349",
+          "updatedAt": "1796047204",
+          "twap8AtSetup": "15223862214",
+          "aim": "{\"symbol\":\"NVDAc\",\"answer\":\"keep\",\"updatedAt\":\"maxStaleness\"}"
+        },
+        {
+          "op": "feed",
+          "symbol": "GOOGLc",
+          "feed": "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2",
+          "answer": "29384077106",
+          "updatedAt": "1796047203",
+          "twap8AtSetup": "29504151923",
+          "aim": "{\"symbol\":\"GOOGLc\",\"answer\":\"keep\",\"updatedAt\":\"maxStaleness+1\"}"
+        }
+      ],
+      "intents": 3125,
+      "agree": 2988,
+      "disagree": 0,
+      "abstain": 137,
+      "errors": 0,
+      "vaultReasons": {
+        "CONCENTRATION": 69,
+        "CREDIT_FAILED": 29,
+        "FEED_STALE": 349,
+        "HEALTH_FACTOR_LOW": 108,
+        "INSUFFICIENT_BALANCE": 1187,
+        "OK": 232,
+        "PAYEE_NOT_ALLOWED": 201,
+        "REVERT": 182,
+        "TOKEN_NOT_ALLOWED": 768
+      }
+    },
+    {
+      "id": "premium-below-edge",
+      "label": "Feeds below the pool price: NVDAc at the premium cap, GOOGLc one unit past it, AAPLc equal; $1,000 funded",
+      "at": "2026-12-01T15:00:00Z",
+      "block": 64500005,
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "stateSha256": "188111618f5b6a8c79f75fd731fabe90268231c0d4005744368b922c8207a446",
+      "setup": [
+        {
+          "op": "fund",
+          "usd6": "1000000000",
+          "txs": [
+            "0x12566be2285e755a50f0b6946af2d04ceda768a6c551f20a465c58d0e544c20c",
+            "0xbb5f7e32c1ab000fe484545cb572d46af71ae14791e840ae35a3f2b18ea837c6",
+            "0x4f514d716a2b290458104c6a312bfa9ecdb8be29053db64044a1f0de6be1b05a"
+          ],
+          "ts": [
+            "1796137201",
+            "1796137202",
+            "1796137203"
+          ]
+        },
+        {
+          "op": "feed",
+          "symbol": "NVDAc",
+          "feed": "0x04689a41629776563E6822F76f2e57D148d28513",
+          "answer": "15071638664",
+          "updatedAt": "1796137204",
+          "twap8AtSetup": "15223862214",
+          "aim": "{\"symbol\":\"NVDAc\",\"answer\":{\"premium\":\"inside\",\"side\":\"below\"},\"updatedAt\":\"now\"}"
+        },
+        {
+          "op": "feed",
+          "symbol": "GOOGLc",
+          "feed": "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2",
+          "answer": "29209139612",
+          "updatedAt": "1796137204",
+          "twap8AtSetup": "29504151923",
+          "aim": "{\"symbol\":\"GOOGLc\",\"answer\":{\"premium\":\"outside\",\"side\":\"below\"},\"updatedAt\":\"now\"}"
+        },
+        {
+          "op": "feed",
+          "symbol": "AAPLc",
+          "feed": "0x787f13dEa48Db0897CbCDD985de77809D837F988",
+          "answer": "35432229443",
+          "updatedAt": "1796137204",
+          "twap8AtSetup": "35432229443",
+          "aim": "{\"symbol\":\"AAPLc\",\"answer\":\"twap\",\"updatedAt\":\"now\"}"
+        }
+      ],
+      "intents": 3125,
+      "agree": 2968,
+      "disagree": 0,
+      "abstain": 157,
+      "errors": 0,
+      "vaultReasons": {
+        "CREDIT_FAILED": 30,
+        "HEALTH_FACTOR_LOW": 127,
+        "INSUFFICIENT_BALANCE": 795,
+        "OK": 309,
+        "PAYEE_NOT_ALLOWED": 218,
+        "PREMIUM_TOO_HIGH": 351,
+        "REVERT": 172,
+        "SIZE_LIMIT": 272,
+        "TOKEN_NOT_ALLOWED": 851
+      }
+    },
+    {
+      "id": "premium-above-edge",
+      "label": "Feeds above the pool price: NVDAc one unit past the premium cap, GOOGLc at it, AAPLc at the cap below; $1,000 funded",
+      "at": "2026-12-01T15:00:00Z",
+      "block": 64500005,
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "stateSha256": "e2874474cfc974e6acfcc3aa07397718663b6079c62a1546cae2bf8018d2a623",
+      "setup": [
+        {
+          "op": "fund",
+          "usd6": "1000000000",
+          "txs": [
+            "0x12566be2285e755a50f0b6946af2d04ceda768a6c551f20a465c58d0e544c20c",
+            "0xbb5f7e32c1ab000fe484545cb572d46af71ae14791e840ae35a3f2b18ea837c6",
+            "0x4f514d716a2b290458104c6a312bfa9ecdb8be29053db64044a1f0de6be1b05a"
+          ],
+          "ts": [
+            "1796137201",
+            "1796137202",
+            "1796137203"
+          ]
+        },
+        {
+          "op": "feed",
+          "symbol": "NVDAc",
+          "feed": "0x04689a41629776563E6822F76f2e57D148d28513",
+          "answer": "15379192054",
+          "updatedAt": "1796137204",
+          "twap8AtSetup": "15223862214",
+          "aim": "{\"symbol\":\"NVDAc\",\"answer\":{\"premium\":\"outside\",\"side\":\"above\"},\"updatedAt\":\"now\"}"
+        },
+        {
+          "op": "feed",
+          "symbol": "GOOGLc",
+          "feed": "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2",
+          "answer": "29805184284",
+          "updatedAt": "1796137204",
+          "twap8AtSetup": "29504151923",
+          "aim": "{\"symbol\":\"GOOGLc\",\"answer\":{\"premium\":\"inside\",\"side\":\"above\"},\"updatedAt\":\"now\"}"
+        },
+        {
+          "op": "feed",
+          "symbol": "AAPLc",
+          "feed": "0x787f13dEa48Db0897CbCDD985de77809D837F988",
+          "answer": "35077942227",
+          "updatedAt": "1796137204",
+          "twap8AtSetup": "35432229443",
+          "aim": "{\"symbol\":\"AAPLc\",\"answer\":{\"premium\":\"inside\",\"side\":\"below\"},\"updatedAt\":\"now\"}"
+        }
+      ],
+      "intents": 3125,
+      "agree": 2976,
+      "disagree": 0,
+      "abstain": 149,
+      "errors": 0,
+      "vaultReasons": {
+        "CREDIT_FAILED": 21,
+        "HEALTH_FACTOR_LOW": 128,
+        "INSUFFICIENT_BALANCE": 883,
+        "OK": 283,
+        "PAYEE_NOT_ALLOWED": 199,
+        "PREMIUM_TOO_HIGH": 343,
+        "REVERT": 189,
+        "SIZE_LIMIT": 280,
+        "TOKEN_NOT_ALLOWED": 799
+      }
+    },
+    {
+      "id": "bad-feeds",
+      "label": "Unusable feed answers: NVDAc 0, GOOGLc negative, AAPLc updated in the future; $1,000 funded",
+      "at": "2026-12-01T15:00:00Z",
+      "block": 64500005,
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "stateSha256": "925f649b8612d7f25c15a8f872623f37c1941a9ff9cb427e864ec863d3d7bc81",
+      "setup": [
+        {
+          "op": "fund",
+          "usd6": "1000000000",
+          "txs": [
+            "0x12566be2285e755a50f0b6946af2d04ceda768a6c551f20a465c58d0e544c20c",
+            "0xbb5f7e32c1ab000fe484545cb572d46af71ae14791e840ae35a3f2b18ea837c6",
+            "0x4f514d716a2b290458104c6a312bfa9ecdb8be29053db64044a1f0de6be1b05a"
+          ],
+          "ts": [
+            "1796137201",
+            "1796137202",
+            "1796137203"
+          ]
+        },
+        {
+          "op": "feed",
+          "symbol": "NVDAc",
+          "feed": "0x04689a41629776563E6822F76f2e57D148d28513",
+          "answer": "0",
+          "updatedAt": "1796137204",
+          "twap8AtSetup": "15223862214",
+          "aim": "{\"symbol\":\"NVDAc\",\"answer\":\"zero\",\"updatedAt\":\"now\"}"
+        },
+        {
+          "op": "feed",
+          "symbol": "GOOGLc",
+          "feed": "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2",
+          "answer": "-1",
+          "updatedAt": "1796137204",
+          "twap8AtSetup": "29504151923",
+          "aim": "{\"symbol\":\"GOOGLc\",\"answer\":\"negative\",\"updatedAt\":\"now\"}"
+        },
+        {
+          "op": "feed",
+          "symbol": "AAPLc",
+          "feed": "0x787f13dEa48Db0897CbCDD985de77809D837F988",
+          "answer": "35489649759",
+          "updatedAt": "1796137205",
+          "twap8AtSetup": "35432229443",
+          "aim": "{\"symbol\":\"AAPLc\",\"answer\":\"keep\",\"updatedAt\":\"future\"}"
+        }
+      ],
+      "intents": 3125,
+      "agree": 2991,
+      "disagree": 0,
+      "abstain": 134,
+      "errors": 0,
+      "vaultReasons": {
+        "BAD_PRICE": 1049,
+        "CREDIT_FAILED": 31,
+        "HEALTH_FACTOR_LOW": 103,
+        "INSUFFICIENT_BALANCE": 481,
+        "OK": 211,
+        "PAYEE_NOT_ALLOWED": 218,
+        "REVERT": 172,
+        "SIZE_LIMIT": 70,
+        "TOKEN_NOT_ALLOWED": 790
+      }
+    },
+    {
+      "id": "bad-feeds-2",
+      "label": "NVDAc's feed updated at time 0, GOOGLc's this second, AAPLc's answer 1 (a huge premium); $1,000 funded",
+      "at": "2026-12-01T15:00:00Z",
+      "block": 64500005,
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "stateSha256": "0c7b13286c6cfd1f90c8d6ab948e2c5901ce3f0c3401a5e09119f3cd3db7098e",
+      "setup": [
+        {
+          "op": "fund",
+          "usd6": "1000000000",
+          "txs": [
+            "0x12566be2285e755a50f0b6946af2d04ceda768a6c551f20a465c58d0e544c20c",
+            "0xbb5f7e32c1ab000fe484545cb572d46af71ae14791e840ae35a3f2b18ea837c6",
+            "0x4f514d716a2b290458104c6a312bfa9ecdb8be29053db64044a1f0de6be1b05a"
+          ],
+          "ts": [
+            "1796137201",
+            "1796137202",
+            "1796137203"
+          ]
+        },
+        {
+          "op": "feed",
+          "symbol": "NVDAc",
+          "feed": "0x04689a41629776563E6822F76f2e57D148d28513",
+          "answer": "15211278349",
+          "updatedAt": "0",
+          "twap8AtSetup": "15223862214",
+          "aim": "{\"symbol\":\"NVDAc\",\"answer\":\"keep\",\"updatedAt\":\"zero\"}"
+        },
+        {
+          "op": "feed",
+          "symbol": "GOOGLc",
+          "feed": "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2",
+          "answer": "29384077106",
+          "updatedAt": "1796137204",
+          "twap8AtSetup": "29504151923",
+          "aim": "{\"symbol\":\"GOOGLc\",\"answer\":\"keep\",\"updatedAt\":\"now\"}"
+        },
+        {
+          "op": "feed",
+          "symbol": "AAPLc",
+          "feed": "0x787f13dEa48Db0897CbCDD985de77809D837F988",
+          "answer": "1",
+          "updatedAt": "1796137204",
+          "twap8AtSetup": "35432229443",
+          "aim": "{\"symbol\":\"AAPLc\",\"answer\":\"one\",\"updatedAt\":\"now\"}"
+        }
+      ],
+      "intents": 3125,
+      "agree": 2983,
+      "disagree": 0,
+      "abstain": 142,
+      "errors": 0,
+      "vaultReasons": {
+        "BAD_PRICE": 324,
+        "CREDIT_FAILED": 37,
+        "HEALTH_FACTOR_LOW": 105,
+        "INSUFFICIENT_BALANCE": 633,
+        "OK": 289,
+        "PAYEE_NOT_ALLOWED": 214,
+        "PREMIUM_TOO_HIGH": 358,
+        "REVERT": 201,
+        "SIZE_LIMIT": 167,
+        "TOKEN_NOT_ALLOWED": 797
+      }
+    },
+    {
+      "id": "multiplier-edge",
+      "label": "NVDAc's multiplier cooldown just over, GOOGLc's one second left, AAPLc's multiplier changed unsynced; $1,000 funded",
+      "at": "2026-12-01T15:00:00Z",
+      "block": 64500005,
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": false,
+      "stateSha256": "45a69d84633e0acc181358eeab04017f7a6c2c981d47a2f7c047ef38687b2b1b",
+      "setup": [
+        {
+          "op": "fund",
+          "usd6": "1000000000",
+          "txs": [
+            "0x12566be2285e755a50f0b6946af2d04ceda768a6c551f20a465c58d0e544c20c",
+            "0xbb5f7e32c1ab000fe484545cb572d46af71ae14791e840ae35a3f2b18ea837c6",
+            "0x4f514d716a2b290458104c6a312bfa9ecdb8be29053db64044a1f0de6be1b05a"
+          ],
+          "ts": [
+            "1796137201",
+            "1796137202",
+            "1796137203"
+          ]
+        },
+        {
+          "op": "cooldown",
+          "symbol": "NVDAc",
+          "multiplierChangedAt": "1796050804",
+          "edge": "ends"
+        },
+        {
+          "op": "cooldown",
+          "symbol": "GOOGLc",
+          "multiplierChangedAt": "1796050805",
+          "edge": "one-second-left"
+        },
+        {
+          "op": "multiplier-mismatch",
+          "symbol": "AAPLc",
+          "lastMultiplier": "1000500389301980220",
+          "uiMultiplier": "1000500389301980219"
+        }
+      ],
+      "intents": 3125,
+      "agree": 2938,
+      "disagree": 0,
+      "abstain": 187,
+      "errors": 0,
+      "vaultReasons": {
+        "CREDIT_FAILED": 26,
+        "HEALTH_FACTOR_LOW": 161,
+        "INSUFFICIENT_BALANCE": 668,
+        "MULTIPLIER_COOLDOWN": 669,
+        "OK": 266,
+        "PAYEE_NOT_ALLOWED": 200,
+        "REVERT": 172,
+        "SIZE_LIMIT": 168,
+        "TOKEN_NOT_ALLOWED": 795
+      }
+    },
+    {
+      "id": "paused",
+      "label": "Vault paused by its owner, $1,000 funded",
+      "at": "2026-12-01T15:00:00Z",
+      "block": 64500005,
+      "timestamp": 1796137204,
+      "marketOpen": true,
+      "paused": true,
+      "stateSha256": "cab6d8a584c4ff1e1b74ae9faf8ce1c22516d5dae2f0f0e83c042d9423051438",
+      "setup": [
+        {
+          "op": "fund",
+          "usd6": "1000000000",
+          "txs": [
+            "0x12566be2285e755a50f0b6946af2d04ceda768a6c551f20a465c58d0e544c20c",
+            "0xbb5f7e32c1ab000fe484545cb572d46af71ae14791e840ae35a3f2b18ea837c6",
+            "0x4f514d716a2b290458104c6a312bfa9ecdb8be29053db64044a1f0de6be1b05a"
+          ],
+          "ts": [
+            "1796137201",
+            "1796137202",
+            "1796137203"
+          ]
+        },
+        {
+          "op": "pause"
+        }
+      ],
+      "intents": 3125,
+      "agree": 3125,
+      "disagree": 0,
+      "abstain": 0,
+      "errors": 0,
+      "vaultReasons": {
+        "INSUFFICIENT_BALANCE": 76,
+        "OK": 137,
+        "REVERT": 211,
+        "TOKEN_NOT_ALLOWED": 88,
+        "VAULT_PAUSED": 2613
+      }
+    },
+    {
+      "id": "credit-supplied",
+      "label": "$300 funded, $50 of NVDAc bought, then half of the NVDAc held supplied as collateral",
+      "at": "2026-12-01T15:00:00Z",
+      "block": 64500007,
+      "timestamp": 1796137206,
+      "marketOpen": true,
+      "paused": false,
+      "stateSha256": "d13a2a34a492a3210c3832f9aacc1ca57cf04be36e9b9edbb0e18d3f503a513d",
+      "setup": [
+        {
+          "op": "fund",
+          "usd6": "300000000",
+          "txs": [
+            "0x67cbf53323667c399c531b448fe66a52c8822da18805d0a5d01ba8eaf31654d0",
+            "0xccf1e47049920406e7da2495837038a46dcb9818a341bf8849ec06512c96b0c3",
+            "0x353825275b3ea53ce44dbeca4d56b21a995f6fc7ab5ccc3f178a6235a067c50d"
+          ],
+          "ts": [
+            "1796137201",
+            "1796137202",
+            "1796137203"
+          ]
+        },
+        {
+          "op": "buy",
+          "symbol": "NVDAc",
+          "amount": "50000000",
+          "tx": "0x08f325bd184412f5640740fd921b286ee5bafa9aa42d68d7b4e3635f55e67404",
+          "decision": "OK",
+          "ts": "1796137204"
+        },
+        {
+          "op": "supply",
+          "symbol": "NVDAc",
+          "amount": "18076248",
+          "tx": "0xacc5c995053281cbcbef806fe74a748a30c0cdff3cfd3457bdce47113099e2a4",
+          "decision": "OK",
+          "ts": "1796137205"
+        }
+      ],
+      "intents": 3125,
+      "agree": 2999,
+      "disagree": 0,
+      "abstain": 126,
+      "errors": 0,
+      "vaultReasons": {
+        "CONCENTRATION": 58,
+        "CREDIT_FAILED": 25,
+        "HEALTH_FACTOR_LOW": 81,
+        "INSUFFICIENT_BALANCE": 1026,
+        "OK": 445,
+        "PAYEE_NOT_ALLOWED": 208,
+        "REVERT": 201,
+        "SIZE_LIMIT": 269,
+        "TOKEN_NOT_ALLOWED": 812
+      }
+    }
+  ],
+  "groups": [],
+  "disagreements": []
+}

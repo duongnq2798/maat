@@ -14,6 +14,7 @@ import {
   parseDeployments,
   serialize,
 } from "@/lib/docs/docs-data";
+import { generateFuzzSummary } from "@/lib/docs/fuzz-summary";
 import { collectTestLines } from "@/lib/docs/remark-test-anchors";
 import { buildSurface, type SolContract } from "@/lib/docs/sol-surface";
 import { readRepo, REPO_ROOT } from "./helpers/solidity";
@@ -389,6 +390,8 @@ describe("committed data is current", () => {
     ["web/content/generated/tests.json", collectTestLines(REPO_ROOT)],
     // The market-guard skill's SKILL.md, which /skill.md serves: the build reads this copy, never skills/.
     ["web/content/generated/skill.json", generateSkillCopy(REPO_ROOT)],
+    // The differential fuzz run's results, which the security/differential-fuzz page reads: the build never reads docs/.
+    ["web/content/generated/fuzz.json", generateFuzzSummary(REPO_ROOT)],
   ] as const)("%s matches the sources (run `npm run docs:gen` in web/ if this fails)", (file, value) => {
     expect(readRepo(file).replace(/\r\n/g, "\n")).toBe(serialize(value));
   });

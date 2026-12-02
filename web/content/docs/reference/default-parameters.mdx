@@ -4,10 +4,12 @@ description: Every default the vault, the calendar and the agent ship with, with
 type: reference
 audience: [builder, developer, evaluator]
 status: fork-tested
-lastReviewed: 2026-11-17
+lastReviewed: 2026-12-01
 sources:
   - web/content/facts.ts
   - web/content/docs-facts.ts
+  - web/content/fuzz-facts.ts
+  - docs/security/fuzz/results.json
   - contracts/script/MaatConfig.sol
   - contracts/script/Deploy.s.sol
   - contracts/src/Types.sol
@@ -131,6 +133,8 @@ The rows below are measurements, estimates, counts, dates, versions, derived val
 
 The two slippage rows are derived from the default caps. The vault gives the swap adapter a [slippage floor](/docs/help/glossary#slippage-floor) <Fact name="mandate.maxSlippageBps" /> below the output the feed price implies, and the Aerodrome adapter reverts below it. So a swap at the per-trade cap fills at most <Fact name="slippageLossPerTradeUsd" /> below the oracle price, and the swaps of one UTC day at most <Fact name="slippageLossPerDayUsd" />, because the daily cap counts buys, sells and bill payments. The bound is measured from the feed price, which the vault trusts.
 
+The fuzz rows are the counts of the [differential fuzz](/docs/security/differential-fuzz) run, read from its committed results file: a [dry run](/docs/help/glossary#dry-run) on a fork at one block.
+
 <FactTable
   names={[
     "checksPerTrade",
@@ -153,6 +157,20 @@ The two slippage rows are derived from the default caps. The vault gives the swa
     "gas.supply",
     "gas.borrow",
     "gas.refusalLog",
+    "fuzz.intents",
+    "fuzz.decided",
+    "fuzz.disagree",
+    "fuzz.abstain",
+    "fuzz.errors",
+    "fuzz.contexts",
+    "fuzz.seed",
+    "fuzz.block",
+    "fuzz.interval",
+    "fuzz.upper",
+    "fuzz.reasonsReached",
+    "fuzz.reasonsCompared",
+    "fuzz.date",
+    "fuzz.level",
     "executorGasEth",
     "amzncPoolLiquidityUsd",
     "addressesVerifiedOn",
