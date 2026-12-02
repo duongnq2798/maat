@@ -1,7 +1,7 @@
 // Writes content/generated/agent-note.json: the newest round summary of Maat's agent on the public agent-journal branch,
-// as /now shows it (lib/live/journal-note.ts), after the whole hash chain of the branch verified. The landing's hero
-// quotes it under the vault card, so it reads no journal of its own on page load: nothing reaches GitHub until a
-// visitor clicks a link. The build never runs this script: a data PR commits the file it writes.
+// as /now shows it (lib/live/journal-note.ts), after the whole hash chain of the branch verified. No page quotes the
+// file since 2026-12-02 (/now reads the newest round live); it stays as a checked copy for the data lanes that read
+// the same branch. The build never runs this script: a data PR commits the file it writes.
 //
 // Usage (in web/): npm run agent-note [-- --git <ref>]
 // By default it reads raw.githubusercontent.com, as /now does. --git reads the same files from a local ref instead,
