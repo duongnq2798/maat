@@ -504,16 +504,16 @@
   .balance-pan[data-pan="order"] {
     translate: calc(-8px * (1 - cos(var(--tilt)))) calc(8px * sin(var(--tilt)));
   }
-  .balance-tick {
-    stroke: var(--tick-off, var(--color-tick));
-    stroke-linecap: butt;
-  }
-  /* The unlit ticks under the ticks are drawn only while a weighing lights them (.weighing below): at rest, and under
-     reduced motion, each tick is its own colour, with nothing under its antialiased edge. */
+  /* The unlit ticks under the ticks (Balance.tsx) are drawn as an unlit tick is, and folded to nothing but while a
+     weighing lights the ticks over them (.weighing below): at rest, and under reduced motion, each tick is its own
+     colour, with nothing under its antialiased edge. */
+  .balance-tick,
   .balance-ticks-off {
     stroke: var(--tick-off, var(--color-tick));
     stroke-linecap: butt;
-    display: none;
+  }
+  .balance-ticks-off {
+    transform: scale(0);
   }
   .balance-tick[data-tick="PASS"] {
     stroke: var(--color-lamp-pass);
@@ -721,12 +721,8 @@
   /* Each tick lights by fading in over the unlit ticks (Balance.tsx, .balance-ticks-off), which stay until the last
      tick has lit: opacity and transform only, so the compositor runs them. A crossfade of two colours is their sRGB mix, the frames a
      stroke-colour animation drew. The ticks are the beam's 3rd to 11th children, after the crossbar and the unlit ticks. */
-  @media (prefers-reduced-motion: no-preference) {
-    .weighing .balance-ticks-off {
-      display: inline;
-      transform: scale(0);
-      animation: ticks-off calc(1400ms + var(--t-tick)) step-end;
-    }
+  .weighing .balance-ticks-off {
+    animation: ticks-off calc(1400ms + var(--t-tick)) step-end;
   }
   .weighing .balance-tick {
     animation: tick-lit var(--t-tick) var(--ease-instrument) backwards;
@@ -784,16 +780,13 @@
   }
 }
 /* The unlit ticks are drawn for the whole schedule and folded away to nothing as it ends (step-end), back to their
-   base style under .weighing, scale(0): a transform the compositor runs. No fill is kept after the end, the ticks'
+   base style, scale(0): a transform the compositor runs (the implicit end keyframe is that base style). No fill is kept after the end, the ticks'
    included (backwards: before its delay a tick is unlit; after, its base style is the lit frame), so nothing holds the
    Balance on its own layer at rest, where it would be drawn at a fractional offset, softer than the same Balance
    never weighed. A hold at one value from start to end is one Chrome leaves on the main thread as "no visible change". */
 @keyframes ticks-off {
   from {
     transform: none;
-  }
-  to {
-    transform: scale(0);
   }
 }
 

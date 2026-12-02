@@ -175,10 +175,10 @@ describe("Balance tilt (app/globals.css)", () => {
   });
 
   it("colours the ticks by their check, an unlit one by its tone (--tick-off, set by tone=\"inverse\")", () => {
-    expect(rule(".balance-tick")).toBe("stroke: var(--tick-off, var(--color-tick)); stroke-linecap: butt;");
-    // The unlit ticks under the ticks: unlit like an unlit tick, and not drawn at rest, so only a weighing shows them
-    // (instrument-engine-balance.test.tsx).
-    expect(rule(".balance-ticks-off")).toBe("stroke: var(--tick-off, var(--color-tick)); stroke-linecap: butt; display: none;");
+    // The unlit ticks under the ticks are drawn as an unlit tick is, and folded to nothing at rest, so only a weighing
+    // shows them (instrument-engine-balance.test.tsx).
+    expect(rule(".balance-tick,\n  .balance-ticks-off")).toBe("stroke: var(--tick-off, var(--color-tick)); stroke-linecap: butt;");
+    expect(css).toMatch(/\}\s*\.balance-ticks-off\s*\{\s*transform:\s*scale\(0\);\s*\}/);
     expect(rule('.balance[data-tone="inverse"]')).toBe("--tick-off: var(--color-chassis-line);");
     expect(rule('.balance-tick[data-tick="PASS"]')).toBe("stroke: var(--color-lamp-pass);");
     expect(rule('.balance-tick[data-tick="FAIL"]')).toBe("stroke: var(--color-lamp-refuse);");
