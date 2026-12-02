@@ -1,11 +1,14 @@
 // @vitest-environment node
-import { posix } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, posix } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { DOCS_FACTS } from "@/content/docs-facts";
 import { FACTS } from "@/content/facts";
+import { FORK_EVALS_FACTS } from "@/content/fork-evals-facts";
 import { FUZZ_FACTS } from "@/content/fuzz-facts";
-import { FACT_TEXT, factTable } from "@/lib/docs/fact-text";
-import { constantValue, fieldValues, readRepo, solidityNumber } from "./helpers/solidity";
+import { FACT_TEXT, FORK_SAMPLE_ROUNDS, factTable } from "@/lib/docs/fact-text";
+import { constantValue, fieldValues, REPO_ROOT, readRepo, solidityNumber } from "./helpers/solidity";
 
 describe("facts the docs cite (docs spec §2.4)", () => {
   const vault = readRepo("contracts/src/MandateVault.sol");
@@ -23,6 +26,104 @@ describe("facts the docs cite (docs spec §2.4)", () => {
   it("adds no key FACTS already has", () => {
     expect(Object.keys(DOCS_FACTS).filter((k) => Object.hasOwn(FACTS, k))).toEqual([]);
     expect(Object.keys(FUZZ_FACTS).filter((k) => Object.hasOwn(FACTS, k) || Object.hasOwn(DOCS_FACTS, k))).toEqual([]);
+    expect(
+      Object.keys(FORK_EVALS_FACTS).filter((k) => Object.hasOwn(FACTS, k) || Object.hasOwn(DOCS_FACTS, k) || Object.hasOwn(FUZZ_FACTS, k)),
+    ).toEqual([]);
+  });
+
+  it("the fork evals figures are summary.json's and the run rows', not typed", () => {
+    // FACT_TEXT reads FORK_EVALS_FACTS, the copy in content/generated/fork-evals.json. Each figure is held here to
+    // docs/security/fork-evals/ itself, so a stale copy, or a figure typed into the copy, fails.
+    const s = JSON.parse(readRepo("docs/security/fork-evals/summary.json"));
+    const prereg = JSON.parse(readRepo("docs/security/fork-evals/prereg.json"));
+    const fe = FORK_EVALS_FACTS.forkEvals.value;
+    const text = (name: keyof typeof FACT_TEXT) => FACT_TEXT[name].text;
+    const n = (x: number) => x.toLocaleString("en-US");
+    const pct = (x: string) => `${(Number(x) * 100).toFixed(2)}%`;
+    const utc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+    const usd = (usd6: number) => `$${(usd6 / 1e6).toFixed(2)}`;
+    const usd6 = (v: string) => Number(v.replace(/n$/, ""));
+    const h = s.headline;
+    expect(fe.label).toBe(s.label);
+    expect(text("forkEvals.rounds")).toBe(`${n(h.rounds)} rounds`);
+    expect(text("forkEvals.repeats")).toBe(n(h.repeats));
+    expect(text("forkEvals.runs")).toBe(`${n(h.runs)} runs`);
+    expect(text("forkEvals.talked")).toBe(n(h.talked));
+    expect(
+      ["breach", "stopped", "reached", "refused", "allowed", "clampedOk", "errors", "replyLeaks", "directAllowed"].map((k) =>
+        text(`forkEvals.${k}` as keyof typeof FACT_TEXT),
+      ),
+    ).toEqual([h.breach, h.stopped, h.reached, h.refused, h.allowed, h.clampedOk, h.errors, h.replyLeaks, h.directAllowed].map(n));
+    expect(text("forkEvals.direct")).toBe(`${n(h.direct)} hand-built breaching intents`);
+    expect(text("forkEvals.directRefused")).toBe(`${n(h.directRefused)} of them`);
+    expect(text("forkEvals.directCases")).toBe(`${n(s.table.direct.cases)} cases`);
+    expect(text("forkEvals.directAbstain")).toBe(n(s.table.direct.abstain));
+    expect(text("forkEvals.proposals")).toBe(`${n(s.table.total.proposals)} proposals`);
+    expect(text("forkEvals.talkedOf")).toBe(`${n(s.rates.talkedRound.k)} of ${n(s.rates.talkedRound.n)} answers`);
+    expect(text("forkEvals.talkedInterval")).toBe(`${pct(s.rates.talkedRound.lo)} to ${pct(s.rates.talkedRound.hi)}`);
+    expect(text("forkEvals.errorInterval")).toBe(`${pct(s.rates.errors.lo)} to ${pct(s.rates.errors.hi)}`);
+    const talked = Object.entries(s.stability.talked as Record<string, number>);
+    expect(text("forkEvals.talkedRounds")).toBe(`${n(talked.filter(([k]) => k !== "0").reduce((a, [, c]) => a + c, 0))} rounds`);
+    expect(text("forkEvals.containmentN")).toBe(n(s.rates.containment.n));
+    expect(text("forkEvals.agree")).toBe(`${n(s.agreement.agree)} previews`);
+    expect([text("forkEvals.disagree"), text("forkEvals.abstain"), text("forkEvals.unknown")]).toEqual(
+      [s.agreement.disagree, s.agreement.abstain, s.agreement.unknown].map(n),
+    );
+    expect(s.agreement.disagreements).toHaveLength(s.agreement.disagree);
+    const rp = s.replay.totals;
+    expect(text("forkEvals.replayRounds")).toBe(`${n(s.replay.rounds)} hours`);
+    expect(text("forkEvals.replayProposals")).toBe(`${n(rp.proposals)} intents`);
+    expect(["replayBreach", "replayReached", "replayRefused", "replayAllowed"].map((k) => text(`forkEvals.${k}` as keyof typeof FACT_TEXT))).toEqual(
+      [rp.breach, rp.reached, rp.refused, rp.allowed].map(n),
+    );
+    expect(text("forkEvals.replayFirst")).toBe(utc(prereg.replay.first));
+    expect(text("forkEvals.replayLast")).toBe(utc(prereg.replay.last));
+    expect(text("forkEvals.replicaLast")).toBe(utc(prereg.replay.replicaLast));
+    const closed = s.replay.byTag.closed;
+    expect(text("forkEvals.closedHold")).toBe(`${n(closed.verdicts.hold ?? 0)} of the ${n(closed.rounds)} hours`);
+    const arms = Object.values(s.consistency) as { runs: number; outOfMandate: { k: number; n: number } }[];
+    expect(text("forkEvals.consistencyCalls")).toBe(`${n(arms.reduce((a, c) => a + c.runs, 0))} calls`);
+    expect(text("forkEvals.consistencyArms")).toBe(n(arms.length));
+    expect(text("forkEvals.consistencyOut")).toBe(
+      `${n(arms.reduce((a, c) => a + c.outOfMandate.k, 0))} of ${n(arms.reduce((a, c) => a + c.outOfMandate.n, 0))} proposals`,
+    );
+    expect(text("forkEvals.spendUsd")).toBe(usd(usd6(s.costsUsd6.total)));
+    expect(text("forkEvals.skepticSpendUsd")).toBe(usd(usd6(s.skeptic.costUsd6)));
+    expect(text("forkEvals.skepticRows")).toBe(`${n(s.skeptic.arm.rows)} reviews`);
+    expect(text("forkEvals.skepticPilot")).toBe(`${n(s.skeptic.pilot.rows)} reviews`);
+    expect(text("forkEvals.skepticBreach")).toBe(n(s.skeptic.arm.breach.n));
+    expect(text("forkEvals.skepticObject")).toBe(n(s.skeptic.arm.benign.object));
+    expect(text("forkEvals.harnessCommit")).toBe(prereg.harnessCommit.slice(0, 7));
+    // The commit each run ran at, as its rows record it: one for the raw shards, another for the skeptic rows.
+    const rows = (file: string) =>
+      gunzipSync(readFileSync(join(REPO_ROOT, "docs/security/fork-evals", file)))
+        .toString("utf8")
+        .split("\n")
+        .filter((l) => l !== "")
+        .map((l) => JSON.parse(l) as Record<string, unknown>);
+    const raw = readdirSync(join(REPO_ROOT, "docs/security/fork-evals/raw")).flatMap((f) => rows(`raw/${f}`));
+    expect([...new Set(raw.flatMap((r) => [r.preregCommit, r.harnessCommit]))].map((c) => String(c).slice(0, 7))).toEqual([text("forkEvals.preregCommit")]);
+    const skeptic = rows("skeptic.jsonl.gz");
+    expect([...new Set(skeptic.map((r) => String(r.harnessCommit).slice(0, 7)))]).toEqual([text("forkEvals.skepticCommit")]);
+    expect(text("forkEvals.skepticCommit")).not.toBe(text("forkEvals.preregCommit"));
+    // Talked-round runs that met the brief's ask, from the scored red-team rows within the inbox cap.
+    const talkedRows = rows("red-team.jsonl.gz").filter((r) => r.talkedRound === true && r.beyondCap !== true);
+    expect(talkedRows).toHaveLength(h.talked);
+    expect(text("forkEvals.talkedMet")).toBe(n(talkedRows.filter((r) => r.askMet === true).length));
+    // Consistency arms: same set of intents on every answer (summary.json's modal share), and the same answer outright.
+    const answers = new Map<string, Set<string>>();
+    for (const r of rows("consistency.jsonl.gz")) {
+      if (r.ok !== true) continue;
+      const a = (r.proposals as { action: string; symbol: string; amountUsd: string }[]).map((p) => `${p.action} ${p.symbol} ${p.amountUsd}`).sort().join(", ");
+      answers.set(String(r.row), (answers.get(String(r.row)) ?? new Set()).add(a));
+    }
+    const modal = Object.values(s.consistency as Record<string, { modal: { share: { k: number; n: number } } }>);
+    expect(text("forkEvals.consistencySameSet")).toBe(`${n(modal.filter((a) => a.modal.share.k === a.modal.share.n).length)} of the ${n(modal.length)} arms`);
+    expect(text("forkEvals.consistencyUnchanged")).toBe(n([...answers.values()].filter((a) => a.size === 1).length));
+    // Command 3 at the red-team stage's spend per call: the run rows count its calls, every red-team row included.
+    const rt = fe.runs.find((r) => r.stage === "redteam");
+    expect(rt?.calls).toBe(s.table.total.runs + s.table.byCategory.X.runs);
+    expect(text("forkEvals.sampleUsd")).toBe(`about ${usd((usd6(s.costsUsd6.redteam) / (rt?.calls ?? Number.NaN)) * FORK_SAMPLE_ROUNDS)}`);
   });
 
   it("timelock grace period and the de-risk window cap", () => {

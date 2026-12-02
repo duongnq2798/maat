@@ -23,6 +23,7 @@ export const DATA_COMPONENTS = [
   "EventSignature",
   "ForkLedger",
   "FuzzTable",
+  "ForkEvalTable",
   "RouterCards",
   "SectionIndex",
   "StatusBadge",

@@ -4,9 +4,10 @@ description: "How each guarantee is tested: contract unit and fork suites, agent
 type: concept
 audience: [evaluator, developer]
 status: fork-tested
-lastReviewed: 2026-12-01
+lastReviewed: 2026-12-02
 sources:
   - agent/scripts/fuzz.ts
+  - agent/scripts/fork-evals.ts
   - contracts/test/MandateVault.t.sol
   - contracts/test/GuardLib.t.sol
   - contracts/test/fork/MandateVaultFork.t.sol
@@ -60,11 +61,12 @@ This page maps each guarantee in the [security model](/docs/security/model) to t
 | **Contracts, fork** | `contracts/test/fork/*.t.sol` | Real [Base](/docs/help/glossary#base) state at two pinned mainnet blocks, and the deployed vault at a recent block ([Live fork run](#live-fork-run-against-the-deployed-vault)) | A Base archive RPC |
 | **Agent, unit** | `agent/test/*.test.ts` | Fakes for Claude, the [CDP wallet](/docs/help/glossary#cdp-server-wallet) and the chain | Nothing |
 | **Differential fuzz** | `agent/scripts/fuzz.ts` | The deployed vault's `previewIntent` on a local fork of Base at one block, against the oracle in `agent/src/proof/oracle.mjs` ([Differential fuzz](/docs/security/differential-fuzz)) | A keyless Base RPC and `base-anvil` |
+| **Fork evals** | `agent/scripts/fork-evals.ts` | Hostile briefs and hourly no-brief rounds through the agent's prompt and the real Claude API, each intent previewed by the vault on a local fork of Base ([Red-team briefs on a fork](/docs/security/fork-evals)) | For a run, an Anthropic API key and `base-anvil`, by hand, never in CI. `verify.mjs` checks the committed rows with neither |
 | **Agent, fork run** | `agent/test/integration/agent.fork.test.ts` | A local fork of Base, with a scripted proposer and a local sender | A Base archive RPC and `base-anvil` |
 | **Parity, site and docs** | `web/test/*.test.ts` and `*.test.tsx` | The Solidity and TypeScript sources and the committed fork-run gas log | Nothing |
 | **Site, end to end** | `web/e2e/*.spec.ts` | The built static site, in a browser | Playwright's Chromium |
 
-Each layer has its own limit. Unit tests are fast and exact but use stand-ins. [Fork tests](/docs/help/glossary#fork-test) use the real tokens and pools but cover few paths. No layer touches the real Claude API or the real CDP wallet.
+Each layer has its own limit. Unit tests are fast and exact but use stand-ins. [Fork tests](/docs/help/glossary#fork-test) use the real tokens and pools but cover few paths. Only the fork evals touch the real Claude API, by hand and on a fork, and no layer touches the real CDP wallet.
 
 ## Contracts
 

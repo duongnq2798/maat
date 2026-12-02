@@ -1,7 +1,8 @@
 import { Children, type ComponentProps, isValidElement, type ReactNode } from "react";
 import { REASON_MEANING_DOCS, REASONS } from "@/content/reasons";
 import { decisionEventSource, forkLedger, GROUP_OF, mandateTable } from "@/lib/docs/content-data";
-import { type FuzzCell, fuzzTable } from "@/lib/docs/fuzz-table";
+import { forkEvalTable } from "@/lib/docs/fork-evals-table";
+import { type FuzzCell, type FuzzTableData, fuzzTable } from "@/lib/docs/fuzz-table";
 import { READER_PATHS, type ReaderPath } from "@/lib/docs/reader-paths";
 import { tableLabel } from "@/lib/docs/rehype-places";
 import { ScrollPre, ScrollRegion } from "./ScrollRegion";
@@ -172,13 +173,24 @@ const unbrokenWords = (text: string) =>
     </span>
   ));
 
+/** Plain text that may also break after an underscore, so a long refusal code such as INSUFFICIENT_BALANCE does not set its column's width. */
+const underscoreBreaks = (text: string) =>
+  text.includes("_")
+    ? text.split(/(?<=_)/).map((part, i) => (
+        <span key={i}>
+          {i > 0 ? <wbr /> : null}
+          {part}
+        </span>
+      ))
+    : text;
+
 function FuzzCellView({ cell }: { cell: FuzzCell }) {
   const text = cell.code ? (
     <code className={cell.wrap ? "wrap-anywhere" : "whitespace-nowrap"}>{cell.text}</code>
   ) : cell.words ? (
     unbrokenWords(cell.text)
   ) : (
-    cell.text
+    underscoreBreaks(cell.text)
   );
   const linked = cell.href ? <a href={cell.href}>{text}</a> : text;
   if (cell.sub !== undefined) {
@@ -212,9 +224,8 @@ const captionText = (text: string) =>
     ),
   );
 
-/** One table of the differential-fuzz page, from the committed run (lib/docs/fuzz-table.ts); a sentence when it has no rows. */
-export function FuzzTable({ of }: { of: string }) {
-  const t = fuzzTable(of);
+/** A table of a committed run's rows (the differential fuzz, the fork evals); a sentence when it has no rows. */
+function RunTable({ t }: { t: FuzzTableData }) {
   if (t.rows.length === 0) return <p>{captionText(t.empty)}</p>;
   return (
     <ScrollTable label={t.label} caption={captionText(t.caption)}>
@@ -231,7 +242,7 @@ export function FuzzTable({ of }: { of: string }) {
         {t.rows.map((row, i) => (
           <tr key={i}>
             {row.map((cell, j) => (
-              <td key={j} className={t.numeric[j] ? "text-right tabular-nums" : undefined}>
+              <td key={j} className={t.numeric[j] ? "text-right tabular-nums whitespace-nowrap" : undefined}>
                 <FuzzCellView cell={cell} />
               </td>
             ))}
@@ -240,6 +251,16 @@ export function FuzzTable({ of }: { of: string }) {
       </tbody>
     </ScrollTable>
   );
+}
+
+/** One table of the differential-fuzz page, from the committed run (lib/docs/fuzz-table.ts). */
+export function FuzzTable({ of }: { of: string }) {
+  return <RunTable t={fuzzTable(of)} />;
+}
+
+/** One table of the fork-evals page, from the committed runs (lib/docs/fork-evals-table.ts). */
+export function ForkEvalTable({ of }: { of: string }) {
+  return <RunTable t={forkEvalTable(of)} />;
 }
 
 /** The docs home router. A path whose page has not shipped yet shows without a link, never as a dead one. */
