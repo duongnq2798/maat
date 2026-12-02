@@ -1,7 +1,9 @@
 import { Children, type ComponentProps, isValidElement, type ReactNode } from "react";
 import { REASON_MEANING_DOCS, REASONS } from "@/content/reasons";
 import { decisionEventSource, forkLedger, GROUP_OF, mandateTable } from "@/lib/docs/content-data";
+import { type FuzzCell, fuzzTable } from "@/lib/docs/fuzz-table";
 import { READER_PATHS, type ReaderPath } from "@/lib/docs/reader-paths";
+import { tableLabel } from "@/lib/docs/rehype-places";
 import { ScrollPre, ScrollRegion } from "./ScrollRegion";
 
 export { READER_PATHS, type ReaderPath };
@@ -15,7 +17,7 @@ export { READER_PATHS, type ReaderPath };
  * A table that scrolls inside its own region on small screens, never the page; the region is a tab stop only while it
  * scrolls (ScrollRegion.tsx).
  */
-function ScrollTable({ label, caption, children }: { label: string; caption?: string; children: ReactNode }) {
+function ScrollTable({ label, caption, children }: { label: string; caption?: ReactNode; children: ReactNode }) {
   return (
     <figure className="my-6">
       <ScrollRegion label={label} className="relative overflow-x-auto">
@@ -42,17 +44,20 @@ function headerCells(node: ReactNode): string[] {
   });
 }
 
+/** The place among the page's Markdown tables that lib/docs/rehype-places.ts gives each `table`. */
+type TablePlace = { "data-table-index"?: number; "data-table-count"?: number };
+
 /**
  * A Markdown table, in place of Fumadocs' own. It scrolls inside its own region on small
- * screens, never the page, and is a tab stop, named by its column headers, only once the page has measured it wider
- * than its box; until then, and without JavaScript, it is one (ScrollRegion.tsx). The classes are Fumadocs' own, and
+ * screens, never the page, and is a tab stop, named by its place on the page and its column headers (tableLabel), only
+ * once the page has measured it wider than its box; until then, and without JavaScript, it is one (ScrollRegion.tsx).
+ * Two tables with the same columns so get different names (axe landmark-unique). The classes are Fumadocs' own, and
  * prose-no-margin is how e2e/docs.spec.ts tells this region from a reference block's, so it checks a table's links.
  */
-export function MarkdownTable(props: ComponentProps<"table">) {
+export function MarkdownTable({ "data-table-index": index, "data-table-count": count, ...props }: ComponentProps<"table"> & TablePlace) {
   const headers = headerCells(props.children).filter((h) => h !== "");
-  const label = headers.length > 0 ? `Table: ${headers.join(", ")}` : "Table";
   return (
-    <ScrollRegion label={label} className="relative my-6 overflow-auto prose-no-margin">
+    <ScrollRegion label={tableLabel(index, count, headers)} className="relative my-6 overflow-auto prose-no-margin">
       <table {...props} />
     </ScrollRegion>
   );
@@ -147,6 +152,89 @@ export function ForkLedger() {
             <td>{r.decision} (<code>{r.code}</code>)</td>
             <td>{r.gas}</td>
             <td>{r.note}</td>
+          </tr>
+        ))}
+      </tbody>
+    </ScrollTable>
+  );
+}
+
+/**
+ * A cell of a fuzz table. Long code (an address, a commit, a command) may break anywhere, so it wraps in its cell;
+ * short code (a reason, an id) never breaks. An id sits under the text it names.
+ */
+/** Each word in its own no-wrap span, joined by spaces: the line breaks only between words. */
+const unbrokenWords = (text: string) =>
+  text.split(" ").map((w, i) => (
+    <span key={i}>
+      {i > 0 ? " " : ""}
+      <span className="whitespace-nowrap">{w}</span>
+    </span>
+  ));
+
+function FuzzCellView({ cell }: { cell: FuzzCell }) {
+  const text = cell.code ? (
+    <code className={cell.wrap ? "wrap-anywhere" : "whitespace-nowrap"}>{cell.text}</code>
+  ) : cell.words ? (
+    unbrokenWords(cell.text)
+  ) : (
+    cell.text
+  );
+  const linked = cell.href ? <a href={cell.href}>{text}</a> : text;
+  if (cell.sub !== undefined) {
+    return (
+      <>
+        {linked}
+        <span className="mt-1 block whitespace-nowrap text-fd-muted-foreground">{cell.sub}</span>
+      </>
+    );
+  }
+  if (cell.id === undefined) return linked;
+  return (
+    <>
+      {linked}
+      <span className="mt-1 block">
+        <code className="whitespace-nowrap">{cell.id}</code>
+      </span>
+    </>
+  );
+}
+
+/** A caption with each date ("2026-12-01") and block ("block 64,500,000") kept on one line. */
+const captionText = (text: string) =>
+  text.split(/(\d{4}-\d{2}-\d{2}|block [\d,]+)/).map((part, i) =>
+    i % 2 === 1 ? (
+      <span key={i} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+
+/** One table of the differential-fuzz page, from the committed run (lib/docs/fuzz-table.ts); a sentence when it has no rows. */
+export function FuzzTable({ of }: { of: string }) {
+  const t = fuzzTable(of);
+  if (t.rows.length === 0) return <p>{captionText(t.empty)}</p>;
+  return (
+    <ScrollTable label={t.label} caption={captionText(t.caption)}>
+      <thead>
+        <tr>
+          {t.head.map((h, j) => (
+            <th key={h} className={t.numeric[j] ? "text-right" : undefined}>
+              {h}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {t.rows.map((row, i) => (
+          <tr key={i}>
+            {row.map((cell, j) => (
+              <td key={j} className={t.numeric[j] ? "text-right tabular-nums" : undefined}>
+                <FuzzCellView cell={cell} />
+              </td>
+            ))}
           </tr>
         ))}
       </tbody>

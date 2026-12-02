@@ -18,7 +18,7 @@ import { MandatePanel } from "./MandatePanel";
 import { RECORDED_NEWEST_BLOCK, RECORDED_ROWS, RECORDED_STOCKS, RECORDED_SUMMARY } from "./recorded";
 import { RoundsPanel } from "./RoundsPanel";
 import { Arrival } from "./Shim";
-import { ErrorStrip, LedgerStrip, WaitingStrip, type LedgerFacts } from "./StatusStrip";
+import { ErrorStrip, LedgerStrip, StripPlace, WaitingStrip, type LedgerFacts } from "./StatusStrip";
 import { TrailTabs, type TrailTab } from "./TrailTabs";
 import { TreasuryPlaceholder, TreasuryTable, TreasuryUnread } from "./TreasuryTable";
 import { useJournal } from "./useJournal";
@@ -231,21 +231,27 @@ export function LedgerApp({ initial, facts = null, look }: { initial: "waiting" 
         </p>
       </header>
 
-      {phase === "waiting" ? <WaitingStrip /> : null}
-      {state.mode === "error" ? (
-        <ErrorStrip message={state.message} code={state.code} vault={state.vault ?? facts?.vault} recordedBlock={RECORDED_NEWEST_BLOCK} onRetry={retry} focusRef={takeFocus} />
-      ) : null}
-      {phase === "reading" || phase === "read" ? (
-        <LedgerStrip
-          facts={facts}
-          endpoints={state.mode === "mainnet" ? state.endpoints : rpcUrls()}
-          read={snapshot}
-          loading={state.mode === "mainnet" && state.loading}
-          refreshError={state.mode === "mainnet" ? state.refreshError : null}
-          onRetry={retry}
-          focusRef={takeFocus}
-        />
-      ) : null}
+      {/* The strip, or the error card in its place: the place is as tall as either from the first paint on, so the
+          Latest Decision under it does not move when Base cannot be read (StripPlace). */}
+      {phase === "waiting" ? (
+        <WaitingStrip />
+      ) : (
+        <StripPlace failed={state.mode === "error"} facts={facts} endpoints={rpcUrls()} recordedBlock={RECORDED_NEWEST_BLOCK}>
+          {state.mode === "error" ? (
+            <ErrorStrip message={state.message} code={state.code} vault={state.vault ?? facts?.vault} recordedBlock={RECORDED_NEWEST_BLOCK} onRetry={retry} focusRef={takeFocus} />
+          ) : (
+            <LedgerStrip
+              facts={facts}
+              endpoints={state.mode === "mainnet" ? state.endpoints : rpcUrls()}
+              read={snapshot}
+              loading={state.mode === "mainnet" && state.loading}
+              refreshError={state.mode === "mainnet" ? state.refreshError : null}
+              onRetry={retry}
+              focusRef={takeFocus}
+            />
+          )}
+        </StripPlace>
+      )}
 
       {slot ? (
         <LatestSlot template={RECORDED_ROWS[0]!} count={RECORDED_ROWS.length}>

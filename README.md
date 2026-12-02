@@ -969,7 +969,7 @@ it has not been re-timed.
     Test Files  164 passed (164)
          Tests  3719 passed (3719)
    ...
-   out/ is ready to deploy (landing, /now, /gap-index, /ledger, /proof, the link previews of those four and /ask, each recorded Decision's page and link preview, and 54 docs pages checked)
+   out/ is ready to deploy (landing, /now, /gap-index, /ledger, /proof, the link previews of those four and /ask, each recorded Decision's page and link preview, and 55 docs pages checked)
    search index: … bytes gzipped, budget 1047000
    ```
 

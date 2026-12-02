@@ -41,6 +41,7 @@ const PAGES: string[] = [
   "/docs/security/not-claimed",
   "/docs/security/testing",
   "/docs/security/static-analysis",
+  "/docs/security/differential-fuzz",
   "/docs/security/report-a-vulnerability",
   "/docs/help/troubleshooting",
   "/docs/help/changelog",
