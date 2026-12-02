@@ -221,3 +221,34 @@ test.describe("/proof with a test MaatInbox served in deployments.json", () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe("/proof at a phone's width and a desktop's", () => {
+  // axe at every impact, not only serious and critical: the sweep of 1 Dec found the recount commands, which scroll
+  // sideways on a phone, unreachable by keyboard (scrollable-region-focusable).
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+  ] as const) {
+    test(`has no axe violation at ${width} px, and the recount commands are a named tab stop a keyboard can scroll`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await installProofChain(page, chain(RECORDED?.inbox ?? INBOX, RECORDED?.deployTx ?? null, []));
+      await page.setViewportSize({ width, height });
+      await page.goto("/proof");
+      await expect(page.locator(`[data-proof-state="${RECORDED === null ? "not-recorded" : "read"}"]`)).toBeVisible({ timeout: 30_000 });
+
+      const commands = page.getByRole("region", { name: "Commands to recount it yourself" });
+      await expect(commands).toContainText("node scripts/recount.mjs");
+      await commands.focus();
+      await expect(commands).toBeFocused();
+      if (width < 768) {
+        // On a phone the commands are wider than the card, and the arrow keys scroll them.
+        expect(await commands.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+        await page.keyboard.press("ArrowRight");
+        await expect.poll(() => commands.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+      }
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  }
+});
