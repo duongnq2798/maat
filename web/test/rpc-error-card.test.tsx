@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { HttpRequestError, LimitExceededRpcError, RpcRequestError, TimeoutError } from "viem";
 import { VaultCheckError } from "@/lib/chain/load";
 import { describe, expect, it, vi } from "vitest";
+import { BASE_CODES, PLACE_WORDS } from "@/components/ledger/StatusStrip";
 import { RpcErrorCard, UPSTREAM_MAX, upstreamText } from "@/components/ui/RpcErrorCard";
 import {
   RPC_ERROR_CODES,
@@ -161,5 +162,20 @@ describe("RpcErrorCard", () => {
       expect(container).not.toHaveTextContent(/Allowed|Refused|would allow|would refuse/);
       unmount();
     }
+  });
+});
+
+describe("the place /ledger holds for its error card (StripPlace)", () => {
+  it("holds words as long as the line a public RPC's HTTP 503 prints, so a down Base fills no more lines", () => {
+    // viem words the details as the RPC sent them: a text body as it is, a JSON one quoted.
+    for (const details of ["Service Unavailable", '"Service Unavailable"']) {
+      const line = upstreamText(rpcErrorText(new HttpRequestError({ url: URL_, status: 503, details })));
+      expect(line.startsWith("HTTP request failed. Status 503.")).toBe(true);
+      expect(PLACE_WORDS.length).toBeGreaterThanOrEqual(line.length);
+    }
+  });
+
+  it("lays out a card for every code a read of Base fails with, each with its own hint and link", () => {
+    expect([...BASE_CODES].sort()).toEqual(RPC_ERROR_CODES.filter((c) => c !== "DATA_ERROR").sort());
   });
 });
