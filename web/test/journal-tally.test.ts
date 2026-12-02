@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { keccak256, toBytes, type Hash } from "viem";
 import { describe, expect, it } from "vitest";
 import { FACTS } from "@/content/facts";
+import { PROOF_TEAM } from "@/content/proof-team";
 import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
 import TALLY from "@/content/generated/journal-tally.json";
 import { anchorState, verifyJournal, type JournalRow } from "@/lib/chain/ledger";
@@ -49,32 +50,51 @@ const run = (ts: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const COMMIT = "0123456789abcdef0123456789abcdef01234567";
+/** A `sent` row carrying only what the tally reads of it: the maat:v1 blob whose `k` names who wrote the intent. */
+const sent = (ts: string, runId: string, blob: Record<string, unknown>) => ({ kind: "sent", ts, runId, commit: COMMIT, blob: `maat:v1:${canon(blob)}` });
+const brief = (ts: string, briefId: number, from: string) => ({ kind: "brief", ts, runId: `brief-${briefId}`, commit: COMMIT, briefId, from, outcome: "replied" });
+
 // Tue 1 Dec 2026, New York on EST (UTC-5): NYSE's regular session is 14:30-21:00 UTC.
 const SAMPLE = [
   run("2026-12-01T13:00:00.000Z", { costUsd6: "5000" }), // 08:00 ET, closed
   run("2026-12-01T14:00:00.000Z", { costUsd6: "6000", suggestions: 2 }), // 09:00 ET, closed: policy suggested, Claude declined
   { kind: "probe", ts: "2026-12-01T14:30:01.000Z", runId: "probe-1", commit: "0123456789abcdef0123456789abcdef01234567", at: "2026-12-01T14:30:00Z", expected: "MARKET_CLOSED", outcome: "skipped" },
   run("2026-12-01T15:00:00.400Z", { costUsd6: "7005", suggestions: 2, proposals: 2 }), // 10:00 ET, open
-  run("2026-12-01T15:15:00.000Z"), // 15 min later
+  run("2026-12-01T15:15:00.000Z", { suggestions: 1 }), // 15 min later, open: policy suggested, Claude declined
   run("2026-12-01T15:30:00.000Z"), // 15 min later; no round in the 11:00 ET hour
-  run("2026-12-01T17:00:00.000Z", { ok: false }), // 12:00 ET, a round that failed
+  run("2026-12-01T17:00:00.000Z", { ok: false, suggestions: 2 }), // 12:00 ET, a round that failed: neither a hold nor a decline
   run("2026-12-01T18:00:00.000Z", { proposals: 1 }), // 13:00 ET
-  { kind: "brief", ts: "2026-12-01T18:05:00.000Z", runId: "brief-1", commit: "0123456789abcdef0123456789abcdef01234567", briefId: 1, outcome: "replied" },
+  sent("2026-12-01T18:00:30.000Z", "run-2026-12-01T18:00:00.000Z", { m: "claude", t: "Buy." }),
+  sent("2026-12-01T18:01:00.000Z", "probe-2", { k: "probe", t: "PROBE v1, not a Claude proposal" }),
+  sent("2026-12-01T18:02:00.000Z", "bill-1", { k: "bill", t: "Compute bill: 1.00 USD" }),
+  brief("2026-12-01T18:04:00.000Z", 1, PROOF_TEAM[0]!.address), // the owner: team
+  brief("2026-12-01T18:05:00.000Z", 2, `0x${"ab".repeat(20)}`), // a wallet not on the team list
 ];
 
 describe("tally (lib/live/journal-tally.ts)", () => {
   const t = tally(chain(SAMPLE));
 
   it("counts rows by kind and stands on the last row's hash and time", () => {
-    expect(t.rows).toBe(9);
-    expect(t.byKind).toEqual({ brief: 1, probe: 1, run: 7 });
-    expect(Object.keys(t.byKind)).toEqual(["brief", "probe", "run"]);
+    expect(t.rows).toBe(13);
+    expect(t.byKind).toEqual({ brief: 2, probe: 1, run: 7, sent: 3 });
+    expect(Object.keys(t.byKind)).toEqual(["brief", "probe", "run", "sent"]);
     expect(t.asOf).toBe("2026-12-01T18:05:00.000Z");
     expect(t.head).toMatch(/^0x[0-9a-f]{64}$/);
   });
 
-  it("counts rounds, holds, proposals and the rounds Claude declined a policy suggestion", () => {
-    expect(t.runs).toMatchObject({ n: 7, ok: 6, holds: 5, proposing: 2, proposals: 3, declined: 1 });
+  it("counts holds, proposals and declines over the ok rounds only, a failed round apart", () => {
+    expect(t.runs).toMatchObject({ n: 7, ok: 6, failed: 1, holds: 4, proposing: 2, proposals: 3 });
+    expect(t.runs.holds + t.runs.proposing).toBe(t.runs.ok);
+  });
+
+  it("splits the declines by whether NYSE was open at the round, and never sums them", () => {
+    expect(t.runs.declined).toEqual({ session: 1, closed: 1 });
+  });
+
+  it("names who wrote each send and who sent each brief", () => {
+    expect(t.sent).toEqual({ round: 1, probe: 1, bill: 1 });
+    expect(t.briefs).toEqual({ team: 1, unlisted: 1 });
   });
 
   it("takes first, last and the longest gap in time order, in seconds rounded", () => {
@@ -110,6 +130,10 @@ describe("tally (lib/live/journal-tally.ts)", () => {
     expect(() => tally(chain([run("2026-12-01T13:00:00.000Z", { suggestions: "2" })]))).toThrow("suggestions");
     expect(() => tally(chain([run("2026-12-01T13:00:00.000Z", { ok: "yes" })]))).toThrow("ok");
     expect(() => tally(chain([run("Tue 1 Dec")]))).toThrow("ts");
+    const r = run("2026-12-01T13:00:00.000Z");
+    expect(() => tally(chain([r, { kind: "sent", ts: r.ts, runId: r.runId, commit: COMMIT }]))).toThrow("without a maat:v1 blob");
+    expect(() => tally(chain([r, sent(r.ts, r.runId, { k: "gift" })]))).toThrow("blob k");
+    expect(() => tally(chain([r, brief(r.ts, 1, "the owner")]))).toThrow("not an address");
   });
 
   it("breaks a mode tie toward the smaller value and counts midnight ET as hour 0 of a day", () => {
@@ -173,6 +197,9 @@ describe("content/generated/journal-tally.json", () => {
     expect(committed).toEqual(tally(verified.rows));
   });
 
+  // The Base anchor pins the copy up to the `j` of the last send in RECORDED_CALLDATA: at this writing Decision 8
+  // (0x62a15360...), whose j is row 122. Rows after it are held to Base only by the prefix test below, which CI runs
+  // (the web job fetches origin/agent-journal).
   it("anchors the copy to Base: each agent send it holds is the blob of a recorded Decision, and j names an earlier row", () => {
     let anchored = 0;
     for (const r of verified.rows) {
@@ -201,12 +228,28 @@ describe("content/generated/journal-tally.json", () => {
     expect(committed.byKind).toEqual(kinds);
     expect(committed.asOf).toBe(raw.at(-1)!.ts);
     expect(committed.runs.n).toBe(runs.length);
-    expect(committed.runs.ok).toBe(runs.filter((f) => f.ok === true).length);
-    expect(committed.runs.holds).toBe(runs.filter((f) => f.proposals === 0).length);
-    expect(committed.runs.proposing).toBe(runs.filter((f) => (f.proposals as number) > 0).length);
-    expect(committed.runs.proposals).toBe(runs.reduce((s, f) => s + (f.proposals as number), 0));
-    expect(committed.runs.declined).toBe(runs.filter((f) => (f.suggestions as number) > 0 && f.proposals === 0).length);
+    const ok = runs.filter((f) => f.ok === true);
+    expect(committed.runs.ok).toBe(ok.length);
+    expect(committed.runs.failed).toBe(runs.filter((f) => f.ok === false).length);
+    expect(committed.runs.holds).toBe(ok.filter((f) => f.proposals === 0).length);
+    expect(committed.runs.proposing).toBe(ok.filter((f) => (f.proposals as number) > 0).length);
+    expect(committed.runs.proposals).toBe(ok.reduce((s, f) => s + (f.proposals as number), 0));
+    const declined = ok.filter((f) => (f.suggestions as number) > 0 && f.proposals === 0);
+    expect(committed.runs.declined).toEqual({
+      session: declined.filter((f) => sessionOpen(tsOf(f))).length,
+      closed: declined.filter((f) => !sessionOpen(tsOf(f))).length,
+    });
     expect(runs.every((f) => f.mode === "live")).toBe(true);
+  });
+
+  it("recounts the sends by the k of their blob and the briefs by the team list", () => {
+    const k = (f: Readonly<Record<string, unknown>>) => (JSON.parse((f.blob as string).replace(/^maat:v1:/, "")) as { k?: string }).k ?? "round";
+    const sends = raw.filter((f) => f.kind === "sent").map(k);
+    expect(committed.sent).toEqual({ round: sends.filter((x) => x === "round").length, probe: sends.filter((x) => x === "probe").length, bill: sends.filter((x) => x === "bill").length });
+    const team = new Set(PROOF_TEAM.map((w) => w.address.toLowerCase()));
+    const briefs = raw.filter((f) => f.kind === "brief");
+    const fromTeam = briefs.filter((f) => team.has((f.from as string).toLowerCase())).length;
+    expect(committed.briefs).toEqual({ team: fromTeam, unlisted: briefs.length - fromTeam });
   });
 
   it("recounts first, last, the longest gap and the cadence", () => {
@@ -246,15 +289,18 @@ describe("content/generated/journal-tally.json", () => {
   it("adds up", () => {
     expect(Object.values(committed.byKind).reduce((a, b) => a + b, 0)).toBe(committed.rows);
     expect(committed.perHour.reduce((a, b) => a + b, 0)).toBe(committed.runs.ok);
-    expect(committed.runs.holds + committed.runs.proposing).toBe(committed.runs.n);
-    expect(committed.runs.declined).toBeLessThanOrEqual(committed.runs.holds);
+    expect(committed.runs.holds + committed.runs.proposing).toBe(committed.runs.ok);
+    expect(committed.runs.ok + committed.runs.failed).toBe(committed.runs.n);
+    expect(committed.runs.declined.session + committed.runs.declined.closed).toBeLessThanOrEqual(committed.runs.holds);
+    expect(committed.sent.round + committed.sent.probe + committed.sent.bill).toBe(committed.byKind.sent ?? 0);
+    expect(committed.briefs.team + committed.briefs.unlisted).toBe(committed.byKind.brief ?? 0);
     expect(committed.runs.cadence.sessionRounds).toBeLessThanOrEqual(committed.runs.n);
     expect(Date.parse(committed.runs.last)).toBeGreaterThanOrEqual(Date.parse(committed.runs.first));
     expect(Date.parse(committed.asOf)).toBeGreaterThanOrEqual(Date.parse(committed.runs.last));
   });
 
-  // Where the branch is fetched (not on CI, which checks out one ref), the copy must be the branch's own bytes: the
-  // journal only grows, so each copied day file is a prefix of the branch's file of that day.
+  // Where the branch is fetched, the copy must be the branch's own bytes: the journal only grows, so each copied day
+  // file is a prefix of the branch's file of that day. The web job of CI fetches the branch, so there it must run.
   const ref = (() => {
     try {
       execFileSync("git", ["rev-parse", "--verify", "--quiet", "origin/agent-journal"], { cwd: REPO_ROOT, stdio: "pipe" });
@@ -263,7 +309,8 @@ describe("content/generated/journal-tally.json", () => {
       return false;
     }
   })();
-  it.skipIf(!ref)("is a prefix of origin/agent-journal where that ref is fetched", () => {
+  it.skipIf(!ref && process.env.CI !== "true")("is a prefix of origin/agent-journal where that ref is fetched, always on CI", () => {
+    expect(ref, "CI must fetch origin/agent-journal before the unit tests").toBe(true);
     for (const { name, text } of texts) {
       const branch = execFileSync("git", ["show", `origin/agent-journal:journal/${name}`], { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
       expect(branch.startsWith(text)).toBe(true);
@@ -287,5 +334,12 @@ describe("scripts/journal-tally.ts", () => {
     expect(script).toMatch(/from "\.\/lib\/git-fetch"/);
     expect(script).not.toContain("agent-note.json");
     expect(readRepo("web/scripts/agent-note.ts")).toMatch(/from "\.\/lib\/git-fetch"/);
+  });
+
+  it("is checked against the branch on CI: the web job fetches origin/agent-journal before the unit tests", () => {
+    const ci = readRepo(".github/workflows/ci.yml");
+    const fetch = ci.indexOf("refs/heads/agent-journal:refs/remotes/origin/agent-journal");
+    expect(fetch).toBeGreaterThan(ci.indexOf("\n  web:"));
+    expect(fetch).toBeLessThan(ci.indexOf("web-unit.json"));
   });
 });

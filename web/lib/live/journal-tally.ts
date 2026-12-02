@@ -1,6 +1,8 @@
 import type { Hash } from "viem";
 import { etOffsetSeconds, regularSession } from "@/content/calendar";
+import { PROOF_TEAM } from "@/content/proof-team";
 import type { JournalRow } from "@/lib/chain/ledger";
+import { BLOB_PREFIX } from "@/lib/chain/rationale";
 
 /**
  * The tally of Maat's public agent journal (the agent-journal branch) that content/generated/journal-tally.json holds:
@@ -9,7 +11,8 @@ import type { JournalRow } from "@/lib/chain/ledger";
  * chain. No clock, no network.
  *
  * Every field counts rows of the journal as published. A round is a `run` row; the counts never say anything about
- * users, money made or market results.
+ * users, money made or market results. `byKind` is raw row kinds: a page shows sends and briefs from `sent` and
+ * `briefs`, which say who they came from, never from a bare `byKind` count.
  */
 export interface JournalTally {
   /** The hash of the last row tallied: the chain head the counts stand on. */
@@ -20,19 +23,41 @@ export interface JournalTally {
   asOf: string;
   /** Rows by `kind`, keys sorted. */
   byKind: Record<string, number>;
+  /** Rows of kind `sent` by who wrote the intent, from the `k` of the blob the row sent (rationale blob spec §2.1). */
+  sent: {
+    /** No `k`: an intent from an agent round (Claude's proposal, or a brief it adopted). */
+    round: number;
+    /** `k` "probe": the owner-scheduled $1 probe, not a Claude proposal. */
+    probe: number;
+    /** `k` "bill": the agent paying its compute bill, text written by the agent's code. */
+    bill: number;
+  };
+  /** Rows of kind `brief`: MaatInbox briefs the agent read, by sender. */
+  briefs: {
+    /** From a wallet on the owner-approved team list (content/proof-team.ts): team activity, never outside use. */
+    team: number;
+    /** From any other wallet. Not by itself proof of outside use: /proof's rule also traces team wallets from Base. */
+    unlisted: number;
+  };
   runs: {
-    /** Rows of kind `run`: rounds in which Claude weighed the market. */
+    /** Rows of kind `run`: rounds the agent started. */
     n: number;
-    /** Rounds whose `ok` is true. */
+    /** Rounds whose `ok` is true: Claude weighed the market and answered. */
     ok: number;
-    /** Rounds with `proposals` 0: Claude proposed no trade. */
+    /** Rounds whose `ok` is false (Claude errored, or was not called): never counted as a hold or a proposal. */
+    failed: number;
+    /** Ok rounds with `proposals` 0: Claude proposed no trade. */
     holds: number;
-    /** Rounds with `proposals` above 0. */
+    /** Ok rounds with `proposals` above 0. */
     proposing: number;
-    /** The sum of `proposals` over every round. */
+    /** The sum of `proposals` over the ok rounds. */
     proposals: number;
-    /** Rounds with `suggestions` above 0 and `proposals` 0: the policy suggested a trade and Claude declined. */
-    declined: number;
+    /**
+     * Ok rounds with `suggestions` above 0 and `proposals` 0: the policy suggested a trade and Claude proposed none,
+     * split by whether NYSE's regular session was open at the round. While it is closed the vault refuses any trade,
+     * so a closed-market decline is a wait, not a judgment against the policy: a page never shows the two summed.
+     */
+    declined: { session: number; closed: number };
     /** The earliest round's `ts`. */
     first: string;
     /** The latest round's `ts`. */
@@ -47,7 +72,10 @@ export interface JournalTally {
       /** Rounds held while NYSE's regular session was open (content/calendar.ts, the port of MarketCalendar). */
       sessionRounds: number;
     };
-    /** Claude API cost the rounds logged, in millionths of a US dollar: the sum, and the mean per round, rounded. */
+    /**
+     * The Claude cost the agent computed per round from token usage at list prices (agent/src/llm/pricing.ts, rounded
+     * up per call), in millionths of a US dollar: the sum, and the mean per round, rounded. Not an Anthropic invoice.
+     */
     costUsd6: { sum: number; mean: number };
   };
   /** `perHour[i]` = ok rounds in the New York wall-clock hour `hour0 + i`; an hour without one is 0. */
@@ -82,6 +110,8 @@ export function mode(values: readonly number[]): number | null {
 
 interface Round {
   ms: number;
+  /** Whether NYSE's regular session was open at the round. */
+  open: boolean;
   ts: string;
   ok: boolean;
   proposals: number;
@@ -103,7 +133,32 @@ function roundOf(row: JournalRow): Round {
   if (typeof f.ts !== "string" || !ISO_MS_RE.test(f.ts) || Number.isNaN(Date.parse(f.ts))) throw new Error(`${where}: ts is not a UTC ISO time`);
   if (typeof f.ok !== "boolean") throw new Error(`${where}: ok is not true or false`);
   if (typeof f.costUsd6 !== "string" || !USD6_RE.test(f.costUsd6)) throw new Error(`${where}: costUsd6 is not a whole number of millionths`);
-  return { ms: Date.parse(f.ts), ts: f.ts, ok: f.ok, proposals: count(row, "proposals"), suggestions: count(row, "suggestions"), costUsd6: BigInt(f.costUsd6) };
+  const ms = Date.parse(f.ts);
+  return { ms, open: regularSession(Math.floor(ms / 1000)).open, ts: f.ts, ok: f.ok, proposals: count(row, "proposals"), suggestions: count(row, "suggestions"), costUsd6: BigInt(f.costUsd6) };
+}
+
+/** Who wrote a `sent` row's intent: the `k` of the maat:v1 blob it sent, or "round" when it has none. */
+function sentKind(row: JournalRow): "round" | "probe" | "bill" {
+  const where = `journal/${row.file} line ${row.line}`;
+  const blob = row.fields.blob;
+  if (typeof blob !== "string" || !blob.startsWith(BLOB_PREFIX)) throw new Error(`${where}: a sent row without a maat:v1 blob`);
+  let k: unknown;
+  try {
+    k = (JSON.parse(blob.slice(BLOB_PREFIX.length)) as { k?: unknown }).k;
+  } catch {
+    throw new Error(`${where}: a sent row whose blob is not JSON`);
+  }
+  if (k === undefined) return "round";
+  if (k === "probe" || k === "bill") return k;
+  throw new Error(`${where}: a sent row whose blob k is ${JSON.stringify(k)}`);
+}
+
+const TEAM: ReadonlySet<string> = new Set(PROOF_TEAM.map((w) => w.address.toLowerCase()));
+
+function briefFromTeam(row: JournalRow): boolean {
+  const from = row.fields.from;
+  if (typeof from !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(from)) throw new Error(`journal/${row.file} line ${row.line}: a brief row whose from is not an address`);
+  return TEAM.has(from.toLowerCase());
 }
 
 /** Tallies verified journal rows, in journal order. Throws on an empty list, a run row it cannot read, or no round. */
@@ -118,8 +173,15 @@ export function tally(rows: readonly JournalRow[]): JournalTally {
     byKind[kind] = (byKind[kind] ?? 0) + 1;
   }
 
+  const sent = { round: 0, probe: 0, bill: 0 };
+  for (const r of rows) if (r.fields.kind === "sent") sent[sentKind(r)] += 1;
+  const briefRows = rows.filter((r) => r.fields.kind === "brief");
+  const team = briefRows.filter(briefFromTeam).length;
+
   const rounds = rows.filter((r) => r.fields.kind === "run").map(roundOf);
   if (rounds.length === 0) throw new Error("the journal has no run row");
+  const ok = rounds.filter((r) => r.ok);
+  const declined = ok.filter((r) => r.suggestions > 0 && r.proposals === 0);
   // Journal order is the order the agent wrote; the gaps are taken in time order all the same.
   const timed = [...rounds].sort((a, b) => a.ms - b.ms);
 
@@ -131,7 +193,7 @@ export function tally(rows: readonly JournalRow[]): JournalTally {
     const gapMs = timed[i]!.ms - prev.ms;
     maxGapMs = Math.max(maxGapMs, gapMs);
     // The agent picks its next sleep from whether the market was open in the round it just ran (scheduler.ts).
-    (regularSession(Math.floor(prev.ms / 1000)).open ? sessionGaps : offGaps).push(Math.round(gapMs / 60_000));
+    (prev.open ? sessionGaps : offGaps).push(Math.round(gapMs / 60_000));
   }
 
   const costSum = rounds.reduce((s, r) => s + r.costUsd6, 0n);
@@ -148,20 +210,23 @@ export function tally(rows: readonly JournalRow[]): JournalTally {
     rows: rows.length,
     asOf: last.fields.ts,
     byKind: Object.fromEntries(Object.entries(byKind).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+    sent,
+    briefs: { team, unlisted: briefRows.length - team },
     runs: {
       n: rounds.length,
-      ok: rounds.filter((r) => r.ok).length,
-      holds: rounds.filter((r) => r.proposals === 0).length,
-      proposing: rounds.filter((r) => r.proposals > 0).length,
-      proposals: rounds.reduce((s, r) => s + r.proposals, 0),
-      declined: rounds.filter((r) => r.suggestions > 0 && r.proposals === 0).length,
+      ok: ok.length,
+      failed: rounds.length - ok.length,
+      holds: ok.filter((r) => r.proposals === 0).length,
+      proposing: ok.filter((r) => r.proposals > 0).length,
+      proposals: ok.reduce((s, r) => s + r.proposals, 0),
+      declined: { session: declined.filter((r) => r.open).length, closed: declined.filter((r) => !r.open).length },
       first: timed[0]!.ts,
       last: timed.at(-1)!.ts,
       maxGapSec: Math.round(maxGapMs / 1000),
       cadence: {
         sessionMin: mode(sessionGaps),
         offMin: mode(offGaps),
-        sessionRounds: timed.filter((r) => regularSession(Math.floor(r.ms / 1000)).open).length,
+        sessionRounds: timed.filter((r) => r.open).length,
       },
       costUsd6: { sum, mean: Math.round(sum / rounds.length) },
     },
