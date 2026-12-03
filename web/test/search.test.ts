@@ -7,7 +7,8 @@ import { namesQuery, SEARCH_INDEX_URL, SEARCH_PARAMS, SEARCH_START_PAGES, SEARCH
 import { docsSearch } from "@/lib/docs/search-client";
 import { componentText } from "@/lib/docs/component-text";
 import { docsTree } from "@/lib/docs/remark-component-text";
-import { searchStructure, sectionIndexLines } from "@/lib/docs/search-index";
+import { searchStructure, sectionIndexLines, sigilFigureLines } from "@/lib/docs/search-index";
+import { RECORDED_SIGILS } from "@/lib/sigil/record";
 import { DOCS_DIR, docsPages } from "./helpers/docs";
 
 const tokenizer = searchTokenizer();
@@ -332,4 +333,16 @@ describe("the dialog's start pages", () => {
 
 it("downloads the index from a file with a .json extension, so hosts serve it as JSON", () => {
   expect(SEARCH_INDEX_URL).toBe("/api/search.json");
+});
+
+describe("the sigil table is not search content", () => {
+  it("leaves out the hashes How a sigil is drawn lists, and keeps its prose", () => {
+    const table = componentText("SigilFigure", {}, { exists: () => true });
+    const data = searchStructure(`Every Decision is drawn as a sigil.
+
+${table}
+`, [], "/docs/concepts/sigils", sigilFigureLines());
+    expect(data.contents.map((c) => c.content)).toEqual(["Every Decision is drawn as a sigil."]);
+    for (const s of RECORDED_SIGILS) expect(JSON.stringify(data)).not.toContain(s.hash);
+  });
 });

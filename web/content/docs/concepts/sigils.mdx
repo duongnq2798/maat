@@ -1,0 +1,53 @@
+---
+title: How a sigil is drawn
+description: The rules that draw each recorded Decision as a mark from its transaction hash, so anyone can redraw one from Basescan.
+type: reference
+audience: [watcher, developer, evaluator]
+status: live
+lastReviewed: 2026-12-03
+sources:
+  - web/lib/sigil/seed.ts
+  - web/lib/sigil/shape.ts
+  - web/lib/sigil/svg.ts
+  - web/lib/sigil/record.ts
+  - web/content/reasons.ts
+next: [concepts/refusal-codes, concepts/nine-checks]
+---
+
+Every [Decision](/docs/help/glossary#decision) the vault has recorded on Base is drawn on the site as a sigil: a ring, twelve feather ticks, five mirrored runes and a heart. The verdict, the action and the check that failed are facts from the Decision log. Everything else is a pure function of the transaction hash and the log's index, so the same Decision always draws the same mark, and you can redraw any of them yourself.
+
+<SigilFigure />
+
+## The seed
+
+The seed is the transaction hash, lowercased, read as 32 bytes. The Decision log's index (its `logIndex` in the transaction receipt), masked to one byte, is XORed into byte 0 and byte 6. The XOR always applies, and it changes nothing when the log index is 0. The drawing never reads bytes 21 to 31.
+
+## The rules
+
+The drawing is 120 by 120 units, centred at (60, 60). Angles are in degrees and run clockwise from 12 o'clock. A point at radius r and angle a is x = 60 + r · sin(a), y = 60 − r · cos(a), rounded to two decimals.
+
+| Part | Read from | Rule |
+|---|---|---|
+| Feather ticks | bytes 0 to 5 | Tick i (0 to 11) sits at i · 30 degrees. Nibble i is the high nibble of byte i / 2, rounded down, for even i, and the low nibble for odd i. The tick runs outward from r = 50 by 2, 4 or 6 units, chosen by the nibble mod 3. |
+| Ring | the verdict | A circle at r = 44. Closed when the vault allowed the action or paid a bill. Broken when it refused. |
+| Runes | bytes 6 to 20 | Stroke k (0 to 4) reads three bytes b0, b1, b2 from byte 6 + 3k. Angles a = b0 · 180 / 256 and b = b1 · 180 / 256; if they are less than 1 degree apart, b moves 90 degrees on. The radius is 18, 26, 34, 40 by the top two bits of b2. The chord from (r, a) to (r, b) is drawn with its mirror across the vertical axis. |
+| Heart | the action | `BUY` a filled disc of radius 5, `SELL` a ring of radius 5, `PAY_EXPENSE` a 5 by 5 block, any other action a filled disc of radius 3. |
+| Gap | the check that failed | A refused ring has a gap of 24 degrees, centred where the refusal sits on the path ([the nine checks](/docs/concepts/nine-checks)): check k at k · 30 degrees, after 0 at 0 degrees, after 7 at 225 degrees, after 9 at 300 degrees. A short crack runs out from r = 44 to r = 46.5 at each end, and the tick at the gap's centre is left out. |
+
+At 32 px and under, a mark keeps only its ring, drawn thicker, its heart and, when it is refused, its gap and cracks.
+
+Colours carry the verdict: blue for allowed, ember for refused, a quiet grey for a compute bill. The words always say it too: every mark on the site links to its Decision's page, named in full, for example "Refused · Market closed (MARKET_CLOSED)".
+
+## Redraw one
+
+From a checkout of the repository:
+
+```bash
+cd web
+npm run sigil -- 3
+npm run sigil -- --hash 0x… --log-index 57 --kind refused --action BUY --check 4
+```
+
+The first command draws recorded Decision 3. The second draws any mark from its inputs, read off the Decision log on Basescan: the transaction hash, the log's index, the verdict, the action and, for a refusal, where its reason sits on the path ([refusal codes](/docs/concepts/refusal-codes)). The same inputs for every recorded Decision, with each drawing, are at [`/data/sigils.json`](/data/sigils.json).
+
+Sigils are drawings of Decisions, not assets: nothing is minted and no transaction is sent to draw one.

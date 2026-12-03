@@ -34,6 +34,7 @@ export const DATA_COMPONENTS = [
   "MultiplierFlow",
   "HealthFactorScale",
   "MarketWeek",
+  "SigilFigure",
 ] as const;
 
 export type DataComponent = (typeof DATA_COMPONENTS)[number];

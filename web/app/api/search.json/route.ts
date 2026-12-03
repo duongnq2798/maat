@@ -1,7 +1,7 @@
 import { createFromSource } from "fumadocs-core/search/server";
 import { source } from "@/lib/docs-source";
 import { SEARCH_TOKENIZER } from "@/lib/docs/search";
-import { searchStructure, sectionIndexLines } from "@/lib/docs/search-index";
+import { searchStructure, sectionIndexLines, sigilFigureLines } from "@/lib/docs/search-index";
 
 // Exported once at build time to out/api/search.json; the docs search dialog downloads it and searches in the browser.
 // The .json extension lets hosts serve it as JSON, and compress it. Sorting is off: no search sorts by a field, and its
@@ -19,8 +19,8 @@ export const { staticGET: GET } = createFromSource(source, {
       page.url,
       // The docs home and the section pages (the index.mdx files, which render a SectionIndex) leave out every line
       // that any section index prints: each card repeats a page found on its own. Other overview pages, such as Status,
-      // keep every line outside code blocks.
-      /(^|\/)index\.mdx$/.test(page.path) ? sectionIndexLines(source.getPageTree()) : undefined,
+      // keep every line outside code blocks. How a sigil is drawn leaves out its table of recorded hashes.
+      /(^|\/)index\.mdx$/.test(page.path) ? sectionIndexLines(source.getPageTree()) : page.path === "concepts/sigils.mdx" ? sigilFigureLines() : undefined,
     ),
   }),
   tokenizer: SEARCH_TOKENIZER,

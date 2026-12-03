@@ -28,6 +28,7 @@ import {
   TypeEntry,
 } from "./reference";
 import { SectionIndex } from "./SectionIndex";
+import { SigilFigure } from "./SigilFigure";
 import { StatusBadge } from "./StatusBadge";
 
 // <Fact /> is replaced with text at build time (lib/docs/remark-facts.ts). Reaching render means that plugin did not run.
@@ -140,6 +141,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     Step,
     StatusBadge,
     ReasonTable,
+    SigilFigure,
     MandateTable,
     EventSignature,
     ForkLedger,

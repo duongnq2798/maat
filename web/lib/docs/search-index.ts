@@ -52,3 +52,13 @@ export function sectionIndexLines(tree: Root): ReadonlySet<string> {
   const lines = sections.flatMap((section) => componentText("SectionIndex", { section }, { exists: () => true, tree: () => tree }).split("\n"));
   return new Set(lines.filter((line) => line !== ""));
 }
+
+/**
+ * Every line of the recorded sigils' table on How a sigil is drawn: nine transaction hashes, each a run of unique hex
+ * that would add its own entries to the index every reader downloads. The page is found by its prose; the hashes are
+ * on /ledger, in its Markdown copy and in /data/sigils.json.
+ */
+export function sigilFigureLines(): ReadonlySet<string> {
+  const lines = componentText("SigilFigure", {}, { exists: () => true }).split("\n");
+  return new Set(lines.filter((line) => line !== ""));
+}
