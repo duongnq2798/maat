@@ -85,9 +85,16 @@ const FONT_TOLERANCE = 1_000;
  * with the fallback in lib/wallet/eip6963.ts, CI weighed feat/ask-agent-kit at JS 353,209 (+662) and 520,563 B in all,
  * and the evidence key's chip rule (CSS +112, merged since) makes that about 520,675 B. Each is rounded up to the next
  * 500 B with 500 B more: JS 354,000 is the measured need plus 0.22%, and 521,500 plus 0.16%.
+ *
+ * /ask rose a second time, under the same ruling A4, for the free check's handoff into a brief (traction plan P0-10):
+ * "Brief the agent about this", the brief it writes (app/(site)/ask/handoff.ts) and the link to the check beside the
+ * byte count. Two local production builds, main at d9cbed06 and this branch, weighed /ask at JS 350,219 and 350,975
+ * (+756) and at HTML + CSS 25,917 and 26,121 (+204), so +960 B in all. Added to CI's weight of feat/ask-agent-kit (JS
+ * 353,209, 520,672 B in all), the need is JS 353,965 and 521,632 B. Rounded as above: JS 354,500 is the need plus 0.15%,
+ * and 522,500 plus 0.17%.
  */
 const RATCHETS = {
-  "/ask": { js: 354_000, total: 521_500 },
+  "/ask": { js: 354_500, total: 522_500 },
   "/ledger": { js: 339_000, total: 520_000 },
   "/proof": { js: 329_000, total: 496_000 },
   "/gap-index": { js: 156_000, total: 598_000 },

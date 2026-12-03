@@ -8,6 +8,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { etOffsetSeconds, holidayName, isoOfDay, localTime, nextOpen, regularSession, sessionWindow } from "@/content/calendar";
 import { briefFromFragment, inboxDeployment, MAX_BRIEF_BYTES, plainBriefText } from "@/lib/chain/inbox";
 import { docsData } from "@/lib/docs/generated";
+import { briefFromCheck } from "@/app/(site)/ask/handoff";
+import { companyName } from "@/content/b20-nav";
+import { REASON_LABEL, type ReasonCode } from "@/content/reasons";
 import { briefTxData, erc8021Suffix } from "@/lib/wallet/suffix";
 import { suffixCode } from "../../scripts/brief.mjs";
 import * as guard from "../../skills/maat-market-guard/scripts/check.mjs";
@@ -301,6 +304,29 @@ describe("the four tools, on a fake Base", () => {
     expect(structured(byId(responses, 2))).toMatchObject({ allowed: true, reason: 0, reasonName: "OK", provenance: "PREVIEW · eth_call at block 1003 · not a Decision" });
     expect(toolError(byId(responses, 3))).toContain('takes no argument "rpc"');
     expect(toolError(byId(responses, 4))).toContain("--token is required for BUY");
+  });
+
+  it("ask_vault hands its answer to draft_brief as /ask does: the same editable brief, never sent (P0-10)", async () => {
+    const { responses } = await session([
+      call(1, "ask_vault", { action: "BUY", token: "NVDAc", amount: "5", block: "1001" }),
+      call(2, "ask_vault", { action: "SELL", token: "AAPLc", raw: "1", block: "1003" }),
+    ]);
+    const closed = structured(byId(responses, 1));
+    expect(closed.nextStep).toEqual({
+      tool: "draft_brief",
+      text: briefFromCheck({ action: "BUY", symbol: "NVDAc", amount: "5" }, "MARKET_CLOSED"),
+      note: mcp.NEXT_STEP_NOTE,
+    });
+    expect(closed.nextStep.text).toContain("Refused · Market closed (MARKET_CLOSED)");
+    // A raw amount is the onchain integer: the brief leaves the amount out rather than misstate it.
+    expect(structured(byId(responses, 2)).nextStep.text).toBe(briefFromCheck({ action: "SELL", symbol: "AAPLc", amount: null }, "OK"));
+    expect(mcp.NEXT_STEP_NOTE).toMatch(/edit/);
+    expect(mcp.NEXT_STEP_NOTE).toMatch(/sends nothing|nothing is sent/i);
+    // Every reason's label is the site's, so the two briefs agree word for word.
+    expect(guard.REASONS.slice(1).map((r: { name: string; label: string }) => [r.name, r.label])).toEqual(
+      guard.REASONS.slice(1).map((r: { name: string }) => [r.name, REASON_LABEL[r.name as ReasonCode]]),
+    );
+    for (const [symbol, company] of Object.entries(mcp.COMPANIES)) expect(company).toBe(companyName(symbol));
   });
 
   it("market_session names the next 09:30 open as the site's calendar does, over holidays and daylight saving", async () => {
