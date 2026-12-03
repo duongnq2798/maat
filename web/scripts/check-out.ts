@@ -33,6 +33,7 @@ import { deploymentConfig, deploymentsFile } from "../lib/chain/config";
 import { inboxDeployment } from "../lib/chain/inbox";
 import { ABI_NAMES, abiFile } from "../lib/docs/abi";
 import { docsData } from "../lib/docs/generated";
+import { sigilsFile } from "../lib/sigil/file";
 import { siteUrl } from "../lib/site";
 
 const OUT = fileURLToPath(new URL("../out/", import.meta.url));
@@ -58,6 +59,7 @@ const REQUIRED = [
   "og/gap-index.png",
   "og/proof.png",
   "api/search.json",
+  "data/sigils.json",
   "llms.txt",
   "llms-full.txt",
   "md/docs.md",
@@ -187,6 +189,9 @@ problems.push(...checkTextFiles({ "skill.md": skill }, (path) => (isFile(join(OU
 
 // Every refusal reason at /reasons.json, as its route writes it from content/reasons.ts.
 problems.push(...checkDataFiles({ "reasons.json": reasonsFile(siteUrl()) }, (path) => (isFile(join(OUT, path)) ? read(path) : undefined)));
+
+// Every recorded Decision's sigil inputs and drawing at /data/sigils.json, as its route writes it from lib/sigil/file.ts.
+problems.push(...checkDataFiles({ "data/sigils.json": sigilsFile() }, (path) => (isFile(join(OUT, path)) ? read(path) : undefined)));
 
 // On CI and on Vercel the export is about to ship, so no file may still link the localhost fallback of siteUrl().
 if (shipsPublicly()) {
