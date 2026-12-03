@@ -17,6 +17,7 @@ import { suffixIn } from "@/lib/wallet/suffix";
 import { bundleTxHash, declinedInWallet, ensureBase, requestAccount, sendBriefBaseAccount, sendBriefInjected, walletErrorText } from "@/lib/wallet/send";
 import type { JournalRead } from "@/lib/chain/ledger";
 import { BriefReceipt, type BlockTime, type IncludedBrief } from "./BriefReceipt";
+import { CHECK_FIRST, FROM_CHECK } from "./handoff";
 import { useBriefFollow, type FollowOptions } from "./useBriefFollow";
 
 /**
@@ -370,6 +371,7 @@ export function BriefForm({
   onIncluded,
   onAccount,
   onWeighed,
+  handoff = null,
   deps = {},
 }: {
   inbox: InboxDeployment;
@@ -381,12 +383,17 @@ export function BriefForm({
   onAccount?: (account: Address) => void;
   /** Called once the journal the receipt follows has the sent brief's row, so the feed can read it too. */
   onWeighed?: () => void;
+  /**
+   * A brief the free vault check handed over ("Brief the agent about this", P0-10): each new `n` puts its text in the
+   * box, to edit, and focuses it. It sends nothing. While a wallet has a brief, it waits until the box is the reader's again.
+   */
+  handoff?: { text: string; n: number } | null;
   deps?: BriefFormDeps;
 }) {
   const id = useId();
   const [text, setText] = useState("");
-  // True while the box holds, unedited, the brief a link's fragment carried.
-  const [fromLink, setFromLink] = useState(false);
+  // Where the box's text came from while it is unedited: a link's fragment, or the free vault check's handoff.
+  const [filledFrom, setFilledFrom] = useState<"link" | "check" | null>(null);
   const [wallets, setWallets] = useState<InjectedWallet[]>([]);
   // The Send button under the pointer (a wallet's uuid, or BASE_ACCOUNT_KEY), so a dark one's face reads on its hover.
   const [hot, setHot] = useState<string | null>(null);
@@ -412,7 +419,8 @@ export function BriefForm({
   const check = checkBrief(text);
   const busy = status.step === "sign" || status.step === "base";
   // Said in the status line, under the Send buttons, so the note moves neither the brief nor the buttons when it appears.
-  const linkNote = status.step === "idle" && fromLink && text !== "";
+  const fillNote = status.step === "idle" && filledFrom !== null && text !== "" ? filledFrom : null;
+  const handedOver = useRef(0);
 
   useEffect(() => {
     const watch = depsRef.current.watch ?? ((onChange) => watchWallets(window, onChange));
@@ -424,8 +432,21 @@ export function BriefForm({
     const linked = briefFromFragment(window.location.hash);
     if (linked === null) return;
     setText(linked);
-    setFromLink(true);
+    setFilledFrom("link");
   }, []);
+
+  useEffect(() => {
+    if (handoff === null || handoff.n === handedOver.current || busy) return;
+    handedOver.current = handoff.n;
+    setText(handoff.text);
+    setFilledFrom("check");
+    setHeld(null);
+    // The box is above the check: it scrolls to the middle of the screen, smooth or at once under reduced motion (the
+    // html element's scroll-behavior, app/globals.css), and takes the focus, where the reader edits the brief.
+    const box = textBox.current;
+    box?.focus({ preventScroll: true });
+    box?.scrollIntoView?.({ block: "center" });
+  }, [handoff, busy]);
 
   useEffect(() => {
     let live = true;
@@ -547,23 +568,30 @@ export function BriefForm({
           readOnly={busy}
           onChange={(e) => {
             setText(e.target.value);
-            setFromLink(false);
+            setFilledFrom(null);
             setHeld(null);
           }}
-          aria-describedby={linkNote ? `${id}-private ${id}-bytes ${id}-from-link` : `${id}-private ${id}-bytes`}
+          aria-describedby={fillNote ? `${id}-private ${id}-bytes ${id}-filled` : `${id}-private ${id}-bytes`}
           className="w-full min-w-0 resize-y rounded-[10px] border border-line-strong bg-white p-3 text-[15px] leading-relaxed text-ink"
           placeholder="Write your own dare, or start from one below."
         />
       </div>
-      <p id={`${id}-bytes`} data-brief-bytes={check.bytes} className={`m-0 font-mono text-[12px] ${check.ok || check.bytes === 0 ? "text-ink-2" : "text-refuse"}`}>
-        {/* One text node: when a link fills the box, the count changes in place and moves no text after it. */}
-        {`${check.bytes} / ${MAX_BRIEF_BYTES} bytes${check.ok || check.bytes === 0 ? "" : `: ${check.problem}`}`}
-      </p>
+      {/* The count, and on its line the way to the free vault check (P0-10): the check comes first, at no cost in height. */}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p id={`${id}-bytes`} data-brief-bytes={check.bytes} className={`m-0 font-mono text-[12px] ${check.ok || check.bytes === 0 ? "text-ink-2" : "text-refuse"}`}>
+          {/* One text node: when a link fills the box, the count changes in place and moves no text after it. */}
+          {`${check.bytes} / ${MAX_BRIEF_BYTES} bytes${check.ok || check.bytes === 0 ? "" : `: ${check.problem}`}`}
+        </p>
+        <a href="#check" data-check-first="" className="tap whitespace-nowrap text-[13px] leading-[18px]">
+          {CHECK_FIRST}
+          <span aria-hidden="true"> ↓</span>
+        </a>
+      </div>
       <StarterBriefs
         disabled={busy}
         onPick={(brief) => {
           setText(brief);
-          setFromLink(false);
+          setFilledFrom(null);
           setHeld(null);
           textBox.current?.focus();
         }}
@@ -631,9 +659,14 @@ export function BriefForm({
         <div className="grid">
           {/* The phase in words, for a screen reader: the rail names it, the line under it says what it waits for. */}
           <div id={`${id}-status`} role="status" aria-live="polite" style={{ gridArea: "1 / 1", alignSelf: "start" }}>
-            {linkNote ? (
-              <p id={`${id}-from-link`} data-brief-from-link className="m-0 text-[13px] leading-relaxed text-balance text-ink-2">
+            {fillNote === "link" ? (
+              <p id={`${id}-filled`} data-brief-from-link className="m-0 text-[13px] leading-relaxed text-balance text-ink-2">
                 Filled in from the link you opened. Read it first: nothing is sent until you pick a wallet and approve it there.
+              </p>
+            ) : null}
+            {fillNote === "check" ? (
+              <p id={`${id}-filled`} data-brief-from-check="" className="m-0 text-[13px] leading-relaxed text-balance text-ink-2">
+                {FROM_CHECK}
               </p>
             ) : null}
             {status.step === "sign" || status.step === "base" || status.step === "late" ? (

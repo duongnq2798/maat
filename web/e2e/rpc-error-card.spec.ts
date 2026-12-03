@@ -118,7 +118,7 @@ test.describe("the RPC error card", () => {
 
     await page.setViewportSize({ width: 390, height: 844 });
     const form = page.getByRole("form", { name: "Ask the real vault" });
-    await form.getByRole("button", { name: "Ask the vault" }).click();
+    await form.getByRole("button", { name: "Check it against the vault" }).click();
     const preview = form.locator("[data-preview-error]");
     await expect(preview).toBeVisible({ timeout: 30_000 });
     await expectCard(preview, "The vault could not be asked.", "RPC_ERROR");

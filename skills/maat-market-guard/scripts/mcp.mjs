@@ -19,7 +19,7 @@ import { realpathSync } from "node:fs";
 import process from "node:process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { ACTIONS, DEFAULT_RPC, RPC_ENV, SELECTORS, TOKENS, check, httpTransport } from "./check.mjs";
+import { ACTIONS, DEFAULT_RPC, REASONS, RPC_ENV, SELECTORS, TOKENS, check, httpTransport } from "./check.mjs";
 import { main as verify } from "./verify.mjs";
 
 export const SERVER_INFO = Object.freeze({ name: "maat", title: "Maat", version: "0.1.0" });
@@ -98,6 +98,52 @@ export function briefData(text) {
   return `${BRIEF_SELECTOR}${word(32)}${word(bytes.length)}${body.padEnd(Math.ceil(body.length / 64) * 64, "0")}${erc8021Suffix(BUILDER_CODE)}`;
 }
 
+// ------------------------------------------------------------------ the brief about a check
+
+/** The company each stock token in TOKENS stands for, as /ask names it (web/content/b20-nav.ts companyName). */
+export const COMPANIES = Object.freeze({ NVDAc: "NVIDIA", GOOGLc: "Alphabet", AAPLc: "Apple" });
+
+/** What ask_vault's nextStep says to do with its brief. */
+export const NEXT_STEP_NOTE =
+  "To ask Maat's agent about this answer, show the user this brief and let them edit it, then pass their text to " +
+  "draft_brief. That sends nothing: only the user's own wallet sends a brief, after they approve it there.";
+
+const stockWords = (symbol) => (symbol == null ? "a token" : COMPANIES[symbol] ? `${COMPANIES[symbol]} (${symbol})` : symbol);
+
+function tradeWords(action, symbol, amount) {
+  const units = amount === null ? "" : `${amount} units of `;
+  switch (action) {
+    case "BUY":
+      return amount === null ? `buy ${stockWords(symbol)}` : `buy $${amount} of ${stockWords(symbol)}`;
+    case "SELL":
+      return `sell ${units}${stockWords(symbol)}`;
+    case "SUPPLY":
+      return `put up ${units}${stockWords(symbol)} as collateral`;
+    case "WITHDRAW_COLLATERAL":
+      return `take back ${units}${stockWords(symbol)} from collateral`;
+    case "BORROW":
+      return amount === null ? "borrow" : `borrow $${amount}`;
+    case "REPAY":
+      return amount === null ? "repay its loan" : `repay $${amount} of its loan`;
+    default:
+      return amount === null ? "pay a bill" : `pay a bill of $${amount}`;
+  }
+}
+
+/**
+ * The brief /ask's "Brief the agent about this" writes about a vault check, word for word (web/app/(site)/ask/handoff.ts
+ * briefFromCheck): what was asked, the answer in the site's grammar and a question. Past 280 bytes the amount goes.
+ */
+export function briefFromCheck({ action, symbol, amount }, reasonName) {
+  const r = REASONS.find((x) => x.name === reasonName);
+  const verdict = reasonName === "OK" ? "Allowed" : `Refused · ${r?.label ?? reasonName} (${reasonName})`;
+  const question =
+    reasonName === "OK" ? "Would you do it now?" : reasonName === "MARKET_CLOSED" ? "Would you do it when the market opens?" : "Would you still want it?";
+  const write = (amt) => `I asked your vault to ${tradeWords(action, symbol, amt)}. Its free check says ${verdict}. ${question} Why or why not?`;
+  const text = write(amount);
+  return new TextEncoder().encode(text).length <= MAX_BRIEF_BYTES ? text : write(null);
+}
+
 // ------------------------------------------------------------------ the next open
 
 const isoDay = (etDay) => new Date(etDay * DAY * 1000).toISOString().slice(0, 10);
@@ -145,7 +191,8 @@ const TOOLS = [
       "Would Maat's MandateVault on Base accept this trade intent now? Runs the vault's previewIntent by eth_call from " +
       "its executor at one block and returns the typed reason: OK (0), or one of 19 refusals such as MARKET_CLOSED (6) " +
       "or FEED_STALE (7). A preview, not a Decision: it sends and signs nothing. A refusal is an answer: change the " +
-      "plan rather than retry for an OK.",
+      "plan rather than retry for an OK. nextStep holds a brief about the answer, for the user to edit and pass to " +
+      "draft_brief if they want to ask Maat's agent about it.",
     inputSchema: {
       type: "object",
       properties: {
@@ -172,7 +219,13 @@ const TOOLS = [
       for (const k of ["token", "amount", "raw", "payee", "block"]) if (a[k] !== undefined) argv.push(`--${k}=${a[k]}`);
       const { exitCode, result } = await check(argv, { transport: ctx.transport(), env: { [RPC_ENV]: ctx.rpcUrl } });
       if (exitCode === 2) throw new ToolInputError(`no answer: ${result.error}. Do not trade on it.`);
-      return { ...result, provenance: `PREVIEW · eth_call at block ${result.block.number} · not a Decision` };
+      // The same next step as /ask's "Brief the agent about this": a raw amount is the onchain integer, so it is left out.
+      const asked = { action: result.intent.action, symbol: result.intent.symbol, amount: a.amount ?? null };
+      return {
+        ...result,
+        provenance: `PREVIEW · eth_call at block ${result.block.number} · not a Decision`,
+        nextStep: { tool: "draft_brief", text: briefFromCheck(asked, result.reasonName), note: NEXT_STEP_NOTE },
+      };
     },
   },
   {

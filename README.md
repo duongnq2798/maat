@@ -383,7 +383,7 @@ Claude Code 2.1.328, each time from an empty Claude Code config:
 - **What it costs a session.** `claude plugin details maat@maat` estimates that the plugin adds about 270 tokens to
   every session, its skill's and command's descriptions, and about 3,200 each time the skill runs, or 540 each time
   `/maat:verify` runs. It counts no MCP tool, since it resolves the server's tool schemas only at runtime: the four
-  tools' definitions, as `tools/list` sends them, are 4,649 bytes of JSON.
+  tools' definitions, as `tools/list` sends them, are 4,778 bytes of JSON.
 
 `claude plugin validate .` passes with one warning: the plugin's manifest sets no version, on purpose, so Claude Code
 names each install after the commit of the plugin's folder and `claude plugin update maat@maat` picks up a change to
@@ -398,7 +398,8 @@ SDK, no npm install, no hosting. Claude Code starts it with the plugin and offer
 `mcp__plugin_maat_maat__<tool>`:
 
 - `ask_vault`: would the vault accept this intent now? `previewIntent` by `eth_call` from the vault's executor at one
-  block, returned with the label `PREVIEW · eth_call at block N · not a Decision`.
+  block, returned with the label `PREVIEW · eth_call at block N · not a Decision`, and a `nextStep`: the same
+  editable brief about the answer that `/ask`'s "Brief the agent about this" puts in its box, for `draft_brief`.
 - `market_session`: is the NYSE session open on the vault's calendar at one block, and when is the next 09:30 open?
   The contract answers each day's offset and session; the server only walks the days.
 - `read_decision`: `verify.mjs` on a `Decision`'s transaction, with the journal's https URLs if you give them.

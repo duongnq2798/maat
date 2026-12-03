@@ -38,7 +38,7 @@ function vault(answers: (ReasonCode | Error)[]) {
 const form = () => screen.getByRole("form", { name: "Ask the real vault" });
 const figure = () => form().querySelector<HTMLElement>("[data-preview-figure]")!;
 const ticks = () => [...figure().querySelectorAll(".balance-tick")].map((t) => t.getAttribute("data-tick"));
-const ask = () => fireEvent.click(within(form()).getByRole("button", { name: "Ask the vault" }));
+const ask = () => fireEvent.click(within(form()).getByRole("button", { name: "Check it against the vault" }));
 const answered = (reason: ReasonCode) => waitFor(() => expect(form().querySelector(`[data-preview-reason="${reason}"]`)).not.toBeNull());
 const plate = (n: bigint) => `PREVIEW · eth_call at block ${formatBlock(n)} · not a Decision`;
 

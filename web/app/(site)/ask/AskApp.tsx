@@ -23,6 +23,13 @@ export const ASK_NOTICE =
  */
 export const BRIEF_WHAT = `A brief is a short public message to Maat's agent: 1 to ${MAX_BRIEF_BYTES} bytes (about ${MAX_BRIEF_BYTES} letters of plain English), sent from your wallet on Base. It sends no money; you pay only the small network fee. The agent reads it as untrusted data. Claude may be persuaded, but the vault checks every trade request against its public rulebook (the mandate).`;
 
+/** The free vault check's section, in plain words (STORY-PLAN §5.1: previewIntent is "a free dry check"). */
+export const CHECK_TITLE = "Check a trade first, for free";
+export const CHECK_LEAD =
+  "Pick a trade and the real vault on Base answers at once, with the same checks it runs on a real one. It is a dry check: nothing is signed or sent.";
+/** Said only while /ask sends briefs: the answer hands off into one. */
+export const CHECK_LEAD_OPEN = "Then brief Maat's agent about the answer: the box above fills in for you to edit.";
+
 export interface AskDeps extends BriefFormDeps {
   client?: LedgerClient;
   fetchConfig?: () => Promise<AskConfig>;
@@ -36,9 +43,9 @@ export interface AskDeps extends BriefFormDeps {
  * A section of /ask under its h2. Without a lead, the h2 is for screen readers only: the H1 above already names what the
  * section does, so "Send a brief" names its region without taking a line of the phone's first screen.
  */
-function Section({ id, title, lead, children }: { id: string; title: string; lead?: string; children: ReactNode }) {
+function Section({ id, anchor, title, lead, children }: { id: string; anchor?: string; title: string; lead?: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-5">
+    <section id={anchor} aria-labelledby={id} className="flex flex-col gap-5">
       {lead === undefined ? (
         <h2 id={id} className="sr-only">
           {title}
@@ -101,6 +108,9 @@ export function AskApp({ initial, deps = {} }: { initial: AskConfig; deps?: AskD
   const [reloadKey, setReloadKey] = useState(0);
   // The wallet this page connected to send a brief, held only while the page is open: its briefs say "yours".
   const [mine, setMine] = useState<Address | null>(null);
+  // The brief the free vault check last handed over ("Brief the agent about this"): `n` counts the clicks, so the same
+  // text handed over twice still fills the box again.
+  const [handoff, setHandoff] = useState<{ text: string; n: number } | null>(null);
   const [fetchConfig] = useState(() => deps.fetchConfig ?? (() => fetchAskConfig()));
 
   useEffect(() => {
@@ -131,7 +141,7 @@ export function AskApp({ initial, deps = {} }: { initial: AskConfig; deps?: AskD
 
       <Section id="send-title" title="Send a brief">
         {open ? (
-          <BriefForm inbox={config.inbox} vault={config.vault} deployTx={config.deployTx} client={client} onIncluded={() => setReloadKey((n) => n + 1)} onWeighed={() => setReloadKey((n) => n + 1)} onAccount={setMine} deps={deps} />
+          <BriefForm inbox={config.inbox} vault={config.vault} deployTx={config.deployTx} client={client} onIncluded={() => setReloadKey((n) => n + 1)} onWeighed={() => setReloadKey((n) => n + 1)} onAccount={setMine} handoff={handoff} deps={deps} />
         ) : (
           <p className="m-0 text-[15px] text-ink-2">The form appears here once /ask opens.</p>
         )}
@@ -143,12 +153,14 @@ export function AskApp({ initial, deps = {} }: { initial: AskConfig; deps?: AskD
         </p>
       </Section>
 
-      <Section
-        id="preview-title"
-        title="Ask the real vault"
-        lead="Pick an intent and the live vault answers with previewIntent, which runs the same checks as execute, at the latest block."
-      >
-        <PreviewForm vault={config.vault} client={client} />
+      {/* The free check (traction plan P0-10, S2): first in the reader's path, linked from beside the brief's byte count,
+          while the brief keeps the phone's first screen; its answer hands an editable brief back up to the box. */}
+      <Section id="preview-title" anchor="check" title={CHECK_TITLE} lead={open ? `${CHECK_LEAD} ${CHECK_LEAD_OPEN}` : CHECK_LEAD}>
+        <PreviewForm
+          vault={config.vault}
+          client={client}
+          onBrief={open ? (text) => setHandoff((h) => ({ text, n: (h?.n ?? 0) + 1 })) : undefined}
+        />
       </Section>
 
       {open ? (
