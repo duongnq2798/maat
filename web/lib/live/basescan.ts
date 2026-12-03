@@ -12,7 +12,10 @@ export const basescanAddress = (address: string) => `https://basescan.org/addres
  */
 export const basescanDecision = (tx: string) => `${basescanTx(tx)}#eventlog`;
 
-/** Said beside a refused Decision's Basescan link where there is room, so "Success" there does not read as allowed. */
+/**
+ * Said beside a refused Decision's Basescan link where there is room, so "Success" there does not read as allowed: in
+ * plain words first, the log's fields after them (story plan of 2026-12-03, section 5.1).
+ */
 export function basescanRefusalNote(reason: RefusalCode): string {
-  return `Basescan shows Success: the vault logs a refusal (allowed=false, reason ${REASONS.indexOf(reason) + 1} = ${reason}) instead of reverting.`;
+  return `Basescan says 'Success' even though the answer was no: the vault wrote its refusal down on purpose instead of cancelling the transaction (allowed=false, reason ${REASONS.indexOf(reason) + 1} = ${reason}).`;
 }

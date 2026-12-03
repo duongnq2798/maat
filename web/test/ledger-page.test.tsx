@@ -548,14 +548,14 @@ describe("/ledger's latest Decision, near the top", () => {
     // One line says why: the Basescan line every refusal carries, then why the vault does not revert (X4). Never a second note.
     const note = card.querySelector<HTMLElement>("[data-latest-basescan-note]")!;
     expect(note.textContent).toBe(
-      "Basescan shows Success: the vault logs a refusal (allowed=false, reason 11 = SIZE_LIMIT) instead of reverting. A revert would leave no Decision log.",
+      "Basescan says 'Success' even though the answer was no: the vault wrote its refusal down on purpose instead of cancelling the transaction (allowed=false, reason 11 = SIZE_LIMIT). Cancelling it would leave no Decision log.",
     );
     expect(note.textContent).toBe(`${basescanRefusalNote("SIZE_LIMIT")} ${REVERT_WHY}`);
     expect(card.querySelectorAll("[data-latest-basescan-note]")).toHaveLength(1);
     // The added sentence starts its own line, so the line above wraps as it did before (a font swap moves nothing more).
     expect(note.querySelectorAll("br")).toHaveLength(1);
     expect(note.lastChild!.textContent).toBe(REVERT_WHY);
-    expect(card.textContent!.split("Basescan shows Success")).toHaveLength(2);
+    expect(card.textContent!.split("Basescan says 'Success'")).toHaveLength(2);
     const jump = within(card).getByRole("link", { name: /All 3 Decisions/ });
     expect(jump).toHaveAttribute("href", "#decisions");
     const list = container.querySelector("#decisions")!;

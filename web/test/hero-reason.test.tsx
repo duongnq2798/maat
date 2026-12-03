@@ -19,7 +19,7 @@ const DECISION_TOPIC = "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a3
  * #120), word for word.
  */
 const ROUND_LINE =
-  "This trade, 0xff1f…c503, was the first of two buys the vault allowed in one round; the second was BUY AAPLc · $4.64, 0xdd01…ff69 ↗";
+  "This trade, 0xff1f…c503, was the first of two buys the vault allowed in one round; the second was BUY AAPLc (Apple) · $4.64, 0xdd01…ff69 ↗";
 
 /** The Decision log of a transaction in the committed snapshot of the vault's logs, its data split in words. */
 function snapshotDecision(txHash: string = HERO_REASON_TX.txHash) {
@@ -135,7 +135,7 @@ describe("Claude's reason in the hero (content/hero-reason.ts)", () => {
     // is still five children, the reason's figure last.
     expect([...grid.children].filter((c) => !c.matches("[data-hall-art], [data-hall-glow]"))).toHaveLength(5);
     expect(within(fig).getByText(/^Why Maat's agent made its first allowed trade · Fri 27 Nov 10:15 ET$/)).toBeInTheDocument();
-    expect(fig).toHaveTextContent("BUY GOOGLc · $4.64");
+    expect(fig).toHaveTextContent("BUY GOOGLc (Alphabet) · $4.64");
     expect(fig).toHaveTextContent("Allowed · All checks passed OK");
     // The round line sits in the caption, under the verdict, and names this trade's own hash before the other's.
     expect(fig.querySelector("figcaption > [data-hero-reason-round]")!.textContent).toBe(ROUND_LINE);

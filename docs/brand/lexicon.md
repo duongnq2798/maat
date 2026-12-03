@@ -44,6 +44,107 @@ a line for another reason code waits until that code has fired on Base mainnet.
 - **"the vault decides"** instead of "the contract decides", "the mandate decides" or "a mandate onchain decides". The
   mandate is what the vault checks against; the vault is what decides.
 
+## Plain words
+
+A reader who knows nothing about crypto reads the plain words first, then the term or the code: in brackets after
+them, in small type, or in a term card. This holds at the first use of a term on each page. The verdict grammar is the
+same rule: "Refused · Market closed (MARKET_CLOSED)" puts the plain label first and the reason code after it, smaller.
+
+**The plain half of every verdict.** `REASON_LABEL` in `web/content/reasons.ts`, word for word. The test holds this
+table to it, and the copies in `agent/src/proof/summarize.mjs`, `film/lib/tx.mjs` and the skill's `scripts/check.mjs`
+are tested against it too.
+
+| Code | Label |
+| --- | --- |
+| `OK` | All checks passed |
+| `VAULT_PAUSED` | Vault paused |
+| `ACTION_NOT_SUPPORTED` | Credit not enabled |
+| `TOKEN_NOT_ALLOWED` | Token not allowed |
+| `TOKEN_PAUSED` | Token paused |
+| `POLICY_BLOCKED` | Blocked by the token's own rules |
+| `MARKET_CLOSED` | Market closed |
+| `FEED_STALE` | Price feed out of date |
+| `BAD_PRICE` | Bad price data |
+| `MULTIPLIER_COOLDOWN` | Paused after a stock split |
+| `PREMIUM_TOO_HIGH` | Trading price too far from the official price |
+| `SIZE_LIMIT` | Over the size limit |
+| `CONCENTRATION` | Too much in one stock |
+| `PAYEE_NOT_ALLOWED` | Recipient not approved |
+| `INSUFFICIENT_BALANCE` | Not enough funds |
+| `SWAP_FAILED` | Swap failed |
+| `TRANSFER_FAILED` | Transfer failed |
+| `CREDIT_FAILED` | Lending call failed |
+| `HEALTH_FACTOR_LOW` | Loan too close to its limit |
+| `DERISK_WINDOW` | Extra safety before a weekend or holiday |
+
+**One sentence may follow a verdict:** that code's `REASON_MEANING`, in the same plain words, as the Refusals section and
+the ledger print it. It is part of the rule, not a paraphrase of the verdict. The docs keep their own lines,
+`REASON_MEANING_DOCS`, in the contracts' terms.
+
+**The nine checks,** in the vault's order: `CHECK_LABELS` in `web/content/engine.ts`, word for word.
+
+| # | Check |
+| --- | --- |
+| 1 | Token allowed |
+| 2 | Token not paused |
+| 3 | Token transfer allowed |
+| 4 | NYSE is open |
+| 5 | Official price is fresh |
+| 6 | No stock split under way |
+| 7 | Trading price near official |
+| 8 | Within size limits |
+| 9 | Not too much in one stock |
+
+**The words.**
+
+- **"official price"** for Chainlink's price, the oracle or the feed: "the official price (Chainlink)". It pairs with
+  "held without an update".
+- **"trading price"** for the pool's price or its TWAP: "the trading price (Aerodrome, the exchange), averaged over 30
+  minutes".
+- **"public receipt"** for a transaction hash used as a link: the hash goes in the link's title.
+- **"fingerprint"** for keccak256 or the rationale hash: "a fingerprint of Claude's words (keccak256)".
+- **"rehearsal"** for a fork: "a copy of Base, no real money". The fork labels themselves stay word for word.
+- **"free dry check"** for eth_call or a preview: "the vault answers and nothing is sent".
+- **Units:** the percent first and the bps after it, "1% (100 bps)"; "points" for "pp"; hours and minutes, never a
+  bare count of seconds: "25 h", "30 min".
+- **Company names:** a stock token's company at its first use, "NVDAc (NVIDIA)" in a line of code-like words, or
+  "NVIDIA · NVDAc" in a picker.
+- **The Gap Index** keeps its name, a product already named in posts. Its first use on a page glosses it: "Weekend
+  prices (Gap Index)".
+
+**The first term cards.** The approved text for each, as the story plan of 2026-12-03 (section 5.2) gives it.
+
+| Term | Card text |
+| --- | --- |
+| vault | The account that holds the owner's money and checks every trade against its rules. Only the owner can put money in or take it out. |
+| Base | A public blockchain built by Coinbase: anyone can read every record, and nobody can edit it later. |
+| onchain | Written on Base, in public. Nobody can edit it later, us included. |
+| rulebook (mandate) | The vault's public rules. Changing one takes a 24-hour public wait. |
+| Decision | The vault's recorded yes or no, with its reason. |
+| stock token | A token on Base that follows a US share's price; NVDAc follows NVIDIA. |
+| official price | Chainlink's price for the share. Over a weekend it can go two days without an update (48 to 57 hours in November). |
+| trading price | The token's price on Aerodrome, an exchange on Base. |
+| public receipt | The transaction on Base that holds the Decision; Basescan shows it. |
+| fingerprint | A hash of Claude's words. Change one letter and it no longer matches. |
+| free dry check | The vault answers "would you accept this?" and nothing is sent (eth_call). |
+| probe | A $1 test trade the owner scheduled. |
+| rehearsal | A copy of Base with no real money (a fork). |
+| % points | The difference between two percentages: 26% vs 30% is 4 points. |
+| USDC | A digital dollar on Base; 1 USDC is meant to be worth $1. The vault holds its cash in it. |
+| Claude | The AI model, made by Anthropic, that Maat's agent asks for each trade idea. |
+| NYSE | The New York Stock Exchange. Its opening hours, New York time, decide when the vault may trade. |
+
+**What stays as it is:** the H1, "Claude proposes. The vault decides.", "Every trade is weighed.", "No session, no
+trade.", "Maat's agent" (never "Maat is an AI"), "held without an update" (never "frozen"), the verdict grammar, the
+"fork replay / dry-run, not a live Decision" labels, and "Compute bill paid · $1.00 · to the owner's allowlisted
+address".
+
+**The landing's scan.** On the landing's sections (`web/components/sections/`, but for Agent builders, the section for
+developers) and in the hero's words (`web/content/hero.ts`), the test fails on "oracle", "TWAP", "calldata" and
+"keccak256" in prose, and on a value in bps alone: "keccak256" in brackets after its plain word and bps in brackets
+after a percent pass. `PENDING_PLAIN_LANES` skips the files another open lane rewrites, the Problem section and the
+Weighbook, and a test fails once a listed file is clean.
+
 ## The name
 
 The long version, told once, in words. Wherever it appears, it links its source.

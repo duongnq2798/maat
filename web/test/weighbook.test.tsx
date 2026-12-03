@@ -51,7 +51,7 @@ function recount() {
 describe("the Weighbook's numbers, each recounted from its source", () => {
   it("row 1 prints the journal tally's rounds and holds, its cadence, longest gap, declines and mean cost", () => {
     const r = row(book(), "rounds");
-    expect(text(r.querySelector(".wb-big")!)).toBe(`Weighed ${int(tally.runs.n)} times. Chose not to trade ${int(tally.runs.holds)}.`);
+    expect(text(r.querySelector(".wb-big")!)).toBe(`Looked ${int(tally.runs.n)} times. Chose not to trade ${int(tally.runs.holds)}.`);
     const sub = text(r.querySelector(".wb-sub")!);
     expect(sub).toContain(`Every ${tally.runs.cadence.offMin} min, every ${tally.runs.cadence.sessionMin} in NYSE hours`);
     expect(sub).toContain(`longest gap ${Math.floor(tally.runs.maxGapSec / 60)} min`);

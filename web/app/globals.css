@@ -857,8 +857,11 @@
     .weigh-grid > [data-weigh-figure] {
       grid-row: 1 / span 2;
     }
+    /* Three rows: the intent names its company (story plan of 2026-12-03, P0-4), "BUY NVDAc (NVIDIA) · $1", so the
+       intent, the stamp and when the market opens take two rows beside the Balance, and the plate a third. A reading in
+       flight keeps that room, so nothing under the caption moves when the answer lands. */
     .weigh-grid > [data-weigh-caption] {
-      min-height: 34px;
+      min-height: 50px;
     }
     .weigh-grid > [data-readout-keys] {
       grid-column: 2;

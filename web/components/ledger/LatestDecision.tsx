@@ -21,7 +21,7 @@ export const DECISIONS_ID = "decisions";
  * (README, "a failed check does not revert"). One more sentence in the same note, never a second note (redesign "One
  * Balance", X4); the rows, the Decision pages and the landing keep the line as it is.
  */
-export const REVERT_WHY = "A revert would leave no Decision log.";
+export const REVERT_WHY = "Cancelling it would leave no Decision log.";
 
 /** The sender of a Decision: its trail's label once its transaction is read, else the one this build records for it. */
 function senderOf(d: MainnetDecision, trail: DecisionTrail | undefined): SenderLabel | null {

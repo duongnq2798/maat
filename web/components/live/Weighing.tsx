@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { Balance } from "@/components/instrument/Balance";
+import { tickerCompany } from "@/content/b20-nav";
 import { REASON_LABEL } from "@/content/reasons";
 import { basescanBlock } from "@/lib/live/basescan";
 import type { LiveState } from "@/lib/live/freshness";
@@ -7,8 +8,8 @@ import { formatBlock } from "@/lib/live/format";
 import { WEIGH_INTENT } from "@/lib/live/snapshot";
 import { opensText, tipAtMs, weighMarks } from "@/lib/live/weigh";
 
-/** The intent the Balance weighs, in the fork card's words: "BUY NVDAc · $1". */
-export const WEIGH_LABEL = `${WEIGH_INTENT.action} ${WEIGH_INTENT.symbol} · $${WEIGH_INTENT.usd}`;
+/** The intent the Balance weighs, with its company named (story plan of 2026-12-03, P0-4): "BUY NVDAc (NVIDIA) · $1". */
+export const WEIGH_LABEL = `${WEIGH_INTENT.action} ${tickerCompany(WEIGH_INTENT.symbol)} · $${WEIGH_INTENT.usd}`;
 /** What the Weighing says while no answer of the vault is on screen: no verdict, ever. */
 export const WEIGH_READING = "reading Base…";
 export const WEIGH_FAILED = "the vault did not answer";

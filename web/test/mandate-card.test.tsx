@@ -20,7 +20,7 @@ import { fakeLedgerClient, hash32, memoryStorage, type FakeChain } from "./helpe
 
 const caps = txs.caps;
 const pct = (bps: number) => `${bps / 100}%`;
-const capText = (bps: number) => `${bps} bps · ${pct(bps)}`;
+const capText = (bps: number) => `${pct(bps)} (${bps} bps)`;
 /** "Sun 29 Nov 19:36 ET", from the block time alone, through the platform's time zone data (Intl), not the app's calendar. */
 function etMinute(sec: number): string {
   const parts = new Intl.DateTimeFormat("en-GB", {

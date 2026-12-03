@@ -1,6 +1,6 @@
 import { Ruler } from "@/components/instrument/Ruler";
 import { LiveStrip } from "@/components/live/LiveStrip";
-import { HERO_AUDIENCE, HERO_DEFINITION, heroCtas, TRY_LINK } from "@/content/hero";
+import { HERO_AUDIENCE, HERO_DEFINITION, HERO_PLAIN, heroCtas, TRY_LINK } from "@/content/hero";
 import { DECISIONS } from "@/content/weighbook";
 import { SITE } from "@/lib/site";
 import { HallArt, HallGlow } from "./HallArt";
@@ -50,17 +50,22 @@ export function Hero() {
   return (
     <header id="top" className="relative overflow-hidden">
       <Ruler className="absolute inset-x-0 top-0" />
-      <div className="wrap relative isolate grid grid-cols-1 items-start gap-y-5 pb-16 pt-8 sm:pb-24 sm:pt-10 xl:grid-cols-[minmax(0,1fr)_560px] xl:grid-rows-[auto_1fr_auto] xl:gap-x-12 xl:pt-6">
+      <div className="wrap relative isolate grid grid-cols-1 items-start gap-y-4 pb-16 pt-5 sm:gap-y-5 sm:pb-24 sm:pt-10 xl:grid-cols-[minmax(0,1fr)_560px] xl:grid-rows-[auto_1fr_auto] xl:gap-x-12 xl:pt-6">
         <HallArt />
         <HallGlow />
-        <div className="flex min-w-0 flex-col gap-4 sm:gap-5 xl:col-start-1 xl:row-start-1">
+        <div className="flex min-w-0 flex-col gap-3 sm:gap-5 xl:col-start-1 xl:row-start-1">
           <h1 className="m-0 text-[clamp(44px,5.4vw,78px)] font-semibold leading-[0.96] tracking-[-0.055em] [text-wrap:balance]">
             The AI agent that knows <span className="text-pass-lit">when not to trade.</span>
           </h1>
-          <p data-hero-definition="" className="lead max-w-[34em] text-[17px] leading-[1.55] text-ink-body sm:text-[19px]">
+          <p data-hero-definition="" className="lead max-w-[34em] text-[17px] leading-[1.4] text-ink-body sm:text-[19px] sm:leading-[1.55]">
             {HERO_DEFINITION}
           </p>
-          <p data-hero-audience="" className="-mt-2 max-w-[34em] text-[15px] leading-normal text-ink-2">
+          {/* Ruling R4 of the story plan of 2026-12-03: the definition again in plain words. Below sm the hero sets its
+              type and gaps a little tighter, so the Weighbook's row 2 still ends in a 390x844 first screen (e2e/weighbook.spec.ts). */}
+          <p data-hero-plain="" className="-mt-2 max-w-[34em] text-[14px] leading-[1.4] text-ink-body sm:text-[15px] sm:leading-normal">
+            {HERO_PLAIN}
+          </p>
+          <p data-hero-audience="" className="-mt-2 max-w-[34em] text-[14px] leading-[1.4] text-ink-2 sm:text-[15px] sm:leading-normal">
             {HERO_AUDIENCE.before}
             <a href={HERO_AUDIENCE.href} className="tap font-medium">
               {HERO_AUDIENCE.link}

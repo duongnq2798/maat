@@ -61,11 +61,11 @@ describe("simulator: one BUY against the default mandate", () => {
       ["PASS", "transfers active"],
       ["PASS", "authorized"],
       ["PASS", "Thursday · open until 16:00"],
-      ["PASS", "14s ≤ 90000s"],
-      ["PASS", "no change 24h"],
-      ["PASS", "53 ≤ 100 bps"],
+      ["PASS", "14 s old · limit 25 h"],
+      ["PASS", "no change in 24 h"],
+      ["PASS", "0.53% · limit 1%"],
       ["PASS", "$20 ≤ $50 · $20 of $100 today"],
-      ["PASS", "NVDAc 10% ≤ 40%"],
+      ["PASS", "NVDAc 10% ≤ 25%"],
     ]);
     expect(r.checks.map((c) => c.fixed)).toEqual([false, true, true, false, true, true, true, false, false]);
   });
@@ -105,15 +105,15 @@ describe("simulator: one BUY against the default mandate", () => {
   });
 
   it("shows each token's measured premium", () => {
-    expect(evaluate(on(THU), buy("GOOGLc", 10)).checks[6]?.detail).toBe("49 ≤ 100 bps");
-    expect(evaluate(on(THU), buy("AAPLc", 10)).checks[6]?.detail).toBe("29 ≤ 100 bps");
+    expect(evaluate(on(THU), buy("GOOGLc", 10)).checks[6]?.detail).toBe("0.49% · limit 1%");
+    expect(evaluate(on(THU), buy("AAPLc", 10)).checks[6]?.detail).toBe("0.29% · limit 1%");
   });
 
   it("shows the feed age only for the feed it was measured on", () => {
-    expect(evaluate(on(THU), buy("NVDAc", 10)).checks[4]?.detail).toBe("14s ≤ 90000s");
+    expect(evaluate(on(THU), buy("NVDAc", 10)).checks[4]?.detail).toBe("14 s old · limit 25 h");
     for (const token of ["GOOGLc", "AAPLc"] as const) {
       const check = evaluate(on(THU), buy(token, 10)).checks[4];
-      expect([check?.detail, check?.mark, check?.fixed]).toEqual(["assumed fresh · max 90000s", "PASS", true]);
+      expect([check?.detail, check?.mark, check?.fixed]).toEqual(["assumed fresh · limit 25 h", "PASS", true]);
     }
   });
 
@@ -144,16 +144,17 @@ describe("simulator: one day of trades", () => {
     expect([r.reason, failAt(r), r.checks[7]?.detail]).toEqual(["SIZE_LIMIT", 7, "$101 > $100 today"]);
   });
 
-  it("refuses a buy that would push one stock past 40%", () => {
+  // Ruling R2 of the story plan of 2026-12-03: the simulator checks the live vault's 25% cap, not the default's 40%.
+  it("refuses a buy that would push one stock past 25%", () => {
     const r = evaluate(on(THU, [buy("NVDAc", 50)]), buy("NVDAc", 50));
     expect([r.reason, failAt(r)]).toEqual(["CONCENTRATION", 8]);
     expect(r.checks[7]?.detail).toBe("$50 ≤ $50 · $100 of $100 today");
-    expect(r.checks[8]?.detail).toBe("NVDAc 50% > 40%");
+    expect(r.checks[8]?.detail).toBe("NVDAc 50% > 25%");
   });
 
-  it("allows a weight of exactly 40%", () => {
-    const r = evaluate(on(THU, [buy("NVDAc", 50)]), buy("NVDAc", 30));
-    expect([r.reason, r.checks[8]?.detail]).toEqual(["OK", "NVDAc 40% ≤ 40%"]);
+  it("allows a weight of exactly 25%", () => {
+    const r = evaluate(on(THU, [buy("NVDAc", 20)]), buy("NVDAc", 30));
+    expect([r.reason, r.checks[8]?.detail]).toEqual(["OK", "NVDAc 25% ≤ 25%"]);
   });
 
   it("logs refusals without moving money", () => {

@@ -42,7 +42,7 @@ describe("the Weighing (WOW plan V1)", () => {
     const w = weigh({ status: "reading" });
     expect(w.figure()).toHaveAttribute("aria-hidden", "true");
     expect(w.svg()).toHaveAttribute("data-tone", "inverse");
-    expect(WEIGH_LABEL).toBe("BUY NVDAc · $1");
+    expect(WEIGH_LABEL).toBe("BUY NVDAc (NVIDIA) · $1");
     expect(w.caption().querySelector("[data-weigh-intent]")).toHaveTextContent(WEIGH_LABEL);
   });
 
