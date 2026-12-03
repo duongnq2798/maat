@@ -227,6 +227,25 @@ test("on a phone the ThumbBar carries the first CTA while both are off screen, a
   await expect(bar).toBeHidden();
 });
 
+// Review of PR #229: below xl the finding comes before the CTAs at every width, so a tablet's first screen (768x1024,
+// 1024x768) holds no hero CTA either. The ThumbBar carries "Brief the agent" there too, until xl puts the CTAs beside
+// the finding in the first screen.
+for (const vp of [
+  { width: 768, height: 1024 },
+  { width: 1024, height: 768 },
+] as const) {
+  test(`at ${vp.width}x${vp.height} the first screen holds "Brief the agent" in the ThumbBar while the CTAs are below it`, async ({ page }) => {
+    await liveWeekend(page, vp.width, vp.height);
+    const first = page.locator("#top [data-hero-cta]").first();
+    expect(await first.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(vp.height);
+    const bar = page.locator("[data-thumb-bar]");
+    await expect(bar).toHaveAttribute("data-thumb-bar", "shown");
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("link", { name: ASK_CTA.label })).toHaveAttribute("href", ASK_CTA.href);
+    await expect.poll(() => bar.evaluate((el) => Math.round(el.getBoundingClientRect().bottom))).toBe(vp.height);
+  });
+}
+
 test("nothing scrolls sideways at 360 px, with the live Readout and with the ThumbBar up", async ({ page }) => {
   await liveWeekend(page, 360, 800);
   const first = await measureFit(page);

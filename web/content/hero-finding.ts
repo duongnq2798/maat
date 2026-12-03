@@ -88,7 +88,8 @@ function side(p: DecisionPage, first: boolean): FindingSide {
     href: decisionPath(p.n),
     sigil,
     name: sigil.name,
-    when: `${etWhen(p.log.blockTime)}${first ? " New York" : ""}`,
+    // A no-break space binds the city, so a narrow label never leaves "York" alone on a line (review of PR #229).
+    when: `${etWhen(p.log.blockTime)}${first ? " New York" : ""}`,
     what: `Buy ${p.row.amountLabel} of ${company} (${p.row.symbol})`,
     verdict: verdictParts(sigil),
     sender: SENDER_PHRASE[sigil.sender],

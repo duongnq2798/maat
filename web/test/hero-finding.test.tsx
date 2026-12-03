@@ -80,6 +80,14 @@ describe("the hero's finding (Night Hall amendment 1, ruling A3, section 4 L1)",
     expect(sides[1]!.querySelector("p")!.className).toContain("border-accent");
   });
 
+  it("never splits the city of a label's time, nor the zone of the 'as of' line, across lines (review of PR #229)", () => {
+    // At 390 px "9:14 pm New York" broke before "York" alone; a non-breaking space binds the name.
+    const when = finding().querySelector("[data-finding-when]")!.textContent!;
+    expect(when).toContain("New York");
+    expect(when).not.toMatch(/New York/);
+    expect(HERO_AS_OF).toContain("New York time.");
+  });
+
   it("links each mark to its Decision's page, named as spec 3.4 names a mark, its drawing hidden from the name", () => {
     const [no, yes] = pair();
     const links = [...finding().querySelectorAll<HTMLAnchorElement>("a[data-finding-mark]")];
@@ -203,10 +211,10 @@ describe("the hero around it", () => {
     ]);
     const asOf = Math.floor(Date.parse(tally.asOf) / 1000);
     expect(HERO_AS_OF).toBe(
-      `Recorded to block ${Number(snapshot.block).toLocaleString("en-US")}. Agent journal as of ${etWhen(asOf)} New York time.`,
+      `Recorded to block ${Number(snapshot.block).toLocaleString("en-US")}. Agent journal as of ${etWhen(asOf)} New York time.`,
     );
-    expect(text(key.querySelector("[data-hero-as-of]")!)).toBe(HERO_AS_OF);
-    expect(HERO_AS_OF).toMatch(/^Recorded to block [\d,]+\. Agent journal as of [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, \d{1,2}:\d{2} [ap]m New York time\.$/);
+    expect(text(key.querySelector("[data-hero-as-of]")!)).toBe(HERO_AS_OF.replace(/\u00a0/g, " "));
+    expect(HERO_AS_OF).toMatch(/^Recorded to block [\d,]+\. Agent journal as of [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, \d{1,2}:\d{2} [ap]m New York time\.$/);
   });
 
   it("gives the Weighbook's rows their down links only to sections the landing holds", () => {

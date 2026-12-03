@@ -59,7 +59,7 @@ function HeroKey({ className }: { className: string }) {
           <EvidenceChip surface="hero-key-rehearsal" />
         </li>
       </ul>
-      <p data-hero-as-of="" className="m-0 mt-2.5 max-w-[46em] font-mono text-[12px] leading-[1.45] text-ink-2">
+      <p data-hero-as-of="" className="m-0 mt-2.5 max-w-[46em] font-mono text-[12px] leading-[1.45] text-ink-2 [text-wrap:balance]">
         {HERO_AS_OF}
       </p>
     </div>

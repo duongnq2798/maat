@@ -65,7 +65,8 @@ type Mode = "none" | "shown" | "hidden";
  * holds it; then it slides up while neither CTA is on screen (above it, or below it, as in a phone's first screen since
  * amendment 1), and back down (inert) while a CTA, #try or the footer is in view. Two IntersectionObservers of its own
  * watch them on the screen: one for the CTAs and one for #try and the footer. Where there is none, the bar never shows.
- * Below md only.
+ * Below xl only: below xl the finding comes before the hero CTAs, so a tablet's first screen (768x1024, 1024x768) holds
+ * no CTA either, and the bar carries one there as on a phone (review of PR #229).
  * Mounted from app/(site)/page.tsx, never from the Hero.
  */
 export function ThumbBar({ href = "/ask", label = "Brief the agent" }: { href?: string; label?: string }) {
@@ -109,7 +110,7 @@ export function ThumbBar({ href = "/ask", label = "Brief the agent" }: { href?: 
     <div
       data-thumb-bar={mode}
       inert={!shown}
-      className="thumb-bar fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white md:hidden"
+      className="thumb-bar fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white xl:hidden"
     >
       <div className="wrap flex min-h-14 items-center justify-between gap-3 py-1.5">
         {/* Two lines always, the label over the lamp, so nothing moves when the first reading lands: since amendment 1
