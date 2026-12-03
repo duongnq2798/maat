@@ -6,7 +6,7 @@ export const PALETTE = {
   line: "#E6E8EC",
   lineSoft: "#F1F2F5",
   grid: "#EEF0F4",
-  accent: "#1F3BFF",
+  accent: "#0000FF",
   accentTint: "#EEF1FF",
   refuse: "#C2410C",
   refuseTint: "#FFF1EA",

@@ -320,7 +320,7 @@ describe("checkLandingIsolation", () => {
   });
 
   it.each([
-    ["the Fumadocs palette in the CSS", "/_next/static/chunks/site.css", ":root{--color-fd-primary:#1f3bff}", /site\.css contains "--color-fd-"/],
+    ["the Fumadocs palette in the CSS", "/_next/static/chunks/site.css", ":root{--color-fd-primary:#00f}", /site\.css contains "--color-fd-"/],
     ["the docs layout in the CSS", "/_next/static/chunks/site.css", "#nd-docs-layout{display:grid}", /nd-docs-layout/],
     ["Fumadocs in the JS", "/_next/static/chunks/site.js", "import('fumadocs-ui')", /site\.js contains "fumadocs"/],
     ["the theme script in the JS", "/_next/static/chunks/site.js", "next-themes", /next-themes/],

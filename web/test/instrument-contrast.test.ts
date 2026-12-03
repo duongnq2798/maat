@@ -271,3 +271,42 @@ describe("instrument contrast (spec 2026-11-23 section 9.2)", () => {
     expect(luminance(hex("night-2"))).toBeLessThan(luminance(hex("night-line")));
   });
 });
+
+// Night Hall amendment 1, A2 and section 2.1 (spec 2026-12-03 amendment 1): Base Blue is the light accent, and only the
+// light accent. It is retuned in place (no token is added), and the night world remaps it to its own tints.
+describe("Base Blue on paper (amendment 1, section 2.1)", () => {
+  it("is the paper accent, at the ratios the amendment gives", () => {
+    expect(hex("accent")).toBe("#0000FF");
+    expect(ratio("accent", "bg")).toBe(8.59);
+    expect(ratio("accent", "surface-soft")).toBe(8.02);
+    expect(ratio("accent", "accent-tint")).toBe(7.64);
+    expect(contrast(hex("accent"), hex("bg"))).toBeGreaterThanOrEqual(8.5);
+    expect(contrast(hex("accent"), hex("surface-soft"))).toBeGreaterThanOrEqual(8.0);
+    expect(contrast(hex("accent"), hex("accent-tint"))).toBeGreaterThanOrEqual(7.6);
+    expect(contrast(hex("refuse"), hex("bg"))).toBeGreaterThanOrEqual(5.1);
+    expect(contrast(hex("ink-2"), hex("bg"))).toBeGreaterThanOrEqual(6.2);
+  });
+
+  it("fails on night, so the night world never draws it: 2.28:1 on night and 2.13:1 on night-2", () => {
+    expect(ratio("accent", "night")).toBe(2.28);
+    expect(ratio("accent", "night-2")).toBe(2.13);
+    expect(NEVER_ON_DARK).toContain("accent");
+  });
+
+  it("is remapped inside [data-world=\"night\"] to pass-lit, and the night block names no hex of its own", () => {
+    const night = /\n {2}\[data-world="night"\]\s*\{([^}]*)\}/.exec(css);
+    expect(night, "the Night Hall remap").not.toBeNull();
+    expect(night![1]).toMatch(/--color-accent:\s*var\(--color-pass-lit\);/);
+    expect(night![1]).not.toMatch(/#0000FF|#00F\b/i);
+  });
+
+  it("never sets ink-3 as the colour of text under 24 px in the landing's sections and ui parts", () => {
+    // ink-3 is 3.19:1 on white: large text only. A list is allowed only when it also sets a size of 24 px or more.
+    const large = /\btext-(?:[2-9]xl|\[(?:2[4-9]|[3-9]\d|\d{3,})px\])(?![\w-])/;
+    for (const { file, text } of scannedSources().filter((s) => /^(sections|ui)\//.test(s.file))) {
+      for (const list of classLists(text)) {
+        if (/\btext-ink-3(?![\w-])/.test(list)) expect(large.test(list), `${file}: ${list}`).toBe(true);
+      }
+    }
+  });
+});

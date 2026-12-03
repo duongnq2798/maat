@@ -184,7 +184,7 @@ export function Footer({ canvas, theme, line, path = null, inline = false }: { c
           <Lockup mark={mark} />
         ) : (
           <div style={{ display: "flex", alignItems: "center", gap: Math.round(mark * 0.33) }}>
-            <img src={dataUri(markSvg("light"))} width={mark} height={mark} />
+            <img src={dataUri(markSvg("light", SIGNAL.accent))} width={mark} height={mark} />
             <span style={{ fontSize: Math.round(mark * 0.7), fontWeight: 600, letterSpacing: "-0.03em", color: theme.text }}>maat</span>
           </div>
         )}

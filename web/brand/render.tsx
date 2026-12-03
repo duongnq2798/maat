@@ -50,13 +50,16 @@ function glyph(fg: string, feather: string): string {
   );
 }
 
-/** dark: the site mark. light: outlined tile for white backgrounds. */
-export function markSvg(variant: "dark" | "light" = "dark"): string {
+/**
+ * dark: the site mark. light: outlined tile for white backgrounds, its feather in `accent` (the site's light accent
+ * unless a caller keeps another: the Receipts banners keep theirs, lib/banner/tokens.ts SIGNAL_KEPT).
+ */
+export function markSvg(variant: "dark" | "light" = "dark", accent: string = PALETTE.accent): string {
   if (variant === "dark") {
     return svgDoc(`<rect width="30" height="30" rx="${MARK.radius}" fill="${PALETTE.ink}"/>${glyph(PALETTE.paper, PALETTE.feather)}`);
   }
   return svgDoc(
-    `<rect x="0.75" y="0.75" width="28.5" height="28.5" rx="${MARK.radius - 0.75}" fill="${PALETTE.paper}" stroke="${PALETTE.ink}" stroke-width="1.5"/>${glyph(PALETTE.ink, PALETTE.accent)}`,
+    `<rect x="0.75" y="0.75" width="28.5" height="28.5" rx="${MARK.radius - 0.75}" fill="${PALETTE.paper}" stroke="${PALETTE.ink}" stroke-width="1.5"/>${glyph(PALETTE.ink, accent)}`,
   );
 }
 
