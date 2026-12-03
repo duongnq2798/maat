@@ -4,6 +4,11 @@ import { describe, expect, it } from "vitest";
 
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 const PARTS = new URL("../components/instrument/", import.meta.url);
+/**
+ * The folders whose class lists the dark-surface scan reads (spec 2026-12-03 section 9): "." is components' own root
+ * files (the Simulator, the fork engine, the real vault), and charts and live hold the landing's chart and live strip.
+ */
+const SCANNED = [".", "charts", "instrument", "live", "sections", "ui"] as const;
 
 /** Every --color-* token in app/globals.css, by name: the first declaration wins, as in the pinned tests. */
 const TOKENS = new Map<string, string>();
@@ -33,6 +38,9 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/** A ratio rounded as the spec's tables give it. */
+const ratio = (fg: string, bg: string) => Number(contrast(hex(fg), hex(bg)).toFixed(2));
+
 /** "small": text at 12 px or less, 7:1 or more. "text": any larger text, 4.5:1 or more (spec section 9.2). */
 type Size = "small" | "text";
 const MIN: Readonly<Record<Size, number>> = { small: 7, text: 4.5 };
@@ -58,6 +66,33 @@ const PAIRS: readonly Pair[] = [
   { fg: "label", bg: "surface-soft", size: "small", use: "the same on the surface-soft faceplate of #reasons" },
   { fg: "refuse-ink", bg: "refuse-tint", size: "text", use: "refusal text above 12 px on the refuse tint" },
   { fg: "ink", bg: "bg", size: "text", use: "a lamp's 13 px label words, the ThumbBar's verdict, on the white bar (review of PR #120)" },
+  // The night landing (spec 2026-12-03 sections 2.1 and 2.2): the remap's text colours on its three grounds.
+  { fg: "lcd", bg: "night", size: "small", use: "the night landing's body text and headings" },
+  { fg: "lcd", bg: "night-2", size: "small", use: "text on the night landing's plates, chips and tiles" },
+  { fg: "lcd", bg: "night-line", size: "small", use: "a quiet reason chip's words on night-line" },
+  { fg: "lcd-2", bg: "night", size: "small", use: "secondary text, labels and codes on the night landing" },
+  { fg: "lcd-2", bg: "night-2", size: "small", use: "the same on a night-2 plate or tile" },
+  { fg: "lcd-2", bg: "night-line", size: "small", use: "a skipped check's mark on night-line" },
+  { fg: "pass-lit", bg: "night", size: "small", use: "links, the H1's accent and an allowed word on night" },
+  { fg: "pass-lit", bg: "night-2", size: "small", use: "an allowed word or a pass mark on a night-2 plate" },
+  { fg: "refuse-lit", bg: "night", size: "small", use: "a refused word on night" },
+  { fg: "refuse-lit", bg: "night-2", size: "small", use: "a refused word, a FAIL mark and the hot refusal chip on night-2" },
+  { fg: "night", bg: "lcd", size: "text", use: "the first CTA's words on its lcd pill (.pill-dark)" },
+  { fg: "night", bg: "pass-lit", size: "text", use: "the same pill under the pointer" },
+];
+
+/** Lamps, borders and rings that carry meaning on the night landing: 3:1 or more (WCAG 2.2, 1.4.11). */
+const GRAPHICS: readonly { fg: string; bg: string; use: string }[] = [
+  { fg: "lamp-pass", bg: "night", use: "an allowed lamp and border" },
+  { fg: "lamp-pass", bg: "night-2", use: "an allowed plate's border" },
+  { fg: "lamp-refuse", bg: "night", use: "a refused lamp, and the wall's featured outline" },
+  { fg: "lamp-refuse", bg: "night-2", use: "a refused plate's border and the hot chip's ring" },
+  { fg: "pass-lit", bg: "night", use: "the focus ring" },
+  { fg: "pass-lit", bg: "night-2", use: "the focus ring on a plate or tile" },
+  // Review Focus 6: the parts the remap alone would have collapsed onto their ground.
+  { fg: "pass-lit", bg: "night-line", use: "the engine card's selected tab's ring on its night-line track" },
+  { fg: "lamp-pass", bg: "night-line", use: "the time slider's NYSE session band on its night-line track" },
+  { fg: "lamp-pass", bg: "night-2", use: "the market-hours chart's feed bars on a night-2 card" },
 ];
 
 // The pinned exception: the ReasonTag code keeps ink-2, which e2e/smoke.spec.ts:159 pins, at 11 px: 4.5:1 or more.
@@ -67,11 +102,49 @@ const EXCEPTIONS: readonly Pair[] = [
 ];
 const EXCEPTION_MIN = 4.5;
 
-/** The dark surfaces, and the colours never used as text on them (spec section 9.2). */
-const DARK = ["ink", "chassis-2"];
-const NEVER_ON_DARK = ["accent", "refuse", "ink-2"];
+/** The dark surfaces, and the colours never used as text on them (spec section 9.2; spec 2026-12-03 section 9). */
+const DARK = ["ink", "chassis-2", "night", "night-2"];
+const NEVER_ON_DARK = ["accent", "refuse", "ink-2", "ink", "ink-body", "ink-3", "label"];
+/** A class list that sets a dark surface, and one that sets a never-on-dark text. `(?![\w-])` keeps text-refuse-lit apart from text-refuse. */
+const DARK_SURFACE = new RegExp(`\\bbg-(${DARK.join("|")})(?![\\w-])`);
+const LIGHT_TEXT = new RegExp(`\\btext-(${NEVER_ON_DARK.join("|")})(?![\\w-])`);
+/** The class lists the scan flags: a dark surface and a light-ground text in one string. */
+const flagged = (list: string) => DARK_SURFACE.test(list) && LIGHT_TEXT.test(list);
+
+/**
+ * The class lists in a source, as elements get them. A "..." string is one list. A one-line template is one list per
+ * quoted branch: its literal text (every `${...}` taken out) plus that branch, since an element gets the literal classes
+ * and one branch, never both branches. So `px-2 ${hot ? "bg-night-2 text-refuse-lit" : "bg-line-soft text-ink"}` is
+ * two lists, and neither is flagged; `bg-night-2 ${on ? "text-ink" : "text-lcd"}` is flagged.
+ */
+function classLists(text: string): string[] {
+  return [...text.matchAll(/"[^"\n]*"|`[^`\n]*`/g)].flatMap(([m]) => {
+    if (!m.startsWith("`")) return [m];
+    const literal = m.replace(/\$\{[^}]*\}/g, " ");
+    const branches = [...m.matchAll(/"[^"\n]*"/g)].map(([q]) => q);
+    return branches.length === 0 ? [literal] : branches.map((q) => `${literal} ${q}`);
+  });
+}
+
+/** `a` mixed into `b` at `p` (0 to 1), as CSS color-mix(in srgb, a p, b) composites it: "#RRGGBB". */
+function mixHex(a: string, b: string, p: number): string {
+  const [x, y] = [Number.parseInt(a.slice(1), 16), Number.parseInt(b.slice(1), 16)];
+  const channel = (shift: number) => Math.round(p * ((x >> shift) & 255) + (1 - p) * ((y >> shift) & 255));
+  return `#${[16, 8, 0].map((s) => channel(s).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+}
 
 const name = (p: Pair) => `${p.fg} on ${p.bg} (${p.use})`;
+
+/** The source of every file in the scanned folders, named "folder/File.tsx" ("./File.tsx" for components' root). */
+function scannedSources(): { file: string; text: string }[] {
+  return SCANNED.flatMap((dir) => {
+    const url = new URL(`../components/${dir}/`, import.meta.url);
+    if (!existsSync(url)) return [];
+    return readdirSync(url)
+      .filter((f) => /\.tsx?$/.test(f))
+      .map((f) => ({ file: `${dir}/${f}`, text: readFileSync(new URL(f, url), "utf8") }));
+  });
+}
 
 /** The source of every part in components/instrument (none yet is fine: the folder fills up task by task). */
 function partSources(): { file: string; text: string }[] {
@@ -83,7 +156,6 @@ function partSources(): { file: string; text: string }[] {
 
 describe("instrument contrast (spec 2026-11-23 section 9.2)", () => {
   it("computes the ratios the spec gives", () => {
-    const ratio = (fg: string, bg: string) => Number(contrast(hex(fg), hex(bg)).toFixed(2));
     expect(contrast("#FFFFFF", "#000000")).toBeCloseTo(21, 10);
     expect(ratio("lcd", "ink")).toBe(17.66);
     expect(ratio("lcd-2", "ink")).toBe(9.98);
@@ -132,12 +204,70 @@ describe("instrument contrast (spec 2026-11-23 section 9.2)", () => {
     }
   });
 
-  it("never puts accent, refuse or ink-2 text in a class list that sets a dark surface", () => {
-    for (const { file, text } of partSources()) {
-      for (const [list] of text.matchAll(/"[^"\n]*"|`[^`\n]*`/g)) {
-        if (!/\bbg-(ink|chassis-2)\b/.test(list)) continue;
-        expect(list, file).not.toMatch(/\btext-(accent|refuse|ink-2)\b/);
+  it("computes the night ratios spec 2026-12-03 section 2.1 gives", () => {
+    expect(ratio("lcd", "night")).toBe(17.81);
+    expect(ratio("lcd", "night-2")).toBe(16.6);
+    expect(ratio("lcd-2", "night")).toBe(10.06);
+    expect(ratio("lcd-2", "night-2")).toBe(9.38);
+    expect(ratio("pass-lit", "night")).toBe(9.27);
+    expect(ratio("pass-lit", "night-2")).toBe(8.64);
+    expect(ratio("refuse-lit", "night")).toBe(9.46);
+    expect(ratio("refuse-lit", "night-2")).toBe(8.81);
+    expect(ratio("lamp-pass", "night")).toBe(4.54);
+    expect(ratio("lamp-pass", "night-2")).toBe(4.23);
+    expect(ratio("lamp-refuse", "night")).toBe(6.29);
+    expect(ratio("lamp-refuse", "night-2")).toBe(5.86);
+    expect(ratio("night", "lcd")).toBe(17.81);
+    expect(ratio("night", "pass-lit")).toBe(9.27);
+  });
+
+  it.each(GRAPHICS.map((g) => [`${g.fg} on ${g.bg} (${g.use})`, g] as const))("%s reads as a graphic, 3:1 or more", (_, g) => {
+    expect(contrast(hex(g.fg), hex(g.bg))).toBeGreaterThanOrEqual(3);
+  });
+
+  it("flags a light-ground text on a dark surface, and not a lit colour whose name starts like one", () => {
+    expect(flagged('"bg-ink text-ink"')).toBe(true);
+    expect(flagged('"bg-night-2 text-label"')).toBe(true);
+    expect(flagged('"bg-night-2 text-refuse-lit ring-1"')).toBe(false);
+    expect(flagged('"bg-ink-2 text-ink"')).toBe(false);
+    expect(flagged('"border border-lamp-refuse bg-night-2 text-lcd"')).toBe(false);
+  });
+
+  it("judges a ternary template once per branch, as elements get it", () => {
+    const hot = '`rounded-md px-2 ${hot ? "bg-night-2 text-refuse-lit ring-1 ring-inset ring-lamp-refuse" : "bg-line-soft text-ink"}`';
+    expect(classLists(hot)).toHaveLength(2);
+    expect(classLists(hot).some(flagged)).toBe(false);
+    expect(classLists('`bg-night-2 ${on ? "text-ink" : "text-lcd"}`').some(flagged)).toBe(true);
+    expect(classLists('`bg-night ${size} text-label`').some(flagged)).toBe(true);
+    expect(classLists('"bg-night text-lcd"')).toEqual(['"bg-night text-lcd"']);
+  });
+
+  it("never puts a light-ground text colour in a class list that sets a dark or night surface", () => {
+    const sources = scannedSources();
+    // A scan that reads nothing passes nothing: every scanned folder holds files.
+    for (const dir of SCANNED) expect(sources.some((s) => s.file.startsWith(`${dir}/`)), dir).toBe(true);
+    for (const { file, text } of sources) {
+      for (const list of classLists(text)) {
+        expect(flagged(list), `${file}: ${list}`).toBe(false);
       }
     }
+  });
+
+  it("draws the night's control borders, line-strong, at 3:1 or more on night and night-2 (WCAG 1.4.11)", () => {
+    const m = /\[data-world="night"\]\s*\{[^}]*--color-line-strong:\s*color-mix\(in srgb, var\(--color-lcd-2\) (\d+)%, var\(--color-night-2\)\);/.exec(css);
+    expect(m, "the Night Hall remap's line-strong").not.toBeNull();
+    const border = mixHex(hex("lcd-2"), hex("night-2"), Number(m![1]) / 100);
+    expect(border).toBe("#626777");
+    expect(contrast(border, hex("night"))).toBeGreaterThanOrEqual(3);
+    expect(contrast(border, hex("night-2"))).toBeGreaterThanOrEqual(3);
+    // night-line, which the spec's table gave it, would not: 1.34:1 and 1.25:1.
+    expect(contrast(hex("night-line"), hex("night-2"))).toBeLessThan(3);
+  });
+
+  it("shades the time slider's session lighter than its closed hours on night, and 3:1 apart", () => {
+    expect(luminance(hex("lamp-pass"))).toBeGreaterThan(luminance(hex("night-line")));
+    expect(ratio("lamp-pass", "night-line")).toBe(3.4);
+    // What the remap alone gave: a session in night-2, darker than the night-line hours around it.
+    expect(luminance(hex("night-2"))).toBeLessThan(luminance(hex("night-line")));
   });
 });
