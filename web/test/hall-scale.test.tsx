@@ -165,7 +165,9 @@ describe("the still frame in the static HTML", () => {
     expect(s.querySelector("[data-hs-chip]")!.textContent).toBe(r.chip);
     expect(s.querySelector("[data-hs-said]")!.textContent).toBe(glue(r.said));
     expect(s.querySelector("[data-hs-answer]")!.textContent).toBe(glue(r.answer));
-    expect(s.querySelector("[data-hs-market]")!.textContent).toBe(`${glue(r.market)} · `);
+    expect(s.querySelector("[data-hs-market]")!.textContent).toBe(`${glue(r.market)} `);
+    // The "·" before the answer is the verdict's, so it fades in with the answer and the line never ends on it.
+    expect(s.querySelector("[data-hs-verdict]")!.textContent).toBe(`· ${glue(r.answer)}`);
     expect(s.querySelector<HTMLElement>("[data-hs-beam]")!.style.transform).toBe(beamTransform(restState(r.kind === "refused")));
   });
 

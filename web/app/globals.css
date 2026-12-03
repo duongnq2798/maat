@@ -1593,7 +1593,6 @@
   }
   .hs-chip {
     position: absolute;
-    top: 55px;
     left: 66px;
     translate: -50% -100%;
     padding: 3px 8px;

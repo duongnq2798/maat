@@ -46,6 +46,8 @@ export function startHall(root: HTMLElement, rows: readonly ScaleRow[]): () => v
   const said = q("[data-hs-said]");
   const market = q("[data-hs-market]");
   const answer = q("[data-hs-answer]");
+  const sep = q("[data-hs-sep]");
+  const verdict = q("[data-hs-verdict]");
   const pause = q<HTMLButtonElement>("[data-hs-pause]");
   const lamps = [...root.querySelectorAll<HTMLElement>("[data-hs-lamp]")];
   const rm = matchMedia(REDUCED_MOTION_QUERY);
@@ -96,7 +98,8 @@ export function startHall(root: HTMLElement, rows: readonly ScaleRow[]): () => v
     const tip = tipAt(lit);
     const end = tip + HOLD;
     said.textContent = glue(r.said);
-    market.textContent = r.market ? `${glue(r.market)} · ` : "";
+    market.textContent = r.market ? `${glue(r.market)} ` : "";
+    sep.textContent = r.market ? "· " : "";
     answer.textContent = glue(r.answer);
     chip.textContent = r.chip;
     const dash = sessionDash(r.session);
@@ -125,16 +128,25 @@ export function startHall(root: HTMLElement, rows: readonly ScaleRow[]): () => v
     run(beam, frames.map((s, i) => ({ offset: at(i), transform: beamTransform(s) })), end);
     for (const k of [0, 1] as const) run(pans[k], frames.map((s, i) => ({ offset: at(i), transform: panTransform(s, k) })), end);
     run(hand, [{ rotate: `${from}deg` }, { rotate: `${to}deg` }], { duration: wind ? 1500 : 900, easing: "cubic-bezier(.2,.7,.2,1)" });
-    // The order comes down from the hanger's top into its pan, falling as a thrown thing falls.
+    // The order comes down from the hanger's top into its pan, falling as a thrown thing falls. Its fall is written in
+    // the scene's own place, not the pan's: it starts at SCENE.drop whatever the beam's tilt (after a refusal the pan
+    // starts thrown up), so it never leaves the stage or crosses its label, its Pause key or the heading, and the pan
+    // takes it over only as it lands.
     const fall: Keyframe[] = [];
-    const dy = -(SCENE.y + SCENE.chain);
     for (let i = 0; i <= 10; i++) {
       const u = i / 10;
-      fall.push({ translate: `calc(-50% + ${-SCENE.b * (1 - u)}px) calc(-100% + ${dy * (1 - u * u)}px)`, scale: String(0.55 + 0.45 * u), opacity: Math.min(1, u * 4) });
+      const e = u * u;
+      const th = frames[Math.min(frames.length - 1, Math.round((u * LAND * 15) / 1000))]!.th;
+      const y0 = SCENE.drop - SCENE.y - SCENE.chip - SCENE.b * Math.sin(th);
+      fall.push({
+        translate: `calc(-50% + ${(-SCENE.b * (1 - u)).toFixed(1)}px) calc(${(-100 * e).toFixed(1)}% + ${(y0 * (1 - e)).toFixed(1)}px)`,
+        scale: String(0.55 + 0.45 * u),
+        opacity: Math.min(1, u * 4),
+      });
     }
     run(chip, fall, LAND);
     run(cap, [{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: "ease-out" });
-    run(answer, [{ opacity: 0 }, { opacity: 0, offset: tip / (tip + 420) }, { opacity: 1 }], tip + 420);
+    run(verdict, [{ opacity: 0 }, { opacity: 0, offset: tip / (tip + 420) }, { opacity: 1 }], tip + 420);
     // The checks light as the vault ran them, 160 ms apart; a refusal stops at the check that returned its code.
     for (let i = 0; i < lit; i++) run(lamps[i]!.firstElementChild!, [{ opacity: 0 }, { opacity: 1 }], { duration: 140, delay: LAMP0 + LAMP_GAP * i, fill: "backwards" });
     later(() => {

@@ -155,7 +155,8 @@ test.describe("the band's living scale", () => {
     await page.locator(`[data-sigil-tile][data-n="${seven.n}"]`).hover();
     await expect(stage).toHaveAttribute("data-n", String(seven.n));
     await expect(stage).toHaveAttribute("data-weigh", seven.kind);
-    await expect(page.locator("[data-hs-market]")).toHaveText(`${glue(seven.market)} · `);
+    await expect(page.locator("[data-hs-market]")).toHaveText(glue(seven.market));
+    await expect(page.locator("[data-hs-verdict]")).toHaveText(`· ${glue(seven.answer)}`);
     expect(await running(page)).toBe(0);
   });
 
@@ -184,6 +185,47 @@ test.describe("the band's living scale", () => {
         expect(m.crossing, `Decision ${r.n}`).toBe(0);
         expect(m.outside, `Decision ${r.n}`).toBe(0);
       }
+    });
+  }
+
+  // The still frames above are posed; this follows the order in flight, frame by frame, through the opening weighing (the
+  // one that follows the still refusal, so its pan starts thrown up): it falls inside the stage, never over the H2, the
+  // lead (amendment 1, section 1.2) or the stage's own label and Pause key.
+  for (const width of [768, 1024, 1440]) {
+    test(`at ${width} px the falling order stays inside the stage and crosses no text`, async ({ page }) => {
+      await open(page, width, 900);
+      await page.evaluate(() => {
+        const w = window as unknown as { fall: Promise<{ crossing: string[]; above: number; frames: number }> };
+        w.fall = new Promise((done) => {
+          const s = document.querySelector<HTMLElement>("[data-hs]")!;
+          const chip = document.querySelector<HTMLElement>("[data-hs-chip]")!;
+          const text = [...document.querySelectorAll<HTMLElement>("#record-title, #record .lead, .hs-label, [data-hs-pause]")];
+          const crossing = new Set<string>();
+          let above = 0;
+          let frames = 0;
+          let t0 = 0;
+          const tick = () => {
+            if (s.dataset.weigh === "reading" && Number(getComputedStyle(chip).opacity) > 0.05) {
+              t0 ||= performance.now();
+              frames++;
+              const c = chip.getBoundingClientRect();
+              above = Math.max(above, s.getBoundingClientRect().top - c.top);
+              for (const el of text) {
+                const r = el.getBoundingClientRect();
+                if (r.width > 0 && c.left < r.right && r.left < c.right && c.top < r.bottom && r.top < c.bottom) crossing.add(el.id || el.className.split(" ")[0]!);
+              }
+            }
+            if (t0 && performance.now() - t0 > 900) done({ crossing: [...crossing], above, frames });
+            else requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        });
+      });
+      await toStage(page);
+      const fall = await page.evaluate(() => (window as unknown as { fall: Promise<{ crossing: string[]; above: number; frames: number }> }).fall);
+      expect(fall.frames).toBeGreaterThan(10);
+      expect(fall.crossing).toEqual([]);
+      expect(fall.above).toBeLessThanOrEqual(1);
     });
   }
 

@@ -20,6 +20,10 @@ export const SCENE = {
   /** A pan's box (its hook at the top centre), and its chains' length down to the bowl's rim. */
   pan: 132,
   chain: 58,
+  /** The order's chip in its pan: its bottom edge, from the pan's hook (just above the rim). */
+  chip: 55,
+  /** Where a falling order starts: its top edge, from the scene's top, under the stage's label and Pause key. */
+  drop: 8,
 } as const;
 
 /** One state of the scale: the beam's angle (rad; positive lowers the order's pan, on the right), its speed, and each pan's swing and speed. */

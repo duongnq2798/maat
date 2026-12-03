@@ -25,7 +25,7 @@ function Pan({ side, row }: { side: 0 | 1; row: ScaleRow }) {
         )}
       </svg>
       {side ? (
-        <b data-hs-chip="" className="hs-chip">
+        <b data-hs-chip="" className="hs-chip" style={{ top: SCENE.chip }}>
           {row.chip}
         </b>
       ) : null}
@@ -109,8 +109,12 @@ export function HallScale() {
       <p data-hs-cap="" className="hs-cap">
         <span data-hs-said="">{glue(row.said)}</span>{" "}
         <span>
-          <span data-hs-market="">{row.market ? `${glue(row.market)} · ` : ""}</span>
-          <span data-hs-answer="">{glue(row.answer)}</span>
+          <span data-hs-market="">{row.market ? `${glue(row.market)} ` : ""}</span>
+          {/* The separator fades in with the answer, so the line never ends on a lone "·" while the scale weighs. */}
+          <span data-hs-verdict="">
+            <span data-hs-sep="">{row.market ? "· " : ""}</span>
+            <span data-hs-answer="">{glue(row.answer)}</span>
+          </span>
         </span>
       </p>
       <HallScaleMotion rows={SCALE_ROWS} />
