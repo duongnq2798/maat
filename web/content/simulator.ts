@@ -21,7 +21,7 @@ import { FACTS } from "./facts";
 import { clockLabel, dayLabel, durationText, formatInt, minuteOfClock, numberWord, pctText } from "./format";
 import { companyName } from "./b20-nav";
 import addresses from "./generated/base-addresses.json" with { type: "json" };
-import { LIVE_CAP } from "./mandate";
+import { LIVE_CAP } from "./live-cap";
 import { type ReasonCode, type RefusalCode, reasonText } from "./reasons";
 
 /**

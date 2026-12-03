@@ -14,7 +14,8 @@ import tally from "@/content/generated/journal-tally.json";
 import { HERO_DEFINITION, HERO_PLAIN } from "@/content/hero";
 import { HERO_REASON_NEXT, HERO_REASON_TX } from "@/content/hero-reason";
 import { LIVE_CAP, mandateRows } from "@/content/mandate";
-import { REASON_LABEL, REASON_MEANING, REASON_MEANING_DOCS, REASONS } from "@/content/reasons";
+import { REASON_MEANING_DOCS } from "@/content/reason-docs";
+import { REASON_LABEL, REASON_MEANING, REASONS } from "@/content/reasons";
 import { evaluate, pickerLabel, replay, SIM_MAX_WEIGHT_BPS, tokenLabel, type SimToken } from "@/content/simulator";
 import { basescanRefusalNote } from "@/lib/live/basescan";
 

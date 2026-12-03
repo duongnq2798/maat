@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { REASON_LABEL, REASON_MEANING, REASON_MEANING_DOCS, REASONS, reasonText } from "@/content/reasons";
+import { REASON_MEANING_DOCS } from "@/content/reason-docs";
+import { REASON_LABEL, REASON_MEANING, REASONS, reasonText } from "@/content/reasons";
 
 // Spec 2026-11-20 section 3: one short plain label per code, shown before the code wherever a person reads a decision.
 // The code strings themselves are held to Types.sol by facts.test.ts; this file holds the labels to those codes.

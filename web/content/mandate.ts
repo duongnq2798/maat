@@ -9,14 +9,7 @@ export interface MandateRow {
   v: string;
 }
 
-/**
- * The weight cap of every stock on Maat's live vault, as keyless reads of Base recorded it (test/fixtures/
- * decision-txs.json, "caps"). The owner's change, queued through the timelock, took tokenConfig(stock).maxWeightBps of
- * NVDAc, GOOGLc and AAPLc from the default (FACTS.mandate.maxWeightBps) to `bps`; the last of the three applied in
- * `block`, whose time is `blockTime` (unix seconds). test/mandate.test.ts holds each field to that file. The landing's
- * Mandate card shows it until the page's own read of the vault gives the cap live (components/sections/WeightCap.tsx).
- */
-export const LIVE_CAP = { bps: 2500, block: 64_042_927, blockTime: 1_795_998_961 } as const;
+export { LIVE_CAP } from "./live-cap";
 
 /**
  * The mandate sheet, in the comp's row order. Plain names, with the field name onchain beside them, and human units:

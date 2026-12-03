@@ -1,4 +1,4 @@
-import { reasonsFile } from "@/content/reasons";
+import { reasonsFile } from "@/content/reason-docs";
 import { siteUrl } from "@/lib/site";
 
 // out/reasons.json: every refusal reason a MandateVault can record in a Decision, with its enum id, meaning, group,
