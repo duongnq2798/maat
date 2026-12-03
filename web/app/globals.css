@@ -857,11 +857,8 @@
     .weigh-grid > [data-weigh-figure] {
       grid-row: 1 / span 2;
     }
-    /* Three rows: the intent names its company (story plan of 2026-12-03, P0-4), "BUY NVDAc (NVIDIA) · $1", so the
-       intent, the stamp and when the market opens take two rows beside the Balance, and the plate a third. A reading in
-       flight keeps that room, so nothing under the caption moves when the answer lands. */
     .weigh-grid > [data-weigh-caption] {
-      min-height: 50px;
+      min-height: 34px;
     }
     .weigh-grid > [data-readout-keys] {
       grid-column: 2;
@@ -988,6 +985,13 @@
     gap: 4px;
     padding: 10px 0;
     border-top: 1px solid var(--color-line);
+  }
+  /* On a phone the hero's rows sit 2 px closer, so the landing's first screen still ends under row 2 with the hero's
+     plain line above it (story plan of 2026-12-03, R4; e2e/weighbook.spec.ts at 390x844). */
+  @media (max-width: 39.9375rem) {
+    #top .wb-row {
+      padding: 8px 0;
+    }
   }
   .wb-plate {
     display: flex;

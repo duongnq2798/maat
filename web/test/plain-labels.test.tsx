@@ -4,7 +4,7 @@ import { WEIGH_LABEL } from "@/components/live/Weighing";
 import { Hero } from "@/components/sections/Hero";
 import { HeroReason } from "@/components/sections/HeroReason";
 import { Weighbook } from "@/components/sections/Weighbook";
-import { companyName, tickerCompany } from "@/content/b20-nav";
+import { companyGloss, companyName, tickerCompany } from "@/content/b20-nav";
 import { parseIsoDay } from "@/content/calendar";
 import { DECISION_PAGES, decisionHeading } from "@/content/decision-pages";
 import { CHECK_LABELS, MOMENTS } from "@/content/engine";
@@ -147,8 +147,11 @@ describe("company names at first use (P0-4)", () => {
     expect(tickerCompany("USDC")).toBe("USDC");
   });
 
-  it("the live strip's intent names the company", () => {
-    expect(WEIGH_LABEL).toBe("BUY NVDAc (NVIDIA) · $1");
+  // The Weighing's intent keeps the fork card's short words: the strip's line right under it names the company
+  // ("(NVIDIA, a B20 token on Base)", lib/live/verdict.ts), and a longer intent would grow the Readout past its reserve.
+  it("the live strip's intent stays short, its line names the company", () => {
+    expect(WEIGH_LABEL).toBe("BUY NVDAc · $1");
+    expect(companyGloss("NVDAc")).toBe("(NVIDIA, a B20 token on Base)");
   });
 
   it("the simulator's picker names the company first, the ticker after it", () => {
