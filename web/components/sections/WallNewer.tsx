@@ -10,8 +10,12 @@ export function newerCount(view: Pick<VaultView, "status" | "total">, recorded: 
   return view.status === "live" ? Math.max(0, view.total - recorded) : 0;
 }
 
-/** The row's one box, the same either way, so nothing moves when it fills (CLS 0). One line from 320 px. */
-const ROW = "m-0 flex h-11 items-center text-[13px] font-medium leading-5";
+/**
+ * The row's one box, the same either way, so nothing moves when it fills (CLS 0). One line from 320 px, 32 px tall, so
+ * the band stays a band on a phone (spec 2026-12-03 amendment 1, section 1.5); the link's .tap still gives it a 44 px
+ * target.
+ */
+const ROW = "m-0 flex h-8 items-center text-[13px] font-medium leading-5";
 
 /**
  * The reserved row under the featured line (spec 2026-12-03 section 4.2). With newer Decisions it reads "k newer since

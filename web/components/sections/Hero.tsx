@@ -5,7 +5,6 @@ import { LiveStrip } from "@/components/live/LiveStrip";
 import { HERO_AUDIENCE, HERO_DEFINITION, HERO_PLAIN, heroCtas, TRY_LINK } from "@/content/hero";
 import { DECISIONS } from "@/content/weighbook";
 import { SITE } from "@/lib/site";
-import { HallArt, HallGlow } from "./HallArt";
 import { HeroCard, type TabId } from "./HeroCard";
 import { HeroReason } from "./HeroReason";
 import { Weighbook } from "./Weighbook";
@@ -50,23 +49,15 @@ const CTA_LOOK = ["pill-dark", "pill-line"] as const;
  *
  * Since 2026-12-02 (first-glance plan, PR B) the engine card stands alone: the agent's round note that sat
  * under it was the build's copy of one round, days old by the time a judge read it, and /now reads the newest round live.
- *
- * Since 2026-12-03 (the Night Hall, spec section 2.3) the landing is night and the hall stands behind the hero.
- * HallArt (an arch, a floor under the live strip's block, and a faint grid in place of the light tick ruler, which
- * night hides) and HallGlow (a neutral glow behind the live strip's Balance) are the grid's first two children. Both
- * are aria-hidden and absolutely placed in the grid's own areas behind the content, so the order and every pin above
- * hold, and nothing moves. The H1's accent is pass-lit (section 2.4).
  */
 export function Hero() {
   return (
     <header id="top" className="relative overflow-hidden">
       <Ruler className="absolute inset-x-0 top-0" />
-      <div className="wrap relative isolate grid grid-cols-1 items-start gap-y-2 pb-16 pt-8 sm:gap-y-5 sm:pb-24 sm:pt-10 xl:grid-cols-[minmax(0,1fr)_560px] xl:grid-rows-[auto_1fr_auto] xl:gap-x-12 xl:pt-6">
-        <HallArt />
-        <HallGlow />
+      <div className="wrap relative grid grid-cols-1 items-start gap-y-2 pb-16 pt-8 sm:gap-y-5 sm:pb-24 sm:pt-10 xl:grid-cols-[minmax(0,1fr)_560px] xl:grid-rows-[auto_1fr_auto] xl:gap-x-12 xl:pt-6">
         <div className="flex min-w-0 flex-col gap-2.5 sm:gap-5 xl:col-start-1 xl:row-start-1">
           <h1 className="m-0 text-[clamp(44px,5.4vw,78px)] font-semibold leading-[0.96] tracking-[-0.055em] [text-wrap:balance]">
-            The AI agent that knows <span className="text-pass-lit">when not to trade.</span>
+            The AI agent that knows <span className="text-accent">when not to trade.</span>
           </h1>
           <p data-hero-definition="" className="lead max-w-[34em] text-[17px] leading-[1.35] text-ink-body [text-wrap:balance] sm:text-[19px] sm:leading-[1.55]">
             {HERO_DEFINITION}
@@ -74,7 +65,7 @@ export function Hero() {
           {/* Ruling R4 of the story plan of 2026-12-03: the definition again in plain words. Below sm the hero sets its
               type and gaps a little tighter, so the Weighbook's row 2 still ends in a 390x844 first screen (e2e/weighbook.spec.ts);
               the two paragraphs wrap balanced, so no line runs to the edge and a platform that sets the type a hair wider
-              never adds a line. The top padding stays the hall's (HallArt reaches it for the crown's rise). */}
+              never adds a line. */}
           <p data-hero-plain="" className="-mt-1.5 max-w-[34em] text-[14px] leading-[1.35] text-ink-body [text-wrap:balance] sm:-mt-2 sm:text-[15px] sm:leading-normal">
             {HERO_PLAIN}
           </p>

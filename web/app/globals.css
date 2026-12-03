@@ -132,11 +132,17 @@
     font-weight: 600;
     text-wrap: balance;
   }
+  /* Lead: 17 px on a phone and 19 px from sm, at 1.55 (spec 2026-12-03 amendment 1, section 3). */
   .lead {
     margin: 0;
-    font-size: 19px;
-    line-height: 1.6;
+    font-size: 17px;
+    line-height: 1.55;
     color: var(--color-ink-2);
+  }
+  @media (min-width: 40rem) {
+    .lead {
+      font-size: 19px;
+    }
   }
   .card {
     background: var(--color-bg);
@@ -1214,7 +1220,8 @@
 /* The evidence chip (components/ui/EvidenceChip.tsx; story plan of 2026-12-03, P0-6): REAL, REHEARSAL or SIMULATION in
    words, set in capitals, then its gloss in plain case. The ring and its dot say the kind again by shape, never by
    colour: a filled dot for real, a hollow one for a rehearsal, a dashed ring for a simulation (the wall's dashed mark).
-   Tokens only, so on the night landing ink is lcd and the ring lcd-2 (test/evidence-chip.test.tsx holds the contrast).
+   Tokens only, so on paper the chip is ink with an ink-2 ring, and inside the night band the remap makes them lcd and
+   lcd-2 (test/evidence-chip.test.tsx holds the contrast).
    On a Weighbook plate it stands at the line's end. */
 @layer components {
   .ev {
@@ -1258,15 +1265,14 @@
   }
 }
 
-/* Night Hall (spec 2026-12-03 section 2.2): the landing, and only the landing, is night. app/(site)/page.tsx wraps
-   everything it renders in one [data-world="night"]. Inside it the light tokens point at night ones, so every token
-   class and the global a, .eyebrow, .lead, .card, .navlink, .wb-* and .time-range rules follow with no per-class edit,
-   and :focus-visible rings in pass-lit. The remap is plain CSS with var() only, never a hex: the token tests read each
-   token's first hex declaration, which stays the light one. line-strong, the control border, is a color-mix of two
-   tokens instead of night-line, so the second CTA's and the simulator's borders keep 3:1 on night and night-2
-   (night-line measures 1.34:1 and 1.25:1). The wrapper paints its own ground too, so a browser without :has() still
-   reads lcd on night. Parts the light pages share take a night form through the night: variant; the landing's own
-   parts have theirs written in (the exceptions table of section 2.2). */
+/* Night Hall (spec 2026-12-03 section 2.2): since amendment 1 (section 1), the landing is white paper with one band.
+   On `/` exactly one element carries [data-world="night"]: SigilWall's <section id="record">. Inside it the light
+   tokens point at night ones, so every token class and the global a, .eyebrow, .lead, .card, .navlink, .wb-* and
+   .time-range rules follow with no per-class edit, and :focus-visible rings in pass-lit. The remap is plain CSS with
+   var() only, never a hex: the token tests read each token's first hex declaration, which stays the light one.
+   line-strong, the control border, is a color-mix of two tokens instead of night-line, so a control border keeps 3:1 on
+   night and night-2 (night-line measures 1.34:1 and 1.25:1). The band paints its own ground and text; the body stays
+   on bg, and outside the band every part keeps its light form (amendment 1, section 1.4). */
 @custom-variant night (&:where([data-world="night"] *));
 
 @layer base {
@@ -1291,27 +1297,14 @@
     background: var(--color-night);
     color: var(--color-lcd);
   }
-  /* The ground under the wrapper (overscroll, the gap under the ThumbBar) and the browser's own controls. */
-  :root:has([data-world="night"]) {
-    color-scheme: dark;
-  }
-  :root:has([data-world="night"]) body {
-    background: var(--color-night);
-    color: var(--color-lcd);
-  }
 }
 
 @layer components {
-  /* The hero's light tick ruler gives way to the hall's faint grid (HallArt, section 2.3). Its node stays, as
-     test/instrument-hero.test.tsx pins it. Any other ruler on the landing (the Weighbook's) is drawn in the hall's
-     line. */
-  [data-world="night"] #top > [data-ruler] {
-    display: none;
-  }
+  /* A ruler inside a night world is drawn in the hall's line. */
   [data-world="night"] [data-ruler] {
     --color-tick: var(--color-night-line);
   }
-  /* Every Balance on the night landing is drawn as tone="inverse" draws one: lcd strokes, and an unlit tick a dark
+  /* Every Balance in a night world is drawn as tone="inverse" draws one: lcd strokes, and an unlit tick a dark
      notch. Without this, the engine card's and the fork engine's light Balances would keep MARK's ink, which their
      attributes set. */
   [data-world="night"] .balance {
@@ -1423,20 +1416,5 @@
       var(--color-lamp-pass) var(--open) var(--close),
       var(--color-night-line) var(--close)
     );
-  }
-}
-
-/* The film's poster is a white frame of the posted cut, which keeps the earlier, light look (spec 2026-12-03 section
-   12). Until the first play, the night landing shows it as a night print of itself: inverted, its hues turned back, so
-   the verdict stays ember and the link blue, and the player's own controls inverted back as they are. The box is
-   see-through meanwhile, so its inverted ground never flashes light while the frame loads; these rules sit with the
-   utilities, so they outrank the player's bg-night. Play lifts the print for good (FilmPoster). */
-@layer utilities {
-  [data-world="night"] #film video[poster]:not([data-played]) {
-    filter: invert(1) hue-rotate(180deg);
-    background: transparent;
-  }
-  [data-world="night"] #film video[poster]:not([data-played])::-webkit-media-controls {
-    filter: invert(1) hue-rotate(180deg);
   }
 }

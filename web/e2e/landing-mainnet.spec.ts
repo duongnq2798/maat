@@ -26,14 +26,13 @@ import { recordedScenario } from "./recorded-chain";
 
 /**
  * The tallest the "On the record" block may be on a phone. Since spec 2026-12-03 (the Night Hall, section 4.2) it is
- * the wall of marks (three rows of three tiles, each showing its whole verdict), the featured line with Claude's
- * words, the reserved row, the links and the spec plate: it measures 1,631 px at 390, the phone width this spec runs
- * (Chromium on Windows, production build of feat/night-hall-world, with tiles that fill the measure and reserve two
- * lines for a reason's code), and the bound keeps about 5% of room for the engines and fonts CI lays out wider. The
- * tabbed block it replaced measured about 1,480 px under a bound of 1,550; the rise is the Night Hall plan's
- * RECORD_MAX_PHONE ruling.
+ * the wall of marks, the featured line with Claude's words, the reserved row, the links and the spec plate. Since the
+ * Night Hall's amendment 1 (section 1.5) it is the landing's one night band, and a band, not a second cover: 1,350 px
+ * at most at 390, which e2e/theme-split.spec.ts holds too. It measures 1,289 px at 390 (Chromium on Windows, production
+ * build of feat/paper-landing), so the bound keeps about 5% of room for the engines and fonts CI lays out wider. It was
+ * 1,715 for the taller tiles of the whole-night landing, which measured 1,631 px.
  */
-const RECORD_MAX_PHONE = 1715;
+const RECORD_MAX_PHONE = 1350;
 /**
  * The tallest the Weighbook may be on a phone (plan "First glance" of 2026-12-02, PR C): it measures about 664 px at 390
  * with four rows, and the bound keeps about 5% of room, like RECORD_MAX_PHONE.
@@ -332,16 +331,10 @@ for (const vp of VIEWPORTS) {
     const verdict = card.locator("[data-verdict]:not(svg)");
     await expect(verdict).toHaveAttribute("data-verdict", "bill");
     await expect(verdict).toContainText("Paid");
-    // A neutral plate on the night landing (spec 2026-12-03 section 2.2): lcd #F3F4F6 on night-2 #0F1427, bordered with
-    // the hall's line #1F2744, never a lamp.
-    const { bg, color, border } = await verdict.evaluate((el) => ({
-      bg: getComputedStyle(el).backgroundColor,
-      color: getComputedStyle(el).color,
-      border: getComputedStyle(el).borderTopColor,
-    }));
-    expect(bg).toBe("rgb(15, 20, 39)");
-    expect(color).toBe("rgb(243, 244, 246)");
-    expect(border).toBe("rgb(31, 39, 68)");
+    // A neutral plate: white or near-white behind ink, never the accent or the ink of a verdict.
+    const { bg, color } = await verdict.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color }));
+    expect(bg).toBe("rgb(246, 247, 249)");
+    expect(color).toBe("rgb(11, 13, 18)");
     const rows = card.getByRole("list", { name: "Recent decisions" }).getByRole("listitem");
     await expect(rows.first()).toHaveAttribute("data-decision", "bill");
     await expect(rows.first()).toContainText(BILL_LINE);

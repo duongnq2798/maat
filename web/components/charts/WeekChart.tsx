@@ -29,7 +29,7 @@ export function WeekChart() {
           <line x1="0" y1="0" x2="0" y2="6" strokeWidth="2" className="stroke-refuse-hatch" />
         </pattern>
       </defs>
-      <rect data-part="feed" x={X0} y="22" width={r1(x(FEED_STOP) - X0)} height="16" rx="3" className="fill-lamp-pass" />
+      <rect data-part="feed" x={X0} y="22" width={r1(x(FEED_STOP) - X0)} height="16" rx="3" className="fill-accent-soft" />
       <rect
         data-part="frozen"
         x={r1(x(FEED_STOP))}
@@ -45,7 +45,7 @@ export function WeekChart() {
         width={r1(X0 + WIDTH - x(FEED_START))}
         height="16"
         rx="2"
-        className="fill-lamp-pass"
+        className="fill-accent-soft"
       />
       {DAYS.slice(0, 5).map((d, i) => (
         <rect

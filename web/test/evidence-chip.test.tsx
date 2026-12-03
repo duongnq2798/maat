@@ -117,7 +117,7 @@ describe("the chip's style: words first, shape second, semantic tokens so the ni
     expect(rule('.ev[data-evidence="simulation"]')).toMatch(/border-style: dashed;/);
   });
 
-  it("holds AA on the light pages and on the night landing", () => {
+  it("holds AA on paper and inside the night band", () => {
     // Text (10 px, so 4.5:1) on every ground a chip sits on; the ring is a graphic (3:1).
     for (const ground of ["bg", "surface-soft"]) {
       expect(ratio(tok("ink"), tok(ground)), `ink on ${ground}`).toBeGreaterThanOrEqual(4.5);

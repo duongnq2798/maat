@@ -110,7 +110,7 @@ export function RealVault({
           type="button"
           onClick={run}
           disabled={disabled || view.state === "asking"}
-          className="min-h-9 cursor-pointer rounded-full border border-line-strong bg-night-2 px-3.5 text-xs font-medium text-lcd hover:border-ink disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-h-9 cursor-pointer rounded-full border border-line-strong bg-white px-3.5 text-xs font-medium text-ink hover:border-ink disabled:cursor-not-allowed disabled:opacity-50"
         >
           Ask the real vault
         </button>

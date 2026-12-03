@@ -1,14 +1,16 @@
 import { readFileSync } from "node:fs";
 import { render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import Page, { viewport } from "@/app/(site)/page";
+import * as landing from "@/app/(site)/page";
+
+const Page = landing.default;
 
 // Read by path: Vitest runs in web/.
 const css = readFileSync("app/globals.css", "utf8");
 /** The Night Hall section: from its opening comment to the end of the sheet. */
 const night = css.slice(css.indexOf("/* Night Hall (spec 2026-12-03 section 2.2)"));
 
-/** Spec 2026-12-03 section 2.2: each light token and what it points at inside the wrapper. */
+/** Spec 2026-12-03 section 2.2: each light token and what it points at inside the band. */
 const REMAP: Readonly<Record<string, string>> = {
   bg: "var(--color-night)",
   "surface-head": "var(--color-night)",
@@ -56,13 +58,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("the night world (spec 2026-12-03 section 2.2)", () => {
+describe("the night world, scoped to the band (spec 2026-12-03 section 2.2; amendment 1, section 1)", () => {
   it("appends one Night Hall section after everything the sheet held", () => {
     expect(css.indexOf("/* Night Hall (spec 2026-12-03 section 2.2)")).toBeGreaterThan(css.indexOf(".wb-page .wb-row:first-child"));
     expect(css.split("/* Night Hall (spec 2026-12-03 section 2.2)")).toHaveLength(2);
   });
 
-  it("remaps every light token inside the wrapper to its night token, by var() only and never a hex", () => {
+  it("remaps every light token inside the band to its night token, by var() only and never a hex", () => {
     const rule = /\[data-world="night"\]\s*\{([^}]*)\}/.exec(night)![1]!;
     for (const [light, value] of Object.entries(REMAP)) {
       expect(rule, light).toContain(`--color-${light}: ${value};`);
@@ -71,43 +73,47 @@ describe("the night world (spec 2026-12-03 section 2.2)", () => {
     expect(rule).not.toMatch(/#[0-9A-Fa-f]{3,8}\b/);
   });
 
-  it("paints the wrapper's own ground, so a browser without :has() still reads lcd on night (Review Focus 1)", () => {
+  it("paints the band's own ground and text", () => {
     const rule = /\[data-world="night"\]\s*\{([^}]*)\}/.exec(night)![1]!;
     expect(rule).toMatch(/\bbackground:\s*var\(--color-night\);/);
     expect(rule).toMatch(/(^|[^-])color:\s*var\(--color-lcd\);/);
   });
 
-  it("makes the body under the landing night too, and tells the browser its scheme is dark", () => {
-    expect(night).toMatch(/:root:has\(\[data-world="night"\]\)\s*\{\s*color-scheme:\s*dark;\s*\}/);
-    expect(night).toMatch(
-      /:root:has\(\[data-world="night"\]\) body\s*\{\s*background:\s*var\(--color-night\);\s*color:\s*var\(--color-lcd\);\s*\}/,
-    );
+  it("never sets the body's ground or the root's scheme: the paper stays bg around the band (amendment 1, section 1.4)", () => {
+    expect(night).not.toContain(":root:has(");
+    expect(night).not.toMatch(/(^|[\s,])body\s*\{/);
   });
 
   it("declares the night variant once, for the parts the light pages share", () => {
     expect(css.split('@custom-variant night (&:where([data-world="night"] *));')).toHaveLength(2);
   });
 
-  it("wraps everything the landing renders in one night world, skip link first", () => {
+  it("puts exactly one night world on the landing, the #record band, with the rest of the page on paper around it", () => {
     vi.stubGlobal("IntersectionObserver", ScrolledPastIO);
     const { container } = render(<Page />);
     const worlds = container.querySelectorAll("[data-world]");
     expect(worlds).toHaveLength(1);
-    const world = worlds[0]!;
-    expect(world).toHaveAttribute("data-world", "night");
-    expect(world.firstElementChild).toHaveClass("skip-link");
-    for (const sel of ["[data-nav-bar]", "#main", "#top", "#record", "footer", "[data-thumb-bar]"]) {
-      expect(world.querySelector(sel), sel).not.toBeNull();
+    const band = worlds[0]!;
+    expect(band).toHaveAttribute("data-world", "night");
+    expect(band.tagName).toBe("SECTION");
+    expect(band.id).toBe("record");
+    // The skip link leads the page, and the nav, the hero, the film, the sections after the band, the footer and the
+    // ThumbBar all sit outside the band (section 1.3).
+    expect(container.firstElementChild).toHaveClass("skip-link");
+    for (const sel of ["[data-nav-bar]", "#top", "#film", "#reasons", "footer", "[data-thumb-bar]"]) {
+      const el = container.querySelector(sel);
+      expect(el, sel).not.toBeNull();
+      expect(el!.closest("[data-world]"), sel).toBeNull();
     }
   });
 
-  it("gives the browser the landing's ground as its theme colour; every other page keeps the layout's white", () => {
-    expect(viewport).toEqual({ themeColor: "#080B18" });
+  it("drops the landing's night theme colour, so the layout's white applies (section 1.4)", () => {
+    expect(Object.keys(landing)).not.toContain("viewport");
     expect(readFileSync("app/(site)/layout.tsx", "utf8")).toContain('export const viewport: Viewport = { themeColor: "white" };');
   });
 
-  it("hides the hero's light tick ruler on night, keeps its node, and draws any other ruler in the hall's line", () => {
-    expect(night).toMatch(/\[data-world="night"\] #top > \[data-ruler\]\s*\{\s*display:\s*none;\s*\}/);
+  it("leaves the hero's light tick ruler shown, and draws a ruler inside a night world in the hall's line", () => {
+    expect(night).not.toContain("#top > [data-ruler]");
     expect(night).toMatch(/\[data-world="night"\] \[data-ruler\]\s*\{\s*--color-tick:\s*var\(--color-night-line\);\s*\}/);
   });
 

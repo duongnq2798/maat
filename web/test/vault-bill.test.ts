@@ -12,8 +12,7 @@ import type { Treasury } from "@/lib/chain/treasury";
 import { executeInput, NVDAC, OTHER_PAYEE, OWNER, USDC, VAULT } from "./helpers/card";
 
 // The landing's bill rows (culture plan Q5): a PAY_EXPENSE reads as a bill, in the Weighing card's words, on a neutral
-// plate. Since spec 2026-12-03 (the Night Hall, section 2.2) every plate is night-2 in lcd, its word lit and its border
-// its lamp's; a bill's is the hall's line, never blue.
+// plate; the Allowed plate is a quiet accent tint; Refused keeps its solid ink plate.
 
 const BILL_TEXT = "Compute bill: $1.000000 of Claude API usage unpaid as of UTC day 20784";
 const BILL_BLOB = `maat:v1:{"b":62500000,"c":"0123456789abcdef0123456789abcdef01234567","j":"0x${"0".repeat(64)}","k":"bill","r":"run-landing-test","s":[],"t":${JSON.stringify(BILL_TEXT)}}`;
@@ -181,18 +180,12 @@ for (const [, name, hex] of css.matchAll(/--color-([a-z0-9-]+):\s*(#[0-9A-Fa-f]{
   if (!TOKENS.has(name!)) TOKENS.set(name!, hex!.toUpperCase());
 }
 
-/** A token's hex, or a "#RRGGBB" colour as given. */
-function hexOf(colour: string): string {
-  if (colour.startsWith("#")) return colour.toUpperCase();
-  const hex = TOKENS.get(colour);
-  if (hex === undefined) throw new Error(`no --color-${colour} in app/globals.css`);
-  return hex;
-}
-
-/** WCAG 2.2 contrast ratio of two colours: tokens of app/globals.css, or "#RRGGBB". */
+/** WCAG 2.2 contrast ratio of two tokens of app/globals.css. */
 function contrast(fg: string, bg: string): number {
-  const lum = (colour: string) => {
-    const n = Number.parseInt(hexOf(colour).slice(1), 16);
+  const lum = (token: string) => {
+    const hex = TOKENS.get(token);
+    if (hex === undefined) throw new Error(`no --color-${token} in app/globals.css`);
+    const n = Number.parseInt(hex.slice(1), 16);
     const c = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
     return 0.2126 * c((n >> 16) & 255) + 0.7152 * c((n >> 8) & 255) + 0.0722 * c(n & 255);
   };
@@ -200,58 +193,32 @@ function contrast(fg: string, bg: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** `fg` at `alpha` over `bg`, as the browser composites it: "#RRGGBB". */
-function over(fg: string, bg: string, alpha: number): string {
-  const [f, b] = [Number.parseInt(hexOf(fg).slice(1), 16), Number.parseInt(hexOf(bg).slice(1), 16)];
-  const channel = (shift: number) => Math.round(alpha * ((f >> shift) & 255) + (1 - alpha) * ((b >> shift) & 255));
-  return `#${[16, 8, 0].map((s) => channel(s).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
-}
-
-/** The one token a class list sets with `prefix-`, as in "bg-night-2". */
-function token(classes: string, prefix: "bg" | "text" | "border"): string {
+/** The one token a class list sets with `prefix-`, as in "bg-accent-tint". */
+function token(classes: string, prefix: "bg" | "text"): string {
   const found = [...classes.matchAll(new RegExp(`(?:^|\\s)${prefix}-([a-z][a-z0-9-]*)(?=\\s|$)`, "g"))].map((m) => m[1]!).filter((t) => TOKENS.has(t));
   expect(found, `${prefix}- in "${classes}"`).toHaveLength(1);
   return found[0]!;
 }
 
-describe("the verdict plates on the night landing (contrast, spec 2026-12-03 section 2.2)", () => {
-  it("sets every plate on night-2 in lcd, lights only the word, and borders it with its lamp, a bill never blue", () => {
-    for (const kind of ["refused", "allowed", "bill"] as const) {
-      const p = VERDICT_PLATE[kind];
-      expect(token(p.box, "bg"), kind).toBe("night-2");
-      expect(token(p.box, "text"), kind).toBe("lcd");
-      expect(token(p.label, "text"), kind).toBe("lcd-2");
-      expect(p.tag, kind).toBe("verdict");
-    }
-    expect(token(VERDICT_PLATE.refused.word, "text")).toBe("refuse-lit");
-    expect(token(VERDICT_PLATE.refused.box, "border")).toBe("lamp-refuse");
-    expect(token(VERDICT_PLATE.allowed.word, "text")).toBe("pass-lit");
-    expect(token(VERDICT_PLATE.allowed.box, "border")).toBe("lamp-pass");
-    expect(token(VERDICT_PLATE.bill.word, "text")).toBe("lcd");
-    expect(token(VERDICT_PLATE.bill.box, "border")).toBe("night-line");
-    for (const kind of ["refused", "allowed", "bill"] as const) {
-      expect(VERDICT_PLATE[kind].box).not.toMatch(/(^|\s)bg-(ink|accent|refuse|white)(\s|$)/);
-    }
+describe("the verdict plates (contrast, spec 2026-11-23 section 9.2)", () => {
+  it("sets Allowed on a quiet accent tint, never the solid accent, and keeps Refused on solid ink", () => {
+    expect(VERDICT_PLATE.allowed.box).not.toMatch(/(^|\s)bg-accent(\s|$)/);
+    expect(token(VERDICT_PLATE.allowed.box, "bg")).toBe("accent-tint");
+    expect(token(VERDICT_PLATE.allowed.word, "text")).toBe("accent");
+    expect(VERDICT_PLATE.refused.box).toMatch(/(^|\s)bg-ink(\s|$)/);
+    expect(token(VERDICT_PLATE.bill.box, "bg")).not.toMatch(/^accent|^refuse/);
   });
 
-  it.each(["refused", "allowed", "bill"] as const)("gives every text on the %s plate its minimum contrast", (kind) => {
+  it.each(["allowed", "bill"] as const)("gives every text on the %s plate its minimum contrast", (kind) => {
     const p = VERDICT_PLATE[kind];
     const bg = token(p.box, "bg");
     // The verdict word, 26 px semibold: 4.5:1 or more.
     expect(contrast(token(p.word, "text"), bg)).toBeGreaterThanOrEqual(4.5);
     // The small mono labels (VAULT DECISION, the gas), at 11 px: 7:1 or more.
     expect(contrast(token(p.label, "text"), bg)).toBeGreaterThanOrEqual(7);
-    // The ReasonTag in its "verdict" tone takes the plate's lcd; its 11 px code is that at 80%: 7:1 or more.
-    expect(contrast(token(p.box, "text"), bg)).toBeGreaterThanOrEqual(7);
-    expect(contrast(over(token(p.box, "text"), bg, 0.8), bg)).toBeGreaterThanOrEqual(7);
-  });
-
-  it("borders a verdict plate with a lamp that reads as a graphic, 3:1 or more on night-2", () => {
-    expect(contrast("lamp-refuse", "night-2")).toBeGreaterThanOrEqual(3);
-    expect(contrast("lamp-pass", "night-2")).toBeGreaterThanOrEqual(3);
-  });
-
-  it("would not pass with the whole plate lit: refuse-lit at 80% is under 7:1 on night-2", () => {
-    expect(contrast(over("refuse-lit", "night-2", 0.8), "night-2")).toBeLessThan(7);
+    // The ReasonTag in its neutral tone: the label in ink, the 11 px code in ink-2, the pinned exception (4.5:1).
+    expect(p.tag).toBe("neutral");
+    expect(contrast("ink", bg)).toBeGreaterThanOrEqual(7);
+    expect(contrast("ink-2", bg)).toBeGreaterThanOrEqual(4.5);
   });
 });

@@ -22,14 +22,13 @@ const scrollTo = (page: Page, selector: string) =>
   page.evaluate((s) => document.querySelector(s)!.scrollIntoView({ block: "start", behavior: "instant" }), selector);
 const scrollHome = (page: Page) => page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
 
-test("from lg the nav stays at the top, on the landing's night, with a hairline once the page has scrolled", async ({ page }) => {
+test("from lg the nav stays at the top, white, with a hairline once the page has scrolled", async ({ page }) => {
   await liveWeekend(page, 1440);
   await expect(navBar(page)).not.toHaveAttribute("data-scrolled");
   await scrollTo(page, "#how");
   await expect(navBar(page)).toHaveAttribute("data-scrolled", "");
   expect(await navBar(page).evaluate((el) => el.getBoundingClientRect().top)).toBe(0);
-  // night #080B18: the NavDock's night: form (spec 2026-12-03 section 2.2). Every other page keeps it white.
-  expect(await navBar(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(8, 11, 24)");
+  expect(await navBar(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 255, 255)");
   await expect.poll(() => navBar(page).evaluate((el) => getComputedStyle(el).borderBottomColor)).not.toBe("rgba(0, 0, 0, 0)");
   await scrollHome(page);
   await expect(navBar(page)).not.toHaveAttribute("data-scrolled");

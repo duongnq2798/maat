@@ -200,12 +200,11 @@ describe("the landing's view of the mainnet vault", () => {
     expect(verdict).toHaveTextContent("Paid");
     expect(verdict).not.toHaveTextContent("Allowed");
     expect(verdict.className).not.toMatch(/(^|\s)bg-(accent|refuse|ink)(-|\s|$)/);
-    // On the night landing (spec 2026-12-03 section 2.2) every plate is night-2. A bill is bordered with the hall's line,
-    // never a lamp; an allowed one with lamp-pass, and a refusal with lamp-refuse.
-    expect(verdict.className.split(" ")).toEqual(expect.arrayContaining(["bg-night-2", "border-night-line"]));
-    expect(verdict.className).not.toMatch(/(^|\s)border-lamp-/);
-    expect(VERDICT_PLATE.allowed.box.split(" ")).toEqual(expect.arrayContaining(["bg-night-2", "border-lamp-pass"]));
-    expect(VERDICT_PLATE.refused.box.split(" ")).toEqual(expect.arrayContaining(["bg-night-2", "border-lamp-refuse"]));
+    // The hero is paper again (spec 2026-12-03 amendment 1, section 1.3): an allowed one is the quiet accent tint, never
+    // the solid accent; a refusal sits on the loud plate, white on ink.
+    expect(VERDICT_PLATE.allowed.box.split(" ")).toContain("bg-accent-tint");
+    expect(VERDICT_PLATE.allowed.box.split(" ")).not.toContain("bg-accent");
+    expect(VERDICT_PLATE.refused.box.split(" ")).toContain("bg-ink");
     // Each listed row names its sender, as /ledger labels it: the agent's bill and its sell, then a probe.
     const rows = within(within(card(container)).getByRole("list", { name: "Recent decisions" })).getAllByRole("listitem");
     expect(rows.map((r) => r.querySelector("[data-sender]")?.textContent)).toEqual([" · agent", " · agent", " · probe"]);

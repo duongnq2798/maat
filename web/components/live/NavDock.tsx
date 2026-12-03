@@ -20,7 +20,7 @@ export function NavBar({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("scroll", update);
   }, []);
   return (
-    <div ref={bar} data-nav-bar="" className="nav-bar relative z-30 bg-white night:bg-night lg:sticky lg:top-0">
+    <div ref={bar} data-nav-bar="" className="nav-bar relative z-30 bg-white lg:sticky lg:top-0">
       {children}
     </div>
   );
