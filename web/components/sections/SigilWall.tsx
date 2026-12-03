@@ -27,8 +27,9 @@ function Code({ code }: { code: string }) {
  * One recorded Decision: its mark and its words, a link to its own page. The verdict is whole at every width, in the
  * lexicon's grammar. Below md the tiles fill the measure, two a row under 360 px and three from 360, each at least
  * 104 px wide with 4 px sides, its mark 56 px: "Refused · Market closed" flows and balances on two reserved lines, then
- * its code in 11 px mono on one reserved line from 390 px, where "(MARKET_CLOSED)" holds one line on every engine, and
- * on two below it (a long code breaks after an underscore), then the sender at the foot. That keeps the band a band on a
+ * its code in 11 px mono, set 0.04em tight, on one reserved line from 390 px, where "(MARKET_CLOSED)" holds one line on
+ * every engine (Linux Chromium rounds the mono advance up, so at its natural spacing it filled the 104 px inside the
+ * border), and on two below it (a long code breaks after an underscore), then the sender at the foot. That keeps the band a band on a
  * phone (spec 2026-12-03 amendment 1, section 1.5: about 170 px a row). From md a tile is 224 px wide and at least
  * 212 px tall, its mark 96 px, the whole first line "word · reason" when it fits. A tile grows rather than let a word
  * out, and a row's tiles grow with it, so the wall holds any reason the vault can give. The link's name carries the
@@ -60,7 +61,7 @@ function Tile({ tile }: { tile: WallTile }) {
           </span>{" "}
           <span
             data-tile-code=""
-            className="min-h-7 font-mono text-[11px] leading-[14px] text-lcd-2 min-[390px]:min-h-3.5 md:min-h-0 md:text-[13px] md:leading-[18px]"
+            className="min-h-7 font-mono text-[11px] leading-[14px] tracking-[-0.04em] text-lcd-2 min-[390px]:min-h-3.5 md:min-h-0 md:text-[13px] md:leading-[18px] md:tracking-normal"
           >
             <Code code={tile.code} />
           </span>{" "}
