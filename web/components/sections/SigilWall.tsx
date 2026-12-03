@@ -80,11 +80,11 @@ function FeaturedLine({ moment, n }: { moment: RecordMoment; n: number }) {
           <span className={`text-[24px] font-semibold tracking-[-0.03em] sm:text-[28px] ${refused ? "text-refuse-lit" : "text-pass-lit"}`}>
             {refused ? "Refused" : "Allowed"}
           </span>
-          <span className="text-[17px] font-medium"> · </span>
-          <span className="whitespace-nowrap">
-            <span className="text-[17px] font-medium">{REASON_LABEL[moment.reason]}</span>{" "}
-            <span className="font-mono text-[12px] text-ink-2">({moment.reason})</span>
-          </span>
+          {/* No-break spaces tie the separator to the word and the reason, so a narrow line breaks inside the reason or
+              before the code, and never ends on "·". */}
+          <span className="text-[17px] font-medium">{" · "}</span>
+          <span className="text-[17px] font-medium">{REASON_LABEL[moment.reason]}</span>{" "}
+          <span className="whitespace-nowrap font-mono text-[12px] text-ink-2">({moment.reason})</span>
         </span>
       </p>
       <p data-record-sender="" className="m-0 text-sm leading-[1.5] text-ink-2">

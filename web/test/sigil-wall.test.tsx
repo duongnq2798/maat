@@ -246,6 +246,9 @@ describe("the wall of marks (spec 2026-12-03 section 4.2)", () => {
       expect(verdict).toHaveAttribute("data-record-verdict", moment.allowed ? "allowed" : "refused");
       expect(verdict).toHaveAttribute("data-reason", moment.reason);
       expect(verdict).toHaveTextContent(`DECISION ${n} ${grammar(moment.allowed, moment.reason)}`);
+      // No line ends on the separator: no-break spaces tie it to the word and the reason, so a narrow line breaks inside
+      // the reason or before the code.
+      expect(verdict.textContent).toContain(`${moment.allowed ? "Allowed" : "Refused"} · ${REASON_LABEL[moment.reason]}`);
       const word = verdict.querySelector(".font-semibold")!;
       expect(word.className.split(" ")).toEqual(expect.arrayContaining(["text-[24px]", "sm:text-[28px]"]));
       expect(verdict.querySelector(".font-medium")!.className.split(" ")).toContain("text-[17px]");
