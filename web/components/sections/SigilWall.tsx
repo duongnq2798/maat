@@ -26,14 +26,14 @@ function Code({ code }: { code: string }) {
 /**
  * One recorded Decision: its mark and its words, a link to its own page. The verdict is whole at every width, in the
  * lexicon's grammar. Below md the tiles fill the measure, two a row under 360 px and three from 360, each at least
- * 104 px wide, its mark 56 px: "Refused · Market closed" flows and balances on two reserved lines, then its code in
- * 11 px mono on one reserved line from 390 px and two below it (a long code breaks after an underscore), then the
- * sender at the foot. That keeps the band a band on a phone (spec 2026-12-03 amendment 1, section 1.5: about 170 px a
- * row). From md a tile is 224 px wide and at least 212 px tall, its mark 96 px, the whole first line "word · reason"
- * when it fits. A tile grows rather than let a word out,
- * and a row's tiles grow with it, so the wall holds any reason the vault can give. The link's name carries the verdict
- * in full, the tile's sender word and the date in New York, in the tile's order, so the name holds every word the tile
- * shows (WCAG 2.5.3). The tile's border, ground and outline are .wall-tile's (app/globals.css).
+ * 104 px wide with 4 px sides, its mark 56 px: "Refused · Market closed" flows and balances on two reserved lines, then
+ * its code in 11 px mono on one reserved line from 390 px, where "(MARKET_CLOSED)" holds one line on every engine, and
+ * on two below it (a long code breaks after an underscore), then the sender at the foot. That keeps the band a band on a
+ * phone (spec 2026-12-03 amendment 1, section 1.5: about 170 px a row). From md a tile is 224 px wide and at least
+ * 212 px tall, its mark 96 px, the whole first line "word · reason" when it fits. A tile grows rather than let a word
+ * out, and a row's tiles grow with it, so the wall holds any reason the vault can give. The link's name carries the
+ * verdict in full, the tile's sender word and the date in New York, in the tile's order, so the name holds every word
+ * the tile shows (WCAG 2.5.3). The tile's border, ground and outline are .wall-tile's (app/globals.css).
  */
 function Tile({ tile }: { tile: WallTile }) {
   return (
@@ -44,7 +44,7 @@ function Tile({ tile }: { tile: WallTile }) {
         data-sigil-tile=""
         data-kind={tile.kind}
         data-feature={tile.feature ?? undefined}
-        className="wall-tile flex w-full min-w-0 flex-col items-center px-1 pb-2 min-[390px]:px-1.5 pt-2 text-center md:min-h-[212px] md:w-[224px] md:pb-3 md:pt-3.5"
+        className="wall-tile flex w-full min-w-0 flex-col items-center px-1 pb-2 pt-2 text-center md:min-h-[212px] md:w-[224px] md:pb-3 md:pt-3.5"
       >
         <RecordedSigilMark sigil={tile.sigil} tone="night" size={96} className="size-14 shrink-0 md:size-24" />
         <span className="mt-1 flex flex-1 flex-col md:mt-2">

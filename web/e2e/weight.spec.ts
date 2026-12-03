@@ -44,8 +44,9 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
  * main at 6c8a749b (same machine, same modules) the landing loses 1,884 B: -1,446 B of HTML (the page-wide wrapper, the
  * night classes and the film poster's night print go), -123 B of JS and -315 B of CSS (the body and root night rules
  * and the print go; the lead's phone size comes in). Main weighs 375,058 B on CI at 6c8a749b (JS 174,887, CSS 15,509),
- * so the landing should weigh 373,174 B on CI (JS 174,764, CSS 15,194), rounded up to the next 500 B with 500 B more:
- * 374,000 is the measured need plus 0.22%, and JS 175,500 the need plus 0.42%. The CSS budget stays 18,000.
+ * so the landing should weigh 373,174 B on CI (JS 174,764, CSS 15,194). The PR's CI run measured 373,184 B (JS 174,793,
+ * CSS 15,159), rounded up to the next 500 B with 500 B more: 374,000 is the measured need plus 0.22%, and JS 175,500
+ * the need plus 0.41%. The CSS budget stays 18,000.
  */
 const BUDGET = { total: 374_000, js: 175_500, css: 18_000 } as const;
 /** The two Geist woff2 files the landing preloads, gzipped, measured at P-1 (main at 66bd0d0 gives 140,786). */
