@@ -215,6 +215,9 @@ describe("the Weighbook's words", () => {
       if (n.parentElement?.closest('[aria-hidden="true"]')) continue;
       // The fork plates are their files' labels, word for word (checked above), so none of their words counts here.
       if (n.parentElement?.closest('[data-wb-row="red-team"] [data-wb-plate], [data-wb-row="fuzz"] [data-wb-plate]')) continue;
+      // The evidence chips beside them (story plan of 2026-12-03, P0-6) are the evidence key's words (content/evidence.ts),
+      // one per fork row, not the rows' own copy: test/evidence-chip.test.tsx pins them.
+      if (n.parentElement?.closest('[data-wb-row="red-team"] [data-evidence], [data-wb-row="fuzz"] [data-evidence]')) continue;
       // A reader gets one of the two sender splits, never both: the phone one is the shorter, so the wide one counts.
       if (n.parentElement?.closest('[data-wb-split="phone"]')) continue;
       parts.push(n.textContent ?? "");

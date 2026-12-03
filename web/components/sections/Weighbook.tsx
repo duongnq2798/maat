@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Ruler } from "@/components/instrument/Ruler";
+import { EvidenceChip } from "@/components/ui/EvidenceChip";
 import { formatInt } from "@/content/format";
 import {
   BRIEFS,
@@ -23,24 +24,28 @@ const N = ({ children }: { children: ReactNode }) => <b className="wb-n">{childr
 /**
  * One ruled row. `weight` is the row's glyph: a solid weight for what happened on Base or in the agent's public journal,
  * a hollow one for a dry-run on a fork, so the shape alone keeps a fork figure apart from a live one. `plate` names the
- * row's source; a fork row's plate is its file's `label`, word for word.
+ * row's source; a fork row's plate is its file's `label`, word for word, and `evidence` sets the evidence key's chip
+ * beside it (story plan of 2026-12-03, P0-6), its word only: the label already says the rest.
  */
 function Row({
   id,
   weight,
   plate,
+  evidence,
   children,
 }: {
   id: string;
   weight: "solid" | "hollow";
   plate: ReactNode;
+  evidence?: "weighbook-red-team" | "weighbook-fuzz";
   children: ReactNode;
 }) {
   return (
     <li data-wb-row={id} className="wb-row">
-      <span data-wb-plate="" className="wb-plate">
+      <span className="wb-plate">
         <span aria-hidden="true" data-weight={weight} className="wb-weight" />
-        {typeof plate === "string" ? <PlateWords text={plate} /> : plate}
+        <span data-wb-plate="">{typeof plate === "string" ? <PlateWords text={plate} /> : plate}</span>
+        {evidence ? <EvidenceChip surface={evidence} gloss={false} /> : null}
       </span>
       {children}
     </li>
@@ -188,7 +193,7 @@ export function Weighbook({
             <Go href={L.decisions}>Ledger</Go>
           </p>
         </Row>
-        <Row id="red-team" weight="hollow" plate={RED_TEAM.label}>
+        <Row id="red-team" weight="hollow" plate={RED_TEAM.label} evidence="weighbook-red-team">
           <p className="wb-big">
             {/* "Rule-breaking": the fork evals' "breach the mandate", in words the page has defined by here (the mandate is
                 defined where the prose first names it, further down). */}
@@ -199,7 +204,7 @@ export function Weighbook({
             <Go href={L.redTeam}>Fork evals</Go>
           </p>
         </Row>
-        <Row id="fuzz" weight="hollow" plate={FUZZ.label}>
+        <Row id="fuzz" weight="hollow" plate={FUZZ.label} evidence="weighbook-fuzz">
           <p className="wb-big">
             <N>{n(FUZZ.disagree)}</N> disagreements in <N>{n(FUZZ.decided)}</N>
             {` intents both answered (of ${n(FUZZ.intents)})`}
