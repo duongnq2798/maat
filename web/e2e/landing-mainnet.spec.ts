@@ -25,11 +25,14 @@ import { collectErrors, expectTapTargets } from "./helpers";
 import { recordedScenario } from "./recorded-chain";
 
 /**
- * The tallest the "On the record" block may be on a phone, with its first moment open (spec 2026-11-28 section 2): it
- * measures about 1,480 px at 390, the phone width this spec runs (Chromium on Windows), and the bound keeps about 5% of
- * room for the engines and fonts CI lays out wider.
+ * The tallest the "On the record" block may be on a phone. Since spec 2026-12-03 (the Night Hall, section 4.2) it is
+ * the wall of marks (three rows of three tiles, each showing its whole verdict), the featured line with Claude's
+ * words, the reserved row, the links and the spec plate: it measures 1,583 px at 390, the phone width this spec runs
+ * (Chromium on Windows, production build of feat/night-hall-world), and the bound keeps about 5% of room for the
+ * engines and fonts CI lays out wider. The tabbed block it replaced measured about 1,480 px under a bound of 1,550;
+ * the rise is the Night Hall plan's RECORD_MAX_PHONE ruling.
  */
-const RECORD_MAX_PHONE = 1550;
+const RECORD_MAX_PHONE = 1670;
 /**
  * The tallest the Weighbook may be on a phone (plan "First glance" of 2026-12-02, PR C): it measures about 664 px at 390
  * with four rows, and the bound keeps about 5% of room, like RECORD_MAX_PHONE.
