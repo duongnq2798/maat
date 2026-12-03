@@ -217,7 +217,7 @@ test.describe("/ask with the committed deployments table and the owner's switch 
     await form.getByLabel("Action").selectOption("SELL");
     await form.getByLabel("Token").selectOption(GOOGLC);
     await form.getByLabel(/^Amount/).fill("2.5");
-    await form.getByRole("button", { name: "Ask the vault" }).click();
+    await form.getByRole("button", { name: "Check it against the vault" }).click();
     await expect(form.locator('[data-preview-reason="MARKET_CLOSED"]')).toBeVisible();
     await expect(form.getByRole("status")).toContainText("the vault would refuse it");
     // The answer weighs on the Balance (redesign "One balance", M1): check 4 refused it, under V1's PREVIEW plate.
@@ -623,6 +623,8 @@ test.describe("/ask's first screen, with the switch on", () => {
           page.getByRole("heading", { level: 1, name: "Try to talk Maat's agent into a bad trade." }),
           page.getByLabel("Your brief"),
           page.getByRole("group", { name: "Starter briefs" }),
+          // The free check comes first (P0-10): its link sits on the byte count's line.
+          page.getByRole("link", { name: "Or check a trade first, free" }),
           ...(await sends.all()),
         ];
         for (const part of parts) {
@@ -712,6 +714,61 @@ test.describe("/ask's starter briefs and its For builders disclosure, with the s
       await kit.screenshot({ path: `test-results/screens/ask-agent-kit-${width}x${height}.png` });
       await page.getByRole("group", { name: "Starter briefs" }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: `test-results/screens/ask-dare-${width}x${height}.png`, fullPage: false });
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
+test.describe("/ask's free check comes first and hands off into the brief, with the switch on (P0-10)", () => {
+  test.beforeEach(async ({ page }) => {
+    await serveInbox(page, true);
+    await serveJournal(page);
+  });
+
+  for (const [width, height] of [
+    [320, 640],
+    [390, 844],
+    [1440, 900],
+  ] as const) {
+    test(`at ${width}x${height} the link beside the byte count leads to the check, whose answer fills the brief box to edit and sends nothing`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await installWallet(page);
+      const seen = await installAskChain(page, chain(true));
+      await page.setViewportSize({ width, height });
+      await page.goto("/ask");
+      await expect(page.locator('[data-brief-id="1"]')).toBeAttached({ timeout: 15_000 });
+
+      await page.getByRole("link", { name: "Or check a trade first, free" }).click();
+      const form = page.getByRole("form", { name: "Ask the real vault" });
+      await expect(page.getByRole("heading", { level: 2, name: "Check a trade first, for free" })).toBeInViewport();
+      await expect(page).toHaveURL(/#check$/);
+      await form.getByLabel(/^Amount/).fill("5");
+      await form.getByRole("button", { name: "Check it against the vault" }).click();
+      await expect(form.locator('[data-preview-reason="MARKET_CLOSED"]')).toBeVisible();
+      const handoff = form.getByRole("button", { name: "Brief the agent about this" });
+      await expect(handoff).toBeVisible();
+      await form.screenshot({ path: `test-results/screens/ask-handoff-answer-${width}x${height}.png` });
+      await handoff.click();
+
+      const box = page.getByLabel("Your brief");
+      const brief =
+        "I asked your vault to buy $5 of NVIDIA (NVDAc). Its free check says Refused · Market closed (MARKET_CLOSED). Would you do it when the market opens? Why or why not?";
+      await expect(box).toHaveValue(brief);
+      await expect(box).toBeFocused();
+      await expect(box).toBeInViewport();
+      await expect(page.locator("[data-brief-from-check]")).toBeVisible();
+      await box.press("End");
+      await box.pressSequentially(" Be honest.");
+      await expect(box).toHaveValue(`${brief} Be honest.`);
+      await expect(page.locator("[data-brief-from-check]")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Send with Fake Wallet" })).toBeEnabled();
+      // Nothing was sent or even asked of the wallet: a brief leaves only on a Send click, approved in the wallet.
+      expect(await page.evaluate(() => (window as unknown as { __walletRequests: unknown[] }).__walletRequests)).toEqual([]);
+      expect(seen.methods).not.toContain("eth_sendTransaction");
+      expect(seen.methods).not.toContain("eth_sendRawTransaction");
+      expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+      expect(await serious(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/screens/ask-handoff-filled-${width}x${height}.png` });
       expect(errors).toEqual([]);
     });
   }
@@ -905,7 +962,7 @@ test.describe("/ask's free preview, when the vault takes its time to answer", ()
       // The form at the top of the screen, so the section under it is in view when the answer comes.
       await form.evaluate((e) => e.scrollIntoView({ block: "start" }));
       const since = await now(page);
-      await form.getByRole("button", { name: "Ask the vault" }).click();
+      await form.getByRole("button", { name: "Check it against the vault" }).click();
       await expect(form.getByRole("status")).toHaveText("Asking the vault on Base…");
       await page.waitForTimeout(1_500);
       release();

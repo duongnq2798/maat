@@ -52,7 +52,7 @@ describe("/ask with the owner's switch in web/content/ask-open.ts on", () => {
     expect(screen.queryByText("The form appears here once /ask opens.")).toBeNull();
     expect(screen.getByLabelText("Your brief")).toBeInTheDocument();
     expect(screen.getByRole("form", { name: "Ask the real vault" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Ask the vault" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Check it against the vault" })).toBeEnabled();
     expect(screen.getByRole("heading", { name: "Briefs" })).toBeInTheDocument();
   });
 
@@ -609,7 +609,7 @@ describe("the free preview of PAY_EXPENSE", () => {
     fireEvent.change(within(form()).getByLabelText("Action"), { target: { value: "PAY_EXPENSE" } });
     await waitFor(() => expect(payee().value).toBe(PAYEE));
     expect(within(form()).getByText("Filled with the vault's first payee, from payees().")).toBeInTheDocument();
-    fireEvent.click(within(form()).getByRole("button", { name: "Ask the vault" }));
+    fireEvent.click(within(form()).getByRole("button", { name: "Check it against the vault" }));
     await waitFor(() => expect(form().querySelector('[data-preview-reason="OK"]')).not.toBeNull());
     expect(asked).toEqual([{ payee: PAYEE, action: ACTIONS.indexOf("PAY_EXPENSE") }]);
     expect(within(form()).getByRole("status")).toHaveTextContent(`PAY_EXPENSE NVDAc, 20 USDC to ${shortAddress(PAYEE)}: the vault would allow it.`);
@@ -621,11 +621,11 @@ describe("the free preview of PAY_EXPENSE", () => {
     fireEvent.change(within(form()).getByLabelText("Action"), { target: { value: "PAY_EXPENSE" } });
     await waitFor(() => expect(payee().value).toBe(PAYEE));
     fireEvent.change(payee(), { target: { value: "not an address" } });
-    fireEvent.click(within(form()).getByRole("button", { name: "Ask the vault" }));
+    fireEvent.click(within(form()).getByRole("button", { name: "Check it against the vault" }));
     expect(await within(form()).findByText("Enter the payee as a 0x address of 40 hex digits.")).toBeInTheDocument();
     expect(asked).toEqual([]);
     fireEvent.change(payee(), { target: { value: OTHER } });
-    fireEvent.click(within(form()).getByRole("button", { name: "Ask the vault" }));
+    fireEvent.click(within(form()).getByRole("button", { name: "Check it against the vault" }));
     await waitFor(() => expect(form().querySelector('[data-preview-reason="PAYEE_NOT_ALLOWED"]')).not.toBeNull());
     expect(asked).toEqual([{ payee: OTHER, action: ACTIONS.indexOf("PAY_EXPENSE") }]);
     expect(within(form()).getByRole("status")).toHaveTextContent(`to ${shortAddress(OTHER)}`);

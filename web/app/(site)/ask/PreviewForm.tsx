@@ -17,11 +17,16 @@ import { amountUnit, parseAmount, previewIntent, previewTokens, tokenDecimals, v
 import { reasonDisplay } from "@/lib/chain/reason";
 import { rpcFailure, type RpcFailure } from "@/lib/chain/rpc-error";
 import { shortAddress } from "@/lib/chain/tokens";
+import { briefFromCheck, CHECK_SCOPE, HANDOFF_BUTTON, HANDOFF_NOTE, type CheckAsked } from "./handoff";
 
-/** What was asked, in the answer's words ("SELL NVDAc, 2.5 NVDAc units"), and its action. */
+/**
+ * What was asked, in the answer's words ("SELL NVDAc, 2.5 NVDAc units"), and its action; `facts`, what the brief a
+ * handoff writes says was asked (handoff.ts), from the click, so a field edited after the answer changes neither.
+ */
 interface Asked {
   asked: string;
   action: ActionName;
+  facts: CheckAsked;
 }
 
 type Answer =
@@ -53,8 +58,12 @@ const SIZE = 96;
 
 const FIELD = "min-h-10 w-full min-w-0 rounded-[10px] border border-line-strong bg-white px-3 font-mono text-sm text-ink";
 
-/** A free previewIntent of one intent against the live vault: one eth_call over the site's public RPCs. */
-export function PreviewForm({ vault, client }: { vault: Address | null; client: LedgerClient }) {
+/**
+ * A free previewIntent of one intent against the live vault: one eth_call over the site's public RPCs. With `onBrief`
+ * (/ask sends briefs), each answer offers "Brief the agent about this", which hands `onBrief` a brief about that answer
+ * for the send form's box (traction plan P0-10). It only fills the box: a wallet click is the only way a brief is sent.
+ */
+export function PreviewForm({ vault, client, onBrief }: { vault: Address | null; client: LedgerClient; onBrief?: (text: string) => void }) {
   const tokens = previewTokens();
   const id = useId();
   const [action, setAction] = useState<ActionName>("BUY");
@@ -96,7 +105,8 @@ export function PreviewForm({ vault, client }: { vault: Address | null; client: 
     }
     const payeeAddress = expense ? getAddress(to) : undefined;
     const asked = `${action} ${symbol}, ${amount.trim()} ${unit === "usdc" ? "USDC" : symbol}${payeeAddress ? ` to ${shortAddress(payeeAddress)}` : ""}`;
-    setPlace({ asked, action });
+    const facts: CheckAsked = { action, symbol, amount: amount.trim() };
+    setPlace({ asked, action, facts });
     setAnswer({ state: "asking" });
     try {
       const decimals = unit === "usdc" ? 6 : await tokenDecimals(client, token);
@@ -106,7 +116,7 @@ export function PreviewForm({ vault, client }: { vault: Address | null; client: 
         return;
       }
       const r = await previewIntent(client, vault, { action, token, amount: units, payee: payeeAddress });
-      setAnswer({ state: "answer", reason: r.reason, blockNumber: r.blockNumber, asked, action, run: ++runs.current });
+      setAnswer({ state: "answer", reason: r.reason, blockNumber: r.blockNumber, asked, action, facts, run: ++runs.current });
     } catch (err) {
       setAnswer({ state: "failed", ...rpcFailure(err) });
     }
@@ -173,14 +183,15 @@ export function PreviewForm({ vault, client }: { vault: Address | null; client: 
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" className="pill-dark cursor-pointer border-0 disabled:cursor-not-allowed disabled:opacity-50" disabled={answer.state === "asking"}>
-          Ask the vault
+          Check it against the vault
         </button>
-        <span className="text-[13px] text-ink-2">Free: an eth_call from your browser. Nothing is signed or sent.</span>
+        <span className="text-[13px] text-ink-2">Free: a dry check from your browser. Nothing is signed or sent. {CHECK_SCOPE}</span>
       </div>
       <PreviewWeighing
         answer={answer}
         place={place}
         statusRef={status}
+        onBrief={onBrief}
         onRetry={() => {
           // Retry takes its own button away: the status line that says the vault is asked again takes focus.
           status.current?.focus();
@@ -210,11 +221,13 @@ function PreviewWeighing({
   answer,
   place,
   onRetry,
+  onBrief,
   statusRef,
 }: {
   answer: Answer;
   place: Asked | null;
   onRetry: () => void;
+  onBrief?: (text: string) => void;
   statusRef: RefObject<HTMLDivElement | null>;
 }) {
   const shown = answer.state === "answer" ? answer : null;
@@ -232,7 +245,7 @@ function PreviewWeighing({
         <Balance verdict={shown === null ? "reading" : shown.reason === "OK" ? "allowed" : "refused"} checks={marks} size={SIZE} />
       </div>
       <div className="grid min-w-0 flex-1">
-        {place === null ? null : <AnswerPlace {...place} />}
+        {place === null ? null : <AnswerPlace {...place} handoff={onBrief !== undefined} />}
         <div
           ref={statusRef}
           tabIndex={-1}
@@ -256,7 +269,7 @@ function PreviewWeighing({
             announce={false}
           />
         ) : null}
-        {shown !== null ? <PreviewAnswer key={shown.run} {...shown} tip={tip} /> : null}
+        {shown !== null ? <PreviewAnswer key={shown.run} {...shown} tip={tip} onBrief={onBrief} /> : null}
         </div>
       </div>
     </div>
@@ -274,10 +287,10 @@ const PLACE_BLOCK = 999_999_999n;
  * the status line, so the cell is as tall as the tallest. aria-hidden, inert and hidden, so no reader, tab or search
  * snippet meets them; no data attribute, so no check counts them as the answer.
  */
-function AnswerPlace({ asked, action }: Asked) {
+function AnswerPlace({ asked, action, facts, handoff }: Asked & { handoff: boolean }) {
   return ANSWERS.map((reason) => (
     <div key={reason} aria-hidden="true" inert data-nosnippet="" style={{ gridArea: "1 / 1", visibility: "hidden" }}>
-      <PreviewAnswer reason={reason} blockNumber={PLACE_BLOCK} asked={asked} action={action} sizer />
+      <PreviewAnswer reason={reason} blockNumber={PLACE_BLOCK} asked={asked} action={action} facts={facts} onBrief={handoff ? () => {} : undefined} sizer />
     </div>
   ));
 }
@@ -287,17 +300,23 @@ function PreviewAnswer({
   blockNumber,
   asked,
   action,
+  facts,
   tip,
+  onBrief,
   sizer = false,
 }: {
   reason: ReasonCode;
   blockNumber: bigint;
   asked: string;
   action: ActionName;
+  facts: CheckAsked;
   tip?: CSSProperties;
-  /** Laid out only, to hold the answer's place (AnswerPlace): no data attribute and no animation. */
+  /** Hands the brief about this answer to the send form: the handoff button shows only with it. */
+  onBrief?: (text: string) => void;
+  /** Laid out only, to hold the answer's place (AnswerPlace): no data attribute, no id and no animation. */
   sizer?: boolean;
 }) {
+  const noteId = useId();
   const d = reasonDisplay(reason);
   const allowed = reason === "OK";
   const data = (attrs: Record<string, string>) => (sizer ? {} : attrs);
@@ -340,6 +359,22 @@ function PreviewAnswer({
         </a>{" "}
         <span className="whitespace-nowrap">· not a Decision</span>
       </p>
+      {onBrief === undefined ? null : (
+        // The next step (P0-10): a brief about this answer, in the send form's box, to edit. It sends nothing.
+        <div {...data({ "data-preview-handoff": "" })} className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
+          <button
+            type="button"
+            className="pill-line cursor-pointer bg-white"
+            aria-describedby={sizer ? undefined : noteId}
+            onClick={() => onBrief(briefFromCheck(facts, reason))}
+          >
+            {HANDOFF_BUTTON}
+          </button>
+          <span id={sizer ? undefined : noteId} className="text-[13px] text-ink-2">
+            {HANDOFF_NOTE}
+          </span>
+        </div>
+      )}
     </div>
   );
 }
