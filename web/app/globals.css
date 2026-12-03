@@ -1268,6 +1268,15 @@
   [data-world="night"] .balance rect {
     fill: var(--color-lcd);
   }
+  /* HallGlow (components/sections/HallArt.tsx): neutral lcd-2 at 0.12 until a live answer lands, faint but seen
+     (night-line at 0.18 would measure 1.04:1). PR 3's crossfade sets --hall-glow to lamp-pass or lamp-refuse and
+     --hall-glow-opacity to 0.16; the static HTML never claims a verdict. */
+  .hall-glow {
+    opacity: var(--hall-glow-opacity, 0.12);
+  }
+  .hall-glow stop {
+    stop-color: var(--hall-glow, var(--color-lcd-2));
+  }
   /* The simulator's time slider shades the NYSE session of the chosen day. Through the remap alone the session would be
      night-2 against closed hours in night-line: darker than them, and 1.25:1 apart. On night the session is lamp-pass,
      3.40:1 above the track's night-line, so the window that explains a refusal reads as before. The thumb stays the
