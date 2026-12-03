@@ -67,8 +67,18 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
  * the key and the second row's grid), CSS +417 (the niche, the pin and the new utilities) and JS -30 (the ThumbBar's
  * simpler watch). So it should weigh 378,543 B on CI, rounded up to the next 500 B with 500 B more: 379,500 is the
  * measured need plus 0.25%. The JS and CSS budgets do not move.
+ *
+ * The band's living scale (the Night Hall's PR 2b feat/night-hall-living, amendment 1, sections 6 and 8) raised it to
+ * 384,000 under ruling A4 (the measured need plus at most 2%, under the 400,000 B ceiling). CI weighed
+ * feat/hero-finding, merged as main's 6a0e74ec, at 378,583 B (HTML 47,065, JS 174,902, CSS 15,830). On a local build of
+ * feat/night-hall-living against a local build of main at 6a0e74ec (same machine, same modules) the landing gains
+ * 4,550 B: HTML +3,213 (the scale's still frame, server-rendered and in its RSC payload, and the record it replays),
+ * CSS +1,150 (the scale's rules) and JS +187 (the island that loads the motion). So it should weigh 383,133 B on CI
+ * (JS 175,089, CSS 16,980), rounded up to the next 500 B with 500 B more: 384,000 is the measured need plus 0.22%. The
+ * JS and CSS budgets do not move. The motion itself, 2,325 B gzip, is a chunk of its own that the page fetches only
+ * when the band nears the viewport from md, so no budget here counts it; e2e/hall-scale.spec.ts caps it at 4,096 B.
  */
-const BUDGET = { total: 379_500, js: 175_500, css: 18_000 } as const;
+const BUDGET = { total: 384_000, js: 175_500, css: 18_000 } as const;
 /** The two Geist woff2 files the landing preloads, gzipped, measured at P-1 (main at 66bd0d0 gives 140,786). */
 const FONT_BASELINE = 140_786;
 const FONT_TOLERANCE = 1_000;

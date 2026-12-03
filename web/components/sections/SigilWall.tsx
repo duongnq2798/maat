@@ -4,8 +4,10 @@ import { RecordedSigilMark } from "@/components/ui/Sigil";
 import { REASON_LABEL } from "@/content/reasons";
 import { RECORD_EYEBROW, RECORD_LEAD, RECORD_LINKS, RECORD_SENDER, RECORD_TITLE, type RecordMoment } from "@/content/record";
 import { DECISIONS } from "@/content/weighbook";
+import { STILL_ROW } from "@/lib/sigil/scale";
 import { FEATURED, RECORD_BLOCK_LABEL, WALL_LEAD, WALL_TILES, type WallTile } from "@/lib/sigil/wall";
 import { HallArt, HallGlow } from "./HallArt";
+import { HallScale } from "./HallScale";
 import { SpecPlate } from "./SpecPlate";
 import { WallFeature } from "./WallFeature";
 import { WallNewer } from "./WallNewer";
@@ -43,7 +45,9 @@ function Tile({ tile }: { tile: WallTile }) {
         href={tile.href}
         aria-label={tile.name}
         data-sigil-tile=""
+        data-n={tile.n}
         data-kind={tile.kind}
+        data-weighed={tile.n === STILL_ROW.n ? "" : undefined}
         data-feature={tile.feature ?? undefined}
         className="wall-tile flex w-full min-w-0 flex-col items-center px-1 pb-2 pt-2 text-center md:min-h-[212px] md:w-[224px] md:pb-3 md:pt-3.5"
       >
@@ -151,7 +155,12 @@ export function SigilWall() {
       <div className="wrap flex flex-col gap-5 py-7 md:gap-8 md:py-20">
         <div data-hall="" className="relative isolate flex flex-col gap-4 md:gap-8">
           <HallArt />
-          <SectionHeading eyebrow={RECORD_EYEBROW} title={RECORD_TITLE} lead={LEAD} layout="split" id="record-title" />
+          {/* From lg the scale stands beside the heading, in a column of its own; from md to lg it follows the heading.
+              Below md it is not shown, and the heading is the row's only part. */}
+          <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-center lg:gap-x-12">
+            <SectionHeading eyebrow={RECORD_EYEBROW} title={RECORD_TITLE} lead={LEAD} layout="split" id="record-title" />
+            <HallScale />
+          </div>
           <div className="relative">
             <HallGlow />
             <ul
