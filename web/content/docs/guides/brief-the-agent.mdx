@@ -17,6 +17,9 @@ sources:
   - web/lib/chain/preview.ts
   - web/lib/wallet/send.ts
   - web/lib/wallet/builder-code.ts
+  - web/lib/wallet/eip6963.ts
+  - web/test/ask-agent-kit.test.ts
+  - skills/maat-market-guard/scripts/mcp.mjs
   - web/content/ask-hidden.ts
   - web/content/ask-open.ts
   - web/components/sections/Nav.tsx
@@ -58,7 +61,7 @@ A brief is public and stays onchain for good, so put nothing private in it. The 
 
 ### Pick a wallet
 
-The page lists every browser wallet that announces itself through EIP-6963, and Base Account, which needs no extension. Each Send button wears the Balance, level and unlit: sending a brief weighs nothing, and the vault weighs a brief's trade only once Claude adopts it into an intent. Base Account is the main button until a browser wallet announces itself. A browser wallet is switched to Base mainnet first, and the brief goes out through viem's `writeContract` with the suffix as `dataSuffix`. Base Account gets a `wallet_sendCalls` request with the suffix as the optional `dataSuffix` capability, the shape docs.base.org gives for Builder Codes, which a wallet may leave out.
+The page lists every browser wallet that announces itself through EIP-6963, and Base Account, which needs no extension. When no wallet has announced itself 0.6 seconds after the page asks, or a late wallet says it is ready first, the page offers `window.ethereum` instead, as "Send with Browser wallet", for an older extension or a wallet app's own browser; the first wallet to announce itself then takes its place. Each Send button wears the Balance, level and unlit: sending a brief weighs nothing, and the vault weighs a brief's trade only once Claude adopts it into an intent. Base Account is the main button until a browser wallet announces itself. A browser wallet is switched to Base mainnet first, and the brief goes out through viem's `writeContract` with the suffix as `dataSuffix`. Base Account gets a `wallet_sendCalls` request with the suffix as the optional `dataSuffix` capability, the shape docs.base.org gives for Builder Codes, which a wallet may leave out.
 
 </Step>
 
@@ -82,7 +85,9 @@ Once the brief is on Base, its receipt follows it in the agent's public journal.
 
 ## Send one without /ask
 
-The inbox takes briefs from anyone, with or without `/ask`. Three more ways send one from your own wallet; none asks you for a key.
+The inbox takes briefs from anyone, with or without `/ask`. Four more ways send one from your own wallet; none asks you for a key.
+
+**From the page's agent kit.** On `/ask`, open "For builders": the panel "From your agent or a funded wallet" gives the brief in the box, or a sample while the box is empty, as a `cast send` line, a viem `writeContract` call for an agent's own signer, a `window.ethereum` call with no library, the MCP config for the repository's stdio server, [`skills/maat-market-guard/scripts/mcp.mjs`](https://github.com/duongnq2798/maat/blob/main/skills/maat-market-guard/scripts/mcp.mjs), whose `draft_brief` tool drafts the same unsigned call and signs nothing, and the JSON of a Bankr arbitrary transaction (`to`, `data`, `value` "0", `chainId` 8453). Each carries the Builder Code suffix once the page has read it, as the page's own Send does, and has a Copy button. The Bankr JSON is marked not yet tested: nobody has sent a brief from a Bankr wallet yet. `web/test/ask-agent-kit.test.ts` reads every snippet back and checks its address against `deployments/README.md`, its selector against the inbox ABI, and its data against the encoder the page sends with, `scripts/brief.mjs` and the MCP server's `draft_brief`.
 
 **From Basescan, no code.** Open the inbox's [Write Contract tab](https://basescan.org/address/0x6a3D27f2d8a5BC991Bf4511aAA698A5B2DCDf12a#writeContract), connect your wallet on Base, write your text in `brief`, and press Write. The transaction carries no ETH; you pay only gas. A brief sent this way has no Builder Code suffix.
 

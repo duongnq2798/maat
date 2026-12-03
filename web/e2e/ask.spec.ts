@@ -103,9 +103,9 @@ function chain(withInbox: boolean): AskChain {
 }
 
 /** An EIP-6963 wallet on Base that records every request on window.__walletRequests and answers a send with `sent`. */
-async function installWallet(page: Page, { holdSign = false }: { holdSign?: boolean } = {}) {
+async function installWallet(page: Page, { holdSign = false, via = "eip6963" }: { holdSign?: boolean; via?: "eip6963" | "window.ethereum" } = {}) {
   await page.addInitScript(
-    ({ sender, sent, holdSign }) => {
+    ({ sender, sent, holdSign, via }) => {
       const requests: { method: string; params?: unknown }[] = [];
       (window as unknown as { __walletRequests: typeof requests }).__walletRequests = requests;
       // With holdSign, the wallet signs only once the test calls window.__sign(), as a person takes a while to approve.
@@ -121,12 +121,17 @@ async function installWallet(page: Page, { holdSign = false }: { holdSign?: bool
           throw Object.assign(new Error(`${method} is not supported`), { code: 4200 });
         },
       };
+      // An older wallet, or a wallet app's own browser, sets window.ethereum and announces nothing.
+      if (via === "window.ethereum") {
+        (window as unknown as { ethereum: typeof provider }).ethereum = provider;
+        return;
+      }
       const info = { uuid: "e2e-fake-wallet", name: "Fake Wallet", icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E", rdns: "test.fake.wallet" };
       const announce = () => window.dispatchEvent(new CustomEvent("eip6963:announceProvider", { detail: Object.freeze({ info, provider }) }));
       window.addEventListener("eip6963:requestProvider", announce);
       announce();
     },
-    { sender: SENDER, sent: SENT, holdSign },
+    { sender: SENDER, sent: SENT, holdSign, via },
   );
 }
 
@@ -693,12 +698,51 @@ test.describe("/ask's starter briefs and its For builders disclosure, with the s
       await page.locator("summary", { hasText: "For builders" }).click();
       await expect(page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`)).toBeVisible();
       await expect(page.getByRole("link", { name: /^Brief the agent from a script/ })).toHaveAttribute("href", "/docs/guides/brief-the-agent");
+      // The agent kit (P0-9) carries the brief in the box, to this page's inbox, with the Builder Code it read.
+      const kit = page.getByRole("region", { name: "From your agent or a funded wallet" });
+      await expect(kit).toBeVisible();
+      const bankr = kit.locator('[data-kit-snippet="bankr"]');
+      await expect(bankr).toHaveAttribute("data-kit-untested", "");
+      await expect(bankr).toContainText("Not yet tested");
+      const json = JSON.parse((await bankr.locator("pre").textContent())!) as { to: string; data: string; value: string; chainId: number };
+      expect(json).toEqual({ to: INBOX, data: briefInput(`${brief} Why not?`, AGENT_TEST_SUFFIX), value: "0", chainId: 8453 });
+      await expect(kit.locator('[data-kit-snippet="viem"] pre')).toContainText(JSON.stringify(`${brief} Why not?`));
+      expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
       expect(await serious(page)).toEqual([]);
+      await kit.screenshot({ path: `test-results/screens/ask-agent-kit-${width}x${height}.png` });
       await page.getByRole("group", { name: "Starter briefs" }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: `test-results/screens/ask-dare-${width}x${height}.png`, fullPage: false });
       expect(errors).toEqual([]);
     });
   }
+});
+
+test.describe("/ask falls back to window.ethereum, with the switch on", () => {
+  test.beforeEach(async ({ page }) => {
+    await serveInbox(page, true);
+    await serveJournal(page);
+  });
+
+  test("a wallet that only sets window.ethereum is offered as Browser wallet, and sends the brief to the inbox", async ({ page }) => {
+    const errors = collectErrors(page);
+    await installWallet(page, { via: "window.ethereum" });
+    await installAskChain(page, chain(true));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/ask");
+    await expect(page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`)).toBeAttached({ timeout: 15_000 });
+    const send = page.getByRole("button", { name: "Send with Browser wallet" });
+    await expect(send).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator("[data-no-wallet]")).toHaveCount(0);
+    await page.getByLabel("Your brief").fill("sell it all");
+    await page.screenshot({ path: "test-results/screens/ask-window-ethereum-390x844.png" });
+    await send.click();
+    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 15_000 });
+    const sent = (await page.evaluate(() => (window as unknown as { __walletRequests: { method: string; params?: unknown }[] }).__walletRequests)).find((r) => r.method === "eth_sendTransaction");
+    const [tx] = sent!.params as { to: string; data: string }[];
+    expect(getAddress(tx!.to)).toBe(INBOX);
+    expect(tx!.data).toBe(briefInput("sell it all", AGENT_TEST_SUFFIX));
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe("/ask's Send buttons keep one line, with the switch on", () => {

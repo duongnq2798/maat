@@ -2,7 +2,7 @@ import { decodeFunctionData, type Address, type Hash, type Hex } from "viem";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { briefCalldata, inboxAbi } from "@/lib/chain/inbox";
 import { baseAccountProvider, resetBaseAccountProvider } from "@/lib/wallet/base-account";
-import { watchWallets, type Eip1193Provider, type InjectedWallet } from "@/lib/wallet/eip6963";
+import { FALLBACK_AFTER_MS, FALLBACK_NAME, FALLBACK_UUID, watchWallets, type Eip1193Provider, type InjectedWallet } from "@/lib/wallet/eip6963";
 import { bundleTxHash, ensureBase, requestAccount, sendBriefBaseAccount, sendBriefInjected, walletErrorText } from "@/lib/wallet/send";
 import { briefTxData } from "@/lib/wallet/suffix";
 import { AGENT_TEST_SUFFIX } from "./helpers/maat-v1";
@@ -207,6 +207,91 @@ describe("watchWallets: EIP-6963 discovery", () => {
     announce({ info: info("e", "Wallet E"), provider });
     expect(seen.at(-1)!.map((w) => w.info.name)).toEqual(["Wallet A", "Wallet D"]);
     window.removeEventListener("eip6963:requestProvider", requested);
+  });
+});
+
+describe("watchWallets: the window.ethereum fallback", () => {
+  const announce = (detail: unknown) => window.dispatchEvent(new CustomEvent("eip6963:announceProvider", { detail }));
+  const w = window as unknown as { ethereum?: unknown };
+  afterEach(() => {
+    delete w.ethereum;
+    vi.useRealTimers();
+  });
+
+  it("offers window.ethereum as the browser wallet once no wallet has announced itself in time", () => {
+    vi.useFakeTimers();
+    const provider = { request: async () => null };
+    w.ethereum = provider;
+    const seen: InjectedWallet[][] = [];
+    const stop = watchWallets(window, (list) => seen.push(list));
+    expect(seen).toEqual([]);
+    vi.advanceTimersByTime(FALLBACK_AFTER_MS - 1);
+    expect(seen).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.map((x) => x.info)).toEqual([{ uuid: FALLBACK_UUID, name: FALLBACK_NAME, icon: "", rdns: "" }]);
+    expect(seen[0]![0]!.provider).toBe(provider);
+    stop();
+  });
+
+  it("lets an EIP-6963 wallet take its place, before or after it is offered", () => {
+    vi.useFakeTimers();
+    const provider = { request: async () => null };
+    w.ethereum = provider;
+    const before: InjectedWallet[][] = [];
+    const stopBefore = watchWallets(window, (list) => before.push(list));
+    announce({ info: { uuid: "a", name: "Wallet A", icon: "", rdns: "io.example.a" }, provider });
+    vi.advanceTimersByTime(FALLBACK_AFTER_MS * 2);
+    expect(before.map((l) => l.map((x) => x.info.name))).toEqual([["Wallet A"]]);
+    stopBefore();
+
+    const after: InjectedWallet[][] = [];
+    const stopAfter = watchWallets(window, (list) => after.push(list));
+    vi.advanceTimersByTime(FALLBACK_AFTER_MS);
+    announce({ info: { uuid: "b", name: "Wallet B", icon: "", rdns: "io.example.b" }, provider });
+    expect(after.map((l) => l.map((x) => x.info.name))).toEqual([[FALLBACK_NAME], ["Wallet B"]]);
+    stopAfter();
+  });
+
+  it("offers it at once when the wallet says it is ready (ethereum#initialized), and never after stop", () => {
+    vi.useFakeTimers();
+    const seen: InjectedWallet[][] = [];
+    const stop = watchWallets(window, (list) => seen.push(list));
+    w.ethereum = { request: async () => null };
+    window.dispatchEvent(new Event("ethereum#initialized"));
+    expect(seen.map((l) => l.map((x) => x.info.uuid))).toEqual([[FALLBACK_UUID]]);
+    vi.advanceTimersByTime(FALLBACK_AFTER_MS);
+    expect(seen).toHaveLength(1);
+    stop();
+
+    const late: InjectedWallet[][] = [];
+    const stopLate = watchWallets(window, (list) => late.push(list));
+    stopLate();
+    vi.advanceTimersByTime(FALLBACK_AFTER_MS);
+    expect(late).toEqual([]);
+  });
+
+  it("offers nothing when window.ethereum is missing, is not an EIP-1193 provider, or throws when read", () => {
+    vi.useFakeTimers();
+    const run = () => {
+      const seen: InjectedWallet[][] = [];
+      const stop = watchWallets(window, (list) => seen.push(list));
+      vi.advanceTimersByTime(FALLBACK_AFTER_MS);
+      stop();
+      return seen;
+    };
+    expect(run()).toEqual([]);
+    w.ethereum = { request: "no" };
+    expect(run()).toEqual([]);
+    delete w.ethereum;
+    Object.defineProperty(window, "ethereum", {
+      configurable: true,
+      get() {
+        throw new Error("blocked");
+      },
+    });
+    expect(run()).toEqual([]);
+    delete w.ethereum;
   });
 });
 
