@@ -149,6 +149,29 @@ for (const width of [768, 1440]) {
   });
 }
 
+test("in forced colours the border marks the featured tile, follows the story told and answers a pointer", async ({ page }) => {
+  // Forced colours drop box-shadow and set border-color, so a border's width is the only outline left (WCAG 1.4.11).
+  await page.emulateMedia({ forcedColors: "active" });
+  await landing(page, 1440, 900);
+  await page.locator("#record [data-featured-line]").evaluate((el) => el.scrollIntoView({ block: "end" }));
+  const width = (id: string) => featureTile(page, id).evaluate((el) => getComputedStyle(el).borderTopWidth);
+  expect(await width("holiday")).toBe("3px");
+  expect(await width("before-close")).toBe("1px");
+
+  const six = await centre(page, '#record [data-feature="before-close"]');
+  await page.mouse.move(six.x, six.y);
+  await page.mouse.move(0, 0);
+  await expect(featured(page, "before-close")).toBeVisible();
+  expect(await width("before-close")).toBe("3px");
+  expect(await width("holiday")).toBe("1px");
+
+  // A tile that is no moment answers the pointer too.
+  const plain = tiles(page).first();
+  expect(await plain.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("1px");
+  await plain.hover();
+  expect(await plain.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("3px");
+});
+
 test("below md pointing at or focusing a probe's tile leaves the featured line on Decision 3", async ({ page }) => {
   await landing(page, 390, 844);
   await featureTile(page, "before-close").scrollIntoViewIfNeeded();

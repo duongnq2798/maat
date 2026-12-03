@@ -1305,7 +1305,10 @@
     outline: 2px solid var(--color-pass-lit);
     outline-offset: 2px;
   }
+  /* Forced colours set the border's colour and drop the box-shadow, so the border's width is the outline: on the
+     featured tile, on the tile pointed at, and, from md, on the moment the featured line tells (below). */
   @media (forced-colors: active) {
+    .wall-tile:hover,
     .wall-tile[data-feature="holiday"] {
       border-width: 3px;
     }
@@ -1333,6 +1336,15 @@
     [data-sigil-wall]:has([data-shown="before-close"], [data-shown="after-close"]) .wall-tile[data-feature="holiday"]:not(:hover) {
       border-color: var(--color-night-line);
       box-shadow: none;
+    }
+    @media (forced-colors: active) {
+      [data-sigil-wall]:has([data-shown="before-close"]) .wall-tile[data-feature="before-close"],
+      [data-sigil-wall]:has([data-shown="after-close"]) .wall-tile[data-feature="after-close"] {
+        border-width: 3px;
+      }
+      [data-sigil-wall]:has([data-shown="before-close"], [data-shown="after-close"]) .wall-tile[data-feature="holiday"]:not(:hover) {
+        border-width: 1px;
+      }
     }
   }
   /* The simulator's time slider shades the NYSE session of the chosen day. Through the remap alone the session would be
