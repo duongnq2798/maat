@@ -290,7 +290,8 @@ describe("the receipt", () => {
     expect(within(receipt).getByRole("link", { name: "View the transaction on Basescan" })).toHaveClass("tap");
     expect(within(receipt).getByRole("button", { name: "Copy hash" })).toHaveClass("tap");
 
-    const next = within(receipt).getAllByRole("listitem").map((li) => li.textContent);
+    // The list under the follow-up's track (test/ask-receipt-follows.test.tsx covers the track).
+    const next = [...receipt.querySelectorAll("[data-receipt-next] li")].map((li) => li.textContent);
     expect(next).toEqual([...NEXT_STEPS]);
     expect(next[0]).toContain(`every ${FACTS.loopMinutes.value} minutes while the US market is open, every ${DOCS_FACTS.offSessionMinutes.value} minutes outside it`);
     expect(next.at(-1)).toBe("A brief is never a trade. Claude may cite it in an intent, and the vault checks that intent against its mandate like any other.");

@@ -52,7 +52,7 @@ export const GAS_LINE = `Sending costs a small network fee, paid in ETH on Base 
 export const CAPS = { perWalletPerDay: 2, perDay: 20 } as const;
 
 /** The ordinal of the first brief a wallet's day cap skips. */
-const ORDINAL: Record<number, string> = { 2: "second", 3: "third", 4: "fourth" };
+export const ORDINAL: Readonly<Record<number, string>> = { 2: "second", 3: "third", 4: "fourth" };
 
 /** The caps in plain words, so the page never reads as a promise that Claude answers every brief. */
 export const CAPS_LINE = `Claude sees at most ${CAPS.perWalletPerDay} briefs from one wallet a day, and ${CAPS.perDay} in all: a wallet's ${ORDINAL[CAPS.perWalletPerDay + 1]} brief of the day is skipped.`;

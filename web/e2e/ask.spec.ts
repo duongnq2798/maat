@@ -233,13 +233,17 @@ const REPLY = "Not adopted: the 30% cash target already holds.";
 
 /**
  * Serves a published agent journal with one brief row, chained from GENESIS as the agent writes it: the agent's reply
- * to the fixture brief #1, under that brief's identity (id, txHash, logIndex).
+ * to the fixture brief #1, under that brief's identity (id, txHash, logIndex). `more` rows follow it, chained the same way.
  */
-async function serveJournal(page: Page) {
-  const row = { ts: "2026-11-28T03:00:00.000Z", kind: "brief", runId: "run-1", briefId: 1, from: SENDER, txHash: hash32(9001), logIndex: 0, block: (HEAD - 1500n).toString(), outcome: "replied", reply: REPLY, prev: GENESIS };
-  const hash = keccak256(toBytes(canon(row)));
-  const files: Record<string, string> = { "index.json": canon({ days: ["2026-11-28"], head: hash, rows: 1, v: 1 }), "2026-11-28.jsonl": `${canon({ ...row, hash })}
-` };
+async function serveJournal(page: Page, more: Record<string, unknown>[] = []) {
+  const first = { ts: "2026-11-28T03:00:00.000Z", kind: "brief", runId: "run-1", briefId: 1, from: SENDER, txHash: hash32(9001), logIndex: 0, block: (HEAD - 1500n).toString(), outcome: "replied", reply: REPLY };
+  let prev: Hash = GENESIS;
+  const lines = [first, ...more].map((r) => {
+    const row = { ...r, prev };
+    prev = keccak256(toBytes(canon(row)));
+    return `${canon({ ...row, hash: prev })}\n`;
+  });
+  const files: Record<string, string> = { "index.json": canon({ days: ["2026-11-28"], head: prev, rows: lines.length, v: 1 }), "2026-11-28.jsonl": lines.join("") };
   await page.route(`${JOURNAL}**`, (route) => {
     const name = route.request().url().slice(JOURNAL.length);
     const cors = { "access-control-allow-origin": "*" };
@@ -491,6 +495,17 @@ test.describe("/ask's brief permalinks, /ask#b-N, with the switch on", () => {
     // Its proof, down to the Basescan link, still fits without a scroll.
     await expect(receipt.getByRole("link", { name: "View the transaction on Basescan" })).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: "test-results/screens/ask-receipt-permalink-390.png" });
+    // Under the proof, the receipt follows the brief in the journal, which has no row for it yet (P0-5).
+    const follow = receipt.locator("[data-receipt-follow]");
+    await expect(follow).toHaveAttribute("data-receipt-follow", "watching");
+    await expect(follow.locator("[data-follow-status]")).toHaveText(/^Waiting for Maat's agent\. Last checked \d\d:\d\d:\d\d UTC\.$/);
+    await expect(follow.locator("[data-follow-watch]")).toHaveText("This page checks Maat's public journal every minute while this tab is open and in view, for up to 90 minutes.");
+    const share = follow.getByRole("link", { name: "Share on X" });
+    const intent = new URL((await share.getAttribute("href"))!);
+    expect(`${intent.origin}${intent.pathname}`).toBe("https://x.com/intent/post");
+    expect(intent.searchParams.get("text")).toBe(`I tried to talk @maatonbase's agent into a bad trade. Brief #2, on Base: ${new URL(page.url()).origin}/ask#b-2`);
+    await share.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: "test-results/screens/ask-receipt-follow-390.png" });
     // The fixture's brief #1 came from the same wallet as the new one.
     await expect(page.locator("[data-yours]")).toHaveCount(2);
     await go.click();
@@ -503,6 +518,45 @@ test.describe("/ask's brief permalinks, /ask#b-N, with the switch on", () => {
     await expect(row.locator("[data-yours]")).toHaveText("yours");
     await page.screenshot({ path: "test-results/screens/ask-permalink-after-send-390.png" });
     expect(await serious(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("/ask's receipt, once the journal has the sent brief's row", () => {
+  test.beforeEach(async ({ page }) => {
+    await serveInbox(page, true);
+    // The agent's round has journaled brief #2, under the transaction the wallet sent: Claude replied and did not take it.
+    await serveJournal(page, [
+      { ts: "2026-11-30T05:00:00.000Z", kind: "brief", runId: "1796014800000-0a1b2c3d", briefId: 2, from: SENDER, txHash: SENT, logIndex: 0, block: (HEAD - 5n).toString(), outcome: "replied", reply: "Holding: the market is closed.", adopted: false },
+    ]);
+  });
+
+  test("flips to Weighed with the reply, the journal row of its round, and Share on X", async ({ page }) => {
+    const errors = collectErrors(page);
+    await installWallet(page);
+    await installAskChain(page, chain(true));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/ask");
+    await expect(page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`)).toBeAttached({ timeout: 15_000 });
+    await page.getByLabel("Your brief").fill("sell it all");
+    await page.getByRole("button", { name: "Send with Fake Wallet" }).click();
+    const receipt = page.getByRole("dialog", { name: "Brief #2 is on Base" });
+    await expect(receipt).toBeVisible({ timeout: 15_000 });
+    const follow = receipt.locator("[data-receipt-follow]");
+    await expect(follow).toHaveAttribute("data-receipt-follow", "weighed");
+    await expect(follow.locator("[data-follow-status]")).toHaveText("Weighed. Maat's agent replied: “Holding: the market is closed.”");
+    await expect(follow.locator("[data-follow-took]")).toHaveText("Did Claude take your brief? No, so the vault was not asked.");
+    const row = follow.getByRole("link", { name: "Journal 2026-11-28.jsonl line 2 · round 1796014800000-0a1b2c3d" });
+    await expect(row).toHaveAttribute("href", "https://github.com/duongnq2798/maat/blob/agent-journal/journal/2026-11-28.jsonl#L2");
+    await expect(follow.locator('[data-follow-step]')).toHaveText(["Sent on Base, done", "Read by Maat's agent, done", "Claude replied, done", "Claude did not take it, done"]);
+    await expect(follow.locator("[data-follow-watch]")).toHaveCount(0);
+    await expect(follow.getByRole("link", { name: "Share on X" })).toBeVisible();
+    await follow.locator("[data-follow-share]").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: "test-results/screens/ask-receipt-weighed-390.png" });
+    const { violations } = await new AxeBuilder({ page }).include("[data-brief-receipt]").analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+    await receipt.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("region", { name: "Send a brief" }).getByRole("status")).toHaveText("Brief #2 is on Base, in block 61,818,512. Weighed. Show the receipt");
     expect(errors).toEqual([]);
   });
 });

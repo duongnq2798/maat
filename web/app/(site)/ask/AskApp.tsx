@@ -131,7 +131,7 @@ export function AskApp({ initial, deps = {} }: { initial: AskConfig; deps?: AskD
 
       <Section id="send-title" title="Send a brief">
         {open ? (
-          <BriefForm inbox={config.inbox} vault={config.vault} deployTx={config.deployTx} client={client} onIncluded={() => setReloadKey((n) => n + 1)} onAccount={setMine} deps={deps} />
+          <BriefForm inbox={config.inbox} vault={config.vault} deployTx={config.deployTx} client={client} onIncluded={() => setReloadKey((n) => n + 1)} onWeighed={() => setReloadKey((n) => n + 1)} onAccount={setMine} deps={deps} />
         ) : (
           <p className="m-0 text-[15px] text-ink-2">The form appears here once /ask opens.</p>
         )}

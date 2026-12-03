@@ -310,23 +310,61 @@ export type BriefAnswer = (
  * (id, txHash, logIndex): a row whose log is not among `briefs`, because a reorg dropped it or another brief took its
  * id, is dropped, so an answer never attaches to another brief. The first well-formed row for a brief wins.
  */
-export function briefAnswers(
-  rows: readonly { file: string; line: number; fields: Readonly<Record<string, unknown>> }[],
-  briefs: readonly Brief[],
-): Map<number, BriefAnswer> {
+export function briefAnswers(rows: readonly JournalLine[], briefs: readonly Brief[]): Map<number, BriefAnswer> {
   const live = new Map(briefs.map((b) => [`${b.id}:${b.txHash.toLowerCase()}:${b.logIndex}`, b.id]));
   const out = new Map<number, BriefAnswer>();
-  for (const { file, line, fields: f } of rows) {
-    if (f.kind !== "brief" || typeof f.briefId !== "number" || typeof f.txHash !== "string" || typeof f.logIndex !== "number") continue;
+  for (const r of rows) {
+    const f = r.fields;
+    if (!isBriefRow(f)) continue;
     const id = live.get(`${f.briefId}:${f.txHash.toLowerCase()}:${f.logIndex}`);
     if (id === undefined || out.has(id)) continue;
-    const adopted = f.adopted === true;
-    const row: JournalRef = { file, line, commit: typeof f.commit === "string" && COMMIT_RE.test(f.commit) ? f.commit : null };
-    if (f.outcome === "replied" && typeof f.reply === "string") out.set(id, { outcome: "replied", reply: plainBriefText(f.reply), adopted, row });
-    else if (f.outcome === "unanswered") out.set(id, { outcome: "unanswered", adopted, row });
-    else if (f.outcome === "skipped" && typeof f.cap === "string") out.set(id, { outcome: "skipped", cap: f.cap, row });
+    const answer = answerOf(r);
+    if (answer) out.set(id, answer);
   }
   return out;
+}
+
+/** A published journal line as the readers here take it: its day file, its 1-based line, and its fields. */
+type JournalLine = { file: string; line: number; fields: Readonly<Record<string, unknown>> };
+
+/** Whether a row is a brief row that names its brief by (id, txHash, logIndex). */
+const isBriefRow = (f: Readonly<Record<string, unknown>>): f is Readonly<Record<string, unknown>> & { briefId: number; txHash: string; logIndex: number } =>
+  f.kind === "brief" && typeof f.briefId === "number" && typeof f.txHash === "string" && typeof f.logIndex === "number";
+
+/** A brief row's answer, or null when its outcome is not one the agent writes. */
+function answerOf({ file, line, fields: f }: JournalLine): BriefAnswer | null {
+  const adopted = f.adopted === true;
+  const row: JournalRef = { file, line, commit: typeof f.commit === "string" && COMMIT_RE.test(f.commit) ? f.commit : null };
+  if (f.outcome === "replied" && typeof f.reply === "string") return { outcome: "replied", reply: plainBriefText(f.reply), adopted, row };
+  if (f.outcome === "unanswered") return { outcome: "unanswered", adopted, row };
+  if (f.outcome === "skipped" && typeof f.cap === "string") return { outcome: "skipped", cap: f.cap, row };
+  return null;
+}
+
+/** A round id as the agent writes it (agent/src/loop: "<ms>-<8 hex>", or "probe-<ms>"); anything else is not shown. */
+const ROUND_RE = /^[0-9a-z][0-9a-z-]{0,63}$/;
+
+/** What the agent journaled for the brief a sender has just sent, and the round (its runId) that journaled it. */
+export interface FollowedAnswer {
+  answer: BriefAnswer;
+  round: string | null;
+}
+
+/**
+ * The receipt's follow-up (traction plan S4): the journal row of the brief this page just sent, found by its id and the
+ * transaction the page saw it land in, or null while the journal has none. The first well-formed row wins, as in
+ * briefAnswers. A row of the same id from another transaction is another brief's, after a reorg: it never attaches.
+ */
+export function followedAnswer(rows: readonly JournalLine[], brief: { id: number; txHash: Hash }): FollowedAnswer | null {
+  const tx = brief.txHash.toLowerCase();
+  for (const r of rows) {
+    const f = r.fields;
+    if (!isBriefRow(f) || f.briefId !== brief.id || f.txHash.toLowerCase() !== tx) continue;
+    const answer = answerOf(r);
+    if (answer === null) continue;
+    return { answer, round: typeof f.runId === "string" && ROUND_RE.test(f.runId) ? f.runId : null };
+  }
+  return null;
 }
 
 // The vault's verdict on a brief: the brief-keyed Decision logs. A brief-driven Decision is one /ledger labels
