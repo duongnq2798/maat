@@ -16,41 +16,46 @@ const WORD_COLOUR: Readonly<Record<WallTile["kind"], string>> = {
   bill: "text-lcd",
 };
 
+/** A reason's code as the tile prints it, "(MARKET_CLOSED)", with a break allowed after each underscore. */
+function Code({ code }: { code: string }) {
+  const parts = code.split("_");
+  return parts.map((part, i) => (i < parts.length - 1 ? [`${part}_`, <wbr key={i} />] : part));
+}
+
 /**
- * One recorded Decision: its mark and its words, a link to its own page. Fixed in size, so every row is one height:
- * 104 x 192 px below md ("Refused ·", then the reason on up to two reserved lines, then its code in 10 px mono),
- * 224 x 212 px from md (the whole first line, "word · reason"). The verdict is whole at every width, in the lexicon's
- * grammar. The link's name carries the verdict in full, the tile's sender word and the date in New York, in the tile's
- * order, so the name holds every word the tile shows (WCAG 2.5.3). The tile's border, ground and outline are
- * .wall-tile's (app/globals.css).
+ * One recorded Decision: its mark and its words, a link to its own page. The verdict is whole at every width, in the
+ * lexicon's grammar. Below md the tiles fill the measure, two a row under 360 px and three from 360, each at least
+ * 104 px wide and 206 px tall: "Refused ·", then the reason on two reserved lines, then its code in 11 px mono on two
+ * reserved lines (a long code breaks after an underscore), then the sender at the foot. From md a tile is 224 px wide
+ * and at least 212 px tall, the whole first line "word · reason" when it fits. A tile grows rather than let a word out,
+ * and a row's tiles grow with it, so the wall holds any reason the vault can give. The link's name carries the verdict
+ * in full, the tile's sender word and the date in New York, in the tile's order, so the name holds every word the tile
+ * shows (WCAG 2.5.3). The tile's border, ground and outline are .wall-tile's (app/globals.css).
  */
 function Tile({ tile }: { tile: WallTile }) {
   return (
-    <li className="flex">
+    <li className="flex min-w-0 shrink-0 basis-[calc(50%-4px)] min-[360px]:basis-[calc((100%-16px)/3)] md:basis-auto">
       <a
         href={tile.href}
         aria-label={tile.name}
         data-sigil-tile=""
         data-kind={tile.kind}
         data-feature={tile.feature ?? undefined}
-        className="wall-tile flex h-[192px] w-[104px] flex-col items-center px-0.5 pt-2.5 text-center md:h-[212px] md:w-[224px] md:px-2 md:pt-3.5"
+        className="wall-tile flex min-h-[206px] w-full min-w-0 flex-col items-center px-1 pb-2.5 min-[390px]:px-1.5 pt-2.5 text-center md:min-h-[212px] md:w-[224px] md:pb-3 md:pt-3.5"
       >
         <RecordedSigilMark sigil={tile.sigil} tone="night" size={96} className="size-[72px] shrink-0 md:size-24" />
-        <span className="mt-1.5 flex flex-col md:mt-2">
+        <span className="mt-1.5 flex flex-1 flex-col md:mt-2">
           {/* The spaces between the lines are no flex items, so they take no room; they keep the tile's words apart where
               its text is read whole, as a voice user's tool and axe's label-content-name-mismatch read it. */}
           <span className="text-[13px] font-medium leading-4 md:text-[15px] md:leading-5">Decision {tile.n}</span>{" "}
-          <span
-            data-tile-verdict=""
-            className={`text-[13px] font-semibold leading-4 md:whitespace-nowrap md:text-[15px] md:leading-5 ${WORD_COLOUR[tile.kind]}`}
-          >
-            <span className="block md:inline">{tile.word} ·</span>
-            <span className="block min-h-8 [text-wrap:balance] md:inline md:min-h-0"> {tile.reason}</span>
+          <span data-tile-verdict="" className={`text-[13px] font-semibold leading-4 md:text-[15px] md:leading-5 ${WORD_COLOUR[tile.kind]}`}>
+            <span className="block md:inline md:whitespace-nowrap">{tile.word} ·</span>
+            <span className="block min-h-8 max-md:[text-wrap:balance] md:inline md:min-h-0"> {tile.reason}</span>
           </span>{" "}
-          <span data-tile-code="" className="font-mono text-[10px] leading-[14px] text-lcd-2 md:text-[13px] md:leading-[18px]">
-            {tile.code}
+          <span data-tile-code="" className="min-h-7 font-mono text-[11px] leading-[14px] text-lcd-2 md:min-h-0 md:text-[13px] md:leading-[18px]">
+            <Code code={tile.code} />
           </span>{" "}
-          <span data-tile-sender="" className="whitespace-nowrap text-[13px] leading-4 text-lcd-2 md:text-[15px] md:leading-5">
+          <span data-tile-sender="" className="mt-auto whitespace-nowrap text-[13px] leading-4 text-lcd-2 md:text-[15px] md:leading-5">
             {tile.sender}
           </span>
         </span>

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { DECISION_PAGES } from "../content/decision-pages";
+import { REASON_LABEL } from "../content/reasons";
 import { RECORD_MOMENTS } from "../content/record";
 import { senderKind } from "../content/weighbook";
 import { FEATURED, RECORD_BLOCK_LABEL, TILE_SENDER, WALL_TILES } from "../lib/sigil/wall";
@@ -91,6 +92,42 @@ for (const width of [320, 390, 768, 1440]) {
     expect(verdicts).toEqual(WALL_TILES.map((t) => `${t.word} · ${t.reason}`));
     // Three a row on a 390 px phone (spec 4.2: three rows of three for nine marks), counted from the record.
     if (width === 390) expect(new Set(boxes.map((b) => b.top)).size).toBe(Math.ceil(DECISION_PAGES.length / 3));
+    expect((await measureFit(page)).overflow).toBe(0);
+  });
+}
+
+// The wall is built from every recorded Decision, so the next one may carry any reason. Each reason's words and code,
+// written into a tile the way the tile renders them, stay inside it at every width, and its row stays one height.
+for (const width of [320, 360, 390, 768, 1440]) {
+  test(`at ${width} px a tile holds the words and code of every reason the vault can give`, async ({ page }) => {
+    await landing(page, width, 900);
+    const spills = await tiles(page)
+      .first()
+      .evaluate((tile, labels) => {
+        const out: string[] = [];
+        const verdict = tile.querySelector("[data-tile-verdict]")!;
+        const code = tile.querySelector("[data-tile-code]")!;
+        for (const [reason, label] of labels)
+          for (const word of ["Refused", "Allowed"]) {
+            verdict.children[0]!.textContent = `${word} ·`;
+            verdict.children[1]!.textContent = ` ${label}`;
+            // As the tile renders a code: a break may follow each underscore.
+            code.innerHTML = `(${reason.replace(/_/g, "_<wbr>")})`;
+            const r = tile.getBoundingClientRect();
+            const row = [...tile.closest("ul")!.querySelectorAll("[data-sigil-tile]")].filter(
+              (t) => Math.abs(t.getBoundingClientRect().top - r.top) < 1,
+            );
+            const uneven = row.some((t) => Math.abs(t.getBoundingClientRect().height - r.height) > 2);
+            const spill = [...tile.querySelectorAll("span")].some((el) => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              return [...range.getClientRects()].some((b) => b.left < r.left - 1 || b.right > r.right + 1 || b.bottom > r.bottom + 1);
+            });
+            if (spill || uneven) out.push(`${word} · ${label} (${reason})${uneven ? ", its row uneven" : ""}`);
+          }
+        return out;
+      }, Object.entries(REASON_LABEL));
+    expect(spills).toEqual([]);
     expect((await measureFit(page)).overflow).toBe(0);
   });
 }

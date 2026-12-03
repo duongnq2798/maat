@@ -210,6 +210,8 @@ describe("the wall of marks (spec 2026-12-03 section 4.2)", () => {
       // The reason shows at every width: no part of the verdict is hidden (e2e/sigil-wall.spec.ts reads innerText).
       expect(verdict.innerHTML).not.toMatch(/\bhidden\b/);
       expect(a.querySelector("[data-tile-code]")!.textContent).toBe(t.code);
+      // A long code may break after an underscore, so it never runs past a phone tile's edges.
+      expect(a.querySelector("[data-tile-code]")!.innerHTML).toBe(t.code.replace(/_/g, "_<wbr>"));
       expect(a.querySelector("[data-tile-sender]")!.textContent).toBe(t.sender);
       // The name holds every word the tile shows, in the tile's order, and the tile's lines stay apart as words (WCAG
       // 2.5.3; e2e/sigil-wall.spec.ts runs axe's label-content-name-mismatch on the export).
