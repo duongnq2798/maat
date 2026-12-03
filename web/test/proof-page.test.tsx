@@ -9,7 +9,6 @@ import { readProof, type ProofClient } from "@/app/(site)/proof/load";
 import { DECISION_NOTE, TEAM_SET_NOTE } from "@/app/(site)/proof/team";
 import { COINBASE_INDEXER, VERIFIED_ACCOUNT_SCHEMA, type Attestation } from "@/app/(site)/proof/verified";
 import { HIDDEN_BRIEFS } from "@/content/ask-hidden";
-import { PROOF_BOUNTY } from "@/content/proof-bounty";
 import { PROOF_SENDS } from "@/content/proof-sends";
 import { PROOF_STOPS } from "@/content/proof-stops";
 import { PROOF_TEAM } from "@/content/proof-team";
@@ -78,7 +77,7 @@ const CHAIN: ProofChain = {
 };
 /** How many sends the owner's committed list holds: in CHAIN, its nonces 0 to OWNER_SENDS - 1, all before the deploy block. */
 const OWNER_SENDS = PROOF_SENDS.find((s) => s.wallet.toLowerCase() === OWNER.toLowerCase())!.txs.length;
-const LISTS = { team: PROOF_TEAM, hidden: HIDDEN_BRIEFS, bounty: PROOF_BOUNTY, sends: PROOF_SENDS, stops: PROOF_STOPS };
+const LISTS = { team: PROOF_TEAM, hidden: HIDDEN_BRIEFS, sends: PROOF_SENDS, stops: PROOF_STOPS };
 const BRIEF_LINES = ["outside-briefs", "outside-wallets", "verified", "team-briefs", "hidden-briefs"];
 const DECISION_LINES = ["owner-decisions", "agent-decisions", "probe-decisions", "brief-decisions"];
 
@@ -91,8 +90,9 @@ describe("/proof while deployments/README.md records no MaatInbox", () => {
     const state = document.querySelector('[data-proof-state="not-recorded"]');
     expect(state?.textContent).toContain("Counting starts when the inbox is recorded.");
     for (const key of BRIEF_LINES) expect(value(key)).toBe("not deployed");
-    // The bounty line comes from its committed list, which needs no inbox.
-    expect(value("bounty-claimants")).toBe(String(PROOF_BOUNTY.length));
+    // Maat offers no bounty, so the page has no bounty line.
+    expect(screen.queryByTestId("proof-bounty-claimants")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/bount/i);
     // No chain read runs without an inbox, so no Decision is read.
     for (const key of DECISION_LINES) expect(value(key)).toBe("not read");
     expect(document.querySelector('[data-testid$="-split"]')).toBeNull();
@@ -194,7 +194,6 @@ describe("/proof with a MaatInbox recorded", () => {
     expect(value("verified")).toBe("1");
     expect(value("team-briefs")).toBe("1");
     expect(value("hidden-briefs")).toBe("0");
-    expect(value("bounty-claimants")).toBe("0");
     expect(screen.getByText(/Counted to block 62,001,000/)).toBeInTheDocument();
 
     const table = screen.getByRole("table", { name: "Outside wallets" });
@@ -231,7 +230,6 @@ describe("/proof with a MaatInbox recorded", () => {
     render(<ProofApp initial={proofConfig(ROWS(true))} deps={{ client: proofChainClient(chain), fetchConfig: never }} />);
     await waitFor(() => expect(document.querySelector('[data-proof-state="incomplete"]')).not.toBeNull(), { timeout: 15_000 });
     for (const key of BRIEF_LINES) expect(value(key)).toBe("incomplete");
-    expect(value("bounty-claimants")).toBe("0");
     expect(screen.queryByText(/Counted to block/)).toBeNull();
     // The Decision lines keep their number, and say the block and the vault they were counted from.
     for (const key of DECISION_LINES) expect(value(key)).toBe("0");
@@ -366,7 +364,6 @@ describe("/proof with a MaatInbox recorded", () => {
       "Brief-driven Decisions",
       "Team briefs",
       "Hidden briefs",
-      "Bounty claimants",
     ]);
     const team = within(screen.getByRole("table", { name: "Team set" })).getAllByRole("row").slice(1);
     expect(team.map((r) => r.querySelector("td")?.textContent)).toEqual([OWNER.toLowerCase(), EXECUTOR.toLowerCase()]);

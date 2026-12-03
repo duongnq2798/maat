@@ -10,7 +10,6 @@ import { ProofApp } from "@/app/(site)/proof/ProofApp";
 import { ProofCounts } from "@/app/(site)/proof/ProofCounts";
 import { CountDigits, READING } from "@/components/instrument/CountDigits";
 import { HIDDEN_BRIEFS } from "@/content/ask-hidden";
-import { PROOF_BOUNTY } from "@/content/proof-bounty";
 import { PROOF_SENDS } from "@/content/proof-sends";
 import { PROOF_STOPS } from "@/content/proof-stops";
 import { PROOF_TEAM } from "@/content/proof-team";
@@ -32,7 +31,7 @@ const INBOX_TX: Hash = `0x${"d1".repeat(32)}`;
 const DEPLOY = 62_000_000n;
 const VAULT = docsData.deployments.find((r) => r.contract === "MandateVault")!.address as Address;
 const DEPLOYMENTS = docsData.deployments.filter((r) => r.network === "Base mainnet").map(({ contract, address, tx }) => ({ contract, address, tx }));
-const LISTS = { team: PROOF_TEAM, hidden: HIDDEN_BRIEFS, bounty: PROOF_BOUNTY, sends: PROOF_SENDS, stops: PROOF_STOPS };
+const LISTS = { team: PROOF_TEAM, hidden: HIDDEN_BRIEFS, sends: PROOF_SENDS, stops: PROOF_STOPS };
 
 const brief = (id: number, text: string): Brief => ({ id, from: ALICE, text, blockNumber: BigInt(100 + id), txHash: hash32(9000 + id), logIndex: 0 });
 const sources = (list: readonly Brief[]): WeighingSources => ({
@@ -232,11 +231,20 @@ describe("a count rolls from … to its number", () => {
 
   it("rolls /proof's lines from … to their numbers, and leaves the words of a line with no number as text", () => {
     const { rerender } = render(<ProofCounts count={null} verified={null} state="reading" />);
-    const cell = () => screen.getByTestId("proof-bounty-claimants").querySelector("[data-digits]");
+    const cell = () => screen.getByTestId("proof-owner-decisions").querySelector("[data-digits]");
     const before = cell();
     expect(before).toHaveTextContent(READING);
-    rerender(<ProofCounts count={countBriefs([], LISTS)} verified={new Map()} state="not-deployed" />);
-    // The same cells, now holding the number: the bounty line, from a committed list, keeps its own with no inbox.
+    const decisions = {
+      tally: {
+        "owner, by hand": { allowed: 1, refused: 0 },
+        agent: { allowed: 0, refused: 0 },
+        probe: { allowed: 0, refused: 0 },
+        "brief-driven": { allowed: 0, refused: 0 },
+      },
+      rows: [],
+    };
+    rerender(<ProofCounts count={countBriefs([], LISTS)} verified={new Map()} state="not-deployed" decisions={decisions} />);
+    // The same cells, now holding the number: a Decision line, from the vault's Decision logs, keeps its own with no inbox.
     expect(cell()).toBe(before);
     expect(cell()).toHaveTextContent(/^\d+$/);
     expect(animated.length).toBeGreaterThan(0);

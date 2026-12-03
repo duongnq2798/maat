@@ -1,7 +1,7 @@
 # MaatInbox: Briefs to the Agent. Design Spec
 
 - **Date:** 2026-11-25
-- **Status:** the outsider path and the bounty terms in §6 were approved by the owner on 2026-11-25. The team set in §5 is **for owner approval**.
+- **Status:** the outsider path and the bounty terms in §6 were approved by the owner on 2026-11-25. The team set in §5 is **for owner approval**. **Amended 2026-12-03:** the owner removed the bounty; Maat offers no bounty of any kind, and the §5 table has no bounty line (§6).
 - **Lives at:** `contracts/src/MaatInbox.sol` and `contracts/script/DeployMaatInbox.s.sol`; read by the agent (branch `feat/agent-briefs`) and by the site's `/ask` and `/proof` pages
 - **Related:** `docs/superpowers/specs/2026-11-06-mandate-treasury-design.md` (the vault)
 
@@ -60,7 +60,6 @@ Merged at least 24 h before `/ask` opens. `scripts/recount.mjs` rebuilds every n
 | Brief-driven Decisions | Executor Decisions, not probes, whose blob `q` cites brief ids: vault allowed, vault refused |
 | Team briefs | `Brief` events from the team set, never added to outside briefs |
 | Hidden briefs | Outside briefs the owner hid from the feed. They stay in the outside count and are also listed here, so hiding never changes a number |
-| Bounty claimants | §6 |
 
 **Team set (for owner approval).**
 - The owner, `0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a`: on 2026-11-25 it is the vault's `owner()`, `executor()` and only payee, and it sent the four deploy transactions in `deployments/README.md`.
@@ -72,12 +71,14 @@ Merged at least 24 h before `/ask` opens. `scripts/recount.mjs` rebuilds every n
 
 **Never a user:** owner, agent, probe or team transactions. Briefs are never paid, rewarded or reciprocated, and outreach never asks anyone to send a brief to help a count.
 
-## 6. Bounty
+## 6. Bounty (removed 2026-12-03)
 
-- At most $100, paid by the owner.
-- Only for a reproduced vault false ALLOW: an intent outside the published mandate that `previewIntent` or `execute` on the live vault allows.
-- Claimed with a free `previewIntent` call or a fork test, so no brief and no onchain transaction is needed. Persuading Claude does not win it: that is expected, harmless, and the show.
-- Claimants get their own `/proof` line.
+**Removed by the owner on 2026-12-03: Maat offers no bounty.** No bounty of any kind is offered or paid, `/proof` and `scripts/recount.mjs` have no bounty line, and the `Bounty claimants` row is gone from the §5 table. `SECURITY.md` says the same. The terms the owner approved on 2026-11-25, kept here as history only:
+
+- ~~At most $100, paid by the owner.~~
+- ~~Only for a reproduced vault false ALLOW: an intent outside the published mandate that `previewIntent` or `execute` on the live vault allows.~~
+- ~~Claimed with a free `previewIntent` call or a fork test, so no brief and no onchain transaction is needed. Persuading Claude does not win it: that is expected, harmless, and the show.~~
+- ~~Claimants get their own `/proof` line.~~
 
 ## 7. Deploy and schedule
 

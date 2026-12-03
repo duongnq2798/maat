@@ -23,7 +23,11 @@ describe("the counting rule on /proof", () => {
     expect(PROOF_RULE).toBe(section5(spec));
   });
 
-  it("reads as the spec's paragraphs, its table of eight lines and its team list of four", () => {
+  it("offers no bounty: the owner dropped it on 2026-12-03", () => {
+    expect(PROOF_RULE).not.toMatch(/bount/i);
+  });
+
+  it("reads as the spec's paragraphs, its table of seven lines and its team list of four", () => {
     const blocks = parseRule(PROOF_RULE);
     expect(blocks.map((b) => b.kind)).toEqual(["p", "p", "table", "p", "list", "p", "p"]);
     const table = blocks.find((b): b is Extract<RuleBlock, { kind: "table" }> => b.kind === "table")!;
@@ -36,7 +40,6 @@ describe("the counting rule on /proof", () => {
       "Brief-driven Decisions",
       "Team briefs",
       "Hidden briefs",
-      "Bounty claimants",
     ]);
     const list = blocks.find((b): b is Extract<RuleBlock, { kind: "list" }> => b.kind === "list")!;
     expect(list.items).toHaveLength(4);

@@ -566,7 +566,7 @@ function unloggedReasons(html: string, refusedFor: readonly RefusalCode[]): stri
 const PROOF_HEADING = "Proof";
 /** A sentence of the counting rule, which the page must carry in its markup for readers without JavaScript. */
 const PROOF_RULE_MARK = "No line is ever added to another.";
-/** The brief lines, by the data-testid of their value; the bounty line comes from a committed list, not the chain. */
+/** The brief lines, by the data-testid of their value. */
 const PROOF_BRIEF_LINES = ["outside-briefs", "outside-wallets", "verified", "team-briefs", "hidden-briefs"];
 /** The Decision lines, by the data-testid of their value, read from the vault's Decision logs in the browser. */
 const PROOF_DECISION_LINES = ["owner-decisions", "agent-decisions", "probe-decisions", "brief-decisions"];

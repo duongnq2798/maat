@@ -20,7 +20,6 @@ export const PROOF_RULE = [
   "| Brief-driven Decisions | Executor Decisions, not probes, whose blob `q` cites brief ids: vault allowed, vault refused |",
   "| Team briefs | `Brief` events from the team set, never added to outside briefs |",
   "| Hidden briefs | Outside briefs the owner hid from the feed. They stay in the outside count and are also listed here, so hiding never changes a number |",
-  "| Bounty claimants | §6 |",
   "",
   "**Team set (for owner approval).**",
   "- The owner, `0x3c3a66f713DAE7e4A03Bbd81dB79FF65F42C1D6a`: on 2026-11-25 it is the vault's `owner()`, `executor()` and only payee, and it sent the four deploy transactions in `deployments/README.md`.",

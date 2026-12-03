@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ASK_OPEN } from "@/content/ask-open";
 import { HIDDEN_BRIEFS } from "@/content/ask-hidden";
-import { PROOF_BOUNTY } from "@/content/proof-bounty";
 import { PROOF_SENDS } from "@/content/proof-sends";
 import { PROOF_STOPS } from "@/content/proof-stops";
 import { PROOF_TEAM } from "@/content/proof-team";
@@ -23,7 +22,7 @@ import { RULE_SPEC } from "./rule";
 import { DECISION_NOTE, TEAM_SET_NOTE, type TeamTrace } from "./team";
 
 const REPO = "https://github.com/duongnq2798/maat";
-const LISTS: ProofLists = { team: PROOF_TEAM, hidden: HIDDEN_BRIEFS, bounty: PROOF_BOUNTY, sends: PROOF_SENDS, stops: PROOF_STOPS };
+const LISTS: ProofLists = { team: PROOF_TEAM, hidden: HIDDEN_BRIEFS, sends: PROOF_SENDS, stops: PROOF_STOPS };
 
 export interface ProofDeps {
   client?: ProofClient;
@@ -300,7 +299,7 @@ export function ProofApp({
       <Section
         id="counts-title"
         title="The counts"
-        lead="Each line is kept apart and never added to another. The team's own briefs are on their own line, a brief the owner hid from the /ask feed still counts, and bounty claimants are listed apart."
+        lead="Each line is kept apart and never added to another. The team's own briefs are on their own line, and a brief the owner hid from the /ask feed still counts."
       >
         {config.inbox === null || askOpen ? null : (
           <p data-proof-closed="" className="m-0 max-w-[720px] text-[15px] font-medium leading-relaxed text-ink">
@@ -330,7 +329,7 @@ export function ProofApp({
       <Section
         id="recount-title"
         title="Recount it yourself"
-        lead="The script reads the deployments table from deployments/README.md and the five lists from web/content/, then every Brief log, the team trace, the vault's Decision logs and the Verified Accounts from a keyless Base RPC. It has no dependency, runs the team trace this page runs, and prints the lines above in the same words."
+        lead="The script reads the deployments table from deployments/README.md and the four lists from web/content/, then every Brief log, the team trace, the vault's Decision logs and the Verified Accounts from a keyless Base RPC. It has no dependency, runs the team trace this page runs, and prints the lines above in the same words."
       >
         {/* It scrolls sideways on a phone, so it is a named tab stop a keyboard can scroll, as the site's other code
             blocks that scroll are (axe scrollable-region-focusable). */}
