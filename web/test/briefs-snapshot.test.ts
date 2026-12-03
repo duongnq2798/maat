@@ -340,6 +340,17 @@ describe("takeBriefsSnapshot", () => {
     const written = await takeBriefsSnapshot({ client: fakeLedgerClient(briefsChain()), inbox: BRIEFS_INBOX, deployTx: BRIEFS_DEPLOY_TX, block: BRIEFS_AT });
     expect(Object.keys(written)).toEqual(["v", "chainId", "inbox", "floor", "block", "blockHash", "logs"]);
   });
+
+  it("records block N's time when the RPC gave it, for the landing's \"as of\", and a read keeps it", async () => {
+    const at = { ...BRIEFS_AT, timestamp: 1_796_178_218n };
+    const written = await takeBriefsSnapshot({ client: fakeLedgerClient(briefsChain()), inbox: BRIEFS_INBOX, deployTx: BRIEFS_DEPLOY_TX, block: at });
+    expect(Object.keys(written)).toEqual(["v", "chainId", "inbox", "floor", "block", "blockHash", "blockTime", "logs"]);
+    expect(written.blockTime).toBe(1_796_178_218);
+    expect({ ...written, blockTime: undefined }).toEqual({ ...fixture, blockTime: undefined });
+    expect(parseBriefsSnapshot(written, BRIEFS_INBOX)?.blockTime).toBe(1_796_178_218);
+    // A time that is not a whole, positive second is no snapshot's.
+    for (const blockTime of [-1, 1.5, "1796178218"]) expect(parseBriefsSnapshot({ ...written, blockTime }, BRIEFS_INBOX), String(blockTime)).toBeNull();
+  });
 });
 
 describe("the committed Brief snapshot", () => {
@@ -395,6 +406,17 @@ describe("npm run snapshot", () => {
     expect(firstWrite).toBeGreaterThan(0);
     expect(script.indexOf("checkSnapshot(checker")).toBeLessThan(firstWrite);
     expect(script.indexOf("checkBriefsSnapshot(checker")).toBeLessThan(firstWrite);
+    // N's time comes with N's hash, from the same finalized block, so the landing can say "as of" it.
+    expect(script).toMatch(/const at = \{ number: finalized\.number, hash: finalized\.hash, timestamp: finalized\.timestamp \}/);
+  });
+
+  it("is documented with the data PR that refreshes the Brief snapshot", () => {
+    const readme = readFileSync(join(process.cwd(), "README.md"), "utf8");
+    const section = readme.slice(readme.indexOf("### Briefs refresh"));
+    expect(section.startsWith("### Briefs refresh")).toBe(true);
+    for (const step of ["data/briefs-refresh-", "npm run snapshot", "node scripts/recount.mjs --to-block", "content/briefs-count.ts", "BRIEF_SENDERS_CHECKED"]) {
+      expect(section, step).toContain(step);
+    }
   });
 
   it("is documented as writing both snapshots", () => {

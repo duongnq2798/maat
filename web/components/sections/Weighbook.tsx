@@ -5,6 +5,7 @@ import {
   BRIEFS,
   DECISIONS,
   etDayLabel,
+  etDate,
   etStamp,
   FUZZ,
   RED_TEAM,
@@ -117,8 +118,9 @@ export function Weighbook({
   className?: string;
   lamp?: ReactNode;
   /**
-   * Whether the foot names the brief counts of the committed Brief snapshot. /proof counts the briefs live a screen
-   * below, so its foot leaves them to that count rather than show a snapshot's figure above a live one.
+   * Whether the foot names the brief counts of the committed Brief snapshot, with the time of its block: the counts are
+   * true as of then, and a data PR refreshes them. /proof counts the briefs live a screen below, so its foot leaves them
+   * to that count rather than show a snapshot's figure above a live one.
    */
   briefs?: boolean;
 }) {
@@ -209,7 +211,7 @@ export function Weighbook({
       </ol>
       <p className="wb-foot">
         <a href={L.notProven} className="tap">
-          {`What this does not prove: ${briefs ? `${n(BRIEFS.outside)} outside briefs (${n(BRIEFS.team)} from our team) · ` : ""}unaudited · a small treasury of our own, on purpose `}
+          {`What this does not prove: ${briefs ? `${n(BRIEFS.outside)} outside briefs (${n(BRIEFS.team)} from our team), as of ${etDate(BRIEFS.asOf)} · ` : ""}unaudited · our own small treasury, on purpose `}
           <span aria-hidden="true">→</span>
         </a>
       </p>

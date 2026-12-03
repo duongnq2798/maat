@@ -4,7 +4,9 @@
 // While the table records a MaatInbox, it also writes content/generated/briefs-snapshot.json at the same block N, the
 // same way: every log of the inbox (its Brief logs) from its deploy block to N, which /ask and /proof start their read
 // of the Brief logs from. With no brief sent, that file holds no log and still says that the blocks to N hold none.
-// The script only reads Base, through keyless RPCs, and the build never runs it: a data PR commits the files it writes.
+// The script only reads Base, through keyless RPCs, and the build never runs it: a data PR commits the files it writes
+// (web/README.md, "Briefs refresh", for the data/briefs-refresh-<date> PR). The Brief snapshot also records N's time,
+// which the landing's "N outside briefs (K from our team), as of <time>" line says; the script prints that line.
 //
 // Usage (in web/): npm run snapshot [-- --rpc <https URL>] [--check <https URL>] [--fresh]
 // --rpc is where the logs are read, https://base-rpc.publicnode.com by default (mainnet.base.org refuses eth_getLogs).
@@ -17,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { createPublicClient, http } from "viem";
 import { base } from "viem/chains";
+import { briefSender, splitSnapshotBriefs } from "../content/briefs-count";
 import deployments from "../content/generated/deployments.json";
 import { BASE_CHAIN_ID, deploymentConfig } from "../lib/chain/config";
 import { decodeVaultLogs } from "../lib/chain/events";
@@ -117,7 +120,8 @@ async function main(): Promise<void> {
     `snapshot: vault ${recorded.vault}${inbox ? ` and inbox ${inbox.inbox}` : ""} on ${rpc.origin}, finalized block ${finalized.number}, ${span}-block chunks${previous || previousBriefs ? ", building on the committed files" : ""}`,
   );
   const started = Date.now();
-  const at = { number: finalized.number, hash: finalized.hash };
+  // N's time comes from the same block as its hash: the Brief snapshot records it for the landing's "as of".
+  const at = { number: finalized.number, hash: finalized.hash, timestamp: finalized.timestamp };
   const tuning = { block: at, span, minSpan: span < LOG_CHUNK ? span : undefined, concurrency: 2 };
   const snapshot = await takeSnapshot({
     ...tuning,
@@ -160,6 +164,15 @@ async function main(): Promise<void> {
     console.log(
       `wrote content/generated/briefs-snapshot.json: ${briefs.logs.length} Brief log${briefs.logs.length === 1 ? "" : "s"} of ${briefs.inbox}, blocks ${briefs.floor} to ${briefs.block}, block hash ${briefs.blockHash}`,
     );
+    // What the landing's line will say, by content/briefs-count.ts; a sender it has not placed needs the recount first.
+    const split = splitSnapshotBriefs(briefs.logs.map((l) => briefSender(l.topics)));
+    const asOf = briefs.blockTime === undefined ? "no block time" : new Date(briefs.blockTime * 1000).toISOString();
+    console.log(`landing line: ${split.outside} outside briefs (${split.team} from our team), as of block ${briefs.block} (${asOf})`);
+    if (split.unchecked.length > 0) {
+      console.log(
+        `not placed yet, off the /proof team list: ${split.unchecked.join(", ")}. Run node scripts/recount.mjs --to-block ${briefs.block} and record each in content/briefs-count.ts (web/README.md, "Briefs refresh").`,
+      );
+    }
   } else {
     // A Brief snapshot left from an inbox the table no longer records would sit at another block than the decisions file.
     const stale = existsSync(BRIEFS_OUT);

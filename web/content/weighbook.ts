@@ -1,4 +1,5 @@
 import { decodeExecuteInput } from "@/lib/chain/rationale";
+import { briefSender, splitSnapshotBriefs } from "./briefs-count";
 import { etOffsetSeconds, isoOfDay, localTime } from "./calendar";
 import { DECISION_PAGES, type DecisionPage, decisionPath } from "./decision-pages";
 import { dayLabel } from "./format";
@@ -6,7 +7,6 @@ import briefs from "./generated/briefs-snapshot.json" with { type: "json" };
 import forkEvals from "./generated/fork-evals.json" with { type: "json" };
 import fuzz from "./generated/fuzz.json" with { type: "json" };
 import tally from "./generated/journal-tally.json" with { type: "json" };
-import { PROOF_TEAM } from "./proof-team";
 import { RECORDED_CALLDATA } from "./recorded-calldata";
 
 /**
@@ -18,7 +18,7 @@ import { RECORDED_CALLDATA } from "./recorded-calldata";
  * - Decisions: the Decisions this build records (content/decision-pages.ts) and their calldata.
  * - Red team: content/generated/fork-evals.json, docs:gen's copy of docs/security/fork-evals/summary.json.
  * - Fuzz: content/generated/fuzz.json, docs:gen's copy of docs/security/fuzz/results.json.
- * - What this does not prove: content/generated/briefs-snapshot.json, split by the /proof team list.
+ * - What this does not prove: content/generated/briefs-snapshot.json, split by the /proof team list, as of its block.
  */
 
 /** "Thu 26 Nov" in New York, for a unix second. */
@@ -32,8 +32,11 @@ export function etStamp(sec: number): string {
   const { minuteOfDay } = localTime(sec);
   const hh = String(Math.floor(minuteOfDay / 60)).padStart(2, "0");
   const mm = String(minuteOfDay % 60).padStart(2, "0");
-  return `${etDayLabel(sec).replace(/^\S+ /, "")} ${hh}:${mm} ET`;
+  return `${etDate(sec)} ${hh}:${mm} ET`;
 }
+
+/** "1 Dec": the New York date of a unix second, with no weekday, as the Weighbook's closing line says "as of" it. */
+export const etDate = (sec: number) => etDayLabel(sec).replace(/^\S+ /, "");
 
 /**
  * The New York wall-clock hour of a unix second, counted from 1970-01-01 00:00 ET, with its fraction: the journal
@@ -182,15 +185,16 @@ export const FUZZ = {
   label: fuzz.label,
 } as const;
 
-const TEAM = new Set(PROOF_TEAM.map((w) => w.address.toLowerCase()));
-/** A brief's sender: its log's third topic. */
-const briefSender = (topics: readonly string[]) => `0x${(topics[2] ?? "").slice(26)}`.toLowerCase();
-const teamBriefs = count(briefs.logs, (l) => TEAM.has(briefSender(l.topics)));
-
-/** The closing line's briefs: from the /proof team list, and from anyone else. */
+/**
+ * The closing line's briefs, from the committed Brief snapshot: from the /proof team list (and any sender the recount
+ * traced to the team), and from anyone else (content/briefs-count.ts). `asOf` is the unix second of the snapshot's block:
+ * the line is true as of then, and a data PR refreshes it (web/README.md, "Briefs refresh").
+ */
+const briefSplit = splitSnapshotBriefs(briefs.logs.map((l) => briefSender(l.topics)));
 export const BRIEFS = {
-  team: teamBriefs,
-  outside: briefs.logs.length - teamBriefs,
+  team: briefSplit.team,
+  outside: briefSplit.outside,
+  asOf: briefs.blockTime,
 } as const;
 
 /** Each row's way to its proof. */
