@@ -11,6 +11,15 @@ export const PALETTE = {
   refuse: "#C2410C",
   refuseTint: "#FFF1EA",
   feather: "#6E83FF",
+  ink3: "#8A90A0",
+  lcd2: "#B4BAC6",
+  passLit: "#9DAEFF",
+  lampPass: "#4D6BFF",
+  refuseLit: "#FF9B66",
+  lampRefuse: "#FF5A1F",
+  night: "#080B18",
+  night2: "#0F1427",
+  nightLine: "#1F2744",
 } as const;
 
 /** The mark on a 30×30 grid (spec §2.4): a balance, Ma'at's feather on the left, an order block on the right. */
