@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import type { Hash } from "viem";
 import { DOCS_FACTS } from "@/content/docs-facts";
 import { FACTS } from "@/content/facts";
 import { formatInt } from "@/content/format";
 import { basescanTx } from "@/lib/chain/basescan";
+import { briefAnchor } from "@/lib/chain/inbox";
 import { formatDateUtc, formatUtc } from "@/lib/live/format";
+import { CopyBriefLink } from "./BriefLink";
 
 /** What the page found in the included transaction's calldata. */
 export type SuffixCheck = "end" | "inside" | "none" | "unread";
@@ -126,12 +128,15 @@ const CLOSE =
  * the rail and the feed, CLS 0.026 at 390 and 0.033 at 1440). It opens once its block time is read (`time`), so it
  * opens at its final size and nothing in it moves either. Focus moves to its heading; Escape or Close shut it, and
  * BriefForm gives the focus back to its "Show the receipt" button. When the time could not be read, it says so and
- * keeps the rest.
+ * keeps the rest. It links to the brief's own row in the feed, /ask#b-N, and copies that permalink: following the link
+ * shuts the dialog with `onClose("feed")`, puts #b-N in the address, and leaves the focus to the row (BriefsPanel).
  */
-export function BriefReceipt({ included, time, onClose }: { included: IncludedBrief; time: BlockTime; onClose: () => void }) {
+export function BriefReceipt({ included, time, onClose }: { included: IncludedBrief; time: BlockTime; onClose: (to?: "feed") => void }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  // True once the link to the row is followed, so the close it causes hands the focus to the feed.
+  const toFeed = useRef(false);
   const { hash, block, brief, suffix } = included;
 
   // Opens once, on the page's top layer, with the focus on the heading. jsdom has no showModal: there it is only open.
@@ -146,11 +151,22 @@ export function BriefReceipt({ included, time, onClose }: { included: IncludedBr
 
   useEffect(() => {
     const d = dialog.current;
-    const closed = () => onClose();
+    const closed = () => onClose(toFeed.current ? "feed" : undefined);
     d?.addEventListener("close", closed);
     return () => d?.removeEventListener("close", closed);
   }, [onClose]);
 
+  const anchor = briefAnchor(brief);
+  const goToRow = (e: ReactMouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    toFeed.current = true;
+    const d = dialog.current;
+    if (d && typeof d.close === "function") d.close();
+    else onClose("feed");
+    // The same fragment again fires no hashchange, so the feed hears it from this one.
+    if (window.location.hash === `#${anchor}`) window.dispatchEvent(new HashChangeEvent("hashchange"));
+    else window.location.hash = anchor;
+  };
   const when = (f: (sec: number) => string) =>
     time.state === "read" ? <time dateTime={new Date(time.sec * 1000).toISOString()}>{f(time.sec)}</time> : "Not read: Base did not answer.";
   // A child of <body>, as the replay: the form's card around it would lend it its layout.
@@ -197,6 +213,12 @@ export function BriefReceipt({ included, time, onClose }: { included: IncludedBr
         <p data-sent-tx={hash} className="m-0 text-[15px] text-ink">
           Included in block {formatInt(Number(block))} as brief #{brief}. It is in the Briefs feed on this page.
         </p>
+        <div data-receipt-permalink="" className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <a href={`#${anchor}`} onClick={goToRow} className="tap text-[15px] font-medium">
+            Go to brief #{brief} in the feed
+          </a>
+          <CopyBriefLink id={brief} />
+        </div>
         <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-[13px]">
           <dt className="text-ink-2">Transaction</dt>
           <dd className="m-0 flex flex-col items-start gap-2">

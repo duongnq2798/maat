@@ -123,6 +123,20 @@ export function briefFromFragment(hash: string): string | null {
   return text === "" ? null : plainBriefText(text);
 }
 
+/**
+ * The id of brief N's row in the /ask feed, "b-N", so /ask#b-N is that brief's permalink. It never collides with the
+ * prefill: neither "#b-" nor BRIEF_FRAGMENT starts the other.
+ */
+export const briefAnchor = (id: number) => `b-${id}`;
+
+/** The brief a permalink names, /ask#b-N with N a positive safe integer written plainly, or null for any other fragment. */
+export function briefIdFromFragment(hash: string): number | null {
+  const m = /^#b-([1-9][0-9]{0,15})$/.exec(hash);
+  if (m === null) return null;
+  const id = Number(m[1]);
+  return Number.isSafeInteger(id) ? id : null;
+}
+
 /** One Brief event. `text` is the decoded string as sent: show it only through plainBriefText, as text. */
 export interface Brief {
   id: number;

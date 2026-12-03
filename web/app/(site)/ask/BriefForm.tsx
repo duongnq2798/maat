@@ -266,6 +266,7 @@ export function BriefForm({
   deployTx,
   client,
   onIncluded,
+  onAccount,
   deps = {},
 }: {
   inbox: InboxDeployment;
@@ -273,6 +274,8 @@ export function BriefForm({
   deployTx: Hash | null;
   client: LedgerClient;
   onIncluded: () => void;
+  /** The account a wallet gave the page for a send, so the feed can mark that wallet's briefs "yours". */
+  onAccount?: (account: Address) => void;
   deps?: BriefFormDeps;
 }) {
   const id = useId();
@@ -288,10 +291,11 @@ export function BriefForm({
   const [held, setHeld] = useState<string | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const showReceipt = useRef<HTMLButtonElement>(null);
-  // The dialog shuts on Escape or Close; the focus goes back to the button that opens it again.
-  const closeReceipt = useCallback(() => {
+  // The dialog shuts on Escape or Close; the focus goes back to the button that opens it again. Shut by its link to the
+  // brief's row, the focus is the feed's: the row takes it.
+  const closeReceipt = useCallback((to?: "feed") => {
     setReceiptOpen(false);
-    requestAnimationFrame(() => showReceipt.current?.focus());
+    if (to !== "feed") requestAnimationFrame(() => showReceipt.current?.focus());
   }, []);
   const codeRead = useRef<Promise<BuilderCodeRead> | null>(null);
   const depsRef = useRef(deps);
@@ -341,6 +345,7 @@ export function BriefForm({
       setStatus({ step: "sign", text: SAY.connecting(name) });
       const provider = via.kind === "injected" ? via.wallet.provider : await (depsRef.current.baseAccount ?? baseAccountProvider)();
       const account = await requestAccount(provider);
+      onAccount?.(account);
       const read = await (codeRead.current ?? Promise.resolve<BuilderCodeRead>({ state: "unavailable", why: "the read did not start" }));
       const suffix = read.state === "read" ? read.suffix : null;
       let hash: Hash | null;

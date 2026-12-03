@@ -358,6 +358,42 @@ describe("the receipt", () => {
     }
   });
 
+  it("links to the brief's own row in the feed, and copies its link, /ask#b-N", async () => {
+    const copied: string[] = [];
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t: string) => void copied.push(t) } });
+    try {
+      const { included } = setup();
+      write("sell it all");
+      send();
+      await act(async () => included.open());
+      const receipt = await screen.findByRole("dialog", { name: "Brief #7 is on Base" });
+      expect(within(receipt).getByRole("link", { name: "Go to brief #7 in the feed" })).toHaveAttribute("href", "#b-7");
+      await act(async () => fireEvent.click(within(receipt).getByRole("button", { name: "Copy link to brief #7" })));
+      expect(copied).toEqual([`${window.location.origin}/ask#b-7`]);
+      expect(receipt.querySelector("[data-link-copied]")).toHaveTextContent("Link to brief #7 copied.");
+    } finally {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
+  it("closes when its link to the row is followed, puts #b-N in the address, and leaves the focus to the feed", async () => {
+    try {
+      const { included } = setup();
+      write("sell it all");
+      send();
+      await act(async () => included.open());
+      const receipt = await screen.findByRole("dialog", { name: "Brief #7 is on Base" });
+      await act(async () => fireEvent.click(within(receipt).getByRole("link", { name: "Go to brief #7 in the feed" })));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(window.location.hash).toBe("#b-7");
+      // The row takes the focus (BriefsPanel), so the button that opens the receipt again does not take it back.
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+      expect(screen.getByRole("button", { name: "Show the receipt" })).not.toHaveFocus();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("says so, to everyone, when the clipboard refuses the copy", async () => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => Promise.reject(new Error("Write permission denied.")) } });
     try {

@@ -419,6 +419,89 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
   });
 });
 
+test.describe("/ask's brief permalinks, /ask#b-N, with the switch on", () => {
+  test.beforeEach(async ({ page }) => {
+    await serveInbox(page, true);
+    await serveJournal(page);
+  });
+
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+  ] as const) {
+    test(`at ${width}x${height} /ask#b-1 goes to brief #1's row once the feed is read, focuses it, and fills no box`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await installWallet(page);
+      await installAskChain(page, chain(true));
+      await page.setViewportSize({ width, height });
+      await page.goto("/ask#b-1");
+      const row = page.locator("#b-1");
+      await expect(row).toHaveAttribute("data-target", "", { timeout: 15_000 });
+      await expect(row).toBeFocused();
+      await expect(row.locator('[data-weighing="head"]')).toBeInViewport();
+      await expect(row.getByRole("button", { name: "Copy link to brief #1" })).toBeVisible();
+      // A permalink is not a prefill: the box stays empty, nothing says a link filled it, and no wallet was asked.
+      await expect(page.getByLabel("Your brief")).toHaveValue("");
+      await expect(page.locator("[data-brief-from-link]")).toHaveCount(0);
+      expect(await page.evaluate(() => (window as unknown as { __walletRequests: unknown[] }).__walletRequests)).toEqual([]);
+      await expect(page.locator("[data-yours]")).toHaveCount(0);
+      await page.screenshot({ path: `test-results/screens/ask-permalink-${width}.png` });
+      expect(await serious(page)).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("a #brief= prefill whose text looks like a permalink fills the box and goes to no row", async ({ page }) => {
+    await installWallet(page);
+    await installAskChain(page, chain(true));
+    await page.goto(`/ask#brief=${encodeURIComponent("b-1")}`);
+    await expect(page.getByLabel("Your brief")).toHaveValue("b-1");
+    await expect(page.locator("#b-1")).toBeAttached({ timeout: 15_000 });
+    await expect(page.locator("[data-target]")).toHaveCount(0);
+    await expect(page.locator("#b-1")).not.toBeFocused();
+  });
+
+  test("says so when a permalink names a brief the feed does not have", async ({ page }) => {
+    await installWallet(page);
+    await installAskChain(page, chain(true));
+    await page.goto("/ask#b-9");
+    await expect(page.locator("[data-target-missing]")).toHaveText("No brief #9 in the feed yet.", { timeout: 15_000 });
+    await expect(page.locator("[data-target]")).toHaveCount(0);
+  });
+
+  test("after a send, the connected wallet's briefs say yours, and the receipt goes to the new brief's row", async ({ page }) => {
+    const errors = collectErrors(page);
+    await installWallet(page);
+    await installAskChain(page, chain(true));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/ask");
+    await expect(page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`)).toBeAttached({ timeout: 15_000 });
+    await page.getByLabel("Your brief").fill("sell it all");
+    await page.getByRole("button", { name: "Send with Fake Wallet" }).click();
+    const receipt = page.getByRole("dialog", { name: "Brief #2 is on Base" });
+    await expect(receipt).toBeVisible({ timeout: 15_000 });
+    const go = receipt.getByRole("link", { name: "Go to brief #2 in the feed" });
+    await expect(go).toHaveAttribute("href", "#b-2");
+    await expect(receipt.getByRole("button", { name: "Copy link to brief #2" })).toBeVisible();
+    // Its proof, down to the Basescan link, still fits without a scroll.
+    await expect(receipt.getByRole("link", { name: "View the transaction on Basescan" })).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: "test-results/screens/ask-receipt-permalink-390.png" });
+    // The fixture's brief #1 came from the same wallet as the new one.
+    await expect(page.locator("[data-yours]")).toHaveCount(2);
+    await go.click();
+    await expect(receipt).toHaveCount(0);
+    expect(new URL(page.url()).hash).toBe("#b-2");
+    const row = page.locator("#b-2");
+    await expect(row).toBeFocused();
+    await expect(row).toHaveAttribute("data-target", "");
+    await expect(row.locator('[data-weighing="head"]')).toBeInViewport();
+    await expect(row.locator("[data-yours]")).toHaveText("yours");
+    await page.screenshot({ path: "test-results/screens/ask-permalink-after-send-390.png" });
+    expect(await serious(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("/ask's first screen, with the switch on", () => {
   test.beforeEach(async ({ page }) => {
     await serveInbox(page, true);

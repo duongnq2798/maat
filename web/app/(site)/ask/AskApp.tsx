@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import type { Address } from "viem";
 import { ASK_INVITATION } from "@/content/ask-card";
 import { MAX_BRIEF_BYTES } from "@/lib/chain/inbox";
 import type { JournalRead } from "@/lib/chain/ledger";
@@ -85,6 +86,8 @@ export function AskApp({ initial, deps = {} }: { initial: AskConfig; deps?: AskD
   const [config, setConfig] = useState(initial);
   const [client] = useState<LedgerClient>(() => deps.client ?? createLedgerClient());
   const [reloadKey, setReloadKey] = useState(0);
+  // The wallet this page connected to send a brief, held only while the page is open: its briefs say "yours".
+  const [mine, setMine] = useState<Address | null>(null);
   const [fetchConfig] = useState(() => deps.fetchConfig ?? (() => fetchAskConfig()));
 
   useEffect(() => {
@@ -112,7 +115,7 @@ export function AskApp({ initial, deps = {} }: { initial: AskConfig; deps?: AskD
 
       <Section id="send-title" title="Send a brief" lead="Public and onchain for good, so put nothing private in it.">
         {open ? (
-          <BriefForm inbox={config.inbox} vault={config.vault} deployTx={config.deployTx} client={client} onIncluded={() => setReloadKey((n) => n + 1)} deps={deps} />
+          <BriefForm inbox={config.inbox} vault={config.vault} deployTx={config.deployTx} client={client} onIncluded={() => setReloadKey((n) => n + 1)} onAccount={setMine} deps={deps} />
         ) : (
           <p className="m-0 text-[15px] text-ink-2">The form appears here once /ask opens.</p>
         )}
@@ -144,6 +147,7 @@ export function AskApp({ initial, deps = {} }: { initial: AskConfig; deps?: AskD
             deployments={config.deployments}
             client={client}
             reloadKey={reloadKey}
+            mine={mine}
             {...(deps.journal ? { journal: deps.journal } : {})}
             {...(deps.team ? { team: deps.team } : {})}
           />
