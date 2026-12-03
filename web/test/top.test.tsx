@@ -229,7 +229,7 @@ describe("built on", () => {
   // a band of its own: a list named "Built on", whose visible label a screen reader does not count as a name.
   it("names the stack in text only, as a list at the foot of the treasury loop", () => {
     render(<TreasuryLoop />);
-    const section = screen.getByRole("region", { name: "Buying is live. Paying is armed." });
+    const section = screen.getByRole("region", { name: "Buying is live. Its first bill is paid." });
     const list = within(section).getByRole("list", { name: "Built on" });
     expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual([...STACK]);
     expect(STACK).toEqual(["Base", "B20 stocks", "Chainlink", "Aerodrome", "Aave V4", "Coinbase CDP", "Claude"]);
