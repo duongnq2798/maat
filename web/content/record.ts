@@ -1,6 +1,6 @@
-import { localTime, regularSession, type Session, sessionWindow } from "./calendar";
+import { isoOfDay, localTime, regularSession, type Session, sessionWindow } from "./calendar";
 import { FACTS } from "./facts";
-import { clockLabel } from "./format";
+import { clockLabel, dayLabel } from "./format";
 import type { ReasonCode } from "./reasons";
 
 /**
@@ -133,4 +133,10 @@ export function recordDay(m: RecordMoment): RecordDay {
   else if (verdict.why === "before-open") line = `The calendar had the market opening at ${clockLabel(verdict.openMin)} ET. ${at} was before it.`;
   else line = `The calendar had the market closing at ${closes}. ${at} was after it.`;
   return { session: window, minute: minuteOfDay, verdict, line };
+}
+
+/** A moment's time in New York, as the engine card writes it: "Thu 26 Nov 21:14 ET". */
+export function recordWhen(ts: number): string {
+  const { etDay, minuteOfDay } = localTime(ts);
+  return `${dayLabel(isoOfDay(etDay))} ${clockLabel(minuteOfDay)} ET`;
 }

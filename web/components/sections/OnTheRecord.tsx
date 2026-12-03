@@ -16,18 +16,13 @@ import {
   RECORD_TITLE,
   type RecordMoment,
   recordDay,
+  recordWhen,
   REGULAR_DAY,
 } from "@/content/record";
 import { basescanDecision, basescanRefusalNote } from "@/lib/live/basescan";
 import { SpecPlate } from "./SpecPlate";
 
 type MomentId = RecordMoment["id"];
-
-/** The moment's time in New York, as the engine card writes it: "Thu 26 Nov 21:14 ET". */
-export function recordWhen(ts: number): string {
-  const { etDay, minuteOfDay } = localTime(ts);
-  return `${dayLabel(isoOfDay(etDay))} ${clockLabel(minuteOfDay)} ET`;
-}
 
 /** The tab's first line: the moment's weekday and time in New York, "Thu 21:14". */
 export function recordTabTime(ts: number): string {
