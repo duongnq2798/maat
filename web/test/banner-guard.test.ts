@@ -83,8 +83,8 @@ describe("the generator's packages", () => {
   it("leave the landing's weight budget where it was", () => {
     const spec = readFileSync(join(WEB, "e2e", "weight.spec.ts"), "utf8");
     // 368,000 since the owner's ruling of 2026-12-02, for the Weighbook; 376,000 (and JS down to 176,000) since the Night
-    // Hall of 2026-12-03, for the night world, the wall of marks and its review fixes (e2e/weight.spec.ts says why); never
-    // for banners.
-    expect(spec).toContain("const BUDGET = { total: 376_000, js: 176_000, css: 18_000 } as const;");
+    // Hall of 2026-12-03, for the night world, the wall of marks and its review fixes; 377,000 since the evidence key of
+    // the story plan (P0-6), under the Night Hall amendment's ruling A4 (e2e/weight.spec.ts says why); never for banners.
+    expect(spec).toContain("const BUDGET = { total: 377_000, js: 176_000, css: 18_000 } as const;");
   });
 });
