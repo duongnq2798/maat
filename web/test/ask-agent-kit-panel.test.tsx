@@ -30,6 +30,12 @@ function setup() {
   );
   const send = screen.getByRole("region", { name: "Send a brief" });
   const builders = within(send).getByText("For builders").closest("details")!;
+  // Closed, the disclosure holds no kit: it renders once a builder opens it.
+  expect(within(builders).queryByRole("region", { name: KIT_TITLE })).toBeNull();
+  act(() => {
+    builders.open = true;
+    builders.dispatchEvent(new Event("toggle"));
+  });
   return { builders, kit: within(builders).getByRole("region", { name: KIT_TITLE }) };
 }
 
@@ -38,9 +44,9 @@ const snippet = (kit: HTMLElement, name: string) => kit.querySelector(`[data-kit
 afterEach(() => vi.unstubAllGlobals());
 
 describe("/ask's agent kit", () => {
-  it("sits closed under For builders, with its five ways to send", () => {
+  it("sits under For builders, closed until opened, with its five ways to send", () => {
     const { builders, kit } = setup();
-    expect(builders.open).toBe(false);
+    expect(builders.open).toBe(true);
     expect(within(kit).getByRole("heading", { name: KIT_TITLE })).toBeInTheDocument();
     for (const name of ["cast", "viem", "ethereum", "mcp", "bankr"]) expect(kit.querySelector(`[data-kit-snippet="${name}"] pre`), name).not.toBeNull();
     expect(kit).toHaveTextContent(MCP_SERVER);

@@ -328,11 +328,13 @@ export const BRIEF_GUIDE = "/docs/guides/brief-the-agent";
 /**
  * "For builders", closed by default: the Builder Code and what ERC-8021 does with it, the agent kit (the brief in the
  * box as code a builder's own wallet or agent sends, traction plan P0-9) and the guide. A reader who knows nothing about
- * crypto never needs it to send a brief; a builder opens it.
+ * crypto never needs it to send a brief; a builder opens it. The kit renders only once the disclosure is open: its
+ * snippets would otherwise put about 2.2 kB of gzip into /ask's HTML that no first screen shows (e2e/weight.spec.ts).
  */
 function ForBuilders({ code, inbox, text }: { code: BuilderCodeRead | null; inbox: Address; text: string }) {
+  const [open, setOpen] = useState(false);
   return (
-    <details className="group max-w-[720px]">
+    <details className="group max-w-[720px]" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="tap flex w-fit cursor-pointer list-none items-center gap-1.5 font-mono text-[12px] text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden">
         <span aria-hidden="true" className="inline-block text-[12px] group-open:rotate-90">
           ▸
@@ -342,7 +344,7 @@ function ForBuilders({ code, inbox, text }: { code: BuilderCodeRead | null; inbo
       </summary>
       <div className="flex flex-col gap-3 pt-3">
         <CodeLine code={code} />
-        <AgentKit inbox={inbox} text={text} code={code?.state === "read" ? code.code : null} />
+        {open ? <AgentKit inbox={inbox} text={text} code={code?.state === "read" ? code.code : null} /> : null}
         <a href={BRIEF_GUIDE} className="w-fit text-[13px]">
           Brief the agent from a script or your own agent: the guide
         </a>

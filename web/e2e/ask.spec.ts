@@ -734,13 +734,13 @@ test.describe("/ask falls back to window.ethereum, with the switch on", () => {
     await expect(send).toBeVisible({ timeout: 10_000 });
     await expect(page.locator("[data-no-wallet]")).toHaveCount(0);
     await page.getByLabel("Your brief").fill("sell it all");
+    await page.screenshot({ path: "test-results/screens/ask-window-ethereum-390x844.png" });
     await send.click();
     await expect(page.getByRole("dialog")).toBeVisible({ timeout: 15_000 });
     const sent = (await page.evaluate(() => (window as unknown as { __walletRequests: { method: string; params?: unknown }[] }).__walletRequests)).find((r) => r.method === "eth_sendTransaction");
     const [tx] = sent!.params as { to: string; data: string }[];
     expect(getAddress(tx!.to)).toBe(INBOX);
     expect(tx!.data).toBe(briefInput("sell it all", AGENT_TEST_SUFFIX));
-    await page.screenshot({ path: "test-results/screens/ask-window-ethereum-390x844.png" });
     expect(errors).toEqual([]);
   });
 });

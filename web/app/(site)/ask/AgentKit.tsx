@@ -93,7 +93,10 @@ export function AgentKit({ inbox, text, code }: { inbox: Address; text: string; 
 
       <Snippet name="cast" title="Terminal, with Foundry" code={kit.cast} wrap>
         Signed by your own keystore (or <code>--ledger</code>). <code>node scripts/brief.mjs &quot;&lt;text&gt;&quot;</code> in{" "}
-        <a href={KIT_REPO}>the repository</a> prints this same line, after it checks the size and simulates the brief from your address.
+        <a href={KIT_REPO} className="underline underline-offset-2">
+          the repository
+        </a>{" "}
+        prints this same line, after it checks the size and simulates the brief from your address.
       </Snippet>
 
       <Snippet name="viem" title="TypeScript, with viem" code={kit.viem}>
@@ -105,7 +108,7 @@ export function AgentKit({ inbox, text, code }: { inbox: Address; text: string; 
         &ldquo;Send with Browser wallet&rdquo;.
       </Snippet>
 
-      <Snippet name="mcp" title="Claude Code or Cursor, over MCP" code={kit.mcp} wrap>
+      <Snippet name="mcp" title="Claude Code or Cursor, over MCP" code={kit.mcp}>
         The repository&rsquo;s stdio MCP server, <code>{MCP_SERVER}</code>, has a <code>draft_brief</code> tool: it returns this same unsigned call and an /ask link, and signs nothing. Your
         agent&rsquo;s own wallet signs. Add it to your MCP config:
       </Snippet>
