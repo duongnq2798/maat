@@ -5,9 +5,9 @@ Date: 2026-12-03. Status: approved by the owner on 2026-12-03.
 The owner pasted the brief: a unique, deep, artistic fantasy style; motion that is logical and tells the product's
 story; Base culture (young, crypto-native, onchain); premium in every interaction; exact fit to the track (Build New ·
 Agentic Stock Finance); the goal is Top 1. The owner then chose:
-1. scope: "Một thế giới, trọng điểm" (one world, focused: the whole landing and the brand, light touches elsewhere);
+1. scope "one world, focused": the whole landing and the brand, with light touches elsewhere;
 2. direction: "A — Sigils of the Weighing";
-3. the sectioned design, with the reply "Đồng ý, viết spec".
+3. the sectioned design, with the reply "Agreed, write the spec" (translated from Vietnamese).
 
 The facts below were read from `main` at `7deefd8f`. An adversarial review of the first draft against that commit (31
 confirmed findings) shaped this text.
