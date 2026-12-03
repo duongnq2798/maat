@@ -167,7 +167,7 @@ test("nothing scrolls sideways at 360 px with the band in view", async ({ page }
 
 // 2026-11-30, "the film poster on view": the poster, 52 KB, was the one image the landing fetched on arrival. Now the
 // first screen fetches none of it; the player gets it once it is within a screen of view (FilmPoster's rootMargin), and
-// once. Until then the player is an ink box, the body text's colour, never a white one.
+// once. Until then the player is a night box, the page's own ground (spec 2026-12-03 section 2.2), never a white one.
 for (const vp of VIEWPORTS) {
   test(`at ${vp.width}x${vp.height} the poster waits until the player is within a screen of view, then loads once`, async ({
     page,
@@ -182,11 +182,12 @@ for (const vp of VIEWPORTS) {
     const video = page.locator("#film video");
     await expect(video).not.toHaveAttribute("poster");
     expect(urls).not.toContain(poster);
-    const [box, ink] = await video.evaluate((el) => [
+    const [box, ground] = await video.evaluate((el) => [
       getComputedStyle(el).backgroundColor,
-      getComputedStyle(document.body).color,
+      getComputedStyle(document.body).backgroundColor,
     ]);
-    expect(box).toBe(ink);
+    expect(box).toBe(ground);
+    expect(box).toBe("rgb(8, 11, 24)");
 
     /** Puts the player's top edge `screens` screens below the bottom of the screen, at once. */
     const placeBelow = (screens: number) =>

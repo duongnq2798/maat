@@ -328,10 +328,16 @@ for (const vp of VIEWPORTS) {
     const verdict = card.locator("[data-verdict]:not(svg)");
     await expect(verdict).toHaveAttribute("data-verdict", "bill");
     await expect(verdict).toContainText("Paid");
-    // A neutral plate: white or near-white behind ink, never the accent or the ink of a verdict.
-    const { bg, color } = await verdict.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color }));
-    expect(bg).toBe("rgb(246, 247, 249)");
-    expect(color).toBe("rgb(11, 13, 18)");
+    // A neutral plate on the night landing (spec 2026-12-03 section 2.2): lcd #F3F4F6 on night-2 #0F1427, bordered with
+    // the hall's line #1F2744, never a lamp.
+    const { bg, color, border } = await verdict.evaluate((el) => ({
+      bg: getComputedStyle(el).backgroundColor,
+      color: getComputedStyle(el).color,
+      border: getComputedStyle(el).borderTopColor,
+    }));
+    expect(bg).toBe("rgb(15, 20, 39)");
+    expect(color).toBe("rgb(243, 244, 246)");
+    expect(border).toBe("rgb(31, 39, 68)");
     const rows = card.getByRole("list", { name: "Recent decisions" }).getByRole("listitem");
     await expect(rows.first()).toHaveAttribute("data-decision", "bill");
     await expect(rows.first()).toContainText(BILL_LINE);

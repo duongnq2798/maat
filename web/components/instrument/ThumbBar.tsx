@@ -107,7 +107,7 @@ export function ThumbBar({ href = "/ask", label = "Brief the agent" }: { href?: 
     <div
       data-thumb-bar={mode}
       inert={!shown}
-      className="thumb-bar fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white md:hidden"
+      className="thumb-bar fixed inset-x-0 bottom-0 z-40 border-t border-line bg-night-2 md:hidden"
     >
       <div className="wrap flex min-h-14 items-center justify-between gap-3 py-1.5">
         <span

@@ -32,7 +32,7 @@ export function DataBadge({ kind, word, detail, fact, className }: DataBadgeProp
       data-badge={kind}
       data-fact={fact}
       title={DATA_BADGE_TITLE[kind]}
-      className={["shrink-0 whitespace-nowrap rounded-md border border-line bg-white px-1.5 py-0.5 leading-4 tracking-[0.08em]", className]
+      className={["shrink-0 whitespace-nowrap rounded-md border border-line bg-white night:bg-night-2 px-1.5 py-0.5 leading-4 tracking-[0.08em]", className]
         .filter(Boolean)
         .join(" ")}
     >

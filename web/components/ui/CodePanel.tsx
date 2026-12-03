@@ -10,14 +10,14 @@ export function CodePanel() {
       aria-label="Decision event in Solidity"
       tabIndex={0}
       data-scroll-x
-      className="overflow-x-auto rounded-[20px] bg-ink p-7 text-line"
+      className="overflow-x-auto rounded-[20px] border border-night-line bg-night-2 p-7 text-lcd-2"
     >
-      <div className="mb-[18px] flex flex-wrap justify-between gap-x-4 gap-y-1 font-mono text-xs text-ink-3">
+      <div className="mb-[18px] flex flex-wrap justify-between gap-x-4 gap-y-1 font-mono text-xs text-lcd-2">
         <span>IMandateVaultEvents.sol</span>
         <span className="whitespace-nowrap">solidity {FACTS.solidityVersion.value}</span>
       </div>
       <pre className="m-0 whitespace-pre font-mono text-sm leading-[1.75]">
-        <span className="text-code-key">event</span> <span className="text-white">Decision</span>(
+        <span className="text-code-key">event</span> <span className="text-lcd">Decision</span>(
         {params.map((p, i) => (
           <Fragment key={p.name}>
             {"\n    "}
