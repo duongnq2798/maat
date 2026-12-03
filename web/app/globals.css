@@ -62,6 +62,14 @@
   --ease-instrument: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
+/* Night Hall tokens (spec 2026-12-03-maat-night-hall-sigils-design.md, section 2.1), beside the pinned and the
+   instrument blocks and never inside them. Tailwind writes a token into the sheet only once a class or a var() uses it. */
+@theme {
+  --color-night: #080B18;
+  --color-night-2: #0F1427;
+  --color-night-line: #1F2744;
+}
+
 /* springs:start: written by `npx tsx scripts/springs.ts` from lib/motion/spring.ts; do not edit by hand. */
 @theme {
   --ease-needle: linear(0, 0.036, 0.13, 0.264, 0.421, 0.584, 0.742, 0.885, 1.006, 1.101, 1.17, 1.213, 1.232, 1.231, 1.215, 1.187, 1.152, 1.114, 1.077, 1.041, 1.011, 0.986, 0.967, 0.954, 0.947, 0.945, 0.948, 0.953, 0.961, 0.969, 0.978, 0.987, 0.994, 1.001, 1.006, 1.01, 1.012, 1.013, 1.013, 1.012, 1.01, 1.008, 1.006, 1.004, 1.002, 1, 0.999, 0.998, 0.997, 0.997, 0.997, 0.997, 0.997, 0.998, 0.998, 0.999, 0.999, 1, 1, 1, 1);

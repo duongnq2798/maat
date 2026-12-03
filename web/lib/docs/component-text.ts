@@ -1,5 +1,6 @@
 import type { Root } from "fumadocs-core/page-tree";
 import { REASON_MEANING_DOCS, REASONS } from "../../content/reasons";
+import { RECORDED_SIGILS } from "../sigil/record";
 import { SITE } from "../site";
 import { forkLedger, GROUP_OF, decisionEventSource, mandateTable } from "./content-data";
 import { DATA_COMPONENTS, type DataComponent } from "./data-components";
@@ -278,6 +279,20 @@ const reasonTable: Render = () =>
     REASONS.map((c, i) => [link(code(c), `/docs/concepts/refusal-codes#${c.toLowerCase()}`), String(i + 1), GROUP_OF.get(c) ?? "", REASON_MEANING_DOCS[c]]),
   );
 
+const sigilFigure: Render = () =>
+  mdTable(
+    ["Decision", "Transaction", "Log", "Kind", "Action", "Failed at", "Verdict"],
+    RECORDED_SIGILS.map((s) => [
+      link(`Decision ${s.n}`, `/ledger/${s.n}`),
+      code(s.hash),
+      String(s.logIndex),
+      s.kind,
+      code(s.action),
+      s.at === null ? "" : "check" in s.at ? `check ${s.at.check}` : `after ${s.at.after}`,
+      s.verdict,
+    ]),
+  );
+
 const mandateTableText: Render = () => {
   const t = mandateTable();
   return blocks(
@@ -372,6 +387,7 @@ export const COMPONENT_TEXT: Readonly<Record<DataComponent, Render>> = {
   DeploymentTable: deploymentTable,
   FactTable: factTableText,
   ReasonTable: reasonTable,
+  SigilFigure: sigilFigure,
   MandateTable: mandateTableText,
   EventSignature: eventSignatureText,
   ForkLedger: forkLedgerText,

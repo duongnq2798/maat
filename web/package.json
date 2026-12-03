@@ -21,6 +21,7 @@
     "journal-tally": "tsx scripts/journal-tally.ts",
     "rationales": "tsx scripts/rationales.ts",
     "snapshot": "tsx scripts/decisions-snapshot.ts",
+    "sigil": "tsx scripts/sigil.ts",
     "wallet-plugin:fork": "tsx scripts/wallet-plugin-fork.ts",
     "verify": "npm run typecheck && npm test && npm run build && npm run check:out",
     "e2e": "playwright test"

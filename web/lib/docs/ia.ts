@@ -144,6 +144,11 @@ export const DOCS_IA: readonly IaSection[] = [
         "The treasury loop",
         "How the agent keeps its basket, supplies idle stock, borrows for runway and pays its own compute bill, and what is not built.",
       ),
+      page(
+        "concepts/sigils",
+        "How a sigil is drawn",
+        "The rules that draw each recorded Decision as a mark from its transaction hash, so anyone can redraw one from Basescan.",
+      ),
     ],
   },
   {

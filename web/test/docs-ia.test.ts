@@ -36,6 +36,7 @@ const SHIPPED: readonly string[] = [
   "concepts/credit-and-health-factor",
   "concepts/timelock-and-roles",
   "concepts/treasury-loop",
+  "concepts/sigils",
   "guides/run-the-tests",
   "guides/reproduce-the-fork-run",
   "guides/deploy-your-own-vault",

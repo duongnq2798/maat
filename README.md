@@ -994,7 +994,7 @@ it has not been re-timed.
     Test Files  164 passed (164)
          Tests  3719 passed (3719)
    ...
-   out/ is ready to deploy (landing, /now, /gap-index, /ledger, /proof, the link previews of those four and /ask, each recorded Decision's page and link preview, and 56 docs pages checked)
+   out/ is ready to deploy (landing, /now, /gap-index, /ledger, /proof, the link previews of those four and /ask, each recorded Decision's page and link preview, and 57 docs pages checked)
    search index: … bytes gzipped, budget 1047000
    ```
 
@@ -1272,6 +1272,7 @@ plans say how, and the docs center says what is true now.
 | [Plan: web instrument, P0](docs/superpowers/plans/2026-11-23-maat-web-instrument-p0.md) | The instrument parts and motion helpers, unmounted: the tokens, the spring model behind the CSS easings, `formatLimit`, `nextOpen`, the weight budget and the WebKit and Firefox smoke runs |
 | [Plan: web instrument, P1](docs/superpowers/plans/2026-11-23-maat-web-instrument-p1.md) | The hero instrument: one shared live snapshot with HOLD, the live strip in a Readout, the verdict-first engine card and its Balance, the ThumbBar, the docked plate on `/gap-index`, drag-to-tip and their e2e specs |
 | [Plan: fork evals](docs/superpowers/plans/2026-11-28-fork-evals.md) | The PRs in order: the oracle, corpus and record; the fork plumbing and arms; the capture, ledger, pacing and CLI; the preregistration, the runs, the data and `verify.mjs`, and the docs page, with the schedule and the budget |
+| [Plan: Night Hall, PR 1](docs/superpowers/plans/2026-12-03-night-hall-pr1-sigil-engine.md) | The sigil engine: the night tokens and palette keys, the seed, the shape, the SVG tones, the record's sigils with golden files, the `Sigil` component, `/data/sigils.json`, `npm run sigil` and the docs page "How a sigil is drawn" |
 | [`agent/README.md`](agent/README.md) | Running the agent, configuration, recovery |
 | [`deployments/go-live.md`](deployments/go-live.md) | The owner's go-live runbook: deploy, fund, the first-decision BUY intents built by `agent/scripts/first-decision.ts`, and the executor handover to the CDP Server Wallet |
 | [`deployments/README.md`](deployments/README.md) | The mainnet deploy reference (environment, dry run, checklist, smoke tests, unwind, executor switch) and the address table |

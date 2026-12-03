@@ -122,6 +122,15 @@ describe("brand assets (spec §6)", () => {
       refuse: token("refuse"),
       refuseTint: token("refuse-tint"),
       feather: token("feather"),
+      ink3: token("ink-3"),
+      lcd2: token("lcd-2"),
+      passLit: token("pass-lit"),
+      lampPass: token("lamp-pass"),
+      refuseLit: token("refuse-lit"),
+      lampRefuse: token("lamp-refuse"),
+      night: token("night"),
+      night2: token("night-2"),
+      nightLine: token("night-line"),
     };
     // Every PALETTE key is compared, so a key added to PALETTE without a token here fails.
     expect(Object.keys(fromCss).sort()).toEqual(Object.keys(PALETTE).sort());

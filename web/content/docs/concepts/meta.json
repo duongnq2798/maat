@@ -10,6 +10,7 @@
     "splits-and-multiplier",
     "credit-and-health-factor",
     "timelock-and-roles",
-    "treasury-loop"
+    "treasury-loop",
+    "sigils"
   ]
 }
