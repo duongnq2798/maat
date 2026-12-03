@@ -67,9 +67,17 @@ const FONT_TOLERANCE = 1_000;
  *   /ledger     23,039   332,288  13,104  140,786  509,217
  *   /proof      10,216   321,805  13,104  140,786  485,911
  *   /gap-index  279,377  152,761  13,104  140,786  586,028
+ *
+ * /ask rose once, for the agent kit and the window.ethereum fallback (traction plan of 2026-12-03, P0-9), under ruling
+ * A4 of the Night Hall's amendment 1 (docs/superpowers/specs/2026-12-03-maat-night-hall-amendment-1-design.md: a gate
+ * rises by the measured need plus at most 2%, with this comment). Main weighed /ask at JS 352,547 and 519,880 B in all
+ * on CI at bec93862. The kit itself loads in its own chunk when "For builders" opens, so the page links only its loader;
+ * with the fallback in lib/wallet/eip6963.ts, CI weighed feat/ask-agent-kit at JS 353,209 (+662) and 520,563 B in all,
+ * and the evidence key's chip rule (CSS +112, merged since) makes that about 520,675 B. Each is rounded up to the next
+ * 500 B with 500 B more: JS 354,000 is the measured need plus 0.22%, and 521,500 plus 0.16%.
  */
 const RATCHETS = {
-  "/ask": { js: 353_000, total: 520_000 },
+  "/ask": { js: 354_000, total: 521_500 },
   "/ledger": { js: 339_000, total: 520_000 },
   "/proof": { js: 329_000, total: 496_000 },
   "/gap-index": { js: 156_000, total: 598_000 },
