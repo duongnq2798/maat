@@ -758,4 +758,35 @@ describe("checkLedgerPage", () => {
       "out/ledger.html: third-party script https://cdn.example/x.js",
     ]);
   });
+
+  // Story plan P0-1: a crawler or an AI summariser reads the static HTML, hidden place-holding copies included. The
+  // mainnet ledger above the fork run may name a refusal reason only when the vault has logged a refusal for it.
+  describe("refusal reasons the record does not hold", () => {
+    const withRecord = (html: string) => checkLedgerPage({ html, vaultRecorded: true, sitemap: SITEMAP, url: URL_, refusedFor: ["MARKET_CLOSED"] });
+
+    it("passes a page that names only the reasons the record holds, and leaves the fork run below alone", () => {
+      const html = page(
+        '<p>Connecting to Base…</p><div aria-hidden="true">Refused · Market closed MARKET_CLOSED</div>' +
+          '<section id="fork"><p>Refused · Pool price too far from oracle PREMIUM_TOO_HIGH</p></section>',
+      );
+      expect(withRecord(html)).toEqual([]);
+    });
+
+    it("names each reason code, label and Basescan note the vault never logged, hidden copies included", () => {
+      const html = page(
+        '<p>Connecting to Base…</p><div aria-hidden="true" style="visibility:hidden">Refused · Pool price too far from oracle ' +
+          "<code>ACTION_NOT_SUPPORTED</code> Basescan shows Success: the vault logs a refusal (allowed=false, reason 14 = INSUFFICIENT_BALANCE) instead of reverting.</div>",
+      );
+      expect(withRecord(html)).toEqual([
+        "out/ledger.html names ACTION_NOT_SUPPORTED, a refusal reason the vault never logged",
+        'out/ledger.html names "Pool price too far from oracle" (PREMIUM_TOO_HIGH), a refusal reason the vault never logged',
+        "out/ledger.html names INSUFFICIENT_BALANCE, a refusal reason the vault never logged",
+      ]);
+    });
+
+    it("reads no script: the page's own code may hold every reason", () => {
+      const html = page('<p>Connecting to Base…</p><script>self.x=["INSUFFICIENT_BALANCE","Not enough funds"]</script>');
+      expect(withRecord(html)).toEqual([]);
+    });
+  });
 });

@@ -9,6 +9,7 @@ import { FACTS } from "@/content/facts";
 import type { RefusalCode } from "@/content/reasons";
 import { briefMap } from "@/lib/chain/ledger";
 import type { LedgerSnapshot } from "@/lib/chain/load";
+import type { SnapshotKpis } from "@/lib/chain/snapshot-kpis";
 import { rpcUrls } from "@/lib/chain/rpc";
 import type { Treasury } from "@/lib/chain/treasury";
 import { DecisionTimeline } from "./DecisionTimeline";
@@ -101,10 +102,20 @@ function Landed({ on, className, children }: { on: boolean; className?: string; 
  * The mainnet ledger. `initial` comes from the build's deployments table, so the static HTML shows the same state the
  * page settles on: the waiting view before the deploy and, after it, every block in its final place and size, each
  * value a placeholder until Base answers (redesign "One Balance", L2: the first paint is the final layout). `facts` is
- * what the build knows of the vault. `look` is where the viewer's last look is kept (default: this browser's
- * localStorage).
+ * what the build knows of the vault. `seed` is the Summary counts of the committed snapshot, which the tiles show until
+ * Base is read. `look` is where the viewer's last look is kept (default: this browser's localStorage).
  */
-export function LedgerApp({ initial, facts = null, look }: { initial: "waiting" | "loading"; facts?: LedgerFacts | null; look?: LookDeps }) {
+export function LedgerApp({
+  initial,
+  facts = null,
+  seed = null,
+  look,
+}: {
+  initial: "waiting" | "loading";
+  facts?: LedgerFacts | null;
+  seed?: SnapshotKpis | null;
+  look?: LookDeps;
+}) {
   const state = useLedger();
   const [reason, setReason] = useState<RefusalCode | null>(null);
   const [tab, setTab] = useState<TrailTab>("decisions");
@@ -270,6 +281,7 @@ export function LedgerApp({ initial, facts = null, look }: { initial: "waiting" 
               summary={phase === "error" ? RECORDED_SUMMARY : (snapshot?.summary ?? null)}
               treasury={snapshot?.treasury ?? null}
               state={phase === "reading" ? "reading" : phase === "error" ? "recorded" : "read"}
+              seed={seed}
             />
           </Landed>
         )}
