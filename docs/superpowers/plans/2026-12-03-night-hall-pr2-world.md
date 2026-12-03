@@ -2000,7 +2000,7 @@ describe("the wall's data (spec 2026-12-03 section 4.2)", () => {
       const sigil = sigilOf(p);
       expect(t.n).toBe(p.n);
       expect(t.href).toBe(`/ledger/${p.n}`);
-      expect(t.name).toBe(`${sigil.name} · ${recordWhen(p.log.blockTime)}`);
+      expect(t.name).toBe(`Decision ${p.n} · ${sigil.verdict} · ${TILE_SENDER[senderKind(p)]} · ${recordWhen(p.log.blockTime)}`);
       expect(t.name).toMatch(/ · [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} \d{2}:\d{2} ET$/);
       expect(t.kind).toBe(sigil.kind);
       expect(`${t.word} · ${t.reason} ${t.code}`).toBe(sigil.verdict);
@@ -2169,7 +2169,7 @@ export interface WallTile {
   n: number;
   /** The Decision's own page, /ledger/<n>. */
   href: string;
-  /** The link's accessible name: the sigil's name and the date in New York (spec 3.4 and 4.2). */
+  /** The link's accessible name: "Decision n", the verdict, the tile's sender word and the date in New York (spec 3.4 and 4.2, as ruled below). */
   name: string;
   kind: RecordedSigil["kind"];
   word: VerdictParts["word"];
@@ -2188,7 +2188,7 @@ export const WALL_TILES: readonly WallTile[] = DECISION_PAGES.map((p) => {
   return {
     n: p.n,
     href: decisionPath(p.n),
-    name: `${sigil.name} · ${recordWhen(p.log.blockTime)}`,
+    name: `Decision ${p.n} · ${sigil.verdict} · ${TILE_SENDER[sigil.sender]} · ${recordWhen(p.log.blockTime)}`,
     kind: sigil.kind,
     word,
     reason,
@@ -3879,6 +3879,7 @@ Hand back these items for the PR body:
 | The faint grid "replaces the Ruler's light ticks inside the wrapper" (2.3) | The hero's ruler is hidden by CSS on night; its node stays; other rulers take night-line ticks | `test/instrument-hero.test.tsx` pins the node |
 | "`:root:has(...)` sets the body ground" (2.2) | The same, plus `color-scheme: dark`, plus the wrapper paints its own ground | Without `:has()`, lcd text would land on a white body |
 | Exceptions get "an explicit night form" (2.2) | Landing-only parts are edited directly; shared parts (Nav menu, NavDock, DataBadge) use `night:` | The light pages must not change |
+| Each mark's link is named with the long sender phrase: "Decision 3 · Refused · Market closed (MARKET_CLOSED) · proposed by Claude" (3.4) | A wall tile's name is "Decision n · <verdict> · <tile sender word> · <ET date>", e.g. "Decision 3 · Refused · Market closed (MARKET_CLOSED) · Claude · Thu 26 Nov 21:14 ET" (`TILE_SENDER`). Marks with no visible words (PR 3's first-screen strip, PR 4's bands) keep the 3.4 phrases through `RecordedSigil.name` | A tile shows its sender word ("Claude", "Owner, by hand"), and a name that does not hold every visible word as one run fails WCAG 2.5.3 (axe's `label-content-name-mismatch`) |
 | "Hover or focus on tile 6 or 7 swaps the line" (4.2) | From md, the `WallFeature` island keeps the last featured tile pointed at or focused until another is; stories stacked in one cell; Decision 3's outline steps back meanwhile | A CSS `:hover` swap flashes Decision 3 back as the pointer crosses the gap or moves to the story (WCAG 1.4.13); no layout shift, and the no-JS default is kept |
 | The film's record screen focuses Decision 3's tile (4.2) | `push.focus` is `#record [data-feature="holiday"]` | The tile may sit outside the 1024 × 576 frame. That is accepted because the posted film is not re-cut by this work (12) |
 | (unstated) the Film band's poster on night | Kept: the posted film's own light frame, set in the band's night-line border; checked in the film shots | Section 12 keeps the posted cut, and a poster that is not a frame of the film would misstate what plays |

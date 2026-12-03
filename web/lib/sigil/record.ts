@@ -19,7 +19,11 @@ export interface RecordedSigil {
   sender: SenderKind;
   /** The verdict in the site's grammar: "Refused · Market closed (MARKET_CLOSED)", a bill "Paid · All checks passed (OK)". */
   verdict: string;
-  /** The link's accessible name: "Decision 7 · Refused · Market closed (MARKET_CLOSED) · a probe". */
+  /**
+   * The accessible name of a mark that shows no words of its own (spec 3.4), such as the first-screen strip's and the
+   * bands': "Decision 7 · Refused · Market closed (MARKET_CLOSED) · a probe". A wall tile shows its words, so its name
+   * uses the tile's sender word instead (lib/sigil/wall.ts, WCAG 2.5.3).
+   */
   name: string;
 }
 
