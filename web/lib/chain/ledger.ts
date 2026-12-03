@@ -336,6 +336,9 @@ export function briefMap(decisions: readonly MainnetDecision[], trails: Readonly
 export const JOURNAL_BRANCH_URL = "https://github.com/duongnq2798/maat/tree/agent-journal";
 /** Raw files of that branch, read without a GitHub login. */
 export const JOURNAL_RAW_URL = "https://raw.githubusercontent.com/duongnq2798/maat/agent-journal/journal/";
+/** One line of a published day file, on GitHub's page for that file: "2026-12-05.jsonl", line 7 goes to its #L7. */
+export const journalRowUrl = (file: string, line: number) =>
+  `https://github.com/duongnq2798/maat/blob/agent-journal/journal/${encodeURIComponent(file)}#L${line}`;
 
 const ROW_HASH_RE = /^0x[0-9a-f]{64}$/;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
