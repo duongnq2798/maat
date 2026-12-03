@@ -4,16 +4,15 @@ import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { dynamic, GET } from "@/app/reasons.json/route";
+import { REASON_MEANING_DOCS, reasonsFile } from "@/content/reason-docs";
 import {
   GUARD_CHECKLIST,
   type RaiseSite,
   REASON_GROUPS,
   REASON_LABEL,
-  REASON_MEANING_DOCS,
   REASON_RAISED_AT,
   REASONS,
   type RefusalCode,
-  reasonsFile,
 } from "@/content/reasons";
 import { repoFileUrl, siteUrl } from "@/lib/site";
 import { enumMembers, REPO_ROOT, readRepo } from "./helpers/solidity";
@@ -101,7 +100,7 @@ function raisesInSource(): string[] {
 const listed = (): string[] => REASONS.flatMap((c) => REASON_RAISED_AT[c].map((s) => `${s.file}:${s.line} ${c}`));
 
 describe("GET /reasons.json", () => {
-  it("serves content/reasons.ts as JSON, exported once at build time", async () => {
+  it("serves content/reasons.ts and content/reason-docs.ts as JSON, exported once at build time", async () => {
     const { res, body, json } = await served();
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/json; charset=utf-8");

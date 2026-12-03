@@ -459,9 +459,9 @@ describe("the values the capture reads from the live site", () => {
   it("takes the per-trade cap, the daily cap and the weight cap from the mandate panel's cells", () => {
     expect(capturedValue("ledger.perTrade", "$50")).toBe("$50");
     expect(capturedValue("ledger.perDay", "$100")).toBe("$100");
-    expect(capturedValue("ledger.weightCapPct", "4000 bps · 40%")).toBe("40");
+    expect(capturedValue("ledger.weightCapPct", "40% (4000 bps)")).toBe("40");
     // After the owner's change the cell also names the default it replaced; the first figure is the onchain one.
-    expect(capturedValue("ledger.weightCapPct", "2500 bps · 25%changed · default 4000 bps · 40%")).toBe("25");
+    expect(capturedValue("ledger.weightCapPct", "25% (2500 bps)changed · default 40% (4000 bps)")).toBe("25");
   });
 
   it("takes /proof's outside briefs and brief-driven Decisions as numbers, zero as zero, for beat 7's stand-in caption", () => {
@@ -487,7 +487,7 @@ describe("the values the capture reads from the live site", () => {
   });
 
   it("refuses the configured defaults the panel shows when it could not read the vault", () => {
-    expect(() => capturedValue("ledger.weightCapPct", "4000 bps · 40%configured")).toThrow(/configured default, not the onchain mandate/);
+    expect(() => capturedValue("ledger.weightCapPct", "40% (4000 bps)configured")).toThrow(/configured default, not the onchain mandate/);
     expect(() => capturedValue("ledger.perDay", "$100configured")).toThrow(/configured default, not the onchain mandate/);
   });
 });

@@ -5,7 +5,6 @@ import { formatInt } from "@/content/format";
 import { REASON_LABEL, REASONS, type RefusalCode } from "@/content/reasons";
 import { basescanDecision } from "@/lib/chain/basescan";
 import { decisionIntent, type DecisionTrail, type MainnetDecision, type SenderLabel } from "@/lib/chain/ledger";
-import { reasonDisplay } from "@/lib/chain/reason";
 import { basescanRefusalNote } from "@/lib/live/basescan";
 import { SENDER_LABELS, SenderSlot } from "./AgentTrail";
 import { filler } from "./filler";
@@ -21,7 +20,7 @@ export const DECISIONS_ID = "decisions";
  * (README, "a failed check does not revert"). One more sentence in the same note, never a second note (redesign "One
  * Balance", X4); the rows, the Decision pages and the landing keep the line as it is.
  */
-export const REVERT_WHY = "A revert would leave no Decision log.";
+export const REVERT_WHY = "Cancelling it would leave no Decision log.";
 
 /** The sender of a Decision: its trail's label once its transaction is read, else the one this build records for it. */
 function senderOf(d: MainnetDecision, trail: DecisionTrail | undefined): SenderLabel | null {
@@ -80,7 +79,9 @@ export function LatestDecision({
   /** What the template draws in place of the Decision's own reason, code, note and sender: the longest of each. */
   widest?: Widest;
 }) {
-  const reason = reasonDisplay(d.reason);
+  // The card shows the label and the code only, so it reads REASON_LABEL itself: the ledger's meanings stay off the
+  // landing's bundle (its gzip budget, e2e/weight.spec.ts).
+  const reason = { label: REASON_LABEL[d.reason], code: d.reason };
   const sender = widest?.sender ?? senderOf(d, trail);
   const name = status === "recorded" ? "Newest recorded" : "Latest Decision";
   // The template's words: filler as wide as the card's, never a Decision's.

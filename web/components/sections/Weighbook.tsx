@@ -137,9 +137,9 @@ export function Weighbook({
         </span>
       </div>
       <ol className="wb-rows">
-        <Row id="rounds" weight="solid" plate="public journal · rounds/hour, ET · not a price">
+        <Row id="rounds" weight="solid" plate="Maat's agent · looks/hour, ET · not a price">
           <p className="wb-big">
-            Weighed <N>{n(ROUNDS.n)}</N> times. Chose not to trade <N>{n(ROUNDS.holds)}</N>.
+            Looked <N>{n(ROUNDS.n)}</N> times. Chose not to trade <N>{n(ROUNDS.holds)}</N>.
           </p>
           <RoundsLine perHour={ROUNDS.perHour} hour0={ROUNDS.hour0} stamps={STAMPS} label={roundsLabel()} />
           {/* On a phone the line keeps its cadence, one line, so row 2's counts and lamp stay in the first screen (the

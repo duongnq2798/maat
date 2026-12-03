@@ -3,8 +3,9 @@ import { DataBadge } from "@/components/ui/DataBadge";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { isoOfDay, WINDOW } from "@/content/calendar";
 import { FACTS } from "@/content/facts";
-import { andList, clockLabel, dayLabel, formatInt } from "@/content/format";
-import { FEED_AGE_TOKEN } from "@/content/simulator";
+import { tickerCompany } from "@/content/b20-nav";
+import { andList, clockLabel, dayLabel, formatInt, pctText } from "@/content/format";
+import { FEED_AGE_TOKEN, SIM_MAX_WEIGHT_BPS } from "@/content/simulator";
 import { repoFileUrl } from "@/lib/site";
 
 export function TryIt() {
@@ -19,19 +20,19 @@ export function TryIt() {
     {
       title: "Simulated",
       // A count and an end date: the full list repeats day labels across two years ("Thanksgiving on Thu 26 Nov").
-      body: `The market session (NYSE ${clockLabel(session.open)}–${clockLabel(session.close)} ET, weekends, and the ${holidays.length} holidays and ${earlyCloses.length} early closes the calendar lists, up to ${dayLabel(lastListed)} ${lastListed.slice(0, 4)}), the token list, the per-trade and daily caps, the weight and the vault's USDC balance.`,
+      body: `The market session (NYSE ${clockLabel(session.open)}–${clockLabel(session.close)} ET, weekends, and the ${holidays.length} holidays and ${earlyCloses.length} early closes the calendar lists, up to ${dayLabel(lastListed)} ${lastListed.slice(0, 4)}), the token list, the per-trade and daily caps, the weight, capped at ${pctText(SIM_MAX_WEIGHT_BPS)} as on the live vault, and the vault's USDC balance.`,
     },
     {
       title: "Fixed at fork values",
       fork: true,
-      body: `Measured on Base at block ${formatInt(FACTS.forkBlock.value)}: token not paused, transfer path authorized, an ${FEED_AGE_TOKEN} feed answer ${FACTS.feedAgeSec.value} s old (the ${unmeasured} feeds are assumed fresh), multiplier unchanged, and a pool premium of ${andList(
-        FACTS.basket.value.map((t) => `${premiums[t]} bps for ${t}`),
+      body: `Measured on Base at block ${formatInt(FACTS.forkBlock.value)}: token not paused, transfer path authorized, an official price for ${FEED_AGE_TOKEN} ${FACTS.feedAgeSec.value} s old (the ${unmeasured} prices are assumed fresh), no stock split, and a gap between the trading price and the official price of ${andList(
+        FACTS.basket.value.map((t) => `${pctText(premiums[t])} for ${tickerCompany(t)}`),
       )}.`,
     },
     {
       title: "Starting point",
       fork: true,
-      body: `Each day starts with $${FACTS.forkVaultUsd.value} USDC and no stock, as the fork vault did. Holdings are valued at cost; the vault values them at the Chainlink price.`,
+      body: `Each day starts with $${FACTS.forkVaultUsd.value} USDC and no stock, as the fork vault did. Holdings are valued at cost; the vault values them at the official price (Chainlink).`,
     },
   ];
 
@@ -42,7 +43,7 @@ export function TryIt() {
           id="try-title"
           layout="split"
           title="Try to make it say no."
-          lead="A simulation of the default mandate, running in your browser. Pick a stock, an amount and a moment. The contract is the source of truth."
+          lead={`A simulation of the default mandate, with the live vault's ${pctText(SIM_MAX_WEIGHT_BPS)} cap per stock, running in your browser. Pick a stock, an amount and a moment. The contract is the source of truth.`}
         />
         <Simulator />
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-x-10 gap-y-5 text-sm leading-relaxed text-ink-2">

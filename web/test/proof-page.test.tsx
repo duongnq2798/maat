@@ -130,7 +130,7 @@ describe("/proof while deployments/README.md records no MaatInbox", () => {
     expect([...book!.querySelectorAll("[data-wb-row]")].map((r) => r.getAttribute("data-wb-row"))).toEqual(["rounds", "decisions", "red-team", "fuzz"]);
     // The rows' numbers are the journal tally's and the recorded Decisions', recounted here from the committed files.
     expect(book!.querySelector('[data-wb-row="rounds"] .wb-big')?.textContent).toBe(
-      `Weighed ${tally.runs.n.toLocaleString("en-US")} times. Chose not to trade ${tally.runs.holds.toLocaleString("en-US")}.`,
+      `Looked ${tally.runs.n.toLocaleString("en-US")} times. Chose not to trade ${tally.runs.holds.toLocaleString("en-US")}.`,
     );
     const refused = DECISION_PAGES.filter((p) => !p.row.allowed).length;
     expect(book!.querySelector('[data-wb-row="decisions"] .wb-big')?.textContent).toBe(

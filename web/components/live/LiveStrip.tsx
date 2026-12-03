@@ -48,7 +48,10 @@ const GHOST_BLOCK = "88,888,888";
  * 292 px at 1000 and 190 px at 1280 to 1920 (the weekend refusal a visitor sees most: 334, 152, 238 and 158), on
  * Windows in the states spec (each test logs its "readout-height"). Each reserve keeps 8 px over them for the engines
  * no test measures, rounded up to 4 px: 408, 196, 300 and 198. At 1440x900 both CTAs stay in the first screen: the
- * hero's top padding gives back 16 px from xl (components/sections/Hero.tsx).
+ * hero's top padding gives back 16 px from xl (components/sections/Hero.tsx). Since the story plan of 2026-12-03 (P0-3)
+ * the refusals read in plain words, and "Trading price too far from the official price" takes the three-refusal frame
+ * to 213 px at 1280 to 1920 on Windows (401, 192 and 235 at 360, 640 and 1000, inside their reserves), so the xl
+ * reserve is 224 by the same rule; the Readout still ends inside a 1440x900 first screen (e2e/instrument.spec.ts).
  *
  * The line and its keys always sit together, never with a blank band between them (judge rehearsal m5). The Weighing
  * comes first, then the keys, then the line, so neither the Balance nor the keys move when a reading lands; the room a
@@ -60,7 +63,7 @@ const GHOST_BLOCK = "88,888,888";
  * Each value is a min-height, never a fixed height: a frame taller than its reserve, on a platform or a width no test
  * measures, grows the window and moves what is under it down instead of running over it.
  */
-export const STRIP_RESERVE = "min-h-[408px] sm:min-h-[196px] min-[62.5rem]:min-h-[300px] xl:min-h-[198px]";
+export const STRIP_RESERVE = "min-h-[408px] sm:min-h-[196px] min-[62.5rem]:min-h-[300px] xl:min-h-[224px]";
 
 /** Below sm the link takes a line of its own, so no separator is left hanging at the end of the line above it. */
 function NowLinkAfter() {

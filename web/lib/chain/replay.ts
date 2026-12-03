@@ -185,7 +185,7 @@ export function groupsOf(hash: string): string[] {
   return hash.slice(2).match(/.{1,4}/g) ?? [];
 }
 
-/** "08 Size limits" for one check, "01-03" for a run, "01-02 and 04-06" for two: checks of the nine, by number. */
+/** "08 Within size limits" for one check, "01-03" for a run, "01-02 and 04-06" for two: checks of the nine, by number. */
 export function checkList(checks: readonly number[]): string {
   const [only] = checks;
   if (checks.length === 1 && only !== undefined) return `${checkRun(only, only)} ${CHECK_LABELS[only - 1]}`;
@@ -206,7 +206,7 @@ export function checkList(checks: readonly number[]): string {
 export const LIST_PASSED = "every check on its list passed";
 
 /**
- * The ticks in words, one part each: "01-03 passed", "04 Market session failed", "05-09 not reached". A trade the vault
+ * The ticks in words, one part each: "01-03 passed", "04 NYSE is open: failed", "05-09 not reached". A trade the vault
  * refused outside the checks says so after the checks it ran or did not reach, so a trade refused before its first
  * check never reads as one that runs none of them. An action other than a trade lights no tick, and its parts say
  * which of the nine its own list shares with a trade (lib/live/action-checks-table.ts ACTION_CHECKS), then its verdict
@@ -227,7 +227,7 @@ export function checksLine(r: Pick<Replay, "decision" | "marks">): string[] {
   const fail = r.marks.indexOf("FAIL");
   const parts: string[] = [];
   if (passed > 0) parts.push(`${checkRun(1, passed)} passed`);
-  if (fail >= 0) parts.push(`${checkRun(fail + 1, fail + 1)} ${CHECK_LABELS[fail]} failed`);
+  if (fail >= 0) parts.push(`${checkRun(fail + 1, fail + 1)} ${CHECK_LABELS[fail]}: failed`);
   const reached = fail >= 0 ? fail + 1 : passed;
   if (reached < n) parts.push(`${checkRun(reached + 1, n)} not reached`);
   if (fail < 0 && d.reason !== "OK") parts.push(`refused outside the checks: ${REASON_LABEL[d.reason]}`);

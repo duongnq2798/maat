@@ -1,5 +1,6 @@
 import { ClaudeWords } from "@/components/ui/ClaudeWords";
 import { ReasonTag } from "@/components/ui/ReasonTag";
+import { tickerCompany } from "@/content/b20-nav";
 import { HERO_REASON_NEXT, HERO_REASON_TX, heroReason, reasonGloss } from "@/content/hero-reason";
 import { etLabel, formatUsd6 } from "@/lib/chain/ledger";
 import { basescanDecision } from "@/lib/live/basescan";
@@ -30,7 +31,7 @@ export function HeroReason({ className, roundLast = false }: { className?: strin
   const round = (
     <span data-hero-reason-round="" className="text-[13px] leading-normal text-ink-2">
       This trade, <span className="font-mono text-[12px]">{shortTx(tx.txHash)}</span>, was the first of two buys the vault
-      allowed in one round; the second was BUY {next.symbol} · {formatUsd6(next.amount)},{" "}
+      allowed in one round; the second was BUY {tickerCompany(next.symbol)} · {formatUsd6(next.amount)},{" "}
       <a
         href={basescanDecision(next.txHash)}
         aria-label={`${shortTx(next.txHash)} on Basescan`}
@@ -50,7 +51,7 @@ export function HeroReason({ className, roundLast = false }: { className?: strin
           Why Maat&apos;s agent made its first allowed trade · {etLabel(tx.timestamp)} ET
         </span>
         <span className="text-[17px] font-semibold tracking-[-0.01em] text-ink">
-          BUY {tx.symbol} · {formatUsd6(tx.amount)}
+          BUY {tickerCompany(tx.symbol)} · {formatUsd6(tx.amount)}
         </span>
         <span className="text-[13px] font-medium text-ink">
           Allowed · <ReasonTag code="OK" layout="text" />
@@ -66,7 +67,8 @@ export function HeroReason({ className, roundLast = false }: { className?: strin
         )}
         <p className="m-0 text-[13px] leading-normal text-ink-2">
           Claude&apos;s words (<code className="font-mono text-[12px]">{reason.model}</code>), carried in the
-          transaction&apos;s own input. Their keccak256 equals the rationaleHash the vault logged with its Decision.{" "}
+          transaction&apos;s own input. Their fingerprint (keccak256) matches the one the vault logged with its Decision
+          (rationaleHash).{" "}
           <a href={basescanDecision(tx.txHash)} target="_blank" rel="noopener noreferrer" className="tap font-medium">
             <span className="font-mono text-[12px]">{shortTx(tx.txHash)}</span> on Basescan
             <span aria-hidden="true"> ↗</span>
