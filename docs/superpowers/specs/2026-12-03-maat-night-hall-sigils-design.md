@@ -1,6 +1,7 @@
 # The Night Hall: sigils of the weighing
 
-Date: 2026-12-03. Status: approved by the owner on 2026-12-03.
+Date: 2026-12-03. Status: approved by the owner on 2026-12-03. Amended the same day by the owner's ruling in
+section 6.1 (the living hall).
 
 The owner pasted the brief: a unique, deep, artistic fantasy style; motion that is logical and tells the product's
 story; Base culture (young, crypto-native, onchain); premium in every interaction; exact fit to the track (Build New ·
@@ -461,11 +462,51 @@ and a tile below the fold gets one.
 Rules held:
 - the base style is the final frame;
 - no opacity 0 outside keyframes;
-- no `animation-timeline`, no scroll hijack, and no infinite animation besides the existing `live` lamp;
+- no `animation-timeline` and no scroll hijack; no infinite animation besides the existing `live` lamp and the
+  living layer of section 6.1;
 - the global reduce block stays byte-pinned;
 - every WAAPI call checks `prefersReducedMotion()`;
 - every finite animation ends by 2.2 s;
 - CLS 0 on `/`, `/ledger` and `/proof`.
+
+### 6.1 The living hall (owner ruling, 3 Dec, later the same day)
+
+After PR 1 merged, the owner looked at the live landing and wrote that it lacks animation, "something that moves",
+and that a fantasy world only draws people in when it is alive (translated from Vietnamese). This section is that
+ruling. It adds an ambient layer that never stops while the hall is on screen, and it changes the "no infinite
+animation" and "no particles" rules for `/` only (section 9).
+
+Every ambient motion is tied to something real, so the hall moves because the record and the chain are there:
+
+1. **The record drifts in the hall.** One mote per recorded Decision (`DECISION_PAGES`, never a typed count),
+   coloured by its verdict on night (5 `lamp-pass`, 1 `lcd-2`, 3 `lamp-refuse` at block 64,939,215). The motes rise
+   slowly through the hall behind the hero, each on its own path, period and phase derived from its sigil seed
+   (byte 21-23, which the grammar never reads). They sit behind the text at low opacity and never cross the H1's
+   box at more than 0.25 opacity. `aria-hidden`.
+2. **The chain's pulse.** Each time the live strip reads a new Base block, a single light runs once along the arch
+   (stroke-dashoffset on a short dash, 1.6 s, `--ease-settle`), from the scale outward. No new block, no pulse. It is
+   the browser's own read made visible.
+3. **The hall reads its record.** On the wall, a soft light sweeps across one tile's runes at a time, in Decision
+   order, one tile every 3 s, looping. It starts only after the wall's draw (beat 3) has ended or was skipped.
+4. **The lantern.** On a fine pointer (`(hover: hover) and (pointer: fine)`), a soft radial light in `pass-lit` at
+   about 6% follows the pointer across the hall (a CSS custom property set in one rAF per frame, no layout read).
+   Touch devices get no lantern.
+5. **The hall breathes.** The arch glow's base layer eases between 0.85 and 1 opacity over 8 s. When the live answer
+   is known, the breath keeps the answer's colour (section 2.3).
+
+Rules for the living layer:
+- only `transform` and `opacity` animate (the pulse's dashoffset on one path is the single exception), so the
+  compositor carries it;
+- every infinite animation pauses (`animation-play-state: paused`) when its section leaves the viewport
+  (IntersectionObserver) or the tab is hidden;
+- `prefers-reduced-motion: reduce` shows the final frame: motes at rest at their phase-0 positions, no pulse, no
+  sweep, no lantern, no breath. The global reduce block stays byte-pinned; the living layer adds its own guard;
+- no library, no canvas, no WebGL, no third-party request; the layer's JS is at most 1.5 KB gzip and its CSS at most
+  1.5 KB gzip, both counted in section 10's budgets;
+- CLS stays 0; the layer is absolutely placed in `HallArt`'s box and never changes layout;
+- Lighthouse mobile Performance stays at 90 or more; no long task over 50 ms from the layer;
+- every finite part (the pulse, a sweep pass) ends by 2.2 s; the loops are the motes, the sweep cycle and the breath;
+- the static HTML and no-JS show the hall at rest, with the motes in place.
 
 ## 7. Signature interaction: weigh one yourself
 
@@ -548,7 +589,7 @@ Each row below was the owner's own rule. Each is changed by the owner's 3 Dec br
 | Earlier rule | Where | Now |
 |---|---|---|
 | Direction v2 "Signal" with a light background; "the body stays `#FFFFFF`"; "the white faceplate is the body" | 11-07 §12; 11-23 :74, :663 | `/` is night through the wrapper and remap. Other pages stay light. |
-| "No genre skin", "a dark landing" on the never-do lists; owner Q4 of 30 Nov | `.superpowers/ecosystem/11-culture-2026-11-26.md:421`; `.superpowers/wow/plan.md:29` | The Night Hall is the owner's chosen art direction. Still banned: anime, sci-fi, WebGL, particles, a new font, a new accent. |
+| "No genre skin", "a dark landing" on the never-do lists; owner Q4 of 30 Nov | `.superpowers/ecosystem/11-culture-2026-11-26.md:421`; `.superpowers/wow/plan.md:29` | The Night Hall is the owner's chosen art direction. Still banned: anime, sci-fi, WebGL, a new font, a new accent; particles except the record motes of section 6.1. |
 | "A recolored H1"; "the approved accent, the H1 and og.png do not change" | culture plan :421, :178 | The H1's accent span is `pass-lit` on night. Its words, size, leading, tracking and weight stay. |
 | "Any change to og.png", never; og.png kept on 2026-11-20 | culture plan :178, :232, :421, :441 | Re-rendered with the same H1 and tagline. This is item 5 of the design the owner approved on 3 Dec: a new logo, favicon and OG, keeping the tagline. |
 | "The myth is told in words only … nothing else is drawn" | `docs/brand/lexicon.md` | Amended as in section 8. |
@@ -556,6 +597,7 @@ Each row below was the owner's own rule. Each is changed by the owner's 3 Dec br
 | Nav background `rgb(255,255,255)`; body white on `/` | `e2e/instrument-nav.spec.ts:31`; `e2e/docs.spec.ts:1310-1316` | On `/`, night. The docs test keeps its point (no `.dark` class leaks onto `/`) and checks the night ground. |
 | Light colour pins on `/` | `test/vault-bill.test.ts:203-221`; `e2e/landing-mainnet.spec.ts:333`; `e2e/smoke.spec.ts:221-236`; `e2e/film.spec.ts:185-188` | Updated to the night computed colours of section 2.2. |
 | Contrast scan of instrument parts only | `test/instrument-contrast.test.ts:71-78, 127-142` | `DARK` gains `night` and `night-2`. `NEVER_ON_DARK` gains `ink`, `ink-body`, `ink-3` and `label`. The scan covers `components/sections` and `components/ui` and matches `bg-(ink\|chassis-2\|night\|night-2)`. Every pair in section 2.1 is pinned. |
+| "No infinite animation besides the `live` lamp"; "particles" on the never-do lists | this spec §6, §13; culture plan :421 | On `/` only, the living layer of section 6.1: motes bound to the record, the chain pulse, the record sweep, the lantern and the breath, all paused off-screen and off under reduced motion. |
 
 Unchanged:
 - the H1's words and type classes;
@@ -636,6 +678,7 @@ Each PR is on its own branch and is self-merged after a green `summary`, in this
 |---|---|---|---|
 | 1 | `feat/sigil-engine` | `lib/sigil`, `components/ui/Sigil.tsx`, golden fixtures, `npm run sigil`, `/data/sigils.json`, the docs page with `SigilFigure` | Thu 3 Dec |
 | 2 | `feat/night-hall-world` | night tokens, wrapper and remap, the exceptions, `HallArt`, `SigilWall` replacing OnTheRecord (with the featured line, reserved row, spec plate and film-promo move), contrast and colour pins | Fri 4-Sat 5 Dec |
+| 2b | `feat/night-hall-living` | the living layer of section 6.1 on `HallArt` and the wall | Fri 4 Dec, right after PR 2 |
 | 3 | `feat/night-hall-motion` | the first-screen strip in the Weighbook, the three beats, the glow crossfade, How it works' figure and lighting | Sun 6 Dec |
 | 4 | `feat/night-hall-bands` | hall bands on `/ledger` and `/ledger/<n>`, timeline marks, the per-Decision OG mark | Mon 7 Dec |
 | 5 | `feat/night-hall-brand` | the ringed mark, the `markSvg` tile parameter, `npm run brand` re-render, og.png, X avatar and banner, plugin icons, READMEs, the lexicon amendment | Mon 7-Tue 8 Dec |
@@ -648,7 +691,7 @@ If time runs short, cut in this order:
 2. The `/ledger` timeline marks in PR 4.
 3. How it works' figure in PR 3.
 
-The night landing, the wall, the first-screen strip and the brand are never cut.
+The night landing, the wall, the living layer, the first-screen strip and the brand are never cut.
 
 The submission pack (`.superpowers/submission/`) and the posted film are not changed by this work. The film shows the
 earlier look, and the landing's Film section keeps the posted cut.
@@ -656,7 +699,8 @@ earlier look, and the landing's Film section keeps the posted cut.
 ## 13. Out of scope
 
 - A dark theme for `/ask`, `/now`, `/gap-index`, the 404 or the docs.
-- New fonts, accents, libraries, WebGL, particles, sound, haptics or third-party requests.
+- New fonts, accents, libraries, WebGL, sound, haptics or third-party requests; particles other than the record
+  motes of section 6.1.
 - Moving or resizing the hero's live Balance.
 - Marks for Decisions newer than the record, on the landing.
 - NFTs, mints or any transaction. Sigils are drawings of real Decisions, never assets.
