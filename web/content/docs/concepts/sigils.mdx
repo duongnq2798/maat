@@ -30,8 +30,8 @@ The drawing is 120 by 120 units, centred at (60, 60). Angles are in degrees and 
 |---|---|---|
 | Feather ticks | bytes 0 to 5 | Tick i (0 to 11) sits at i · 30 degrees. Nibble i is the high nibble of byte i / 2, rounded down, for even i, and the low nibble for odd i. The tick runs outward from r = 50 by 2, 4 or 6 units, chosen by the nibble mod 3. |
 | Ring | the verdict | A circle at r = 44. Closed when the vault allowed the action or paid a bill. Broken when it refused. |
-| Runes | bytes 6 to 20 | Stroke k (0 to 4) reads three bytes b0, b1, b2 from byte 6 + 3k. Angles a = b0 · 180 / 256 and b = b1 · 180 / 256; if they are less than 1 degree apart, b moves 90 degrees on. The radius is 18, 26, 34, 40 by the top two bits of b2. The chord from (r, a) to (r, b) is drawn with its mirror across the vertical axis. |
-| Heart | the action | `BUY` a filled disc of radius 5, `SELL` a ring of radius 5, `PAY_EXPENSE` a 5 by 5 block, any other action a filled disc of radius 3. |
+| Runes | bytes 6 to 20 | Stroke k (0 to 4) reads three bytes b0, b1, b2 from byte 6 + 3k. Angles a = b0 · 180 / 256 and b = b1 · 180 / 256; if they are less than 1 degree apart, b becomes (a + 90) mod 180, so it stays on the right half. The radius is 18, 26, 34, 40 by the top two bits of b2. The chord from (r, a) to (r, b) is drawn with its mirror across the vertical axis. |
+| Heart | the action | `BUY` a filled disc of radius 5, `SELL` a ring of radius 5, `PAY_EXPENSE` a 5 by 5 block with corners of radius 1, any other action a filled disc of radius 3. |
 | Gap | the check that failed | A refused ring has a gap of 24 degrees, centred where the refusal sits on the path ([the nine checks](/docs/concepts/nine-checks)): check k at k · 30 degrees, after 0 at 0 degrees, after 7 at 225 degrees, after 9 at 300 degrees. A short crack runs out from r = 44 to r = 46.5 at each end, and the tick at the gap's centre is left out. |
 
 At 32 px and under, a mark keeps only its ring, drawn thicker, its heart and, when it is refused, its gap and cracks.

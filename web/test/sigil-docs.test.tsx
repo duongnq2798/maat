@@ -38,4 +38,12 @@ describe("docs: How a sigil is drawn (spec 3.5)", () => {
     const numbers = ["r = 44", "r = 50", "24 degrees", "k · 30 degrees", "225 degrees", "300 degrees", "18, 26, 34, 40", "bytes 21 to 31", "<SigilFigure />"];
     for (const s of numbers) expect(mdx).toContain(s);
   });
+
+  it("states the near-equal rune rule and the block heart as spec 3.3 does", () => {
+    const mdx = readFileSync(join(__dirname, "../content/docs/concepts/sigils.mdx"), "utf8");
+    // b starts from a and wraps: b = (a + 90) mod 180, never b + 90 (Decision 7's rune stroke 2 hits this rule).
+    expect(mdx).toContain("b becomes (a + 90) mod 180");
+    expect(mdx).not.toContain("b moves 90 degrees on");
+    expect(mdx).toContain("a 5 by 5 block with corners of radius 1");
+  });
 });
