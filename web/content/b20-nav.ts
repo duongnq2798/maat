@@ -53,6 +53,15 @@ export function companyGloss(symbol: string): string | null {
 }
 
 /**
+ * A ticker with its company in brackets, where a line has room for a word, not a gloss: "GOOGLc (Alphabet)"; any other
+ * symbol as it is (story plan of 2026-12-03, P0-4).
+ */
+export function tickerCompany(symbol: string): string {
+  const company = companyName(symbol);
+  return company === null ? symbol : `${symbol} (${company})`;
+}
+
+/**
  * A ticker the first time the landing names it (spec 2026-11-27, landing "explain in 10 seconds", section 4):
  * "GOOGLc (Alphabet, a B20 token on Base)"; null for a symbol that is not a NAV token.
  */

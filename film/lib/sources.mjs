@@ -231,7 +231,7 @@ export function fileSources(root) {
 export const CAPTURED = Object.freeze({
   "ledger.perTrade": { path: "/ledger", selector: 'section[aria-label="Mandate"] tr:has-text("perTradeCapUsd") td', pattern: /(\$\d[\d,]*(?:\.\d+)?)/ },
   "ledger.perDay": { path: "/ledger", selector: 'section[aria-label="Mandate"] tr:has-text("dailyCapUsd") td', pattern: /(\$\d[\d,]*(?:\.\d+)?)/ },
-  "ledger.weightCapPct": { path: "/ledger", selector: 'section[aria-label="Mandate"] tr:has-text("maxWeightBps") td', pattern: /\d+ bps · (\d+(?:\.\d+)?)%/ },
+  "ledger.weightCapPct": { path: "/ledger", selector: 'section[aria-label="Mandate"] tr:has-text("maxWeightBps") td', pattern: /(\d+(?:\.\d+)?)% \(\d+ bps\)/ },
   // /proof's counts once read, for beat 7's stand-in caption: a number, 0 as 0. A count that says why it has none
   // ("not read", "incomplete") stops the render.
   "proof.outsideBriefs": { path: "/proof", selector: '[data-proof-state="read"] [data-testid="proof-outside-briefs"]', pattern: /^\s*(\d[\d,]*)\s*$/ },
@@ -277,7 +277,7 @@ export function planFileSources(root, exists) {
  * `guard` is a cell that must say `says` before the value counts.
  */
 export const CHAIN_CAPTURES = Object.freeze({
-  cap_pct: Object.freeze({ path: "/", selector: "#mandate dl > div:has([data-weight-source]) dd", pattern: /\d+ bps · (\d+(?:\.\d+)?)%/, guard: Object.freeze({ selector: "#mandate [data-weight-source]", says: "live" }) }),
+  cap_pct: Object.freeze({ path: "/", selector: "#mandate dl > div:has([data-weight-source]) dd", pattern: /(\d+(?:\.\d+)?)% \(\d+ bps\)/, guard: Object.freeze({ selector: "#mandate [data-weight-source]", says: "live" }) }),
   outside_wallets: Object.freeze({ path: "/proof", selector: '[data-proof-state="read"] [data-testid="proof-outside-wallets"]', pattern: /^\s*(\d[\d,]*)\s*$/ }),
 });
 

@@ -1,6 +1,6 @@
 import { type DecisionRow, gasLabel, getDecisions, intentLabel } from "./decisions";
 import { FACTS } from "./facts";
-import { dayLabel } from "./format";
+import { dayLabel, durationText, pctText } from "./format";
 import type { ReasonCode } from "./reasons";
 
 export type MomentId = "sat" | "thu";
@@ -23,17 +23,20 @@ export interface EngineMoment {
   readonly outcome: string;
 }
 
-/** Spec §3.1 order. The vault stops at the first failing check, so later ones are never reached. */
+/**
+ * Spec §3.1 order. The vault stops at the first failing check, so later ones are never reached. Each name is plain
+ * words a newcomer knows (story plan of 2026-12-03, section 5.1), and docs/brand/lexicon.md holds them word for word.
+ */
 export const CHECK_LABELS = [
   "Token allowed",
   "Token not paused",
-  "Vault policy",
-  "Market session",
-  "Feed freshness",
-  "Multiplier stable",
-  "DEX premium",
-  "Size limits",
-  "Concentration",
+  "Token transfer allowed",
+  "NYSE is open",
+  "Official price is fresh",
+  "No stock split under way",
+  "Trading price near official",
+  "Within size limits",
+  "Not too much in one stock",
 ] as const;
 
 function run(details: readonly string[], failAt?: number): EngineCheck[] {
@@ -85,9 +88,9 @@ export const MOMENTS: Readonly<Record<MomentId, EngineMoment>> = {
       "authorized",
       `${m.sessionMode} · open`,
       // The limit the replayed run's vault enforced, not today's default (FACTS.mandate).
-      `${FACTS.feedAgeSec.value}s ≤ ${FACTS.forkRunMaxStalenessSec.value}s`,
-      `no change ${m.multiplierCooldownSec / 3600}h`,
-      `${FACTS.premiumsBps.value.NVDAc} ≤ ${m.maxPremiumBps} bps`,
+      `${durationText(FACTS.feedAgeSec.value)} old · limit ${durationText(FACTS.forkRunMaxStalenessSec.value)}`,
+      `no change in ${durationText(m.multiplierCooldownSec)}`,
+      `${pctText(FACTS.premiumsBps.value.NVDAc)} · limit ${pctText(m.maxPremiumBps)}`,
       `$${bought.amountUsd} ≤ $${m.perTradeCapUsd} · $${m.dailyCapUsd}/day`,
       `weight ≤ ${m.maxWeightBps / 100}%`,
     ]),

@@ -168,21 +168,21 @@ describe("landing page", () => {
     for (const list of section.querySelectorAll("ul[id]")) expect(list).toHaveAttribute("hidden");
   });
 
-  it("lets a visitor try the mandate, labeled as a simulation of the default one", () => {
+  it("lets a visitor try the mandate, labeled as a simulation of the default one with the live vault cap", () => {
     const c = setup();
     const section = c.querySelector("#try") as HTMLElement;
     expect(within(section).getByRole("heading", { level: 2 })).toHaveTextContent("Try to make it say no.");
-    expect(section).toHaveTextContent("A simulation of the default mandate, running in your browser.");
+    expect(section).toHaveTextContent("A simulation of the default mandate, with the live vault's 25% cap per stock, running in your browser.");
     expect(section).toHaveTextContent("The contract is the source of truth.");
-    expect(within(section).getByText("default mandate · not the contract")).toBeInTheDocument();
+    expect(within(section).getByText("default mandate, live 25% cap · not the contract")).toBeInTheDocument();
     expect(section).toHaveTextContent(
       "weekends, and the 12 holidays and 3 early closes the calendar lists, up to Fri 24 Dec 2027)",
     );
-    expect(section).toHaveTextContent("53 bps for NVDAc, 49 bps for GOOGLc and 29 bps for AAPLc");
+    expect(section).toHaveTextContent("0.53% for NVDAc (NVIDIA), 0.49% for GOOGLc (Alphabet) and 0.29% for AAPLc (Apple)");
     expect(section).toHaveTextContent(
-      "an NVDAc feed answer 14 s old (the GOOGLc and AAPLc feeds are assumed fresh), multiplier unchanged",
+      "an official price for NVDAc 14 s old (the GOOGLc and AAPLc prices are assumed fresh), no stock split",
     );
-    expect(section).toHaveTextContent("the token list, the per-trade and daily caps, the weight and the vault's USDC balance.");
+    expect(section).toHaveTextContent("the token list, the per-trade and daily caps, the weight, capped at 25% as on the live vault, and the vault's USDC balance.");
     expect(section).toHaveTextContent("Each day starts with $200 USDC and no stock");
     expect(within(section).getByRole("link", { name: "MarketCalendar.sol" })).toHaveAttribute(
       "href",

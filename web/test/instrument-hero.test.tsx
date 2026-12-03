@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Hero } from "@/components/sections/Hero";
-import { ASK_CTA, FILM_CTA, HERO_DEFINITION, heroCtas, TRY_LINK } from "@/content/hero";
+import { ASK_CTA, FILM_CTA, HERO_DEFINITION, HERO_PLAIN, heroCtas, TRY_LINK } from "@/content/hero";
 import { SITE } from "@/lib/site";
 
 const css = readFileSync("app/globals.css", "utf8");
@@ -45,8 +45,13 @@ describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
     expect(definition).toHaveAttribute("data-hero-definition");
     expect(definition.tagName).toBe("P");
     expect(definition).toHaveTextContent(HERO_DEFINITION);
+    // Story plan of 2026-12-03, ruling R4: the definition again in plain words, one line under it.
+    const plain = definition.nextElementSibling!;
+    expect(plain.tagName).toBe("P");
+    expect(plain).toHaveAttribute("data-hero-plain");
+    expect(plain).toHaveTextContent(HERO_PLAIN);
     // Cold read of 2026-11-28, gap 1: who Maat is for, as the definition's second half, its builders linked.
-    const audience = definition.nextElementSibling!;
+    const audience = plain.nextElementSibling!;
     expect(audience.tagName).toBe("P");
     expect(audience).toHaveAttribute("data-hero-audience");
     expect(audience.textContent).toBe("For agent builders, not investors: only the owner can fund the vault.");

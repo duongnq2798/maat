@@ -1,5 +1,3 @@
-import { repoFileUrl } from "../lib/site";
-
 /** enum Reason in contracts/src/Types.sol, without OK, in enum order (parity-tested). */
 export const REASONS = [
   "VAULT_PAUSED",
@@ -46,28 +44,33 @@ export const REASON_GROUPS: readonly ReasonGroup[] = [
 /** The refusal the fork run recorded; the Refusals section highlights it. */
 export const HIGHLIGHT_REASON: RefusalCode = "MARKET_CLOSED";
 
-/** One short plain label per code, shown before the code wherever a person reads a decision (spec 2026-11-20 section 3). */
+/**
+ * One short plain label per code, shown before the code wherever a person reads a decision (spec 2026-11-20 section 3).
+ * Plain words a newcomer knows (story plan of 2026-12-03, section 5.1): "trading price" and "official price", never
+ * "pool" and "oracle". docs/brand/lexicon.md holds each label word for word (test/lexicon.test.ts), and three copies
+ * follow it: agent/src/proof/summarize.mjs, film/lib/tx.mjs and the skill's scripts/check.mjs, each tested against it.
+ */
 export const REASON_LABEL: Readonly<Record<ReasonCode, string>> = {
   OK: "All checks passed",
   VAULT_PAUSED: "Vault paused",
   ACTION_NOT_SUPPORTED: "Credit not enabled",
   TOKEN_NOT_ALLOWED: "Token not allowed",
   TOKEN_PAUSED: "Token paused",
-  POLICY_BLOCKED: "Blocked by token policy",
+  POLICY_BLOCKED: "Blocked by the token's own rules",
   MARKET_CLOSED: "Market closed",
   FEED_STALE: "Price feed out of date",
   BAD_PRICE: "Bad price data",
-  MULTIPLIER_COOLDOWN: "Corporate action cooldown",
-  PREMIUM_TOO_HIGH: "Pool price too far from oracle",
+  MULTIPLIER_COOLDOWN: "Paused after a stock split",
+  PREMIUM_TOO_HIGH: "Trading price too far from the official price",
   SIZE_LIMIT: "Over the size limit",
   CONCENTRATION: "Too much in one stock",
-  PAYEE_NOT_ALLOWED: "Payee not approved",
+  PAYEE_NOT_ALLOWED: "Recipient not approved",
   INSUFFICIENT_BALANCE: "Not enough funds",
   SWAP_FAILED: "Swap failed",
   TRANSFER_FAILED: "Transfer failed",
-  CREDIT_FAILED: "Aave call failed",
-  HEALTH_FACTOR_LOW: "Health factor too low",
-  DERISK_WINDOW: "Pre-pause safety margin",
+  CREDIT_FAILED: "Lending call failed",
+  HEALTH_FACTOR_LOW: "Loan too close to its limit",
+  DERISK_WINDOW: "Extra safety before a weekend or holiday",
 };
 
 /** The plain-text form for places that can't hold markup: "Market closed (MARKET_CLOSED)". */
@@ -75,41 +78,33 @@ export function reasonText(code: ReasonCode): string {
   return `${REASON_LABEL[code]} (${code})`;
 }
 
-/** One plain-English line per refusal, written from where the contracts return it (contracts/src). */
+/**
+ * One plain-English line per refusal, written from where the contracts return it (contracts/src), in the words of the
+ * story plan of 2026-12-03 (section 5.1): plain words first, the term after them in brackets. It is the one sentence
+ * that may follow a verdict (docs/brand/lexicon.md, Plain words). The landing's Refusals section and the ledger's table
+ * show it; the docs keep their own lines, REASON_MEANING_DOCS (content/reason-docs.ts).
+ */
 export const REASON_MEANING: Readonly<Record<RefusalCode, string>> = {
   VAULT_PAUSED: "The owner paused the vault. Only repaying debt still goes through.",
-  ACTION_NOT_SUPPORTED: "Credit actions are off: this vault has no credit adapter.",
-  TOKEN_NOT_ALLOWED: "The token is not in the mandate for this action.",
+  ACTION_NOT_SUPPORTED: "Lending is off: this vault has no lending connection set (credit adapter).",
+  TOKEN_NOT_ALLOWED: "The token is not on the vault's list (its mandate) for this action.",
   TOKEN_PAUSED: "The token's transfers are paused, or their state can't be read.",
-  POLICY_BLOCKED: "The token's own transfer policy does not allow this path.",
-  MARKET_CLOSED: "NYSE is closed for the mandate's session: a weekend, a holiday or after hours.",
-  FEED_STALE: "The Chainlink price is older than the mandate allows.",
-  BAD_PRICE: "The Chainlink feed or the pool's TWAP could not be read.",
-  MULTIPLIER_COOLDOWN: "The token's multiplier changed recently, as after a split, or can't be read.",
-  PREMIUM_TOO_HIGH: "The pool price is too far above or below Chainlink.",
+  POLICY_BLOCKED: "The token's own rules (its transfer policy) do not allow this path.",
+  MARKET_CLOSED: "NYSE, the New York Stock Exchange, is closed: a weekend, a holiday or outside its hours.",
+  FEED_STALE: "The official price (Chainlink) is older than the rules allow.",
+  BAD_PRICE: "The official price (Chainlink) or the 30-minute average trading price could not be read.",
+  MULTIPLIER_COOLDOWN: "The token's split adjuster (multiplier) changed recently, as after a stock split, or can't be read.",
+  PREMIUM_TOO_HIGH: "The trading price is too far above or below the official price (Chainlink).",
   SIZE_LIMIT: "Over the per-trade cap or the daily cap.",
   CONCENTRATION: "The buy would push one stock past its maximum weight, or its weight can't be measured.",
-  PAYEE_NOT_ALLOWED: "Payments go only to payees on the vault's allowlist.",
+  PAYEE_NOT_ALLOWED: "Payments go only to recipients on the vault's approved list (allowlist).",
   INSUFFICIENT_BALANCE: "Not enough funds for the amount, or an amount of zero.",
-  SWAP_FAILED: "The swap reverted, for example on slippage past the limit.",
+  SWAP_FAILED: "The trade on the exchange failed and was undone, for example when the price moved past the slippage limit.",
   TRANSFER_FAILED: "A token transfer or approval failed.",
-  CREDIT_FAILED: "An Aave call failed, or its account data couldn't be read.",
-  HEALTH_FACTOR_LOW: "The move would leave the Aave health factor under the floor.",
-  DERISK_WINDOW: "Before the feed pauses for a weekend or holiday, the target health factor applies, not just the floor.",
-};
-
-/**
- * The docs' line per refusal: REASON_MEANING with five lines widened to match the code. Meant for the docs table
- * (components/docs/content.tsx), its Markdown copy (lib/docs/component-text.ts) and the mainnet ledger's decisions
- * and refusal chart (lib/chain/reason.ts); the landing's Refusals section keeps REASON_MEANING.
- */
-export const REASON_MEANING_DOCS: Readonly<Record<RefusalCode, string>> = {
-  ...REASON_MEANING,
-  TOKEN_NOT_ALLOWED: "This token can't be used for this action.",
-  MARKET_CLOSED: "The market is closed for the mandate's session (a weekend, a holiday or outside its hours), or the calendar can't be read.",
-  BAD_PRICE: "The Chainlink answer is zero, negative, undated or from the future, or the feed or the pool's TWAP could not be read.",
-  MULTIPLIER_COOLDOWN: "The token's multiplier changed recently or has a change scheduled, as around a split, or can't be read.",
-  PAYEE_NOT_ALLOWED: "The payee is not on the allowlist, which the deploy sets and the owner changes only through the timelock.",
+  CREDIT_FAILED: "A call to the lending market (Aave) failed, or its account data couldn't be read.",
+  HEALTH_FACTOR_LOW: "The move would leave the loan's safety margin (Aave health factor) under its floor.",
+  DERISK_WINDOW:
+    "Before official prices pause for a weekend or holiday, a loan needs extra safety: its target margin (health factor), not just the floor.",
 };
 
 /** A line in contracts/src that returns a refusal code. */
@@ -343,29 +338,3 @@ export const OK_MEANING =
 
 /** The docs page that holds the checklist. */
 export const CHECKLIST_PATH = "/docs/concepts/agent-checklist";
-
-const TYPES_FILE = "contracts/src/Types.sol";
-
-/**
- * out/reasons.json, which app/reasons.json/route.ts serves: every refusal code with its enum id, label, group, meaning,
- * checklist line and the contract lines that return it. `base` is the site's URL, for the docs links.
- */
-export function reasonsFile(base: URL) {
-  const groupOf = (code: RefusalCode) => REASON_GROUPS.find((g) => g.codes.includes(code))?.title;
-  const guardOf = (code: RefusalCode) => GUARD_CHECKLIST.find((g) => g.code === code);
-  return {
-    enum: { file: TYPES_FILE, name: "Reason", url: repoFileUrl(TYPES_FILE) },
-    docs: { refusalCodes: new URL("/docs/concepts/refusal-codes", base).href, checklist: new URL(CHECKLIST_PATH, base).href },
-    ok: { id: 0, name: "OK", label: REASON_LABEL.OK, meaning: OK_MEANING },
-    reasons: REASONS.map((code, i) => ({
-      id: i + 1,
-      name: code,
-      label: REASON_LABEL[code],
-      group: groupOf(code),
-      meaning: REASON_MEANING_DOCS[code],
-      check: guardOf(code)?.check,
-      stops: guardOf(code)?.stops,
-      raisedAt: REASON_RAISED_AT[code].map((s) => ({ file: s.file, line: s.line, function: s.fn, url: `${repoFileUrl(s.file)}#L${s.line}` })),
-    })),
-  };
-}

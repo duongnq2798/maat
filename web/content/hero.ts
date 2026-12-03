@@ -11,6 +11,15 @@ export const HERO_DEFINITION =
   "Maat is a vault on Base. Maat's agent proposes trades in tokenized US stocks; the vault checks each one against public rules and records yes or no onchain.";
 
 /**
+ * The definition again in plain words, one line under it (story plan of 2026-12-03, ruling R4): what happens, for a
+ * reader who knows nothing about crypto, and why it matters, a rulebook the AI can't talk past. Night Hall section 4.1
+ * froze the hero; R4 adds this line and nothing else. The fold pins (e2e/instrument.spec.ts, e2e/weighbook.spec.ts) hold
+ * the first screen with it.
+ */
+export const HERO_PLAIN =
+  "In plain words: Claude suggests stock trades; a public rulebook it can't change says yes or no; every answer stays on Base for anyone to check.";
+
+/**
  * Who Maat is for, right under the definition (cold read of 2026-11-28, gap 1). "agent builders" links to the builders'
  * section, whose eyebrow is "For agent builders" and whose heading is "Ask the vault before you trade.". The rest is
  * what the vault's code holds: contracts/src/MandateVault.sol makes `fund` and `withdraw` both onlyOwner and has no

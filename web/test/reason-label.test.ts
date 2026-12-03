@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { REASON_LABEL, REASON_MEANING, REASON_MEANING_DOCS, REASONS, reasonText } from "@/content/reasons";
+import { REASON_MEANING_DOCS } from "@/content/reason-docs";
+import { REASON_LABEL, REASON_MEANING, REASONS, reasonText } from "@/content/reasons";
 
 // Spec 2026-11-20 section 3: one short plain label per code, shown before the code wherever a person reads a decision.
 // The code strings themselves are held to Types.sol by facts.test.ts; this file holds the labels to those codes.
@@ -10,10 +11,13 @@ describe("REASON_LABEL", () => {
     expect(Object.keys(REASON_LABEL)).toEqual(["OK", ...REASONS]);
   });
 
-  it("gives each code a non-empty label of at most 32 characters with no underscore", () => {
+  // At most 45 characters: the story plan of 2026-12-03 (section 5.1) names PREMIUM_TOO_HIGH "Trading price too far from
+  // the official price", 45, where the limit was 32. Every place that shows a label wraps it inside its box; the e2e
+  // checks at 375 px (readable-refusals spec, smoke and simulator) hold that nothing scrolls sideways.
+  it("gives each code a non-empty label of at most 45 characters with no underscore", () => {
     for (const [code, label] of Object.entries(REASON_LABEL)) {
       expect(label.trim(), code).not.toBe("");
-      expect(label.length, code).toBeLessThanOrEqual(32);
+      expect(label.length, code).toBeLessThanOrEqual(45);
       expect(label, code).not.toContain("_");
     }
   });

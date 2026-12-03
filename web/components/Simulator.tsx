@@ -24,15 +24,16 @@ import {
   MAX_TAPE,
   momentLabel,
   PRESETS,
+  pickerLabel,
   parseUsd,
   postText,
   postUrl,
   replay,
+  SIM_MAX_WEIGHT_BPS,
   type Scenario,
   type SimIntent,
   simIntentLabel,
   TOKENS,
-  tokenLabel,
 } from "@/content/simulator";
 
 const MARK_STYLE: Record<CheckMark, string> = {
@@ -213,7 +214,7 @@ export function Simulator({ vaultDeps }: { vaultDeps?: RealVaultDeps } = {}) {
           <div className="flex flex-wrap gap-2">
             {TOKENS.map((t) => (
               <Chip key={t} on={s.intent.token === t} onClick={() => setIntent({ token: t })}>
-                {tokenLabel(t)}
+                {pickerLabel(t)}
               </Chip>
             ))}
           </div>
@@ -335,7 +336,7 @@ export function Simulator({ vaultDeps }: { vaultDeps?: RealVaultDeps } = {}) {
             <span className="font-mono text-xs font-semibold">Simulator</span>
             <DataBadge kind="simulated" />
           </span>
-          <span className="font-mono text-[11px] text-ink-2">default mandate · not the contract</span>
+          <span className="font-mono text-[11px] text-ink-2">default mandate, live {pct(SIM_MAX_WEIGHT_BPS)} cap · not the contract</span>
         </div>
         <div className="flex flex-wrap items-end justify-between gap-3 px-5 pb-2 pt-5">
           <div className="flex min-w-0 flex-col gap-1">
@@ -490,7 +491,7 @@ export function Simulator({ vaultDeps }: { vaultDeps?: RealVaultDeps } = {}) {
               </dd>
             </div>
             <div>
-              <dt className="font-mono text-[11px] text-ink-2">Weight · max {pct(FACTS.mandate.value.maxWeightBps)}</dt>
+              <dt className="font-mono text-[11px] text-ink-2">Weight · max {pct(SIM_MAX_WEIGHT_BPS)}</dt>
               <dd className="m-0 mt-1 font-mono text-sm">
                 {FACTS.basket.value.map((t) => `${t} ${pct(summary.weightBps[t])}`).join(" · ")}
               </dd>

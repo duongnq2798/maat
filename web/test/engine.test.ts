@@ -23,7 +23,7 @@ describe("engine moments (spec §3)", () => {
       "not reached",
       "not reached",
     ]);
-    expect(s.checks[3]?.label).toBe("Market session");
+    expect(s.checks[3]?.label).toBe("NYSE is open");
     expect([s.allowed, s.reason, s.outcome]).toEqual([false, "MARKET_CLOSED", "Decision logged · gas 111,116"]);
   });
 
@@ -34,14 +34,14 @@ describe("engine moments (spec §3)", () => {
     expect(t.checks.map((c) => [c.label, c.detail])).toEqual([
       ["Token allowed", "NVDAc in mandate"],
       ["Token not paused", "transfers active"],
-      ["Vault policy", "authorized"],
-      ["Market session", "REGULAR · open"],
+      ["Token transfer allowed", "authorized"],
+      ["NYSE is open", "REGULAR · open"],
       // The replayed run's vault had maxStaleness 3600, not today's 90000 default.
-      ["Feed freshness", "14s ≤ 3600s"],
-      ["Multiplier stable", "no change 24h"],
-      ["DEX premium", "53 ≤ 100 bps"],
-      ["Size limits", "$20 ≤ $50 · $100/day"],
-      ["Concentration", "weight ≤ 40%"],
+      ["Official price is fresh", "14 s old · limit 1 h"],
+      ["No stock split under way", "no change in 24 h"],
+      ["Trading price near official", "0.53% · limit 1%"],
+      ["Within size limits", "$20 ≤ $50 · $100/day"],
+      ["Not too much in one stock", "weight ≤ 40%"],
     ]);
     expect([t.allowed, t.reason, t.outcome]).toEqual([true, "OK", "Swap executed · gas 758,192"]);
   });

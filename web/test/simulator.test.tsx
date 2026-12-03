@@ -52,9 +52,9 @@ describe("Simulator", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       /^IF EXECUTED NOW · SIMULATED\s*Allowed\s*All checks passed\s*OK\s*It says yes\. Change one thing to make it say no\.$/,
     );
-    expect(ui.button("NVDAc")).toHaveAttribute("aria-pressed", "true");
+    expect(ui.button("NVIDIA · NVDAc")).toHaveAttribute("aria-pressed", "true");
     expect(ui.button("Thu 5 Nov · 10:30")).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("default mandate · not the contract")).toBeInTheDocument();
+    expect(screen.getByText("default mandate, live 25% cap · not the contract")).toBeInTheDocument();
   });
 
   it("says no on Saturday, names the rule over its code, and explains it", async () => {
@@ -65,10 +65,10 @@ describe("Simulator", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Refused");
     expect(ui.tag()).toHaveAttribute("data-reason-tag", "MARKET_CLOSED");
     expect(ui.tag()?.textContent).toMatch(/^Market closed\s*MARKET_CLOSED$/);
-    expect(screen.getByRole("status")).toHaveTextContent("NYSE is closed for the mandate's session");
+    expect(screen.getByRole("status")).toHaveTextContent("NYSE, the New York Stock Exchange, is closed");
     // The live region reads, in order: the verdict, the plain label, its code, then the meaning line.
     expect(screen.getByRole("status")).toHaveTextContent(
-      /^IF EXECUTED NOW · SIMULATED\s*Refused\s*Market closed\s*MARKET_CLOSED\s*NYSE is closed for the mandate's session: a weekend, a holiday or after hours\.$/,
+      /^IF EXECUTED NOW · SIMULATED\s*Refused\s*Market closed\s*MARKET_CLOSED\s*NYSE, the New York Stock Exchange, is closed: a weekend, a holiday or outside its hours\.$/,
     );
   });
 
@@ -516,7 +516,7 @@ describe("Simulator: asking the real vault", () => {
     await settles("asking");
     expect(ask()).toBeDisabled();
     expect(panel()).toHaveTextContent("Asking the vault on Base…");
-    await ui.user.click(ui.button("GOOGLc"));
+    await ui.user.click(ui.button("Alphabet · GOOGLc"));
     expect(state()).toBe("idle");
     expect(ask()).toBeEnabled();
     await ui.user.click(ask());

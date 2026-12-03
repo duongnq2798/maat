@@ -1,5 +1,6 @@
 import { Children, type ComponentProps, isValidElement, type ReactNode } from "react";
-import { REASON_MEANING_DOCS, REASONS } from "@/content/reasons";
+import { REASON_MEANING_DOCS } from "@/content/reason-docs";
+import { REASONS } from "@/content/reasons";
 import { decisionEventSource, forkLedger, GROUP_OF, mandateTable } from "@/lib/docs/content-data";
 import { forkEvalTable } from "@/lib/docs/fork-evals-table";
 import { type FuzzCell, type FuzzTableData, fuzzTable } from "@/lib/docs/fuzz-table";

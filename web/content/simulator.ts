@@ -18,13 +18,16 @@ import {
 import { getDecisions } from "./decisions";
 import { CHECK_LABELS, type EngineCheck } from "./engine";
 import { FACTS } from "./facts";
-import { clockLabel, dayLabel, formatInt, minuteOfClock, numberWord } from "./format";
+import { clockLabel, dayLabel, durationText, formatInt, minuteOfClock, numberWord, pctText } from "./format";
+import { companyName } from "./b20-nav";
 import addresses from "./generated/base-addresses.json" with { type: "json" };
+import { LIVE_CAP } from "./live-cap";
 import { type ReasonCode, type RefusalCode, reasonText } from "./reasons";
 
 /**
- * BUY intents against the default mandate, one ET day at a time (spec 2026-11-08 §3). Only what can be decided
- * offline is computed; checks 2, 3, 5, 6 and 7 hold the fork's values. The contract is the source of truth.
+ * BUY intents against the default mandate with the live vault's weight cap (SIM_MAX_WEIGHT_BPS), one ET day at a time
+ * (spec 2026-11-08 §3). Only what can be decided offline is computed; checks 2, 3, 5, 6 and 7 hold the fork's values.
+ * The contract is the source of truth.
  */
 
 export type BasketToken = (typeof FACTS.basket.value)[number];
@@ -37,6 +40,12 @@ export const TOKENS: readonly SimToken[] = [...FACTS.basket.value, "OTHER"];
 
 export function tokenLabel(t: SimToken): string {
   return t === "OTHER" ? "Other token" : t;
+}
+
+/** The picker's chip: the company first, then its ticker, "NVIDIA · NVDAc" (story plan of 2026-12-03, P0-4). */
+export function pickerLabel(t: SimToken): string {
+  const company = t === "OTHER" ? null : companyName(t);
+  return company === null ? tokenLabel(t) : `${company} · ${t}`;
 }
 
 function isBasketToken(s: string): s is BasketToken {
@@ -86,6 +95,11 @@ const BPS = 10_000;
 const START6 = FACTS.forkVaultUsd.value * USD6;
 const TRADE_CAP6 = m.perTradeCapUsd * USD6;
 const DAILY_CAP6 = m.dailyCapUsd * USD6;
+/**
+ * The weight cap the simulator checks: the live vault's (LIVE_CAP), which the owner lowered from the default mandate's
+ * through the timelock, so a visitor meets the cap the real vault enforces (story plan of 2026-12-03, ruling R2).
+ */
+export const SIM_MAX_WEIGHT_BPS: number = LIVE_CAP.bps;
 
 export const MAX_TAPE = 10;
 /** $51 trips the per-trade cap; $100 trips both caps. */
@@ -139,7 +153,7 @@ export function amountPending(text: string): boolean {
   return group !== null && (group[1] ?? "").replace(/,/g, "").length + 3 <= MAX_WHOLE_DIGITS;
 }
 
-const pct = (bps: number) => `${bps / 100}%`;
+const pct = pctText;
 
 export function simIntentLabel(i: SimIntent): string {
   return `BUY ${tokenLabel(i.token)} · ${formatUsd(i.usd6)}`;
@@ -231,11 +245,11 @@ export function evaluate(day: SimDay, intent: SimIntent): SimResult {
   if (!check(session.open, sessionDetail(session, localTime(ts)))) return stop("MARKET_CLOSED");
   check(
     true,
-    token === FEED_AGE_TOKEN ? `${FACTS.feedAgeSec.value}s ≤ ${m.maxStalenessSec}s` : `assumed fresh · max ${m.maxStalenessSec}s`,
+    `${token === FEED_AGE_TOKEN ? `${durationText(FACTS.feedAgeSec.value)} old` : "assumed fresh"} · limit ${durationText(m.maxStalenessSec)}`,
     true,
   );
-  check(true, `no change ${m.multiplierCooldownSec / 3600}h`, true);
-  check(true, `${FACTS.premiumsBps.value[token]} ≤ ${m.maxPremiumBps} bps`, true);
+  check(true, `no change in ${durationText(m.multiplierCooldownSec)}`, true);
+  check(true, `${pct(FACTS.premiumsBps.value[token])} · limit ${pct(m.maxPremiumBps)}`, true);
 
   // The vault checks the balance after the market checks and before the caps.
   const b = book(day.tape);
@@ -254,8 +268,8 @@ export function evaluate(day: SimDay, intent: SimIntent): SimResult {
   // _weightAfterBuyBps, with holdings at cost: (held + in) * BPS / total, rounded down.
   const total6 = totalOf(b);
   const weight = total6 === 0 ? BPS : Math.floor(((b.held6[token] + usd6) * BPS) / total6);
-  const over = weight > m.maxWeightBps;
-  if (!check(!over, `${token} ${pct(weight)} ${over ? ">" : "≤"} ${pct(m.maxWeightBps)}`)) return stop("CONCENTRATION");
+  const over = weight > SIM_MAX_WEIGHT_BPS;
+  if (!check(!over, `${token} ${pct(weight)} ${over ? ">" : "≤"} ${pct(SIM_MAX_WEIGHT_BPS)}`)) return stop("CONCENTRATION");
   return { checks, allowed: true, reason: "OK" };
 }
 

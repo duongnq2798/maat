@@ -1,4 +1,5 @@
-import { REASON_LABEL, REASON_MEANING_DOCS, type ReasonCode } from "@/content/reasons";
+import { REASON_MEANING_DOCS } from "@/content/reason-docs";
+import { REASON_LABEL, type ReasonCode } from "@/content/reasons";
 
 export interface ReasonDisplay {
   /** Shown first. */

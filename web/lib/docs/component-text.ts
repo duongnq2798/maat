@@ -1,5 +1,6 @@
 import type { Root } from "fumadocs-core/page-tree";
-import { REASON_MEANING_DOCS, REASONS } from "../../content/reasons";
+import { REASON_MEANING_DOCS } from "../../content/reason-docs";
+import { REASONS } from "../../content/reasons";
 import { RECORDED_SIGILS } from "../sigil/record";
 import { SITE } from "../site";
 import { forkLedger, GROUP_OF, decisionEventSource, mandateTable } from "./content-data";
