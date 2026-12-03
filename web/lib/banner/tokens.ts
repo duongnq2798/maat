@@ -1,6 +1,7 @@
 // The banner system "Receipts" (npm run banner): the Signal tokens it may draw with, its canvases and its type tiers.
 // A PNG cannot read CSS variables, so the colours are copied here; test/banner-truth.test.ts holds each one equal to
-// the token of the same name in app/globals.css, and no other colour may appear on a banner.
+// the token of the same name in app/globals.css, except the ones SIGNAL_KEPT names, and no other colour may appear on a
+// banner.
 
 /** The Signal tokens a banner uses, each the app/globals.css `--color-<name>` named beside it. */
 export const SIGNAL = {
@@ -20,7 +21,7 @@ export const SIGNAL = {
   line: "#E6E8EC",
   /** --color-line-strong: the receipt's frame and the chips' outline. */
   lineStrong: "#D5D8DF",
-  /** --color-accent: the system, or allowed. */
+  /** --color-accent before Base Blue: the system, or allowed. The posted banners keep it (see SIGNAL_KEPT). */
   accent: "#1F3BFF",
   /** --color-accent-soft: NYSE session spans. */
   accentSoft: "#DCE2FF",
@@ -46,6 +47,12 @@ export const SIGNAL_TOKEN: Readonly<Record<SignalName, string>> = {
   refuse: "--color-refuse",
   feather: "--color-feather",
 };
+
+/**
+ * The Signal colours the banners keep after the site's token moved. The site's light accent became Base Blue #0000FF
+ * (Night Hall amendment 1, A2, PR N1), and the amendment keeps the Receipts banners, already posted, as they were.
+ */
+export const SIGNAL_KEPT: Readonly<Partial<Record<SignalName, string>>> = { accent: "#1F3BFF" };
 
 /** The canvases a banner is drawn at. `safe` is the box every text keeps inside; `corner` the square at each corner it keeps out of. */
 export const CANVASES = {

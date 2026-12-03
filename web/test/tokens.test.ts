@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 
-// Spec §2.1, verbatim.
+// Spec §2.1, verbatim, except accent: Base Blue since the Night Hall amendment 1, A2 (spec 2026-12-03 amendment 1,
+// section 2.1), which retunes the token's value and adds none.
 const SPEC_TOKENS: Record<string, string> = {
   bg: "#FFFFFF",
   "surface-soft": "#F6F7F9",
@@ -16,7 +17,7 @@ const SPEC_TOKENS: Record<string, string> = {
   "ink-2": "#5A6170",
   "ink-3": "#8A90A0",
   "ink-body": "#3D4350",
-  accent: "#1F3BFF",
+  accent: "#0000FF",
   "accent-tint": "#EEF1FF",
   "accent-soft": "#DCE2FF",
   refuse: "#C2410C",
@@ -30,6 +31,14 @@ describe("design tokens (spec §2.1)", () => {
   it.each(Object.entries(SPEC_TOKENS))("--color-%s is %s", (name, hex) => {
     const m = new RegExp(`--color-${name}:\\s*(#[0-9A-Fa-f]{6})\\s*;`).exec(css);
     expect(m?.[1]?.toUpperCase()).toBe(hex);
+  });
+
+  it("gives the docs' Fumadocs primary and focus ring the same accent (amendment 1, A2)", () => {
+    const docs = readFileSync(new URL("../app/(docs)/docs.css", import.meta.url), "utf8");
+    for (const name of ["primary", "ring"]) {
+      const m = new RegExp(`--color-fd-${name}:\\s*(#[0-9A-Fa-f]{6})\\s*;`).exec(docs);
+      expect(m?.[1]?.toUpperCase(), `--color-fd-${name}`).toBe(SPEC_TOKENS.accent);
+    }
   });
 
   it("maps the fonts to Geist", () => {

@@ -19,13 +19,13 @@
   --color-fd-card: #fbfbfc;
   --color-fd-card-foreground: #0b0d12;
   --color-fd-border: #e6e8ec;
-  --color-fd-primary: #1f3bff;
+  --color-fd-primary: #0000ff;
   --color-fd-primary-foreground: #ffffff;
   --color-fd-secondary: #f1f2f5;
   --color-fd-secondary-foreground: #0b0d12;
   --color-fd-accent: #eef1ff;
   --color-fd-accent-foreground: #0b0d12;
-  --color-fd-ring: #1f3bff;
+  --color-fd-ring: #0000ff;
 
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;

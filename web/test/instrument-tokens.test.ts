@@ -18,7 +18,7 @@ const PINNED_BLOCK = [
   "  --color-ink-2: #5A6170;",
   "  --color-ink-3: #8A90A0;",
   "  --color-ink-body: #3D4350;",
-  "  --color-accent: #1F3BFF;",
+  "  --color-accent: #0000FF;",
   "  --color-accent-tint: #EEF1FF;",
   "  --color-accent-soft: #DCE2FF;",
   "  --color-refuse: #C2410C;",
