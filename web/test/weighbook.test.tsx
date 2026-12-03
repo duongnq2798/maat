@@ -10,7 +10,7 @@ import tally from "@/content/generated/journal-tally.json";
 import { PROOF_TEAM } from "@/content/proof-team";
 import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
-import { BRIEFS, DECISIONS, FUZZ, phoneSplit, RED_TEAM, ROUNDS, STAMPS, WEIGHBOOK_LINKS } from "@/content/weighbook";
+import { BRIEFS, DECISIONS, etDate, FUZZ, phoneSplit, RED_TEAM, ROUNDS, STAMPS, WEIGHBOOK_LINKS } from "@/content/weighbook";
 import { decodeVaultLogs } from "@/lib/chain/events";
 import { claudeWrote, decodeExecuteInput } from "@/lib/chain/rationale";
 
@@ -152,18 +152,19 @@ describe("the Weighbook's numbers, each recounted from its source", () => {
     for (const id of ["red-team", "fuzz"]) expect(text(row(b, id))).not.toMatch(/Decisions? on Base|refused on Base/);
   });
 
-  it("closes on what it does not prove, its briefs split by the /proof team list", () => {
+  it("closes on what it does not prove, its briefs split by the /proof team list, as of the snapshot's block", () => {
     const team = new Set(PROOF_TEAM.map((w) => w.address.toLowerCase()));
     const senders = briefs.logs.map((l) => `0x${l.topics[2]!.slice(26)}`.toLowerCase());
     const fromTeam = senders.filter((s) => team.has(s)).length;
-    // A brief from a wallet off the list would print as an outside brief: /proof traces the team further than the list,
-    // so such a brief needs a look at /proof before this line may call it outside.
-    expect(senders.filter((s) => !team.has(s)), "a brief from a wallet off the /proof team list").toEqual([]);
-    expect(BRIEFS).toEqual({ team: fromTeam, outside: senders.length - fromTeam });
+    // A sender off the list is outside only once the recount placed it (test/briefs-count.test.ts holds the file to it).
+    expect(BRIEFS.team).toBeGreaterThanOrEqual(fromTeam);
+    expect(BRIEFS.team + BRIEFS.outside).toBe(senders.length);
+    expect(BRIEFS.asOf).toBe(briefs.blockTime);
     const foot = book().querySelector(".wb-foot a")!;
     expect(foot).toHaveAttribute("href", "/docs/security/not-claimed");
+    // The count is a build-time snapshot's, so it says when it was true: the time of the snapshot's block, New York time.
     expect(text(foot)).toBe(
-      `What this does not prove: ${BRIEFS.outside} outside briefs (${BRIEFS.team} from our team) · unaudited · a small treasury of our own, on purpose →`,
+      `What this does not prove: ${BRIEFS.outside} outside briefs (${BRIEFS.team} from our team), as of ${etDate(BRIEFS.asOf)} · unaudited · our own small treasury, on purpose →`,
     );
   });
 });
@@ -283,7 +284,7 @@ describe("the Weighbook's words", () => {
     expect(plate.querySelector('[data-wb-lamp="build"]')).toBeNull();
     // /proof leaves the foot's brief counts to its own live count; by default the foot names them.
     const proofFoot = render(<Weighbook briefs={false} />).container.querySelector(".wb-foot")!;
-    expect(text(proofFoot)).toBe("What this does not prove: unaudited · a small treasury of our own, on purpose →");
+    expect(text(proofFoot)).toBe("What this does not prove: unaudited · our own small treasury, on purpose →");
     // The Weighbook's module imports no client code, so a page that renders it static ships no lamp script; the landing
     // passes WeighbookLive in the hero, and /proof its ProofLamp.
     expect(readFileSync("components/sections/Weighbook.tsx", "utf8")).not.toMatch(/^import [^;]*(WeighbookLive|VaultDecisions)/m);

@@ -1,4 +1,5 @@
 import { decodeEventLog, encodeFunctionData, getAddress, isAddress, isHash, type AbiEvent, type Address, type Hash, type Hex } from "viem";
+import { isProofTeam } from "@/content/briefs-count";
 import type { ActionName } from "@/content/decisions";
 import addresses from "@/content/generated/base-addresses.json";
 import { reasonText, type ReasonCode } from "@/content/reasons";
@@ -529,8 +530,14 @@ export const CAP_TEXT: Readonly<Record<string, string>> = {
   "briefs-per-sender": "its sender's daily cap was reached",
 };
 
+/**
+ * Whether a sender is in /proof's team set: a member of the trace, or a wallet on the team list
+ * (content/proof-team.ts), which is team even if no trace finds it. So no listed wallet ever counts as outside.
+ */
+const inTeamSet = (members: ReadonlySet<string>, from: string): boolean => members.has(from.toLowerCase()) || isProofTeam(from);
+
 const isTeam = (team: TeamSource, from: Address): boolean | null =>
-  team.state === "read" && team.complete ? team.members.has(from.toLowerCase()) : null;
+  team.state === "read" && team.complete ? inTeamSet(team.members, from) : null;
 
 function replyOf(answer: BriefAnswer | undefined, journal: JournalSource): Weighing["reply"] {
   if (answer?.outcome === "replied") return { state: "replied", text: `Maat's agent replied: ${answer.reply}`, quote: answer.reply, row: answer.row };
@@ -687,10 +694,11 @@ export function weighingCounts(s: WeighingSources): WeighingCounts {
       refused: verdicts ?? n(weighed.filter((v) => v.every((d) => !d.allowed)).length),
     };
   };
-  const team = s.team.state === "read" ? s.team.members : new Set<string>();
+  const members = s.team.state === "read" ? s.team.members : new Set<string>();
+  const team = (b: Brief) => inTeamSet(members, b.from);
   return {
-    outside: line(s.briefs.filter((b) => !team.has(b.from.toLowerCase()))),
-    team: line(s.briefs.filter((b) => team.has(b.from.toLowerCase()))),
+    outside: line(s.briefs.filter((b) => !team(b))),
+    team: line(s.briefs.filter(team)),
     all,
     hidden,
   };

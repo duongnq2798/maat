@@ -57,6 +57,11 @@ export interface DecisionsSnapshot extends LogSnapshot {
  */
 export interface BriefsSnapshot extends LogSnapshot {
   inbox: Address;
+  /**
+   * Block N's time, in unix seconds, from the same block the RPC gave N's hash in: what the landing's "as of" says. A
+   * read never needs it; a file written before it was recorded has none.
+   */
+  blockTime?: number;
 }
 
 const hex = z.string().regex(/^0x[0-9a-fA-F]*$/);
@@ -73,7 +78,7 @@ const common = {
   logs: z.array(z.object({ blockNumber: decimal, logIndex: z.number().int().nonnegative(), transactionHash: hash, topics: z.array(hex), data: hex })),
 };
 const schema = z.object({ ...common, vault: address });
-const briefsSchema = z.object({ ...common, inbox: address });
+const briefsSchema = z.object({ ...common, inbox: address, blockTime: z.number().int().positive().optional() });
 
 /** True when the floor is at most N and every log lies in [floor, N]. */
 function inRange(s: { floor: string; block: string; logs: readonly { blockNumber: string }[] }): boolean {
