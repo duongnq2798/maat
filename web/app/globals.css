@@ -1217,6 +1217,54 @@
   }
 }
 
+/* The evidence chip (components/ui/EvidenceChip.tsx; story plan of 2026-12-03, P0-6): REAL, REHEARSAL or SIMULATION in
+   words, set in capitals, then its gloss in plain case. The ring and its dot say the kind again by shape, never by
+   colour: a filled dot for real, a hollow one for a rehearsal, a dashed ring for a simulation (the wall's dashed mark).
+   Tokens only, so on paper the chip is ink with an ink-2 ring, and inside the night band the remap makes them lcd and
+   lcd-2 (test/evidence-chip.test.tsx holds the contrast).
+   On a Weighbook plate it stands at the line's end. */
+@layer components {
+  .ev {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+    padding: 0 6px;
+    border: 1px solid var(--color-ink-2);
+    border-radius: 999px;
+    font: 500 10px/16px var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-ink);
+    white-space: nowrap;
+    vertical-align: 2px;
+  }
+  .ev::before {
+    content: "";
+    box-sizing: border-box;
+    width: 6px;
+    height: 6px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+  }
+  .ev[data-evidence="real"]::before {
+    background: currentColor;
+  }
+  .ev[data-evidence="simulation"] {
+    border-style: dashed;
+  }
+  .ev > span {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .wb-plate > [data-wb-plate] {
+    min-width: 0;
+  }
+  .wb-plate > .ev {
+    margin-left: auto;
+  }
+}
+
 /* Night Hall (spec 2026-12-03 section 2.2): since amendment 1 (section 1), the landing is white paper with one band.
    On `/` exactly one element carries [data-world="night"]: SigilWall's <section id="record">. Inside it the light
    tokens point at night ones, so every token class and the global a, .eyebrow, .lead, .card, .navlink, .wb-* and

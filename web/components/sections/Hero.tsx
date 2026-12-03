@@ -1,12 +1,23 @@
+import type { ReactNode } from "react";
 import { Ruler } from "@/components/instrument/Ruler";
+import { EvidenceChip } from "@/components/ui/EvidenceChip";
 import { LiveStrip } from "@/components/live/LiveStrip";
 import { HERO_AUDIENCE, HERO_DEFINITION, HERO_PLAIN, heroCtas, TRY_LINK } from "@/content/hero";
 import { DECISIONS } from "@/content/weighbook";
 import { SITE } from "@/lib/site";
-import { HeroCard } from "./HeroCard";
+import { HeroCard, type TabId } from "./HeroCard";
 import { HeroReason } from "./HeroReason";
 import { Weighbook } from "./Weighbook";
 import { WeighbookLive } from "./WeighbookLive";
+
+/**
+ * The engine card's evidence chips, one per face (story plan of 2026-12-03, P0-6): rendered here, on the server, and
+ * handed to the client HeroCard, so the landing's script carries neither the chip nor the key's words.
+ */
+export const HERO_EVIDENCE: Readonly<Record<TabId, ReactNode>> = {
+  mainnet: <EvidenceChip surface="hero-mainnet" />,
+  fork: <EvidenceChip surface="hero-fork" />,
+};
 
 /** The CTAs' looks, in order: the first solid, the second outlined. */
 const CTA_LOOK = ["pill-dark", "pill-line"] as const;
@@ -101,7 +112,7 @@ export function Hero() {
           </div>
         </div>
         <div className="mt-5 flex min-w-0 flex-col gap-4 xl:col-start-2 xl:row-start-3 xl:mt-0">
-          <HeroCard />
+          <HeroCard evidence={HERO_EVIDENCE} />
         </div>
         <HeroReason className="mt-5 max-sm:hidden xl:col-span-1 xl:col-start-1 xl:row-start-3 xl:mt-0" />
       </div>
