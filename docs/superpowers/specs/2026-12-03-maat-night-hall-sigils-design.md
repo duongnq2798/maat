@@ -3,6 +3,10 @@
 Date: 2026-12-03. Status: approved by the owner on 2026-12-03. Amended the same day by the owner's ruling in
 section 6.1 (the living hall).
 
+**Amendment 1 (2026-12-03):** [the night band in a paper story, in Base Blue](2026-12-03-maat-night-hall-amendment-1-design.md)
+changes the scope: `/` becomes white paper with Base Blue `#0000FF`, and night is one band, `#record`. Where the two
+texts differ, the amendment wins.
+
 The owner pasted the brief: a unique, deep, artistic fantasy style; motion that is logical and tells the product's
 story; Base culture (young, crypto-native, onchain); premium in every interaction; exact fit to the track (Build New ·
 Agentic Stock Finance); the goal is Top 1. The owner then chose:
