@@ -3,12 +3,14 @@ import { join } from "node:path";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import type { Address, Hex } from "viem";
-import { describe, expect, it } from "vitest";
-import { OnTheRecord, recordTabTime, recordTimeLabel } from "@/components/sections/OnTheRecord";
+import { describe, expect, it, vi } from "vitest";
+import { SigilWall } from "@/components/sections/SigilWall";
 import { SpecPlate } from "@/components/sections/SpecPlate";
 import { PROBE_GLOSS } from "@/components/sections/Vault";
+import { newerCount, WallNewerFace } from "@/components/sections/WallNewer";
 import { toVaultRow } from "@/components/sections/vault-rows";
 import { localTime, regularSession } from "@/content/calendar";
+import { DECISION_PAGES } from "@/content/decision-pages";
 import { FACTS } from "@/content/facts";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { clockLabel, formatInt } from "@/content/format";
@@ -18,7 +20,7 @@ import { RECORD_LINKS, RECORD_MOMENTS, RECORD_SENDER, RECORD_TITLE, recordDay, r
 import { snapshotPreview } from "@/lib/chain/load";
 import { etLabel } from "@/lib/chain/ledger";
 import { decodeExecuteInput, PROBE_TEXT_PREFIX } from "@/lib/chain/rationale";
-import { basescanDecision, basescanRefusalNote } from "@/lib/live/basescan";
+import { FEATURED, RECORD_BLOCK_LABEL, WALL_LEAD, WALL_TILES } from "@/lib/sigil/wall";
 import { readTxConfig } from "../../film/lib/tx.mjs";
 import recordInputs from "./fixtures/record-inputs.json";
 
@@ -170,135 +172,118 @@ describe("On the record: every moment is a real Decision of the mainnet vault (s
   });
 });
 
-describe("the On the record block", () => {
-  const panel = (id: string) => document.getElementById(`record-panel-${id}`)!;
-  /** Opens a moment's tab: only the open moment is drawn. */
-  const open = (id: string) => fireEvent.click(document.getElementById(`record-tab-${id}`)!);
+describe("the wall of marks (spec 2026-12-03 section 4.2)", () => {
+  const wall = () => document.getElementById("record")!;
 
-  it("is a labelled section with its heading, three moments as tabs, and the first one open", () => {
-    render(<OnTheRecord />);
-    const section = document.getElementById("record")!;
+  it("keeps the section's id and heading, and counts the Decisions and the refusals in words, each marked", () => {
+    render(<SigilWall />);
+    const section = wall();
     expect(section.tagName).toBe("SECTION");
     expect(section).toHaveAttribute("aria-labelledby", "record-title");
-    const heading = screen.getByRole("heading", { level: 2, name: RECORD_TITLE });
-    expect(heading).toHaveAttribute("id", "record-title");
-    expect(heading.textContent).toBe(RECORD_TITLE);
-    // Each sentence is kept whole where it fits, so the heading breaks between them first.
-    expect([...heading.querySelectorAll("span.inline-block")].map((s) => s.textContent)).toEqual(["Pick a moment.", "Read the vault's answer."]);
-    const tabs = within(screen.getByRole("tablist", { name: "Moments on Base mainnet" })).getAllByRole("tab");
-    // Each tab: the moment's weekday and time in New York, computed from its block time, then what it was.
-    expect(RECORD_MOMENTS.map((m) => recordTabTime(m.ts))).toEqual(["Thu 21:14", "Fri 12:58", "Fri 13:01"]);
-    expect(tabs.map((t) => t.textContent)).toEqual(["Thu 21:14 Thanksgiving", "Fri 12:58 Before close", "Fri 13:01 After close"]);
-    expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
-    expect(tabs.map((t) => t.tabIndex)).toEqual([0, -1, -1]);
-    // 44 px targets, as the ledger's filter chips.
-    for (const t of tabs) expect(t.className.split(" ")).toContain("min-h-11");
-    expect(panel("holiday")).toBeVisible();
-    expect(panel("before-close")).not.toBeVisible();
-    expect(panel("after-close")).not.toBeVisible();
-    // A panel whose first content is not focusable takes focus itself.
-    for (const m of RECORD_MOMENTS) expect(panel(m.id).tabIndex).toBe(0);
+    expect(section).toHaveAttribute("data-sigil-wall");
+    expect(RECORD_TITLE).toBe("Every Decision leaves a mark.");
+    expect(within(section).getByRole("heading", { level: 2 })).toHaveTextContent(RECORD_TITLE);
+    expect(section.querySelector('[data-record="decisions"]')!.textContent).toBe(WALL_LEAD.decisions);
+    expect(section.querySelector('[data-record="refused"]')!.textContent).toBe(WALL_LEAD.refused);
+    expect(section).toHaveTextContent(
+      `${WALL_LEAD.decisions} Decisions on Base mainnet, each drawn from its own transaction hash. The vault refused ${WALL_LEAD.refused}.`,
+    );
+    // In words while 12 or less, as the lexicon writes counts.
+    if (DECISION_PAGES.length <= 12) expect(WALL_LEAD.decisions).not.toMatch(/\d/);
   });
 
-  it("shows each moment's source, time, intent, sender, verdict, story and the way to its Decision on Basescan", () => {
-    render(<OnTheRecord />);
+  it("draws one tile per recorded Decision, each a link to its page, named with its verdict, sender and date", () => {
+    render(<SigilWall />);
+    const list = within(wall()).getByRole("list", { name: "Every recorded Decision" });
+    const links = within(list).getAllByRole("link");
+    expect(links).toHaveLength(DECISION_PAGES.length);
+    links.forEach((a, i) => {
+      const t = WALL_TILES[i]!;
+      expect(a).toHaveAttribute("href", `/ledger/${DECISION_PAGES[i]!.n}`);
+      expect(a).toHaveAccessibleName(t.name);
+      expect(a).toHaveAttribute("data-sigil-tile");
+      expect(a).toHaveAttribute("data-kind", t.kind);
+      expect(a.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+      expect(a.textContent).toContain(`Decision ${t.n}`);
+      const verdict = a.querySelector("[data-tile-verdict]")!;
+      expect(verdict.textContent).toBe(`${t.word} · ${t.reason}`);
+      // The reason shows at every width: no part of the verdict is hidden (e2e/sigil-wall.spec.ts reads innerText).
+      expect(verdict.innerHTML).not.toMatch(/\bhidden\b/);
+      expect(a.querySelector("[data-tile-code]")!.textContent).toBe(t.code);
+      expect(a.querySelector("[data-tile-sender]")!.textContent).toBe(t.sender);
+    });
+  });
+
+  it("marks the three moments' tiles, Decision 3 first, and no other", () => {
+    render(<SigilWall />);
+    const featured = [...wall().querySelectorAll("[data-sigil-tile][data-feature]")].map((a) => [
+      a.getAttribute("href"),
+      a.getAttribute("data-feature"),
+    ]);
+    expect(featured).toEqual(FEATURED.map((f) => [`/ledger/${f.n}`, f.moment.id]));
+    expect(featured[0]).toEqual(["/ledger/3", "holiday"]);
+  });
+
+  it("holds every moment's story in the static HTML, Decision 3's verdict at 17 px or larger with Claude's words", () => {
+    const html = renderToString(<SigilWall />);
     for (const m of RECORD_MOMENTS) {
-      open(m.id);
-      const p = panel(m.id);
-      expect(p).toHaveAttribute("role", "tabpanel");
-      expect(p).toHaveAttribute("aria-labelledby", `record-tab-${m.id}`);
-      expect(p.querySelector("[data-record-source]")!.textContent).toBe(`Base mainnet · block ${formatInt(Number(m.block))}`);
-      expect(p.querySelector("[data-record-when]")!.textContent).toBe(recordWhen(m.ts));
-      const verdict = p.querySelector("[data-record-verdict]")!;
-      expect(verdict).toHaveAttribute("data-record-verdict", m.allowed ? "allowed" : "refused");
-      expect(verdict.textContent).toBe(`VAULT DECISION ${grammar(m.allowed, m.reason)}`);
-      // The reason's words and its code wrap as one: "Market closed (MARKET_CLOSED)".
-      expect(verdict.querySelector(".whitespace-nowrap")!.textContent).toBe(`${REASON_LABEL[m.reason]} (${m.reason})`);
-      expect(p.querySelector("[data-record-story]")!.textContent).toBe(m.story);
-      expect(p.querySelector("[data-record-intent]")!.textContent).toBe(`BUY ${m.symbol} · ${m.amount}`);
-      expect(p.querySelector("[data-record-sender]")!.textContent).toBe(RECORD_SENDER[m.sender]);
-      expect(p.querySelector("[data-record-calendar]")!.textContent).toBe(recordDay(m).line);
-      expect(p.textContent).toContain(`tx ${shortTx(m.txHash)}`);
-      const link = within(p).getByRole("link", { name: /Open it on Basescan/ });
-      expect(link).toHaveAttribute("href", basescanDecision(m.txHash));
-      expect(link.textContent).toBe("Open it on Basescan ↗");
-      // A refusal says why Basescan reads "Success" anyway, at every width.
-      const note = p.querySelector<HTMLElement>("[data-record-basescan-note]");
-      if (m.reason === "OK") expect(note).toBeNull();
-      else {
-        expect(note!.textContent).toBe(basescanRefusalNote(m.reason));
-        expect(note!.className).not.toMatch(/hidden/);
-      }
+      expect(html).toContain(`id="record-featured-${m.id}"`);
+      expect(html).toContain(m.story);
     }
-    open("holiday");
-    const figure = panel("holiday").querySelector("figure")!;
-    expect(figure.querySelector("blockquote")!.textContent).toBe(`“${HOLIDAY.quote}”`);
-    expect(figure.querySelector("figcaption")!.textContent).toBe("Claude's words, carried in the transaction");
-    open("before-close");
-    expect(panel("before-close").querySelector("blockquote")).toBeNull();
+    expect(html).toContain(HOLIDAY.quote!);
+    expect(html).not.toContain("REFUSE");
+    render(<SigilWall />);
+    for (const { moment, n } of FEATURED) {
+      const line = document.getElementById(`record-featured-${moment.id}`)!;
+      expect(line).toHaveAttribute("data-featured", moment.id);
+      const verdict = line.querySelector("[data-record-verdict]")!;
+      expect(verdict).toHaveAttribute("data-record-verdict", moment.allowed ? "allowed" : "refused");
+      expect(verdict).toHaveAttribute("data-reason", moment.reason);
+      expect(verdict).toHaveTextContent(`DECISION ${n} ${grammar(moment.allowed, moment.reason)}`);
+      const word = verdict.querySelector(".font-semibold")!;
+      expect(word.className.split(" ")).toEqual(expect.arrayContaining(["text-[24px]", "sm:text-[28px]"]));
+      expect(verdict.querySelector(".font-medium")!.className.split(" ")).toContain("text-[17px]");
+      expect(line.querySelector("[data-record-sender]")!.textContent).toBe(RECORD_SENDER[moment.sender]);
+      expect(line.querySelector("[data-record-story]")!.textContent).toBe(moment.story);
+    }
+    const holiday = document.getElementById("record-featured-holiday")!;
+    expect(holiday.querySelector("figcaption")).toHaveTextContent("Claude's words, carried in the transaction");
+    const text = wall().textContent ?? "";
+    expect(text).not.toMatch(/0x[0-9a-fA-F]{40,}/);
+    // How it works defines "mandate" where the page first says it; this block sits above it and does not say it.
+    expect(text).not.toMatch(/\bmandate\b/i);
+    expect(text).not.toMatch(/\bsafe\b/i);
   });
 
-  it("draws the day's session and the Decision's minute on the regular day's bar, and says open or closed in words", () => {
-    render(<OnTheRecord />);
-    const session = (id: string) => {
-      open(id);
-      return panel(id).querySelector<HTMLElement>("[data-record-session]");
-    };
-    const needle = (id: string) => panel(id).querySelector<HTMLElement>("[data-record-needle]")!.style.left;
-    const time = (id: string) => panel(id).querySelector<HTMLElement>("[data-record-time]")!;
-    expect(RECORD_MOMENTS.map(recordTimeLabel)).toEqual(["21:14 · closed →", "12:58 · open", "13:01 · closed"]);
-    // Thanksgiving: no session at all, and 21:14 is past the bar's 16:00 end: no needle, only the label at that end.
-    expect(session("holiday")).toBeNull();
-    expect(panel("holiday").querySelector("[data-record-needle]")).toBeNull();
-    expect(panel("before-close").textContent).toBe("");
-    expect(time("holiday").textContent).toBe("21:14 · closed →");
-    expect(time("holiday").className.split(" ")).toContain("text-refuse");
-    // The early close: 09:30 to 13:00 lit, 210 of the regular day's 390 minutes, its end square.
-    expect(session("before-close")!.style.left).toBe("0%");
-    expect(Number.parseFloat(session("before-close")!.style.width)).toBeCloseTo((210 / 390) * 100, 5);
-    expect(session("before-close")!.className.split(" ")).toContain("rounded-l-full");
-    expect(Number.parseFloat(needle("before-close"))).toBeCloseTo((208 / 390) * 100, 5);
-    expect(time("before-close").textContent).toBe("12:58 · open");
-    expect(time("before-close").className.split(" ")).toContain("text-accent");
-    open("after-close");
-    expect(Number.parseFloat(needle("after-close"))).toBeCloseTo((211 / 390) * 100, 5);
-    expect(time("after-close").textContent).toBe("13:01 · closed");
-    expect(time("after-close").className.split(" ")).toContain("text-refuse");
-    for (const m of RECORD_MOMENTS) {
-      open(m.id);
-      for (const bar of panel(m.id).querySelectorAll("[data-record-day] > div")) expect(bar).toHaveAttribute("aria-hidden", "true");
-    }
-  });
+  it("reserves one line under the featured story: the record's block until a live read finds newer Decisions", () => {
+    const recorded = DECISION_PAGES.length;
+    expect(newerCount({ status: "live", total: recorded + 2 }, recorded)).toBe(2);
+    expect(newerCount({ status: "live", total: recorded }, recorded)).toBe(0);
+    expect(newerCount({ status: "live", total: recorded - 1 }, recorded)).toBe(0);
+    expect(newerCount({ status: "reading", total: recorded + 5 }, recorded)).toBe(0);
+    expect(newerCount({ status: "recorded", total: recorded + 5 }, recorded)).toBe(0);
 
-  it("switches moments on a click, and with the arrow keys, Home and End, moving focus with the selection", () => {
-    render(<OnTheRecord />);
-    const tab = (name: string) => screen.getByRole("tab", { name: new RegExp(name) });
-    fireEvent.click(tab("After close"));
-    expect(tab("After close")).toHaveAttribute("aria-selected", "true");
-    expect(panel("after-close")).toBeVisible();
-    expect(panel("holiday")).not.toBeVisible();
+    expect(renderToString(<SigilWall />)).toContain('data-wall-newer="recorded"');
+    const { container, rerender } = render(<WallNewerFace k={0} block={RECORD_BLOCK_LABEL} />);
+    const quiet = container.querySelector("[data-wall-newer]")!;
+    expect(quiet).toHaveAttribute("data-wall-newer", "recorded");
+    expect(quiet).toHaveTextContent(`Recorded at block ${formatInt(Number(snapshot.block))}`);
+    const row = quiet.className;
+    expect(row.split(" ")).toEqual(expect.arrayContaining(["flex", "h-11", "items-center"]));
 
-    const list = screen.getByRole("tablist");
-    fireEvent.keyDown(list, { key: "ArrowRight" });
-    expect(tab("Thanksgiving")).toHaveAttribute("aria-selected", "true");
-    expect(tab("Thanksgiving")).toHaveFocus();
-    fireEvent.keyDown(list, { key: "ArrowLeft" });
-    expect(tab("After close")).toHaveAttribute("aria-selected", "true");
-    fireEvent.keyDown(list, { key: "Home" });
-    expect(tab("Thanksgiving")).toHaveFocus();
-    fireEvent.keyDown(list, { key: "End" });
-    expect(tab("After close")).toHaveFocus();
-    expect(panel("after-close")).toBeVisible();
-    // A shortcut with a modifier key is the browser's: the selection stays.
-    for (const mod of ["altKey", "ctrlKey", "metaKey"] as const) {
-      fireEvent.keyDown(list, { key: "ArrowRight", [mod]: true });
-      expect(tab("After close")).toHaveAttribute("aria-selected", "true");
-    }
+    rerender(<WallNewerFace k={2} block={RECORD_BLOCK_LABEL} />);
+    const live = container.querySelector("[data-wall-newer]")!;
+    expect(live).toHaveAttribute("data-wall-newer", "newer");
+    // The same box either way, so nothing moves when it fills (CLS 0).
+    expect(live.className).toBe(row);
+    expect(live).toHaveTextContent("2 newer since this record → the ledger");
+    expect(live.querySelector("[data-live]")!.textContent).toBe("2");
+    expect(within(live as HTMLElement).getByRole("link")).toHaveAttribute("href", "/ledger");
   });
 
   it("ends on the ledger and the simulator, each arrow tied to its last word, then the spec plate", () => {
-    render(<OnTheRecord />);
-    const section = document.getElementById("record")!;
+    render(<SigilWall />);
+    const section = wall();
     for (const l of RECORD_LINKS) {
       const a = within(section).getByRole("link", { name: l.label });
       expect(a).toHaveAttribute("href", l.href);
@@ -307,23 +292,52 @@ describe("the On the record block", () => {
     expect(section.querySelector("[data-spec-plate]")).not.toBeNull();
   });
 
-  it("holds the first moment in the static HTML and only its panel's shell for the others, with no full hash, no uppercase REFUSE and no word the lexicon keeps for later", () => {
-    const html = renderToString(<OnTheRecord />);
-    for (const m of RECORD_MOMENTS) expect(html).toContain(`id="record-panel-${m.id}"`);
-    expect(html).toContain(HOLIDAY.story);
-    expect(html).not.toContain(BEFORE.story);
-    expect(html).not.toContain("REFUSE");
-    const { container } = render(<OnTheRecord />);
-    const text = container.textContent ?? "";
-    expect(text).not.toMatch(/0x[0-9a-fA-F]{40,}/);
-    // How it works defines "mandate" where the page first says it; this block sits above it and does not say it.
-    expect(text).not.toMatch(/\bmandate\b/i);
-    expect(text).not.toMatch(/\bsafe\b/i);
+  it("styles the tiles in the night's own colours and shows the story the line's data-shown names, from md", () => {
+    const css = readFileSync("app/globals.css", "utf8");
+    expect(css).toMatch(/\.wall-tile\s*\{[^}]*background:\s*var\(--color-night-2\);/);
+    expect(css).toMatch(/\.wall-tile\[data-kind="refused"\]\s*\{\s*--tile-lamp:\s*var\(--color-lamp-refuse\);\s*\}/);
+    expect(css).toMatch(/\.wall-tile\[data-kind="allowed"\]\s*\{\s*--tile-lamp:\s*var\(--color-lamp-pass\);\s*\}/);
+    expect(css).toMatch(/\.wall-tile:hover,\s*\.wall-tile\[data-feature="holiday"\]\s*\{\s*border-color:\s*var\(--tile-lamp\);/);
+    expect(css).toMatch(/\[data-featured-line\] > \[data-featured\]:not\(\[data-featured="holiday"\]\)\s*\{\s*visibility:\s*hidden;\s*\}/);
+    expect(css).toMatch(
+      /@media \(min-width: 48rem\)\s*\{\s*\[data-featured-line\]\[data-shown="before-close"\] > \[data-featured="before-close"\],/,
+    );
+    // No :hover swap: it would flash Decision 3 back as the pointer crosses a gap or moves to the story (WCAG 1.4.13).
+    expect(css).not.toMatch(/\[data-feature="[a-z-]+"\]:is\(:hover/);
+  });
+
+  it("keeps the last early-close probe pointed at or focused, from md, until another featured tile is; never below md", () => {
+    const wide = { matches: false };
+    vi.stubGlobal("matchMedia", () => wide);
+    try {
+      render(<SigilWall />);
+      const line = wall().querySelector("[data-featured-line]")!;
+      const tile = (id: string) => wall().querySelector(`[data-sigil-tile][data-feature="${id}"]`)!;
+      expect(line).toHaveAttribute("data-shown", "holiday");
+      // Below md, pointing never swaps.
+      fireEvent.pointerOver(tile("before-close"));
+      expect(line).toHaveAttribute("data-shown", "holiday");
+      wide.matches = true;
+      fireEvent.pointerOver(tile("before-close"));
+      expect(line).toHaveAttribute("data-shown", "before-close");
+      // A tile with no moment, the story itself and the gap between tiles keep the choice.
+      fireEvent.pointerOver(wall().querySelector("[data-sigil-tile]:not([data-feature])")!);
+      fireEvent.pointerOver(document.getElementById("record-featured-before-close")!);
+      fireEvent.pointerOver(wall().querySelector('ul[aria-label="Every recorded Decision"]')!);
+      expect(line).toHaveAttribute("data-shown", "before-close");
+      fireEvent.focusIn(tile("after-close"));
+      expect(line).toHaveAttribute("data-shown", "after-close");
+      fireEvent.pointerOver(tile("holiday"));
+      expect(line).toHaveAttribute("data-shown", "holiday");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
 describe("the spec plate", () => {
-  // Since spec 2026-11-28 (landing "a calmer first screen", section 1) the plate closes "On the record", under the hero.
+  // Since spec 2026-11-28 (landing "a calmer first screen", section 1) the plate closes the record's block, under the
+  // hero; since spec 2026-12-03 (section 4.2) it closes the wall of marks.
   it("engraves the spec plate's labels and marks each figure with the fact it comes from", () => {
     render(<SpecPlate />);
     const plate = [

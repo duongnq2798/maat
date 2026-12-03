@@ -4,9 +4,10 @@ import { clockLabel, dayLabel } from "./format";
 import type { ReasonCode } from "./reasons";
 
 /**
- * The landing's "On the record" block (spec 2026-11-28, landing "a calmer first screen", section 2): three real
- * Decisions of the mainnet vault, each one a moment a visitor picks to read what the vault answered. Nothing in it is
- * simulated, and nothing in it is a reading of Base. test/on-the-record.test.tsx holds each field to a source:
+ * The landing's "On the record" block. Since spec 2026-12-03 (the Night Hall, section 4.2) it is a wall of marks, one
+ * per recorded Decision (components/sections/SigilWall.tsx), and these three real Decisions of the mainnet vault are the
+ * stories its featured line tells (spec 2026-11-28, landing "a calmer first screen", section 2, chose them). Nothing in
+ * them is simulated, and nothing in them is a reading of Base. test/sigil-wall.test.tsx holds each field to a source:
  * - tx, block, intent, amount, verdict and reason to the moment's Decision log in the committed snapshot
  *   (content/generated/decisions-snapshot.json), read with the site's own decoder;
  * - `ts` to the README's table of Decisions (block time to the second) and isOpen proof; it is the block's timestamp,
@@ -18,9 +19,9 @@ import type { ReasonCode } from "./reasons";
  *   MarketCalendar.isOpen in the contract's order).
  */
 export interface RecordMoment {
-  /** The tab's id suffix, and the key the tests use. */
+  /** The moment's key: its featured story's id suffix (#record-featured-<id>), and the key the tests use. */
   id: "holiday" | "before-close" | "after-close";
-  /** The tab's words, under the moment's weekday and time: what the moment was, in two or three words. */
+  /** What the moment was, in two or three words (it named the moment's tab before the wall). */
   tab: string;
   txHash: `0x${string}`;
   block: string;
@@ -41,9 +42,16 @@ export interface RecordMoment {
 }
 
 export const RECORD_EYEBROW = "On the record";
-export const RECORD_TITLE = "Pick a moment. Read the vault's answer.";
-export const RECORD_LEAD =
-  "Real Decisions of the vault on Base mainnet. Each one links to its transaction, so you can check it without trusting this page.";
+export const RECORD_TITLE = "Every Decision leaves a mark.";
+/**
+ * The lead around its two counts, which SigilWall writes in words and marks (lib/sigil/wall.ts WALL_LEAD):
+ * "{N}" + afterN + "{R}" + end, as in "Nine Decisions on Base mainnet, each drawn from its own transaction hash. The
+ * vault refused three."
+ */
+export const RECORD_LEAD = {
+  afterN: " Decisions on Base mainnet, each drawn from its own transaction hash. The vault refused ",
+  end: ".",
+} as const;
 
 /** What the sender line says for each sender. A probe's words end as PROBE_GLOSS on the engine card does. */
 export const RECORD_SENDER: Readonly<Record<RecordMoment["sender"], string>> = {
@@ -97,7 +105,7 @@ export const RECORD_MOMENTS: readonly [RecordMoment, RecordMoment, RecordMoment]
   },
 ];
 
-/** The links under the moments: every Decision on /ledger, and the other checks in the simulator. */
+/** The links under the wall: every Decision on /ledger, and the other checks in the simulator. */
 export const RECORD_LINKS = [
   { label: "Every Decision, on the ledger", href: "/ledger", arrow: "→" },
   { label: "Price, size and the other checks: try the simulator", href: "#try", arrow: "↓" },

@@ -9,7 +9,7 @@ import { Hero } from "@/components/sections/Hero";
 import { HowItWorks } from "@/components/sections/HowItWorks";
 import { Mandate } from "@/components/sections/Mandate";
 import { Nav } from "@/components/sections/Nav";
-import { OnTheRecord } from "@/components/sections/OnTheRecord";
+import { SigilWall } from "@/components/sections/SigilWall";
 import { Problem } from "@/components/sections/Problem";
 import { Refusals } from "@/components/sections/Refusals";
 import { TreasuryLoop } from "@/components/sections/TreasuryLoop";
@@ -26,7 +26,7 @@ export const viewport: Viewport = { themeColor: "#080B18" };
 // vault's Decisions with /ledger's loader once the page has hydrated: the bar and the engine card read it.
 //
 // The order explains before it proves (spec 2026-11-27, landing "explain in 10 seconds", section 3): what Maat is, then
-// (since spec 2026-11-28, landing "a calmer first screen", section 2) three real answers of the vault to pick from, the
+// (since spec 2026-11-28, landing "a calmer first screen", section 2, a wall of marks since spec 2026-12-03) the vault's recorded answers, the
 // film, why it matters, how it works and who can reuse it, then the simulator and the reference (the refusals, the
 // mandate, the treasury loop). The stack it is built on closes the treasury loop's section, the last above the footer
 // (redesign "One balance", Q8). The fork test's ledger is on /ledger, under the mainnet one.
@@ -45,7 +45,7 @@ export default function Page() {
           <Nav />
           <main id="main" tabIndex={-1} className="outline-none">
             <Hero />
-            <OnTheRecord />
+            <SigilWall />
             <Film />
             <Problem />
             <HowItWorks />

@@ -133,11 +133,14 @@ describe("the promo's plan", () => {
     expect(first.id).toBe("thanksgiving");
     expect(WORDS.lines[first.line]).toBe("Thanksgiving. Claude proposed a buy, expecting a no. The vault said no.");
     const record = first.screens.find((s) => s.id === "record");
-    expect(record).toMatchObject({ kind: "page", path: "/", needs: '#record-panel-holiday [data-record-verdict="refused"]' });
-    // The selector names what the landing renders: the holiday tab's panel and the card's verdict.
-    const source = lf("web/components/sections/OnTheRecord.tsx");
-    expect(source).toContain("id={`record-panel-${m.id}`}");
+    expect(record).toMatchObject({ kind: "page", path: "/", needs: '#record-featured-holiday [data-record-verdict="refused"]' });
+    // The selector names what the landing renders: the holiday moment's featured line and its verdict, and the push
+    // ends on Decision 3's tile on the wall (spec 2026-12-03 section 4.2).
+    const source = lf("web/components/sections/SigilWall.tsx");
+    expect(source).toContain("id={`record-featured-${moment.id}`}");
     expect(source).toContain('data-record-verdict={refused ? "refused" : "allowed"}');
+    expect(source).toContain("data-feature={tile.feature ?? undefined}");
+    expect(record?.push?.focus).toBe('#record [data-feature="holiday"]');
     expect(lf("web/content/record.ts")).toMatch(/id: "holiday"/);
   });
 
@@ -201,8 +204,10 @@ describe("the promo's plan", () => {
 
 describe("the size a shot is filmed at", () => {
   const record = (PROMO_SHOTS[0] as Shot).screens.find((s) => s.id === "record") as Shot["screens"][number];
-  const source = lf("web/components/sections/OnTheRecord.tsx");
-  /** The CSS font size of the verdict's word and of its reason, as the card sets them below and from `sm`. */
+  /** SigilWall's source from its featured line on: the tiles' smaller captions come before it. */
+  const wall = lf("web/components/sections/SigilWall.tsx");
+  const source = wall.slice(wall.indexOf("function FeaturedLine"));
+  /** The CSS font size of the verdict's word and of its reason, as the featured line sets them below and from `sm`. */
   const px = (cls: string) => Number(new RegExp(String.raw`text-\[(\d+)px\] ${cls}`).exec(source)?.[1]);
   const smPx = Number(/font-semibold tracking-\[-0\.03em\] sm:text-\[(\d+)px\]/.exec(source)?.[1]);
 

@@ -191,7 +191,7 @@ describe("hero", () => {
     expect(document.querySelector("#top [data-weighbook]")).not.toBeNull();
     // The site's description is the page's meta description, no longer a line in the hero.
     expect(screen.queryByText(SITE.description)).toBeNull();
-    // Spec 2026-11-28 section 1: the spec plate left the hero for the foot of "On the record" (test/on-the-record.test.tsx).
+    // Spec 2026-11-28 section 1: the spec plate left the hero for the foot of "On the record" (test/sigil-wall.test.tsx).
     expect(screen.queryByText("CHECKS PER TRADE")).toBeNull();
     // Spec 2026-11-30 (landing "brief the agent first"): /ask first, then the film (its band follows "On the record"
     // under the hero, spec 2026-11-28 section 2); the simulator is a text link under the steps.

@@ -1277,6 +1277,64 @@
   .hall-glow stop {
     stop-color: var(--hall-glow, var(--color-lcd-2));
   }
+  /* SigilWall (components/sections/SigilWall.tsx, spec 2026-12-03 section 4.2). A tile is a night-2 plate in the hall's
+     line; pointed at, and while it is the featured Decision, it is outlined in its lamp (lcd-2 for a bill, never blue).
+     Its ground and border are set here, not in utilities, so the outline's colour wins without !important. */
+  .wall-tile {
+    --tile-lamp: var(--color-lcd-2);
+    border: 1px solid var(--color-night-line);
+    border-radius: 14px;
+    background: var(--color-night-2);
+    color: var(--color-lcd);
+    transition:
+      border-color var(--t-tick) var(--ease-instrument),
+      box-shadow var(--t-tick) var(--ease-instrument);
+  }
+  .wall-tile[data-kind="refused"] {
+    --tile-lamp: var(--color-lamp-refuse);
+  }
+  .wall-tile[data-kind="allowed"] {
+    --tile-lamp: var(--color-lamp-pass);
+  }
+  .wall-tile:hover,
+  .wall-tile[data-feature="holiday"] {
+    border-color: var(--tile-lamp);
+    box-shadow: 0 0 0 1px var(--tile-lamp);
+  }
+  .wall-tile:focus-visible {
+    outline: 2px solid var(--color-pass-lit);
+    outline-offset: 2px;
+  }
+  @media (forced-colors: active) {
+    .wall-tile[data-feature="holiday"] {
+      border-width: 3px;
+    }
+  }
+  /* The featured line: the three stories share one grid cell. Decision 3's shows, with JS or without, and always below
+     md. From md, WallFeature names the last featured tile pointed at or focused in the line's data-shown, and it stays
+     until another is (WCAG 1.4.13): that moment's story shows, its tile is outlined, and Decision 3's outline steps
+     back meanwhile. */
+  [data-featured-line] > [data-featured]:not([data-featured="holiday"]) {
+    visibility: hidden;
+  }
+  @media (min-width: 48rem) {
+    [data-featured-line][data-shown="before-close"] > [data-featured="before-close"],
+    [data-featured-line][data-shown="after-close"] > [data-featured="after-close"] {
+      visibility: visible;
+    }
+    [data-featured-line]:is([data-shown="before-close"], [data-shown="after-close"]) > [data-featured="holiday"] {
+      visibility: hidden;
+    }
+    [data-sigil-wall]:has([data-shown="before-close"]) .wall-tile[data-feature="before-close"],
+    [data-sigil-wall]:has([data-shown="after-close"]) .wall-tile[data-feature="after-close"] {
+      border-color: var(--tile-lamp);
+      box-shadow: 0 0 0 1px var(--tile-lamp);
+    }
+    [data-sigil-wall]:has([data-shown="before-close"], [data-shown="after-close"]) .wall-tile[data-feature="holiday"]:not(:hover) {
+      border-color: var(--color-night-line);
+      box-shadow: none;
+    }
+  }
   /* The simulator's time slider shades the NYSE session of the chosen day. Through the remap alone the session would be
      night-2 against closed hours in night-line: darker than them, and 1.25:1 apart. On night the session is lamp-pass,
      3.40:1 above the track's night-line, so the window that explains a refusal reads as before. The thumb stays the

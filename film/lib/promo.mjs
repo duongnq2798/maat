@@ -69,17 +69,18 @@ export const PROMO_SHOTS = Object.freeze([
         id: "record",
         kind: "page",
         path: "/",
-        label: "the landing's On the record, Thanksgiving: the recorded Decision, from the committed record",
-        needs: '#record-panel-holiday [data-record-verdict="refused"]',
-        // Both cuts open on the card itself, 160 ms into its print-in, and end above the caption panel through the push
-        // toward the verdict that starts as the card finishes printing. 16:9 films the desktop layout at 1024x576 CSS
-        // px, a 1.875x close-up of the 1920 px page, so the verdict's words read at X's desktop timeline size.
-        frame: { tall: { scrollTo: "#record-panel-holiday", top: 14 }, wide: { scrollTo: "#record-panel-holiday", top: 16 } },
+        label: "the landing's On the record, Thanksgiving: Decision 3's featured line under the wall of marks, from the committed record",
+        needs: '#record-featured-holiday [data-record-verdict="refused"]',
+        // Since the wall of marks (spec 2026-12-03 section 4.2) the shot opens on Decision 3's featured line, which is
+        // drawn at once, and pushes toward Decision 3's outlined tile. 16:9 films the desktop layout at 1024x576 CSS px,
+        // a 1.875x close-up of the 1920 px page, so the verdict's words read at X's desktop timeline size. The posted
+        // film is not re-cut by this change; a new cut re-checks the framing.
+        frame: { tall: { scrollTo: "#record-featured-holiday", top: 14 }, wide: { scrollTo: "#record-featured-holiday", top: 16 } },
         viewport: { wide: { width: 1024, height: 576 } },
-        reads: '#record-panel-holiday [data-record-verdict="refused"] .font-semibold, #record-panel-holiday [data-record-verdict="refused"] .font-medium',
+        reads: '#record-featured-holiday [data-record-verdict="refused"] .font-semibold, #record-featured-holiday [data-record-verdict="refused"] .font-medium',
         arm: "restart",
         openAt: 160,
-        push: { from: 0.3, to: 3 * BAR_SECONDS, zoom: { tall: 1.04, wide: 1.04 }, focus: '#record-panel-holiday [data-record-verdict="refused"]' },
+        push: { from: 0.3, to: 3 * BAR_SECONDS, zoom: { tall: 1.04, wide: 1.04 }, focus: '#record [data-feature="holiday"]' },
       },
     ],
   },
