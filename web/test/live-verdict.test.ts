@@ -176,7 +176,7 @@ describe("the headline", () => {
 
   it("names each refused token when the results differ", () => {
     const h = headline(basket({ AAPLc: "PREMIUM_TOO_HIGH" }));
-    expect(headlineText(h)).toBe("An agent under Maat's default mandate would REFUSE AAPLc: Pool price too far from oracle (PREMIUM_TOO_HIGH). Market checks pass for NVDAc and GOOGLc.");
+    expect(headlineText(h)).toBe("An agent under Maat's default mandate would REFUSE AAPLc: Trading price too far from the official price (PREMIUM_TOO_HIGH). Market checks pass for NVDAc and GOOGLc.");
   });
 
   it("never says safe when nothing is refused", () => {
@@ -188,7 +188,7 @@ describe("the headline", () => {
   it("joins several refusals with a semicolon and names who passes", () => {
     const h = headline(basket({ AAPLc: "PREMIUM_TOO_HIGH", GOOGLc: "FEED_STALE" } as never));
     expect(headlineText(h)).toBe(
-      "An agent under Maat's default mandate would REFUSE GOOGLc: Price feed out of date (FEED_STALE); AAPLc: Pool price too far from oracle (PREMIUM_TOO_HIGH). Market checks pass for NVDAc.",
+      "An agent under Maat's default mandate would REFUSE GOOGLc: Price feed out of date (FEED_STALE); AAPLc: Trading price too far from the official price (PREMIUM_TOO_HIGH). Market checks pass for NVDAc.",
     );
   });
 

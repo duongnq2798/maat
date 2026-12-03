@@ -30,6 +30,7 @@ import { rpcFailure, type RpcFailure } from "@/lib/chain/rpc-error";
 import { fetchBriefsSnapshotJson } from "@/lib/chain/snapshot";
 import { BriefCounters, BriefFeed } from "./BriefFeed";
 import { CountNotice, countNotice } from "./CountNotice";
+import { OutsideHeader } from "./OutsideHeader";
 import { traceTeamReader, type TeamReader } from "./team-set";
 
 type Read =
@@ -214,6 +215,8 @@ export function BriefsPanel({
   const verdictsInNotice = notice?.kind === "unread" && verdicts.state === "error";
   return (
     <div ref={panel} tabIndex={-1} className="flex flex-col gap-8 outline-none">
+      {/* The plain count first (traction plan S7): outside wallets and briefs, live from the Brief logs, by /proof's rule. */}
+      <OutsideHeader counts={counts} head={read.state === "read" ? read.head : null} failed={read.state === "error" || (read.state === "read" && !read.complete)} />
       {/* Why every counter below shows "—": said first, so a phone reads the reason before ten dashes. */}
       {read.state === "error" ? (
         <RpcErrorCard

@@ -4,9 +4,21 @@ export function formatInt(n: number): string {
 
 const WORDS: Readonly<Record<number, string>> = { 9: "Nine", 19: "Nineteen" };
 
-/** A limit in basis points and in percent: 2500 → "2500 bps · 25%". */
+/** A limit in percent first, then in basis points (story plan of 2026-12-03, section 5.1): 2500 → "25% (2500 bps)". */
 export function bpsText(n: number): string {
-  return `${n} bps · ${n / 100}%`;
+  return `${pctText(n)} (${n} bps)`;
+}
+
+/** Basis points as a percent, the way a newcomer reads it: 53 → "0.53%", 2500 → "25%". */
+export function pctText(bps: number): string {
+  return `${bps / 100}%`;
+}
+
+/** Seconds in the largest whole unit: 90000 → "25 h", 1800 → "30 min", 14 → "14 s". */
+export function durationText(sec: number): string {
+  if (sec > 0 && sec % 3600 === 0) return `${sec / 3600} h`;
+  if (sec > 0 && sec % 60 === 0) return `${sec / 60} min`;
+  return `${sec} s`;
 }
 
 /** Counts the copy spells out. A new count fails the build until the sentence is rewritten. */

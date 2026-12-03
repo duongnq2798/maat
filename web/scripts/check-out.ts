@@ -29,7 +29,7 @@ import { CARD_PAGES } from "../content/page-cards";
 import snapshot from "../content/generated/decisions-snapshot.json";
 import rationales from "../content/generated/rationales.json";
 import skill from "../content/generated/skill.json";
-import { reasonsFile } from "../content/reasons";
+import { reasonsFile } from "../content/reason-docs";
 import { deploymentConfig, deploymentsFile } from "../lib/chain/config";
 import { decodeVaultLogs } from "../lib/chain/events";
 import { parseSnapshot } from "../lib/chain/snapshot";

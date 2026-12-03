@@ -767,19 +767,19 @@ describe("checkLedgerPage", () => {
     it("passes a page that names only the reasons the record holds, and leaves the fork run below alone", () => {
       const html = page(
         '<p>Connecting to Base…</p><div aria-hidden="true">Refused · Market closed MARKET_CLOSED</div>' +
-          '<section id="fork"><p>Refused · Pool price too far from oracle PREMIUM_TOO_HIGH</p></section>',
+          '<section id="fork"><p>Refused · Trading price too far from the official price PREMIUM_TOO_HIGH</p></section>',
       );
       expect(withRecord(html)).toEqual([]);
     });
 
     it("names each reason code, label and Basescan note the vault never logged, hidden copies included", () => {
       const html = page(
-        '<p>Connecting to Base…</p><div aria-hidden="true" style="visibility:hidden">Refused · Pool price too far from oracle ' +
-          "<code>ACTION_NOT_SUPPORTED</code> Basescan shows Success: the vault logs a refusal (allowed=false, reason 14 = INSUFFICIENT_BALANCE) instead of reverting.</div>",
+        '<p>Connecting to Base…</p><div aria-hidden="true" style="visibility:hidden">Refused · Trading price too far from the official price ' +
+          "<code>ACTION_NOT_SUPPORTED</code> Basescan says 'Success' even though the answer was no: the vault wrote its refusal down on purpose instead of cancelling the transaction (allowed=false, reason 14 = INSUFFICIENT_BALANCE).</div>",
       );
       expect(withRecord(html)).toEqual([
         "out/ledger.html names ACTION_NOT_SUPPORTED, a refusal reason the vault never logged",
-        'out/ledger.html names "Pool price too far from oracle" (PREMIUM_TOO_HIGH), a refusal reason the vault never logged',
+        'out/ledger.html names "Trading price too far from the official price" (PREMIUM_TOO_HIGH), a refusal reason the vault never logged',
         "out/ledger.html names INSUFFICIENT_BALANCE, a refusal reason the vault never logged",
       ]);
     });

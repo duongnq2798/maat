@@ -44,13 +44,13 @@ describe("the Balance's ticks", () => {
     const label = (code: keyof typeof TICK_CHECK) => CHECK_LABELS[TICK_CHECK[code]!];
     expect(label("TOKEN_NOT_ALLOWED")).toBe("Token allowed");
     expect(label("TOKEN_PAUSED")).toBe("Token not paused");
-    expect(label("POLICY_BLOCKED")).toBe("Vault policy");
-    expect(label("MARKET_CLOSED")).toBe("Market session");
-    expect(label("FEED_STALE")).toBe("Feed freshness");
-    expect(label("MULTIPLIER_COOLDOWN")).toBe("Multiplier stable");
-    expect(label("PREMIUM_TOO_HIGH")).toBe("DEX premium");
-    expect(label("SIZE_LIMIT")).toBe("Size limits");
-    expect(label("CONCENTRATION")).toBe("Concentration");
+    expect(label("POLICY_BLOCKED")).toBe("Token transfer allowed");
+    expect(label("MARKET_CLOSED")).toBe("NYSE is open");
+    expect(label("FEED_STALE")).toBe("Official price is fresh");
+    expect(label("MULTIPLIER_COOLDOWN")).toBe("No stock split under way");
+    expect(label("PREMIUM_TOO_HIGH")).toBe("Trading price near official");
+    expect(label("SIZE_LIMIT")).toBe("Within size limits");
+    expect(label("CONCENTRATION")).toBe("Not too much in one stock");
     expect(Object.keys(TICK_CHECK)).toHaveLength(CHECK_LABELS.length);
   });
 
@@ -365,7 +365,7 @@ describe("a compute bill", () => {
   it("says a refused bill was not paid", () => {
     const m = cardModel(bill("Compute bill: $1.000000 of Claude API usage", { reason: "PAYEE_NOT_ALLOWED", extraLogs: [] }));
     expect(m.bill?.line).toBe("Compute bill not paid · $1.00");
-    expect(m.verdict).toBe("Refused · Payee not approved (PAYEE_NOT_ALLOWED)");
+    expect(m.verdict).toBe("Refused · Recipient not approved (PAYEE_NOT_ALLOWED)");
     expect(m.plate).toBe("bill");
   });
 

@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { encodeAbiParameters, encodeEventTopics, getAddress, keccak256, type AbiEvent, type Address, type Hash, type Hex } from "viem";
 import { describe, expect, it } from "vitest";
-import { REASON_LABEL, REASON_MEANING, REASON_MEANING_DOCS, REASONS } from "@/content/reasons";
+import { REASON_MEANING_DOCS } from "@/content/reason-docs";
+import { REASON_LABEL, REASON_MEANING, REASONS } from "@/content/reasons";
 import { vaultAbi } from "@/lib/chain/abi";
 import type { CachedLog } from "@/lib/chain/cache";
 import { decodeVaultLogs } from "@/lib/chain/events";

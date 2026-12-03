@@ -240,6 +240,10 @@ test.describe("/ask's feed as weighings, with a test MaatInbox, a published jour
       };
       for (const [id, value] of Object.entries(expected)) await expect(page.getByTestId(id)).toHaveText(value);
       await expect(page.getByText("4 briefs from 3 wallets read from the inbox's logs, team included.")).toBeVisible();
+      // The plain header over the counters sums them up, outside first and the team's own beside it (traction plan S7).
+      const header = page.locator("[data-outside-header]");
+      await expect(header).toContainText("2 outside wallets · 3 outside briefs · 1 from our team");
+      await expect(header).toContainText("Counted from Base logs by the rule on /proof, as of block");
 
       expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
       await page.screenshot({ path: `test-results/screens/ask-weighing-${width}.png`, fullPage: true });
@@ -421,6 +425,7 @@ test.describe("/ask's feed in print (redesign 2026-11-30, M3, L4, M4)", () => {
       await expect(card).toContainText("No brief yet.");
       await expect(page.getByRole("list", { name: "Briefs" })).toHaveCount(0);
       for (const id of ["count-briefs", "count-team-briefs"]) await expect(page.getByTestId(id)).toHaveText("0");
+      await expect(page.locator("[data-outside-header]")).toContainText("0 outside wallets · 0 outside briefs · 0 from our team");
       expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
       await card.scrollIntoViewIfNeeded();
       await page.screenshot({ path: `test-results/screens/ask-feed-empty-${width}.png` });

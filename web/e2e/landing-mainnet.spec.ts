@@ -648,7 +648,7 @@ test("at 1440 px the Menu gives way to the pages, and the problem section links 
   const bar = nav.getByRole("link");
   await expect(bar).toHaveText(["maat", ...MENU_NAMES, "View on GitHub ↗"]);
   expect(await bar.evaluateAll((els) => els.slice(1, -1).map((el) => el.getAttribute("href")))).toEqual(MENU.map(([, href]) => href));
-  const gap = page.locator('section[aria-labelledby="problem-title"]').getByRole("link", { name: /^Weekend Gap Index · / });
+  const gap = page.locator('section[aria-labelledby="problem-title"]').getByRole("link", { name: /^Weekend prices \(Gap Index\) · / });
   await expect(gap).toBeVisible();
   await expect(gap).toHaveAttribute("href", "/gap-index");
 });

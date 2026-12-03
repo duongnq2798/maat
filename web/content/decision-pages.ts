@@ -1,6 +1,6 @@
 import { formatUnits, getAddress, type Hash } from "viem";
 import addresses from "./generated/base-addresses.json" with { type: "json" };
-import { USDC_DECIMALS } from "@/content/b20-nav";
+import { tickerCompany, USDC_DECIMALS } from "@/content/b20-nav";
 import type { RecordedLog } from "@/content/facts";
 import { DECISION_ORDER, decisionPath } from "@/content/decision-numbers";
 import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
@@ -117,10 +117,15 @@ export { decisionNumber, decisionPath } from "@/content/decision-numbers";
 export const decisionLine = (p: DecisionPage) => (p.bill !== null ? `Compute bill ${p.row.amountLabel}` : decisionIntent(p.row, " ", " "));
 
 /**
- * "Refused: BUY GOOGLc $11.50": the page's h1 and the start of its title. A compute bill the vault allowed is "Paid", as
- * the landing's card says of it, never "Allowed", which reads as a trade.
+ * "Refused: BUY GOOGLc (Alphabet) $4.68": the page's h1 and the start of its title, with the stock's company after its
+ * ticker (story plan of 2026-12-03, P0-4). A compute bill the vault allowed is "Paid", as the landing's card says of
+ * it, never "Allowed", which reads as a trade.
  */
-export const decisionHeading = (p: DecisionPage) => `${p.row.allowed ? (p.bill !== null ? "Paid" : "Allowed") : "Refused"}: ${decisionLine(p)}`;
+export const decisionHeading = (p: DecisionPage) => {
+  const line = decisionLine(p);
+  const named = p.bill === null ? line.split(` ${p.row.symbol}`).join(` ${tickerCompany(p.row.symbol)}`) : line;
+  return `${p.row.allowed ? (p.bill !== null ? "Paid" : "Allowed") : "Refused"}: ${named}`;
+};
 
 /** A page's card as its metadata names it, under /og as the other cards are (app/og/ledger/[n]/route.ts draws it). */
 export function decisionOgImage(p: DecisionPage) {

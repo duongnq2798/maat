@@ -8,15 +8,15 @@ import { opensText, tipAtMs, weighMarks } from "@/lib/live/weigh";
 const AT_CHECK: Partial<Record<RefusalCode, (typeof CHECK_LABELS)[number]>> = {
   TOKEN_NOT_ALLOWED: "Token allowed",
   TOKEN_PAUSED: "Token not paused",
-  POLICY_BLOCKED: "Vault policy",
-  MARKET_CLOSED: "Market session",
-  FEED_STALE: "Feed freshness",
+  POLICY_BLOCKED: "Token transfer allowed",
+  MARKET_CLOSED: "NYSE is open",
+  FEED_STALE: "Official price is fresh",
   // The feed's (check 5) or the pool's (check 7): the earlier, so no tick lights that the trade may not have reached.
-  BAD_PRICE: "Feed freshness",
-  MULTIPLIER_COOLDOWN: "Multiplier stable",
-  PREMIUM_TOO_HIGH: "DEX premium",
-  SIZE_LIMIT: "Size limits",
-  CONCENTRATION: "Concentration",
+  BAD_PRICE: "Official price is fresh",
+  MULTIPLIER_COOLDOWN: "No stock split under way",
+  PREMIUM_TOO_HIGH: "Trading price near official",
+  SIZE_LIMIT: "Within size limits",
+  CONCENTRATION: "Not too much in one stock",
 };
 
 /** The rule for every code that none of the nine returns: how many of the nine a trade has passed when it comes. */

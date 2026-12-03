@@ -566,8 +566,8 @@ describe("the streamed terminal cards", () => {
 describe("what the capture reads from the live pages", () => {
   it("takes the cap from the Mandate card's weight row only while its plate says live", () => {
     expect(CHAIN_CAPTURES.cap_pct.path).toBe("/");
-    expect(chainCapturedValue("cap_pct", "2500 bps · 25%", "live")).toBe("25");
-    expect(() => chainCapturedValue("cap_pct", "4000 bps · 40%", "recorded")).toThrow(/did not read Base/);
+    expect(chainCapturedValue("cap_pct", "25% (2500 bps)", "live")).toBe("25");
+    expect(() => chainCapturedValue("cap_pct", "40% (4000 bps)", "recorded")).toThrow(/did not read Base/);
     expect(() => chainCapturedValue("cap_pct", "loading", "live")).toThrow(/reads "loading"/);
   });
 

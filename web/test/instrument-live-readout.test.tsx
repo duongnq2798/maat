@@ -283,7 +283,7 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
     const [strip, now, whole] = [...container.querySelectorAll<HTMLElement>("[data-verdict-line]")];
     // The hero's sentence, word for word, with the verb its own span right after the label; /now keeps its own.
     expect(strip!.textContent).toBe(
-      "Right now, a buy would be: Refused for NVDAc (NVIDIA, a B20 token on Base): Price feed out of date FEED_STALE; GOOGLc: Corporate action cooldown MULTIPLIER_COOLDOWN. Market checks pass for AAPLc.",
+      "Right now, a buy would be: Refused for NVDAc (NVIDIA, a B20 token on Base): Price feed out of date FEED_STALE; GOOGLc: Paused after a stock split MULTIPLIER_COOLDOWN. Market checks pass for AAPLc.",
     );
     // The first ticker's gloss is a span of its own, so the strip can set it smaller; /now's line has none.
     expect(strip!.querySelector("[data-ticker-gloss]")!.textContent).toBe("(NVIDIA, a B20 token on Base)");
@@ -325,7 +325,7 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
     const verdicts = [{ ...nvda, premiumBps: 143n }];
     const h: Headline = { kind: "mixed", refused: [{ symbol: "NVDAc", reason: "PREMIUM_TOO_HIGH" }], passed: ["GOOGLc", "AAPLc"] };
     expect(buyLineText(h, verdicts, { limit: 100 })).toBe(
-      "Right now, a buy would be: Refused for NVDAc (NVIDIA, a B20 token on Base): Pool price too far from oracle (PREMIUM_TOO_HIGH) · pool vs Chainlink 143 bps · limit 100. Market checks pass for GOOGLc and AAPLc.",
+      "Right now, a buy would be: Refused for NVDAc (NVIDIA, a B20 token on Base): Trading price too far from the official price (PREMIUM_TOO_HIGH) · pool vs Chainlink 143 bps · limit 100. Market checks pass for GOOGLc and AAPLc.",
     );
   });
 });

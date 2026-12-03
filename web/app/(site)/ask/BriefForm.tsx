@@ -15,7 +15,9 @@ import { readBuilderCode, type BuilderCodeRead } from "@/lib/wallet/builder-code
 import { watchWallets, type Eip1193Provider, type InjectedWallet } from "@/lib/wallet/eip6963";
 import { suffixIn } from "@/lib/wallet/suffix";
 import { bundleTxHash, declinedInWallet, ensureBase, requestAccount, sendBriefBaseAccount, sendBriefInjected, walletErrorText } from "@/lib/wallet/send";
+import type { JournalRead } from "@/lib/chain/ledger";
 import { BriefReceipt, type BlockTime, type IncludedBrief } from "./BriefReceipt";
+import { useBriefFollow, type FollowOptions } from "./useBriefFollow";
 
 /**
  * Where a brief is, in the order the chain answers (redesign 2026-11-30, M2): written, then with the wallet to sign,
@@ -228,6 +230,10 @@ export interface BriefFormDeps {
   baseAccount?: () => Promise<Eip1193Provider>;
   /** How long and how often to ask Base for the receipt; by default waitForReceipt's own. */
   receiptWait?: ReceiptWait;
+  /** Reads the published journal the receipt follows the brief in; readJournal by default. */
+  journal?: () => Promise<JournalRead>;
+  /** The follow-up's timing; FOLLOW_EVERY_MS and FOLLOW_FOR_MS by default. Only tests set it. */
+  follow?: Pick<FollowOptions, "everyMs" | "forMs">;
 }
 
 function TxLink({ hash }: { hash: Hash }) {
@@ -347,6 +353,7 @@ export function BriefForm({
   client,
   onIncluded,
   onAccount,
+  onWeighed,
   deps = {},
 }: {
   inbox: InboxDeployment;
@@ -356,6 +363,8 @@ export function BriefForm({
   onIncluded: () => void;
   /** The account a wallet gave the page for a send, so the feed can mark that wallet's briefs "yours". */
   onAccount?: (account: Address) => void;
+  /** Called once the journal the receipt follows has the sent brief's row, so the feed can read it too. */
+  onWeighed?: () => void;
   deps?: BriefFormDeps;
 }) {
   const id = useId();
@@ -380,6 +389,9 @@ export function BriefForm({
   }, []);
   const codeRead = useRef<Promise<BuilderCodeRead> | null>(null);
   const depsRef = useRef(deps);
+  // From the moment the brief is on Base, the receipt follows it in the public journal, open or shut (P0-5).
+  const landed = status.step === "done" ? { id: status.included.brief, txHash: status.included.hash } : null;
+  const follow = useBriefFollow(landed, { read: deps.journal, onFound: onWeighed, ...deps.follow });
   const runs = useRef(0);
   const check = checkBrief(text);
   const busy = status.step === "sign" || status.step === "base";
@@ -633,6 +645,7 @@ export function BriefForm({
             {status.step === "done" ? (
               <p className={STATUS_LINE}>
                 {SAY.onBase(status.included.brief, status.included.block)}
+                {follow.state === "found" ? (follow.found.answer.outcome === "skipped" ? " Skipped." : " Weighed.") : null}
                 {status.time ? (
                   <>
                     {" "}
@@ -647,7 +660,7 @@ export function BriefForm({
           {held === null ? null : <StatusPlace name={held} />}
         </div>
       </div>
-      {status.step === "done" && status.time && receiptOpen ? <BriefReceipt included={status.included} time={status.time} onClose={closeReceipt} /> : null}
+      {status.step === "done" && status.time && receiptOpen ? <BriefReceipt included={status.included} time={status.time} onClose={closeReceipt} follow={follow} onFollowAgain={follow.again} /> : null}
       <div className="flex max-w-[720px] flex-col gap-1.5 border-t border-line pt-4 text-[13px] leading-relaxed">
         <p data-ask-gas="" className="m-0 text-ink-body">
           {GAS_LINE}

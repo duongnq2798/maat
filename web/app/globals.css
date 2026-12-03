@@ -992,6 +992,16 @@
     padding: 10px 0;
     border-top: 1px solid var(--color-line);
   }
+  /* On a phone the Weighbook's head and rows sit 2 px closer, so the landing's first screen still ends under row 2
+     with the hero's plain line above it (story plan of 2026-12-03, R4; e2e/weighbook.spec.ts at 390x844). */
+  @media (max-width: 39.9375rem) {
+    #top .wb-head {
+      padding-top: 4px;
+    }
+    #top .wb-row {
+      padding: 8px 0;
+    }
+  }
   .wb-plate {
     display: flex;
     align-items: flex-start;

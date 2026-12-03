@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { parseSync } from "vite";
 import { describe, expect, it } from "vitest";
 import { ASK_INVITATION } from "@/content/ask-card";
+import { CHECK_LABELS } from "@/content/engine";
+import { REASON_LABEL } from "@/content/reasons";
 import { SITE } from "@/lib/site";
 import { LINES as FILM_LINES } from "../../film/lib/cards.mjs";
 import { REPO_ROOT, readRepo } from "./helpers/solidity";
@@ -435,5 +437,104 @@ describe("the repository's public copy", () => {
 
   it("skips a culture lane's file only while it holds a retired variant", () => {
     for (const f of PENDING_CULTURE_LANES) expect(fileHits(f), `${f} is clean: remove it from PENDING_CULTURE_LANES`).not.toEqual([]);
+  });
+});
+
+/**
+ * Story plan of 2026-12-03, section 5.3 (ruling R3): the lexicon's "Plain words". Plain words come first, the term or
+ * code after them; the plain half of every verdict is REASON_LABEL, held here word for word, and so are the nine
+ * checks' names.
+ */
+describe("the lexicon's plain words", () => {
+  const section = () => {
+    const page = lf(LEXICON);
+    const start = page.indexOf("\n## Plain words\n");
+    expect(start, "docs/brand/lexicon.md has a Plain words section").toBeGreaterThan(-1);
+    const next = page.indexOf("\n## ", start + 1);
+    return page.slice(start, next === -1 ? undefined : next);
+  };
+
+  it("holds every REASON_LABEL word for word, by its code", () => {
+    for (const [code, label] of Object.entries(REASON_LABEL)) expect(section(), code).toContain(`| \`${code}\` | ${label} |`);
+  });
+
+  it("holds the nine checks' names, in order", () => {
+    for (const [i, label] of CHECK_LABELS.entries()) expect(section(), label).toContain(`| ${i + 1} | ${label} |`);
+  });
+
+  it("holds the first set of term cards and the rule that a verdict may take its meaning after it", () => {
+    for (const term of [
+      "vault",
+      "Base",
+      "onchain",
+      "rulebook (mandate)",
+      "Decision",
+      "stock token",
+      "official price",
+      "trading price",
+      "public receipt",
+      "fingerprint",
+      "free dry check",
+      "probe",
+      "rehearsal",
+      "% points",
+      "USDC",
+      "Claude",
+      "NYSE",
+    ]) {
+      expect(section(), term).toContain(`| ${term} |`);
+    }
+    expect(section()).toContain("REASON_MEANING");
+  });
+});
+
+/**
+ * Section 5.3, item 5: the landing's sections and the hero's words name no code a newcomer has not met: no "oracle",
+ * "TWAP", "calldata" or "keccak256" in prose, and no value in bps alone ("1% (100 bps)" is fine). AgentBuilders, the
+ * section for developers, and the docs are out of scope.
+ */
+const JARGON: readonly RegExp[] = [/\boracle\b/gi, /\bTWAP\b/gi, /\bcalldata\b/gi, /\bkeccak256\b(?!\))/g, /(?<!%[^()]{0,16}\([^()]{0,12})\bbps\b/g];
+
+/**
+ * Files of the landing that other open lanes own and that still hold such a word: the Problem section
+ * (feat/problem-weekend-gap) and the Weighbook's fuzz row (Night Hall PR 3's copy pass). Each entry goes once its file is
+ * clean; a test fails while a listed file is already clean.
+ */
+const PENDING_PLAIN_LANES: readonly string[] = ["web/components/sections/Problem.tsx", "web/components/sections/Weighbook.tsx"];
+
+const landingFiles = () =>
+  execFileSync("git", ["ls-files", "--", "web/components/sections", "web/content/hero.ts"], { cwd: REPO_ROOT, encoding: "utf8" })
+    .split("\n")
+    .filter((p) => p !== "" && /\.tsx?$/.test(p) && !p.endsWith("/AgentBuilders.tsx"));
+
+function jargonHits(path: string): string[] {
+  const source = lf(path);
+  return proseOf(path, source).flatMap((p) =>
+    JARGON.flatMap((re) => [...p.text.matchAll(re)].map((m) => `${path}:${lineOf(source, p.at[m.index] ?? 0)} ${m[0]}`)),
+  );
+}
+
+describe("the landing's plain words", () => {
+  it("flags each code word and a bps-only value, and passes a percent with its bps after it", () => {
+    const hits = (s: string) => JARGON.flatMap((re) => [...s.matchAll(re)].map((m) => m[0]));
+    expect(hits("Rules oracle vs the vault's preview; a 30-minute TWAP; the calldata; Their keccak256 equals")).toEqual([
+      "oracle",
+      "TWAP",
+      "calldata",
+      "keccak256",
+    ]);
+    expect(hits("pool vs Chainlink, in bps · limit 100; 53 bps for NVDAc")).toEqual(["bps", "bps"]);
+    expect(hits("limit 1% (100 bps); 14.1% below (−1,411 bps); a fingerprint (keccak256)")).toEqual([]);
+  });
+
+  it("uses none of them in the landing's sections or the hero's words", { timeout: 60_000 }, () => {
+    const hits = landingFiles()
+      .filter((f) => !PENDING_PLAIN_LANES.includes(f))
+      .flatMap(jargonHits);
+    expect(hits).toEqual([]);
+  });
+
+  it("skips another lane's file only while it still holds such a word", () => {
+    for (const f of PENDING_PLAIN_LANES) expect(jargonHits(f), `${f} is clean: remove it from PENDING_PLAIN_LANES`).not.toEqual([]);
   });
 });

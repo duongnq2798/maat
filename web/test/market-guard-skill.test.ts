@@ -8,7 +8,8 @@ import { parse } from "yaml";
 import abis from "@/content/generated/abi.json";
 import addresses from "@/content/generated/base-addresses.json";
 import deployments from "@/content/generated/deployments.json";
-import { REASON_GROUPS, REASON_LABEL, REASON_MEANING_DOCS, REASONS } from "@/content/reasons";
+import { REASON_MEANING_DOCS } from "@/content/reason-docs";
+import { REASON_GROUPS, REASON_LABEL, REASONS } from "@/content/reasons";
 import * as guard from "../../skills/maat-market-guard/scripts/check.mjs";
 import { enumMembers, REPO_ROOT, readRepo } from "./helpers/solidity";
 

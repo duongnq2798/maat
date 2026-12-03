@@ -105,9 +105,10 @@ export function Problem() {
           </div>
         </ProblemCard>
       </div>
-      {/* The weekends measured on Base mainnet: the latest Gap Index edition, by its own title. */}
+      {/* The weekends measured on Base mainnet: the latest Gap Index edition, by its own title. The Gap Index keeps its
+          name, glossed at this first use on the landing (story plan of 2026-12-03, ruling R7). */}
       <a href="/gap-index" className="-mt-6 self-start text-[15px] font-medium">
-        Weekend Gap Index · {PUBLISHED[0]!.title}
+        Weekend prices (Gap Index) · {PUBLISHED[0]!.title}
         <span aria-hidden="true"> →</span>
       </a>
     </section>

@@ -70,6 +70,14 @@ The page reads the Builder Code from the vault's first [Decision](/docs/help/glo
 
 </Step>
 
+<Step>
+
+### Keep the tab open for the reply
+
+Once the brief is on Base, its receipt follows it in the agent's public journal. The page reads the journal at most once a minute, only while the tab is open and in view, and stops 90 minutes after the brief landed; "Check again" starts another 90 minutes. Rounds run every 15 minutes while the US market is open and every 60 minutes outside it, the journal is published up to 15 minutes after a round, and GitHub can take 5 more minutes to show it. When the agent has journaled the brief, the receipt says "Weighed", with the reply and a link to that journal row and its round, or "Skipped", with the daily cap that kept it from Claude. "Share on X" opens a post on X with only your brief's permalink, `/ask#b-N`, for you to send or not: the page never posts.
+
+</Step>
+
 </Steps>
 
 ## Send one without /ask
@@ -115,6 +123,8 @@ The feed lists every `Brief` event of the inbox, newest first. Each brief is sho
 5. The vault's verdict, such as `Refused · Market closed (MARKET_CLOSED)`, drawn on the Balance as the landing draws the vault's latest Decision: a tick lit for each of [the nine checks](/docs/concepts/nine-checks) a `BUY` or `SELL` passed, and the beam tipped at the check that refused it. Beside it are a link to the `Decision` and its block. The link goes to the Decision's own page, `/ledger/<n>`, when the site's build records that Decision, and otherwise to its row on `/ledger`, by its transaction hash: the ledger draws its rows down to that one, lands on it and opens its replay. The verdict comes from the vault's `Decision` logs alone, never from Claude's text, since Claude replies before the vault decides: a Decision whose sender is not the owner, whose blob is not a probe, hashes to its `rationaleHash` and lists the brief's id in `q`. A Decision found always wins over the journal, and one that several cite shows each verdict. A brief no such Decision cites says `none, no intent took it to the vault` when its journal row is final and not adopted (a reply or a missing reply with no adoption, or a skip by a cap): the agent sends Claude only briefs it has recorded no outcome for, and an intent adopts only briefs sent in its own round. Any other brief no such Decision cites says `not weighed yet`.
 
 The text is shown as plain text with no links, no markdown and no HTML, after the same code points the agent's prompt replaces are turned into U+FFFD: controls, format characters such as zero-width and direction marks, and other invisible ones such as variation selectors and the tag characters U+E0000 to U+E007F. Neither the brief nor its sender is ever a link: the one link in a weighing is the site's own, to a Decision that cites the brief. A brief no Decision cites has no link and no drawing. The owner can hide abusive text by adding its id to `web/content/ask-hidden.ts`. A hidden brief leaves the feed but still counts.
+
+Above the counters, one line sums them up in plain words, for example "2 outside wallets · 3 outside briefs · 1 from our team", with the block the briefs were read to. While they are read it says it is counting, and it gives no number while the counters have none. A wallet on the `/proof` team list, `web/content/proof-team.ts`, always counts as team there and in the counters, even if the trace of the team set does not find it.
 
 Above the feed, the counters count each brief once, on two lines that are never added together: outside briefs by the `/proof` rule, then the team's own briefs. Each line gives briefs, wallets, Claude persuaded (briefs whose journal row says an intent adopted them), Vault allowed (briefs that an allowed brief-driven Decision cites) and Vault refused (briefs that only refused ones cite). Zero shows as 0. A counter whose source is missing says why in place of a number: `no journal yet` while the `agent-journal` branch is not published, `journal not read`, `not read` for the vault's Decisions, `team set not read`, or `incomplete` when a read has a gap. A line under the counters gives every brief and wallet read from the logs, team included.
 

@@ -130,7 +130,7 @@ describe("/proof while deployments/README.md records no MaatInbox", () => {
     expect([...book!.querySelectorAll("[data-wb-row]")].map((r) => r.getAttribute("data-wb-row"))).toEqual(["rounds", "decisions", "red-team", "fuzz"]);
     // The rows' numbers are the journal tally's and the recorded Decisions', recounted here from the committed files.
     expect(book!.querySelector('[data-wb-row="rounds"] .wb-big')?.textContent).toBe(
-      `Weighed ${tally.runs.n.toLocaleString("en-US")} times. Chose not to trade ${tally.runs.holds.toLocaleString("en-US")}.`,
+      `Looked ${tally.runs.n.toLocaleString("en-US")} times. Chose not to trade ${tally.runs.holds.toLocaleString("en-US")}.`,
     );
     const refused = DECISION_PAGES.filter((p) => !p.row.allowed).length;
     expect(book!.querySelector('[data-wb-row="decisions"] .wb-big')?.textContent).toBe(
@@ -145,7 +145,7 @@ describe("/proof while deployments/README.md records no MaatInbox", () => {
     // The stamp scopes itself to the journal; row 2's freshness is its lamp's.
     expect(book!.querySelector("[data-wb-stamp]")?.textContent).toMatch(/^journal to /);
     // The foot leaves the brief counts to the live count below.
-    expect(book!.querySelector(".wb-foot")?.textContent).toBe("What this does not prove: unaudited · a small treasury of our own, on purpose →");
+    expect(book!.querySelector(".wb-foot")?.textContent).toBe("What this does not prove: unaudited · our own small treasury, on purpose →");
     // The rounds line is the page's own size: `.wb-page` draws it 64 px tall at the column's full width.
     expect(book!.classList.contains("wb-page")).toBe(true);
     // The page's lead and the counts follow it.

@@ -207,7 +207,7 @@ describe("the replay's steps and labels", () => {
   const all = checkRun(1, n);
 
   it("says the checks a trade passed, the one it failed and the ones it never reached", () => {
-    expect(as("BUY", "MARKET_CLOSED")).toEqual([`${checkRun(1, 3)} passed`, `${checkRun(4, 4)} ${CHECK_LABELS[3]} failed`, `${checkRun(5, n)} not reached`]);
+    expect(as("BUY", "MARKET_CLOSED")).toEqual([`${checkRun(1, 3)} passed`, `${checkRun(4, 4)} ${CHECK_LABELS[3]}: failed`, `${checkRun(5, n)} not reached`]);
     expect(as("SELL", "OK")).toEqual([`${all} passed`]);
     expect(as("BUY", "INSUFFICIENT_BALANCE")).toEqual([
       `${checkRun(1, 7)} passed`,

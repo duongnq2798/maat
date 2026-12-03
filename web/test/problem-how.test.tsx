@@ -57,8 +57,8 @@ describe("Problem", () => {
     const badges = [...container.querySelectorAll("article [data-reason-tag]")];
     expect(badges.map((b) => [b.firstElementChild?.textContent, b.lastElementChild?.textContent])).toEqual([
       ["Market closed", "MARKET_CLOSED"],
-      ["Pool price too far from oracle", "PREMIUM_TOO_HIGH"],
-      ["Corporate action cooldown", "MULTIPLIER_COOLDOWN"],
+      ["Trading price too far from the official price", "PREMIUM_TOO_HIGH"],
+      ["Paused after a stock split", "MULTIPLIER_COOLDOWN"],
     ]);
     for (const b of badges) {
       expect(b.firstElementChild).toHaveClass("text-refuse");
@@ -79,10 +79,10 @@ describe("Problem", () => {
     expect(screen.getByText(/pauses that token for 24 hours/)).toBeInTheDocument();
   });
 
-  it("links the Weekend Gap Index by its latest edition's title", () => {
+  it("links the Gap Index, glossed as weekend prices, by its latest edition's title", () => {
     render(<Problem />);
     const latest = [...PUBLISHED].sort((a, b) => b.edition - a.edition)[0]!;
-    const link = screen.getByRole("link", { name: `Weekend Gap Index · ${latest.title}` });
+    const link = screen.getByRole("link", { name: `Weekend prices (Gap Index) · ${latest.title}` });
     expect(link).toHaveAttribute("href", "/gap-index");
   });
 });
@@ -145,7 +145,7 @@ describe("HowItWorks", () => {
       `https://basescan.org/tx/${agent.transactionHash}#eventlog`,
     );
     expect(decoded).toHaveTextContent(
-      "Basescan shows Success: the vault logs a refusal (allowed=false, reason 6 = MARKET_CLOSED) instead of reverting.",
+      "Basescan says 'Success' even though the answer was no: the vault wrote its refusal down on purpose instead of cancelling the transaction (allowed=false, reason 6 = MARKET_CLOSED).",
     );
     expect(within(decoded).getByText(/Base Builder Code \(ERC-8021\)/)).toBeInTheDocument();
   });

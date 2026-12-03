@@ -528,8 +528,11 @@ export interface SnapshotOptions {
   client: LedgerClient;
   vault: Address;
   deployTx: Hash | null;
-  /** Block N as the RPC gave it. Pick one that cannot reorg, such as the RPC's finalized block. */
-  block: { number: bigint; hash: Hash };
+  /**
+   * Block N as the RPC gave it. Pick one that cannot reorg, such as the RPC's finalized block. Its `timestamp`, when
+   * given, goes into the Brief snapshot as `blockTime`, so the landing can say when its count was true.
+   */
+  block: { number: bigint; hash: Hash; timestamp?: bigint };
   /**
    * The snapshot to build on (parsed JSON): its logs below its reorg window are kept once the RPC gives its block's
    * hash and the receipt of each of those logs, as a load checks them.
@@ -572,7 +575,8 @@ export async function takeSnapshot(opts: SnapshotOptions): Promise<DecisionsSnap
 export async function takeBriefsSnapshot(opts: BriefsSnapshotOptions): Promise<BriefsSnapshot> {
   const previous = opts.previous === undefined ? null : await readBriefsSnapshot(opts.previous, opts.inbox);
   const { floor, block, blockHash, logs } = await takeLogs(opts, opts.inbox, previous, "the inbox");
-  return { v: 1, chainId: BASE_CHAIN_ID, inbox: getAddress(opts.inbox), floor, block, blockHash, logs };
+  const time = opts.block.timestamp === undefined ? {} : { blockTime: Number(opts.block.timestamp) };
+  return { v: 1, chainId: BASE_CHAIN_ID, inbox: getAddress(opts.inbox), floor, block, blockHash, ...time, logs };
 }
 
 /** Every log of `address` from its deploy block to N, building on `previous` once Base confirms it. */

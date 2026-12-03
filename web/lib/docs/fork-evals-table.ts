@@ -110,7 +110,7 @@ const mixRow = (label: string, tag: string, m: ForkReplayMix): FuzzCell[] => [
   plain(refusedMix(m)),
   n(m.errors),
 ];
-/** "5, all Refused · Pool price too far from oracle (PREMIUM_TOO_HIGH)", or each reason's count when there are several. */
+/** "5, all Refused · Trading price too far from the official price (PREMIUM_TOO_HIGH)", or each reason's count when there are several. */
 function refusedMix(m: ForkReplayMix): string {
   const reasons = byCount(m.refusedReasons);
   if (m.refused === 0) return "0";

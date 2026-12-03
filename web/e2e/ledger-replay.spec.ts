@@ -145,7 +145,7 @@ test.describe("Replay this Decision", () => {
     await expect(sentence).toHaveAttribute("data-replay-voice", "claude");
     expect(await sentence.evaluate((q) => getComputedStyle(q).fontSize)).toBe("17px");
     await expect(dialog.locator("[data-replay-hash]")).toHaveAttribute("data-replay-hash", "match");
-    await expect(dialog.locator("[data-replay-checks]")).toHaveText("01-03 passed · 04 Market session failed · 05-09 not reached");
+    await expect(dialog.locator("[data-replay-checks]")).toHaveText("01-03 passed · 04 NYSE is open: failed · 05-09 not reached");
     await expect(dialog.locator("[data-replay-stamp]")).toHaveText("Refused · MARKET_CLOSED");
     await expect(dialog.locator("[data-replay-status]")).toContainText("Receipt status 1, so Basescan shows Success");
     await expect(dialog.getByRole("link", { name: /The Decision log on Basescan/ })).toHaveAttribute("href", basescanDecision(agent.log.transactionHash as Hash));
@@ -284,12 +284,12 @@ test.describe("Replay this Decision", () => {
     await expect(both.nth(1)).toHaveAttribute("aria-pressed", "true");
     await expect(both.nth(0)).toHaveAttribute("aria-pressed", "false");
     await expect(dialog.locator("[data-replay-stamp]")).toHaveText("Refused · SIZE_LIMIT");
-    await expect(dialog.locator("[data-replay-checks]")).toHaveText("01-07 passed · 08 Size limits failed · 09 not reached");
+    await expect(dialog.locator("[data-replay-checks]")).toHaveText("01-07 passed · 08 Within size limits: failed · 09 not reached");
     await both.nth(0).click();
     await expect(both.nth(0)).toHaveAttribute("aria-pressed", "true");
     await expect(both.nth(1)).toHaveAttribute("aria-pressed", "false");
     await expect(dialog.locator("[data-replay-stamp]")).toHaveText("Refused · CONCENTRATION");
-    await expect(dialog.locator("[data-replay-checks]")).toHaveText("01-08 passed · 09 Concentration failed");
+    await expect(dialog.locator("[data-replay-checks]")).toHaveText("01-08 passed · 09 Not too much in one stock: failed");
     const { violations } = await new AxeBuilder({ page }).include("dialog").analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     expect(await measureFit(page)).toEqual({ overflow: 0, clipped: [] });
@@ -330,7 +330,7 @@ test.describe("Replay this Decision", () => {
       {
         action: "WITHDRAW_COLLATERAL" as const,
         reason: "HEALTH_FACTOR_LOW" as const,
-        line: "WITHDRAW_COLLATERAL is not a trade, so no tick lights · the vault checks it by its own list, which shares 01-03 with a trade, and 04-06 while debt is open · refused: Health factor too low",
+        line: "WITHDRAW_COLLATERAL is not a trade, so no tick lights · the vault checks it by its own list, which shares 01-03 with a trade, and 04-06 while debt is open · refused: Loan too close to its limit",
       },
       { action: "BUY" as const, reason: "INSUFFICIENT_BALANCE" as const, line: "01-07 passed · 08-09 not reached · refused outside the checks: Not enough funds" },
     ]) {
@@ -371,7 +371,7 @@ test.describe("Replay this Decision", () => {
       const dialog = page.getByRole("dialog", { name: "Replay this Decision" });
       await expect(dialog).toBeVisible({ timeout: 30_000 });
       await expect(dialog.locator("[data-replay-checks]")).toHaveText(
-        `PAY_EXPENSE is not a trade, so no tick lights · the vault checks it by its own list, which shares 08 Size limits with a trade · ${LIST_PASSED}`,
+        `PAY_EXPENSE is not a trade, so no tick lights · the vault checks it by its own list, which shares 08 Within size limits with a trade · ${LIST_PASSED}`,
       );
       await expect(dialog.locator("[data-replay-stamp]")).toHaveText("Allowed · OK");
       await page.evaluate(() => document.fonts.ready);
