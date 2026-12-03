@@ -64,7 +64,8 @@ test.describe("the RPC error card", () => {
     await expectCard(card, "Nothing was counted, so no line has a number.", "RPC_ERROR");
     await expect(card.locator("[data-rpc-upstream] bdi")).toContainText("503");
     const lines = page.locator('[data-testid^="proof-"]');
-    await expect(lines).toHaveCount(10);
+    // The nine lines of the rule: Maat offers no bounty, so there is no bounty line.
+    await expect(lines).toHaveCount(9);
     for (const text of await lines.allTextContents()) expect(text).toBe("—not read");
     await axeClean(page);
     await matrix(page, card, "proof");
