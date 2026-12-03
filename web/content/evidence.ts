@@ -21,6 +21,11 @@ export const SURFACE_EVIDENCE = {
   "weighbook-red-team": "rehearsal",
   /** Weighbook row 4: the differential fuzz (content/generated/fuzz.json), on a fork too. */
   "weighbook-fuzz": "rehearsal",
+  /** The hero's evidence key (Night Hall amendment 1, section 4 L1): the legend's two chips, one per kind it names. */
+  "hero-key-real": "real",
+  "hero-key-rehearsal": "rehearsal",
+  /** The hero's finding: Decisions 3 and 4 of the vault on Base mainnet, as this build recorded them. */
+  "hero-finding": "real",
   /** The hero card's "Base mainnet" tab: the vault's latest Decisions on Base. */
   "hero-mainnet": "real",
   /** The hero card's "Before mainnet (fork test)" tab: the scripted fork run. */

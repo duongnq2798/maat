@@ -13,6 +13,7 @@ import { DECISION_PAGES } from "@/content/decision-pages";
 import { EVIDENCE, type Evidence, evidenceOf, SURFACE_EVIDENCE, type Surface } from "@/content/evidence";
 import forkEvals from "@/content/generated/fork-evals.json";
 import fuzz from "@/content/generated/fuzz.json";
+import { FINDING_PAIR } from "@/content/hero-finding";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { FUZZ, RED_TEAM } from "@/content/weighbook";
 
@@ -34,6 +35,9 @@ describe("the evidence key (story plan P0-6): one source of truth for which surf
     expect(SURFACE_EVIDENCE).toEqual({
       "weighbook-red-team": "rehearsal",
       "weighbook-fuzz": "rehearsal",
+      "hero-key-real": "real",
+      "hero-key-rehearsal": "rehearsal",
+      "hero-finding": "real",
       "hero-mainnet": "real",
       "hero-fork": "rehearsal",
       try: "simulation",
@@ -55,12 +59,16 @@ describe("the evidence key (story plan P0-6): one source of truth for which surf
       expect.arrayContaining(MAINNET_DECISIONS.value.map((l) => l.transactionHash)),
     );
     expect(DECISION_PAGES).toHaveLength(MAINNET_DECISIONS.value.length);
+    // The hero's finding is two of them.
+    const mainnet = new Set(MAINNET_DECISIONS.value.map((l) => l.transactionHash.toLowerCase()));
+    for (const s of FINDING_PAIR) expect(mainnet.has(s.sigil.hash.toLowerCase()), `Decision ${s.n}`).toBe(true);
   });
 
   it("is used by every surface it maps, and nowhere writes a kind by hand", () => {
     const files = [
       "components/sections/Weighbook.tsx",
       "components/sections/Hero.tsx",
+      "components/sections/HeroFinding.tsx",
       "components/sections/TryIt.tsx",
       "app/(site)/proof/ProofApp.tsx",
       "app/(site)/ledger/[n]/page.tsx",

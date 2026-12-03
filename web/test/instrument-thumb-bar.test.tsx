@@ -119,11 +119,11 @@ function scrollPast(ui: Awaited<ReturnType<typeof mount>>) {
 }
 
 describe("the ThumbBar (spec 2026-11-23 sections 6.2 and 11 item 12)", () => {
-  it("shows only when both CTAs are above the viewport and neither #try nor the footer is in view", () => {
-    expect(thumbShown({ ctasAbove: true, tryInView: false, footerInView: false })).toBe(true);
-    expect(thumbShown({ ctasAbove: false, tryInView: false, footerInView: false })).toBe(false);
-    expect(thumbShown({ ctasAbove: true, tryInView: true, footerInView: false })).toBe(false);
-    expect(thumbShown({ ctasAbove: true, tryInView: false, footerInView: true })).toBe(false);
+  it("shows only while neither CTA is on screen and neither #try nor the footer is in view", () => {
+    expect(thumbShown({ ctasAway: true, tryInView: false, footerInView: false })).toBe(true);
+    expect(thumbShown({ ctasAway: false, tryInView: false, footerInView: false })).toBe(false);
+    expect(thumbShown({ ctasAway: true, tryInView: true, footerInView: false })).toBe(false);
+    expect(thumbShown({ ctasAway: true, tryInView: false, footerInView: true })).toBe(false);
   });
 
   it("lights its lamp from a live reading only: PASS when the basket passes, REFUSE otherwise", () => {
@@ -156,7 +156,7 @@ describe("the ThumbBar (spec 2026-11-23 sections 6.2 and 11 item 12)", () => {
     expect(thumbWord(classify(twoRefused, false, 0, FRI + 14))).toBe("Refused for NVDAc and GOOGLc");
   });
 
-  it("renders nothing until both hero CTAs have scrolled out above the viewport", async () => {
+  it("renders nothing until its observer says both hero CTAs are off screen", async () => {
     const ui = await mount();
     expect(ui.bar()).toBeNull();
     ui.io().report(ui.brief, false, -60);
@@ -187,38 +187,45 @@ describe("the ThumbBar (spec 2026-11-23 sections 6.2 and 11 item 12)", () => {
     expect(readFileSync("app/(site)/page.tsx", "utf8")).toContain("<ThumbBar {...(ASK_OPEN ? {} : THUMB_TRY)} />");
   });
 
-  it("never shows for CTAs below the viewport, which the page has not reached yet", async () => {
+  it("shows while the CTAs are below the screen, as in a phone's first screen since amendment 1, and hides when one comes into view", async () => {
     const ui = await mount();
     ui.io().report(ui.brief, false, 900);
     ui.io().report(ui.film, false, 960);
-    expect(ui.bar()).toBeNull();
+    expect(ui.bar()).toHaveAttribute("data-thumb-bar", "shown");
+    ui.io().report(ui.brief, true, 700);
+    expect(ui.bar()).toHaveAttribute("data-thumb-bar", "hidden");
+    expect(ui.bar()).toHaveAttribute("inert");
+    ui.io().report(ui.brief, false, -60);
+    ui.io().report(ui.film, false, -8);
+    expect(ui.bar()).toHaveAttribute("data-thumb-bar", "shown");
   });
 
-  it("watches the CTAs on a root that reaches far below the screen, and #try and the footer on the screen", async () => {
+  it("watches the CTAs, #try and the footer on the screen itself", async () => {
     const ui = await mount();
     expect(ui.io().targets).toEqual([ui.brief, ui.film]);
-    expect(ui.io().options?.rootMargin).toBe("0px 0px 100000px 0px");
+    expect(ui.io().options?.rootMargin).toBeUndefined();
     expect(ui.pageIo().targets).toEqual([ui.section, ui.footer]);
     expect(ui.pageIo().options?.rootMargin).toBeUndefined();
   });
 
-  it("shows after one jump from below the screen to past the CTAs, which a real observer reports", async () => {
+  it("follows one jump past the CTAs, and one back to them, as a real observer reports", async () => {
     const ui = await mount();
     const fold = window.innerHeight;
-    // The first layout, as at 390x844: both CTAs just below the first screen, #try and the footer far below it.
+    // The first layout, as at 390x844 since amendment 1: both CTAs just below the first screen, #try and the footer
+    // far below it. Neither CTA is on screen, so the bar carries the first.
     ui.io().layout(ui.brief, fold + 33, fold + 85);
     ui.io().layout(ui.film, fold + 98, fold + 150);
     ui.pageIo().layout(ui.section, fold + 6000, fold + 7000);
     ui.pageIo().layout(ui.footer, fold + 12_000, fold + 12_400);
-    expect(ui.bar()).toBeNull();
+    expect(ui.bar()).toHaveAttribute("data-thumb-bar", "shown");
     // One instant jump to #how, as a fragment link under reduced motion or find-in-page makes: no frame in between.
     ui.io().layout(ui.brief, -3199, -3147);
     ui.io().layout(ui.film, -3134, -3082);
     ui.pageIo().layout(ui.section, 2000, 3000);
     expect(ui.bar()).toHaveAttribute("data-thumb-bar", "shown");
-    // One jump back to the hero, and one down again.
-    ui.io().layout(ui.brief, fold + 33, fold + 85);
-    ui.io().layout(ui.film, fold + 98, fold + 150);
+    // One jump back to the CTAs, on screen: the bar steps aside; one down again, and it is back.
+    ui.io().layout(ui.brief, 300, 352);
+    ui.io().layout(ui.film, 300, 352);
     expect(ui.bar()).toHaveAttribute("data-thumb-bar", "hidden");
     ui.io().layout(ui.brief, -3199, -3147);
     ui.io().layout(ui.film, -3134, -3082);

@@ -195,7 +195,7 @@ describe("the Basescan note (lib/live/basescan.ts)", () => {
 });
 
 describe("the hero's plain line (ruling R4)", () => {
-  it("is the ruling's text, right under the definition", () => {
+  it("is the ruling's text, right under the H1 on a phone and under the definition from xl (amendment 1, A3)", () => {
     expect(HERO_PLAIN).toBe(
       "In plain words: Claude suggests stock trades; a public rulebook it can't change says yes or no; every answer stays on Base for anyone to check.",
     );
@@ -204,7 +204,9 @@ describe("the hero's plain line (ruling R4)", () => {
     const plain = container.querySelector("[data-hero-plain]")!;
     expect(text(def)).toBe(HERO_DEFINITION);
     expect(text(plain)).toBe(HERO_PLAIN);
-    expect(def.nextElementSibling).toBe(plain);
+    expect(container.querySelector("h1")!.nextElementSibling).toBe(plain);
+    expect(def.className.split(" ")).toContain("xl:row-start-2");
+    expect(plain.className.split(" ")).toContain("xl:row-start-3");
   });
 });
 

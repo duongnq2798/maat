@@ -85,7 +85,8 @@ describe("the generator's packages", () => {
     // 368,000 since the owner's ruling of 2026-12-02, for the Weighbook; 376,000 (and JS down to 176,000) since the Night
     // Hall of 2026-12-03, for the night world, the wall of marks and its review fixes; 377,000 since the evidence key of
     // the story plan (P0-6), under the Night Hall amendment's ruling A4; down to 375,500 (JS 175,500) with amendment 1's
-    // paper landing, which scopes the night to one band (e2e/weight.spec.ts says why); never for banners.
-    expect(spec).toContain("const BUDGET = { total: 375_500, js: 175_500, css: 18_000 } as const;");
+    // paper landing, which scopes the night to one band; 379,500 for the hero's finding (amendment 1, A3), under A4
+    // (e2e/weight.spec.ts says why); never for banners.
+    expect(spec).toContain("const BUDGET = { total: 379_500, js: 175_500, css: 18_000 } as const;");
   });
 });

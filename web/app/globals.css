@@ -1265,6 +1265,47 @@
   }
 }
 
+/* The hero finding (Night Hall amendment 1, section 4 L1). Its niche is B's line-art arch in line-strong, with an
+   inner arch in line for depth, both decorative; the mark stands on the niche's floor, over the label's rule. The
+   niche is the mark's link, so its focus ring follows the arch. A pin is a dot on the time bar (chart C2) with a
+   paper ring, so it reads over the closed span's ground and the bar's border. */
+@layer components {
+  .hf-niche {
+    position: relative;
+    display: flex;
+    align-self: center;
+    justify-content: center;
+    width: min(100%, 132px);
+    padding: 34px 0 10px;
+    border: 1px solid var(--color-line-strong);
+    border-bottom: 0;
+    border-radius: 999px 999px 0 0;
+  }
+  .hf-niche::before {
+    content: "";
+    position: absolute;
+    inset: 9px 9px 0;
+    border: 1px solid var(--color-line);
+    border-bottom: 0;
+    border-radius: inherit;
+  }
+  @media (min-width: 40rem) {
+    .hf-niche {
+      width: min(100%, 168px);
+      padding-top: 44px;
+    }
+  }
+  .hf-pin {
+    position: absolute;
+    top: 21px;
+    width: 14px;
+    height: 14px;
+    translate: -50% 0;
+    border: 2px solid var(--color-bg);
+    border-radius: 50%;
+  }
+}
+
 /* Night Hall (spec 2026-12-03 section 2.2): since amendment 1 (section 1), the landing is white paper with one band.
    On `/` exactly one element carries [data-world="night"]: SigilWall's <section id="record">. Inside it the light
    tokens point at night ones, so every token class and the global a, .eyebrow, .lead, .card, .navlink, .wb-* and

@@ -31,39 +31,61 @@ const scrollTo = (page: Page, selector: string, block: ScrollLogicalPosition = "
     b: block,
   });
 
-test("at 1440x900 the H1, the definition, the Weighbook, both CTAs, the live Readout, its block and its verdict line are in the first screen", async ({
+/** The hero's finding (Night Hall amendment 1, section 4 L1): the parts its first-screen pins hold, by name. */
+const findingParts = (page: Page): [string, Locator][] => {
+  const f = page.locator("#top [data-hero-finding]");
+  return [
+    ["finding sentence", f.locator("[data-finding-sentence]")],
+    ["mark 1", f.locator("a[data-finding-mark]").first()],
+    ["mark 2", f.locator("a[data-finding-mark]").last()],
+    ["verdict 1", f.locator("[data-finding-verdict]").first()],
+    ["verdict 2", f.locator("[data-finding-verdict]").last()],
+  ];
+};
+
+// Amendment 1 of the Night Hall (ruling A3, section 11, "Hero and fold"): from xl the finding is the hero's right
+// column, so the 1440x900 first screen holds the H1, the definition, the plain line, both CTAs, the evidence key, and the
+// finding's sentence, both marks with their verdict lines, the time bar and the caption. The Weighbook's pins moved to
+// /proof (e2e/weighbook.spec.ts), where it is still first under the H1.
+test("at 1440x900 the H1, the plain line, both CTAs, the evidence key and the whole finding are in the first screen", async ({
   page,
 }) => {
   await liveWeekend(page, 1440, 900);
-  const s = strip(page);
-  await expect(s.locator("[data-digits].readout-figure")).toHaveText("60,013,066");
   const parts: [string, Locator][] = [
     ["H1", page.getByRole("heading", { level: 1 })],
     ["definition", page.locator("#top [data-hero-definition]")],
+    ["plain line", page.locator("#top [data-hero-plain]")],
     ["audience", page.locator("#top [data-hero-audience]")],
-    // Since 2026-12-02 the Weighbook heads the right column in place of the steps (e2e/weighbook.spec.ts).
-    ["Weighbook", page.locator("#top [data-weighbook] [data-wb-row]").last()],
-    ["Readout", s],
-    ["block", s.getByRole("link", { name: "Base block 60,013,066" })],
-    ["verdict line", s.locator("[data-verdict-line]")],
+    ["evidence key", page.locator("#top [data-hero-key]")],
+    ...findingParts(page),
+    ["time bar", page.locator("#top [data-finding-bar]")],
+    ["caption", page.locator("#top [data-hero-finding] figcaption")],
+    // The spec's target, kept as a pin since it measures in: the live strip's Balance, at the head of the second row.
+    ["Balance", strip(page).locator("svg.balance").first()],
   ];
   const ctas = await page.locator("[data-hero-cta]").all();
   expect(ctas).toHaveLength(2);
   for (const cta of ctas) parts.push([`CTA ${await cta.textContent()}`, cta]);
-  // Soft, so a miss reports every part's bottom edge, which Step 3's fallback reads.
+  // Soft, so a miss reports every part's bottom edge.
   for (const [name, l] of parts) expect.soft(await bottom(l), name).toBeLessThanOrEqual(900);
+  // The finding is the right column: its left edge is right of the H1's block, and its top beside the H1's.
+  const [h1, finding] = await Promise.all(
+    [page.getByRole("heading", { level: 1 }), page.locator("#top [data-hero-finding]")].map((l) => l.evaluate((el) => el.getBoundingClientRect().toJSON())),
+  );
+  expect(finding.left).toBeGreaterThan(h1.right);
+  expect(Math.abs(finding.top - h1.top)).toBeLessThanOrEqual(24);
 });
 
-// Spec 2026-11-30 (landing "brief the agent first", redesign item H3): a phone's first screen says how to start. The
-// H1, what Maat is, who it is for and the CTA row, "Brief the agent" then the film, end inside the first screen at
-// 390x844 and at 360x780, above the live strip. Since 2026-12-02 (plan "First glance", PR C) the Weighbook follows the
-// CTAs and holds the rest of the first screen (e2e/weighbook.spec.ts), and the strip's Balance comes after it.
+// Amendment 1 (section 4 L1, "First screen", and section 11): on a phone the finding follows the H1 and the plain
+// line, and the H1, the plain line, the finding's sentence, both marks and both verdict lines end above the ThumbBar,
+// which carries "Brief the agent" while the CTAs are off screen, so a way to start is always on screen. The CTAs keep
+// their order after the definition and the audience, each a whole 44 px target.
 const PHONES = [
   { width: 390, height: 844 },
   { width: 360, height: 780 },
 ] as const;
 for (const vp of PHONES) {
-  test(`at ${vp.width}x${vp.height} the H1, the definition, the audience, the CTA row and the Weighbook's header are in the first screen`, async ({
+  test(`at ${vp.width}x${vp.height} the H1, the plain line, the finding's sentence and both marks (and at 390, both verdicts) are above the ThumbBar`, async ({
     page,
   }) => {
     await liveWeekend(page, vp.width, vp.height);
@@ -73,23 +95,35 @@ for (const vp of PHONES) {
       await expect(ctas.nth(i)).toHaveAccessibleName(cta.label);
       await expect(ctas.nth(i)).toHaveAttribute("href", cta.href);
     }
-    const row = page.locator("#top div:has(> [data-hero-cta])");
+    const bar = page.locator("[data-thumb-bar]");
+    await expect(bar).toHaveAttribute("data-thumb-bar", "shown");
+    await expect(bar.getByRole("link", { name: ASK_CTA.label })).toHaveAttribute("href", ASK_CTA.href);
+    // Past its slide-up, the bar's top edge is the first screen's floor.
+    await expect.poll(() => bar.evaluate((el) => Math.round(el.getBoundingClientRect().bottom))).toBe(vp.height);
+    const floor = await bar.evaluate((el) => el.getBoundingClientRect().top);
     const parts: [string, Locator][] = [
       ["H1", page.getByRole("heading", { level: 1 })],
-      // Spec 2026-11-27 section 1: a phone reader learns what Maat is before scrolling.
-      ["definition", page.locator("#top [data-hero-definition]")],
-      // Cold read of 2026-11-28, gap 1: and who it is for.
-      ["audience", page.locator("#top [data-hero-audience]")],
-      ["CTA row", row],
+      ["plain line", page.locator("#top [data-hero-plain]")],
+      ...findingParts(page),
     ];
-    await expect(strip(page).locator("svg.balance")).toHaveCount(1);
-    parts.push(["Weighbook header", page.locator("#top [data-weighbook] .wb-head")]);
-    // Soft, so a miss reports every part's bottom edge.
-    for (const [name, l] of parts) expect.soft(await bottom(l), name).toBeLessThanOrEqual(vp.height);
-    // The CTAs come before the Weighbook, and the Weighbook before the live strip.
+    // Soft, so a miss reports every part's bottom edge. The pin is the spec's, at 390x844; a 360x780 screen keeps the
+    // H1, the plain line, the sentence and both marks, and its verdict lines follow just under the bar.
+    for (const [name, l] of parts) {
+      if (vp.width < 390 && name.startsWith("verdict")) continue;
+      expect.soft(await bottom(l), name).toBeLessThanOrEqual(floor);
+    }
+    // The order below xl: the finding, then the definition, the audience, the CTAs, the key, the Weighbook, the strip.
     const top = (l: Locator) => l.evaluate((el) => el.getBoundingClientRect().top);
-    expect(await bottom(row)).toBeLessThanOrEqual(await top(page.locator("#top [data-weighbook]")));
-    expect(await bottom(page.locator("#top [data-weighbook]"))).toBeLessThanOrEqual(await top(strip(page)));
+    const order = [
+      page.locator("#top [data-hero-finding]"),
+      page.locator("#top [data-hero-definition]"),
+      page.locator("#top [data-hero-audience]"),
+      page.locator("#top div:has(> [data-hero-cta])"),
+      page.locator("#top [data-hero-key]"),
+      page.locator("#top [data-weighbook]"),
+      strip(page),
+    ];
+    for (let i = 1; i < order.length; i++) expect(await bottom(order[i - 1]!)).toBeLessThanOrEqual(await top(order[i]!));
     await expect(page.locator("#top [data-hero-steps]")).toHaveCount(0);
     // Each CTA, and each text link under the strip, is a whole 44 px target that no neighbour's reaches. The check
     // scrolls each to the middle of the screen, so it runs last, without smooth scrolling.
@@ -161,12 +195,16 @@ test("#top keeps one status region until the fork panel opens, then two; the eng
   await expect(inside).toHaveCount(0);
 });
 
-test("on a phone the ThumbBar rises once both CTAs are above the screen, and steps aside over #try and the footer", async ({
+test("on a phone the ThumbBar carries the first CTA while both are off screen, and steps aside over them, #try and the footer", async ({
   page,
 }) => {
   await liveWeekend(page, 390, 844);
   const bar = page.locator("[data-thumb-bar]");
-  await expect(bar).toHaveCount(0);
+  // Since amendment 1 the first screen holds the finding and the CTAs follow it, below the screen: the bar is up.
+  await expect(bar).toHaveAttribute("data-thumb-bar", "shown");
+  await scrollTo(page, "#top div:has(> [data-hero-cta])", "center");
+  await expect(bar).toHaveAttribute("data-thumb-bar", "hidden");
+  await expect(bar).toHaveAttribute("inert", "");
   await scrollTo(page, "#how");
   await expect(bar).toHaveAttribute("data-thumb-bar", "shown");
   await expect(bar).toBeVisible();

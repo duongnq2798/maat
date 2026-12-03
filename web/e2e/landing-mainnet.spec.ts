@@ -34,10 +34,16 @@ import { recordedScenario } from "./recorded-chain";
  */
 const RECORD_MAX_PHONE = 1350;
 /**
- * The tallest the Weighbook may be on a phone (plan "First glance" of 2026-12-02, PR C): it measures about 664 px at 390
- * with four rows, and the bound keeps about 5% of room, like RECORD_MAX_PHONE.
+ * The tallest the Weighbook may be on a phone (plan "First glance" of 2026-12-02, PR C): it measured about 664 px at 390
+ * with four rows. Since amendment 1 (section 4 L1) row 2 prints the wide sender split at every width, on two lines at
+ * 390, and gains its "On the record ↓" link: about 720 px, and the bound keeps about 5% of room, like RECORD_MAX_PHONE.
  */
-const WEIGHBOOK_MAX_PHONE = 700;
+const WEIGHBOOK_MAX_PHONE = 760;
+/**
+ * The tallest the hero's finding may be on a phone (Night Hall amendment 1, section 4 L1): its sentence, the pair, the
+ * time bar and the caption measure about 579 px at 390, and the bound keeps about 5% of room, like the two above.
+ */
+const FINDING_MAX_PHONE = 610;
 
 // The landing's first screen leads with the mainnet vault (plan 2026-11-25 Move 4). The live strip reads the recorded
 // weekend of e2e/fake-live-rpc.ts. The vault's read is /ledger's loader, whose batched calls go to the fake chain of
@@ -220,8 +226,11 @@ for (const vp of VIEWPORTS) {
     await expect(page.locator("#top [data-vault-plate]")).toHaveCount(0);
     const h1 = page.getByRole("heading", { level: 1 });
     await expect(page.locator("#top [data-hero-definition]")).toHaveText(HERO_DEFINITION);
-    expect(await bottom(page.locator("#top [data-hero-definition]"))).toBeLessThanOrEqual(vp.height);
-    expect(await bottom(h1)).toBeLessThanOrEqual((await page.locator("#top [data-hero-definition]").boundingBox())!.y);
+    // Since amendment 1 (ruling A3, section 4 L1) a phone's first screen says what Maat is in the plain line under the
+    // H1, then shows it with the finding; the definition follows the finding. From xl it is under the H1, in the first screen.
+    const said = page.locator(vp.width >= 1280 ? "#top [data-hero-definition]" : "#top [data-hero-plain]");
+    expect(await bottom(said)).toBeLessThanOrEqual(vp.height);
+    expect(await bottom(h1)).toBeLessThanOrEqual((await said.boundingBox())!.y);
     expect(NEWEST.sender).toBe("agent");
     await expect(firstRowLink(page)).toHaveAttribute("href", basescanDecision(NEWEST.transactionHash));
 
@@ -236,21 +245,20 @@ for (const vp of VIEWPORTS) {
     await expect(page.locator("#top + #record + #film")).toHaveCount(1);
 
     // The fork is named only on the replay tab and, since 2026-12-02, on the Weighbook's fork rows, each in its file's
-    // own label (plan "First glance", PR C): never in a live figure's words.
+    // own label (plan "First glance", PR C): never in a live figure's words. Since amendment 1 the first screen holds
+    // the finding, two real Decisions, and the Weighbook heads the hero's second row, so it names no fork at all.
     const words = await forkWordsInFirstScreen(page);
     expect(words.filter((w) => !w.tab && !w.plate && !w.forkRow)).toEqual([]);
     for (const w of words.filter((x) => x.plate)) expect(FORK_LABELS).toContain(w.text);
     if (vp.width === 1440) {
-      // Both fork rows are in the first screen, each under its label.
-      expect(words.filter((w) => w.plate).map((w) => w.text)).toEqual(FORK_LABELS);
+      expect(words.filter((w) => w.plate)).toEqual([]);
       // The engine card follows the Weighbook: its mainnet face is on, the replay one tab away.
       // Spec 2026-11-27 section 3: the tab says when the replay ran and what it was.
       await expect(page.locator("#top").getByRole("tab", { name: "Base mainnet" })).toHaveAttribute("aria-selected", "true");
       await expect(vaultCard(page)).toBeAttached();
       for (const cta of await page.locator("[data-hero-cta]").all()) expect(await bottom(cta)).toBeLessThanOrEqual(vp.height);
-      // Since 2026-12-02 (plan "First glance", PR C) the Weighbook heads the right column, all four rows in the first
-      // screen, and the engine card follows under it (e2e/weighbook.spec.ts).
-      expect(await bottom(page.locator("#top [data-weighbook] [data-wb-row]").last())).toBeLessThanOrEqual(vp.height);
+      // Since amendment 1 the Weighbook heads the hero's second row on the right, and the engine card follows under it;
+      // its first-screen pins live on /proof (e2e/weighbook.spec.ts).
       const below = (a: string, b: string) =>
         page.evaluate(([x, y]) => document.querySelector(x)!.getBoundingClientRect().bottom <= document.querySelector(y)!.getBoundingClientRect().top, [a, b] as const);
       expect(await below("#top [data-weighbook]", "#top [data-hero-card]")).toBe(true);
@@ -301,10 +309,10 @@ for (const vp of VIEWPORTS) {
 
     if (vp.width === 1440) {
       await expect(page.locator("[data-vault-bar]")).toHaveText(`Last Decision ${AGE} ago.`);
-      // With the longest refusal on the card, both CTAs stay in the first screen, and so does the Weighbook's last row;
-      // the card follows under the Weighbook (since 2026-12-02).
+      // With the longest refusal on the card, both CTAs stay in the first screen, and so does the whole finding; the card
+      // sits in the hero's second row, under the Weighbook (amendment 1, section 4 L1).
       for (const cta of await page.locator("[data-hero-cta]").all()) expect(await bottom(cta)).toBeLessThanOrEqual(vp.height);
-      expect(await bottom(page.locator("#top [data-weighbook] [data-wb-row]").last())).toBeLessThanOrEqual(vp.height);
+      expect(await bottom(page.locator("#top [data-hero-finding] figcaption"))).toBeLessThanOrEqual(vp.height);
     } else {
       await expect(page.locator("[data-vault-bar]")).toBeHidden();
     }
@@ -388,7 +396,8 @@ for (const vp of VIEWPORTS) {
     // answers sit between the hero and the film and show the problem by example first. The guard is split in two, each
     // measured once the fonts are in: everything above the Problem but that block keeps the bound it had before it, and
     // the block keeps its own, RECORD_MAX_PHONE. Since 2026-12-02 the Weighbook is a block of its own too, with its own
-    // bound, WEIGHBOOK_MAX_PHONE; the three-steps row it replaced was inside the 3,200.
+    // bound, WEIGHBOOK_MAX_PHONE; the three-steps row it replaced was inside the 3,200. Since amendment 1 (section 4 L1)
+    // the hero's finding is one more, with FINDING_MAX_PHONE.
     await expect(inTop).toBeHidden();
     await expect(inHow).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
@@ -396,8 +405,10 @@ for (const vp of VIEWPORTS) {
     const problemTop = await problem.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
     const record = (await page.locator("#record").boundingBox())!.height;
     const book = (await page.locator("#top [data-weighbook]").boundingBox())!.height;
-    expect(problemTop - record - book).toBeLessThanOrEqual(3200);
+    const finding = (await page.locator("#top [data-hero-finding]").boundingBox())!.height;
+    expect(problemTop - record - book - finding).toBeLessThanOrEqual(3200);
     expect(book).toBeLessThanOrEqual(WEIGHBOOK_MAX_PHONE);
+    expect(finding).toBeLessThanOrEqual(FINDING_MAX_PHONE);
     expect(record).toBeLessThanOrEqual(RECORD_MAX_PHONE);
     const { violations } = await new AxeBuilder({ page }).include("#how [data-hero-reason]").analyze();
     expect(violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target.join(" ")) }))).toEqual([]);
@@ -406,7 +417,7 @@ for (const vp of VIEWPORTS) {
 
 /**
  * Every visible run of text in the first screen with its computed font size, and where it sits: the H1, the live
- * strip's verdict line, a verdict plate of the vault card, or the strip's block number.
+ * strip's verdict line, a verdict plate of the vault card or the hero's finding sentence, or the strip's block number.
  */
 function firstScreenSizes(page: Page) {
   return page.evaluate(() => {
@@ -420,9 +431,11 @@ function firstScreenSizes(page: Page) {
       range.selectNodeContents(n);
       const r = range.getBoundingClientRect();
       if (r.width === 0 || r.height === 0 || r.bottom <= 0 || r.top >= window.innerHeight || r.right <= 0 || r.left >= window.innerWidth) continue;
+      // Since amendment 1 (section 4 L1) the hero's finding sentence says two of the vault's answers in words ("The
+      // vault said no. ... the vault said yes."), so it counts as a verdict here, as the strip's line and the card's plate do.
       const where = el.closest("h1")
         ? "h1"
-        : el.closest("[data-verdict-line], [data-verdict]")
+        : el.closest("[data-verdict-line], [data-verdict], [data-finding-sentence]")
           ? "verdict"
           : el.closest(".readout-figure")
             ? "block"

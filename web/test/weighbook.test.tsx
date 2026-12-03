@@ -10,7 +10,7 @@ import tally from "@/content/generated/journal-tally.json";
 import { PROOF_TEAM } from "@/content/proof-team";
 import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
-import { BRIEFS, DECISIONS, etDate, FUZZ, phoneSplit, RED_TEAM, ROUNDS, STAMPS, WEIGHBOOK_LINKS } from "@/content/weighbook";
+import { BRIEFS, DECISIONS, etDate, FUZZ, RED_TEAM, ROUNDS, STAMPS, WEIGHBOOK_LINKS } from "@/content/weighbook";
 import { decodeVaultLogs } from "@/lib/chain/events";
 import { claudeWrote, decodeExecuteInput } from "@/lib/chain/rationale";
 
@@ -83,13 +83,10 @@ describe("the Weighbook's numbers, each recounted from its source", () => {
       .filter(([, c]) => c > 0)
       .map(([k, c]) => `${c} ${words[k]}${(k === "probe" || k === "bill") && c !== 1 ? "s" : ""}`);
     const split = r.querySelector("[data-wb-senders]")!;
-    // With four kinds or more, a phone gets its shorter split in its own span, and wider screens get this one.
-    const wide = split.querySelector("[data-wb-split=\"wide\"]") ?? split;
-    expect(text(wide)).toBe(want.join(" · "));
+    // One split at every width, the wide one (Night Hall amendment 1, sections 4 L1 and 7).
+    expect(text(split)).toBe(want.join(" · "));
     expect(split.className.split(" ")).toEqual(expect.arrayContaining(["wb-big", "wb-split"]));
-    // A phone gets the same split while it has three kinds or fewer.
-    if (want.length <= 3) expect(DECISIONS.phoneSenders).toBe(want.join(" · "));
-    expect(text(wide)).not.toMatch(/(^|· )0 /);
+    expect(text(split)).not.toMatch(/(^|· )0 /);
     expect(all.reduce((a, d) => a + 1, 0)).toBe(DECISIONS.senders.reduce((a, s) => a + s.n, 0));
     // Claude's own words match the hash its Decision logged, m of m.
     const claude = all.filter((d) => d.kind === "claude");
@@ -169,25 +166,27 @@ describe("the Weighbook's numbers, each recounted from its source", () => {
   });
 });
 
-describe("row 2's split on a phone", () => {
-  it("is the wide split up to three kinds, and folds the owner and the probes into the team's count from four", () => {
-    expect(phoneSplit({ claude: 4, owner: 2, probe: 2 })).toBe("4 by Claude · 2 by the owner · 2 probes");
-    expect(phoneSplit({ claude: 4, owner: 2, probe: 2, bill: 1 })).toBe("4 by Claude · 4 by the team · 1 compute bill");
-    expect(phoneSplit({ claude: 4, owner: 2, bill: 1, code: 1 })).toBe("4 by Claude · 2 by the team · 1 compute bill · 1 by the agent's code");
-    expect(phoneSplit({ claude: 1, owner: 0, probe: 1 })).toBe("1 by Claude · 1 probe");
+describe("row 2's split, one at every width (amendment 1, section 4 L1)", () => {
+  it("prints the wide split, every Decision counted once, and no phone form is left", () => {
+    const split = row(book(), "decisions").querySelector("[data-wb-senders]")!;
+    expect(split.querySelector("[data-wb-split]")).toBeNull();
+    expect(text(split)).toBe(DECISIONS.senders.map((s) => s.text).join(" · "));
+    const sum = (s: string) => [...s.matchAll(/(\d+) /g)].reduce((a, m) => a + Number(m[1]), 0);
+    expect(sum(text(split))).toBe(DECISIONS.total);
+    expect(text(split)).not.toContain("by the team");
+    expect(readFileSync("content/weighbook.ts", "utf8")).not.toMatch(/phoneSplit|phoneSenders/);
+    expect(readFileSync("components/sections/Weighbook.tsx", "utf8")).not.toMatch(/phoneSplit|phoneSenders|data-wb-split/);
   });
 
-  it("renders a phone split and a wide split only when they differ, each counting every Decision", () => {
-    const split = row(book(), "decisions").querySelector("[data-wb-senders]")!;
-    const wide = DECISIONS.senders.map((s) => s.text).join(" · ");
-    if (DECISIONS.phoneSenders === wide) {
-      expect(split.querySelector("[data-wb-split]")).toBeNull();
-    } else {
-      expect(text(split.querySelector('[data-wb-split="phone"]')!)).toBe(DECISIONS.phoneSenders);
-      expect(text(split.querySelector('[data-wb-split="wide"]')!)).toBe(wide);
-    }
-    const sum = (s: string) => [...s.matchAll(/(\d+) /g)].reduce((a, m) => a + Number(m[1]), 0);
-    expect(sum(DECISIONS.phoneSenders)).toBe(DECISIONS.total);
+  it("gives a row its way down to its chart only where the page passes one", () => {
+    expect(book().querySelectorAll("[data-wb-down]")).toHaveLength(0);
+    const { container } = render(<Weighbook down={{ decisions: { href: "#record", label: "On the record" } }} />);
+    const downs = [...container.querySelectorAll<HTMLAnchorElement>("[data-wb-down]")];
+    expect(downs.map((a) => [a.closest("[data-wb-row]")!.getAttribute("data-wb-row"), a.getAttribute("href"), text(a)])).toEqual([
+      ["decisions", "#record", "On the record ↓"],
+    ]);
+    expect(downs[0]!.querySelector('[aria-hidden="true"]')).toHaveTextContent("↓");
+    expect(downs[0]).toHaveAccessibleName("On the record");
   });
 });
 
@@ -218,8 +217,6 @@ describe("the Weighbook's words", () => {
       // The evidence chips beside them (story plan of 2026-12-03, P0-6) are the evidence key's words (content/evidence.ts),
       // one per fork row, not the rows' own copy: test/evidence-chip.test.tsx pins them.
       if (n.parentElement?.closest('[data-wb-row="red-team"] [data-evidence], [data-wb-row="fuzz"] [data-evidence]')) continue;
-      // A reader gets one of the two sender splits, never both: the phone one is the shorter, so the wide one counts.
-      if (n.parentElement?.closest('[data-wb-split="phone"]')) continue;
       parts.push(n.textContent ?? "");
     }
     let own = parts.join(" ").replace(/ /g, " ");

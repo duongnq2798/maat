@@ -2,12 +2,14 @@ import type { ReactNode } from "react";
 import { Ruler } from "@/components/instrument/Ruler";
 import { EvidenceChip } from "@/components/ui/EvidenceChip";
 import { LiveStrip } from "@/components/live/LiveStrip";
-import { HERO_AUDIENCE, HERO_DEFINITION, HERO_PLAIN, heroCtas, TRY_LINK } from "@/content/hero";
+import { HERO_AUDIENCE, HERO_DEFINITION, HERO_KEY_LEAD, HERO_PLAIN, heroCtas, TRY_LINK } from "@/content/hero";
+import { HERO_AS_OF } from "@/content/hero-as-of";
 import { DECISIONS } from "@/content/weighbook";
 import { SITE } from "@/lib/site";
 import { HeroCard, type TabId } from "./HeroCard";
+import { HeroFinding } from "./HeroFinding";
 import { HeroReason } from "./HeroReason";
-import { Weighbook } from "./Weighbook";
+import { Weighbook, type WeighbookDown } from "./Weighbook";
 import { WeighbookLive } from "./WeighbookLive";
 
 /**
@@ -19,8 +21,50 @@ export const HERO_EVIDENCE: Readonly<Record<TabId, ReactNode>> = {
   fork: <EvidenceChip surface="hero-fork" />,
 };
 
+/**
+ * Each of the hero's two rows is its own grid: one column below xl, two from xl (the left flexible, the right 560 px).
+ * Two grids, so each has one flexible row (the first's row 6, the second's row 2): a column taller than its neighbour
+ * grows that row alone and never spreads the other column's lines apart, and the second row starts under the taller
+ * column of the first.
+ */
+const ROW = "grid grid-cols-1 items-start xl:grid-cols-[minmax(0,1fr)_560px] xl:gap-x-12";
+
 /** The CTAs' looks, in order: the first solid, the second outlined. */
 const CTA_LOOK = ["pill-dark", "pill-line"] as const;
+
+/**
+ * The Weighbook rows' "↓" links on the landing, each to the chart that shows its count (amendment 1, section 4 L1):
+ * row 2 to the wall of marks. Rows 1, 3 and 4 gain theirs, #looks and #rehearsal, in the PRs that add those charts
+ * (amendment 1, section 9.2, N7 and N9), so no link here points at a section the page does not hold
+ * (test/hero-finding.test.tsx checks each target against the landing).
+ */
+export const WEIGHBOOK_DOWN: WeighbookDown = {
+  decisions: { href: "#record", label: "On the record" },
+};
+
+/**
+ * The evidence key (story plan of 2026-12-03, P0-6; amendment 1, section 4 L1, item 6): one line on what the chips
+ * mean, the two kinds the hero's figures carry, each in its own chip with its gloss, and under them the line that dates
+ * the page's recorded figures, in the ledger voice.
+ */
+function HeroKey({ className }: { className: string }) {
+  return (
+    <div data-hero-key="" className={`min-w-0 ${className}`}>
+      <p className="m-0 text-[14px] leading-[1.4] text-ink-body">{HERO_KEY_LEAD}</p>
+      <ul className="m-0 mt-2 flex list-none flex-wrap gap-2 p-0">
+        <li className="flex">
+          <EvidenceChip surface="hero-key-real" />
+        </li>
+        <li className="flex">
+          <EvidenceChip surface="hero-key-rehearsal" />
+        </li>
+      </ul>
+      <p data-hero-as-of="" className="m-0 mt-2.5 max-w-[46em] font-mono text-[12px] leading-[1.45] text-ink-2">
+        {HERO_AS_OF}
+      </p>
+    </div>
+  );
+}
 
 /**
  * The landing's first screen (spec 2026-11-27, landing "explain in 10 seconds", section 1, reordered by spec
@@ -49,27 +93,45 @@ const CTA_LOOK = ["pill-dark", "pill-line"] as const;
  *
  * Since 2026-12-02 (first-glance plan, PR B) the engine card stands alone: the agent's round note that sat
  * under it was the build's copy of one round, days old by the time a judge read it, and /now reads the newest round live.
+ *
+ * Since the Night Hall's amendment 1 (spec 2026-12-03, ruling A3, section 4 L1) the hero holds the finding. From xl its
+ * first row is the H1, the definition, the plain line, the audience, both CTAs and the evidence key on the left, and
+ * the finding (HeroFinding: Decisions 3 and 4, chart C2) on the right, all in the 1440x900 first screen. Its second row
+ * is the live strip and its text links on the left and the Weighbook on the right, then the quote of Claude's reason and
+ * the engine card. Below xl the order is the H1, the plain line, the finding, the definition, the audience, the CTAs,
+ * the key, the Weighbook, the live strip and its links, the engine card and the quote, so a phone's first screen holds
+ * the finding's sentence, both marks and both verdicts, and the ThumbBar carries "Brief the agent" until the CTAs come
+ * into view (components/instrument/ThumbBar.tsx). The DOM follows the phone's order, so a screen reader and the Tab key
+ * meet the parts in the same order at every width; from xl each row's grid places them (ROW).
  */
 export function Hero() {
   return (
     <header id="top" className="relative overflow-hidden">
       <Ruler className="absolute inset-x-0 top-0" />
-      <div className="wrap relative grid grid-cols-1 items-start gap-y-2 pb-16 pt-8 sm:gap-y-5 sm:pb-24 sm:pt-10 xl:grid-cols-[minmax(0,1fr)_560px] xl:grid-rows-[auto_1fr_auto] xl:gap-x-12 xl:pt-6">
-        <div className="flex min-w-0 flex-col gap-2.5 sm:gap-5 xl:col-start-1 xl:row-start-1">
-          <h1 className="m-0 text-[clamp(44px,5.4vw,78px)] font-semibold leading-[0.96] tracking-[-0.055em] [text-wrap:balance]">
+      <div className="wrap relative pb-16 pt-8 sm:pb-24 sm:pt-10 xl:pt-6">
+        <div data-hero-row="first" className={`${ROW} xl:grid-rows-[repeat(5,auto)_1fr]`}>
+          <h1 className="m-0 text-[clamp(44px,5.4vw,78px)] font-semibold leading-[0.96] tracking-[-0.055em] [text-wrap:balance] xl:col-start-1 xl:row-start-1">
             The AI agent that knows <span className="text-accent">when not to trade.</span>
           </h1>
-          <p data-hero-definition="" className="lead max-w-[34em] text-[17px] leading-[1.35] text-ink-body [text-wrap:balance] sm:text-[19px] sm:leading-[1.55]">
-            {HERO_DEFINITION}
-          </p>
-          {/* Ruling R4 of the story plan of 2026-12-03: the definition again in plain words. Below sm the hero sets its
-              type and gaps a little tighter, so the Weighbook's row 2 still ends in a 390x844 first screen (e2e/weighbook.spec.ts);
-              the two paragraphs wrap balanced, so no line runs to the edge and a platform that sets the type a hair wider
-              never adds a line. */}
-          <p data-hero-plain="" className="-mt-1.5 max-w-[34em] text-[14px] leading-[1.35] text-ink-body [text-wrap:balance] sm:-mt-2 sm:text-[15px] sm:leading-normal">
+          {/* Ruling R4 of the story plan of 2026-12-03: the definition again in plain words. On a phone it comes right
+            under the H1, before the finding (amendment 1, A3); from xl it sits under the definition. */}
+          <p
+            data-hero-plain=""
+            className="mt-2.5 max-w-[34em] text-[14px] leading-[1.35] text-ink-body [text-wrap:balance] sm:mt-3 sm:text-[15px] sm:leading-normal xl:col-start-1 xl:row-start-3 xl:mt-3"
+          >
             {HERO_PLAIN}
           </p>
-          <p data-hero-audience="" className="-mt-1.5 max-w-[34em] text-[14px] leading-[1.4] text-ink-2 sm:-mt-2 sm:text-[15px] sm:leading-normal">
+          <HeroFinding className="mt-7 sm:mt-9 xl:col-start-2 xl:row-span-6 xl:row-start-1 xl:mt-1.5" />
+          <p
+            data-hero-definition=""
+            className="lead mt-8 max-w-[34em] text-[17px] leading-[1.45] text-ink-body [text-wrap:balance] sm:mt-10 sm:text-[19px] sm:leading-[1.55] xl:col-start-1 xl:row-start-2 xl:mt-5"
+          >
+            {HERO_DEFINITION}
+          </p>
+          <p
+            data-hero-audience=""
+            className="mt-2 max-w-[34em] text-[14px] leading-[1.4] text-ink-2 sm:mt-3 sm:text-[15px] sm:leading-normal xl:col-start-1 xl:row-start-4"
+          >
             {HERO_AUDIENCE.before}
             <a href={HERO_AUDIENCE.href} className="tap font-medium">
               {HERO_AUDIENCE.link}
@@ -77,8 +139,8 @@ export function Hero() {
             {HERO_AUDIENCE.after}
           </p>
           {/* Side by side wherever both fit (a 390 px phone included), each growing to fill the row; stacked, full
-              width, where they do not (360 px). */}
-          <div className="flex flex-wrap gap-3">
+            width, where they do not (360 px). */}
+          <div className="mt-5 flex flex-wrap gap-3 xl:col-start-1 xl:row-start-5">
             {heroCtas().map((cta, i) => (
               <a
                 key={cta.href}
@@ -91,30 +153,34 @@ export function Hero() {
               </a>
             ))}
           </div>
+          <HeroKey className="mt-6 xl:col-start-1 xl:row-start-6" />
         </div>
-        <Weighbook
-          className="xl:col-start-2 xl:row-span-2 xl:row-start-1"
-          lamp={<WeighbookLive recorded={DECISIONS.total} />}
-        />
-        <div className="flex min-w-0 flex-col gap-4 sm:gap-5 xl:col-start-1 xl:row-start-2">
-          <LiveStrip />
-          {/* 24 px between the rows when they wrap, so each link keeps its whole 44 px tap area. The quickstart runs the
+        <div data-hero-row="second" className={`${ROW} xl:grid-rows-[auto_1fr_auto]`}>
+          <Weighbook
+            className="mt-12 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-10"
+            lamp={<WeighbookLive recorded={DECISIONS.total} />}
+            down={WEIGHBOOK_DOWN}
+          />
+          <div className="mt-10 flex min-w-0 flex-col gap-4 sm:gap-5 xl:col-start-1 xl:row-start-1 xl:mt-10">
+            <LiveStrip />
+            {/* 24 px between the rows when they wrap, so each link keeps its whole 44 px tap area. The quickstart runs the
               tests offline, touching no chain, so the link says so, in the footer's words. */}
-          <div className="flex flex-wrap gap-6 text-[15px] font-medium">
-            <a href={TRY_LINK.href} className="tap">
-              {TRY_LINK.label}
-              <span aria-hidden="true">{` ${TRY_LINK.arrow}`}</span>
-            </a>
-            <a href={SITE.quickstartUrl} className="tap">
-              Run the tests in 5 minutes
-              <span aria-hidden="true"> →</span>
-            </a>
+            <div className="flex flex-wrap gap-6 text-[15px] font-medium">
+              <a href={TRY_LINK.href} className="tap">
+                {TRY_LINK.label}
+                <span aria-hidden="true">{` ${TRY_LINK.arrow}`}</span>
+              </a>
+              <a href={SITE.quickstartUrl} className="tap">
+                Run the tests in 5 minutes
+                <span aria-hidden="true"> →</span>
+              </a>
+            </div>
           </div>
+          <div className="mt-10 flex min-w-0 flex-col gap-4 xl:col-start-2 xl:row-start-3 xl:mt-8">
+            <HeroCard evidence={HERO_EVIDENCE} />
+          </div>
+          <HeroReason className="mt-5 max-sm:hidden xl:col-span-1 xl:col-start-1 xl:row-span-2 xl:row-start-2 xl:mt-8" />
         </div>
-        <div className="mt-5 flex min-w-0 flex-col gap-4 xl:col-start-2 xl:row-start-3 xl:mt-0">
-          <HeroCard evidence={HERO_EVIDENCE} />
-        </div>
-        <HeroReason className="mt-5 max-sm:hidden xl:col-span-1 xl:col-start-1 xl:row-start-3 xl:mt-0" />
       </div>
     </header>
   );

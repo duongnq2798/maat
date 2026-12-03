@@ -92,6 +92,21 @@ const Go = ({ href, children }: { href: string; children: ReactNode }) => (
   </a>
 );
 
+/** Each row's way down the page to the chart that shows its count, where the page holds one (amendment 1, section 4 L1). */
+export type WeighbookDown = Partial<Record<"rounds" | "decisions" | "red-team" | "fuzz", { href: `#${string}`; label: string }>>;
+
+/** A row's way down to its chart, after its way to its proof: " · On the record ↓". */
+const Down = ({ to }: { to: WeighbookDown[keyof WeighbookDown] }) =>
+  to ? (
+    <>
+      {" · "}
+      <a href={to.href} data-wb-down="" className="tap wb-go">
+        {to.label}
+        <span aria-hidden="true"> ↓</span>
+      </a>
+    </>
+  ) : null;
+
 /** The rounds line's words for a screen reader, from the same numbers the row prints. */
 export function roundsLabel(): string {
   const max = Math.max(...ROUNDS.perHour);
@@ -119,9 +134,15 @@ export function Weighbook({
   className,
   lamp = <RecordedLamp />,
   briefs = true,
+  down = {},
 }: {
   className?: string;
   lamp?: ReactNode;
+  /**
+   * The rows' "↓" links to their charts further down the page: the landing passes those its page holds
+   * (components/sections/Hero.tsx WEIGHBOOK_DOWN); /proof, whose page holds none of those charts, passes none.
+   */
+  down?: WeighbookDown;
   /**
    * Whether the foot names the brief counts of the committed Brief snapshot, with the time of its block: the counts are
    * true as of then, and a data PR refreshes them. /proof counts the briefs live a screen below, so its foot leaves them
@@ -129,7 +150,6 @@ export function Weighbook({
    */
   briefs?: boolean;
 }) {
-  const wideSplit = DECISIONS.senders.map((s) => s.text).join(" · ");
   return (
     <section data-weighbook="" className={className ? `wb min-w-0 ${className}` : "wb min-w-0"}>
       <Ruler />
@@ -147,8 +167,8 @@ export function Weighbook({
             Looked <N>{n(ROUNDS.n)}</N> times. Chose not to trade <N>{n(ROUNDS.holds)}</N>.
           </p>
           <RoundsLine perHour={ROUNDS.perHour} hour0={ROUNDS.hour0} stamps={STAMPS} label={roundsLabel()} />
-          {/* On a phone the line keeps its cadence, one line, so row 2's counts and lamp stay in the first screen (the
-              plan's 390 fit mitigation); the start, the longest gap, the declines and the cost show from sm. */}
+          {/* On a phone the line keeps its cadence, one line, so the rows stay short (the plan's 390 fit mitigation; /proof
+              holds its rows in the 390x844 first screen); the start, the longest gap, the declines and the cost show from sm. */}
           <p className="wb-sub">
             {`Every ${ROUNDS.offMin} min, every ${ROUNDS.sessionMin} in NYSE hours`}
             <span className="max-sm:hidden">{`, since ${etDayLabel(ROUNDS.first)}; longest gap ${ROUNDS.maxGapMin} min`}</span>
@@ -157,6 +177,7 @@ export function Weighbook({
               {`Marks: the agent's Decisions this build records. Policy trades Claude declined: ${n(ROUNDS.declinedSession)} in NYSE hours, ${n(ROUNDS.declinedClosed)} while closed. Claude API: about $${ROUNDS.meanUsd} a round. `}
             </span>
             <Go href={L.rounds}>Journal</Go>
+            <Down to={down.rounds} />
           </p>
         </Row>
         <Row id="decisions" weight="solid" plate={lamp}>
@@ -168,19 +189,10 @@ export function Weighbook({
             <Key verdict="allowed" />
             <N>{n(DECISIONS.allowed)}</N> allowed
           </p>
+          {/* One sender split at every width, the wide one (amendment 1, section 4 L1): the phone's merged "by the team"
+              form only kept row 2 in the 390x844 first screen, which the finding now holds. */}
           <p data-wb-senders="" className="wb-big wb-split">
-            {wideSplit === DECISIONS.phoneSenders ? (
-              wideSplit
-            ) : (
-              <>
-                <span data-wb-split="phone" className="sm:hidden">
-                  {DECISIONS.phoneSenders}
-                </span>
-                <span data-wb-split="wide" className="max-sm:hidden">
-                  {wideSplit}
-                </span>
-              </>
-            )}
+            {DECISIONS.senders.map((s) => s.text).join(" · ")}
           </p>
           <p className="wb-sub">
             {`Claude's words match the onchain hash: ${n(DECISIONS.hashMatched)} of ${n(DECISIONS.claude)}. `}
@@ -191,6 +203,7 @@ export function Weighbook({
             ) : null}
             {L.refusal || L.firstSell ? ". " : null}
             <Go href={L.decisions}>Ledger</Go>
+            <Down to={down.decisions} />
           </p>
         </Row>
         <Row id="red-team" weight="hollow" plate={RED_TEAM.label} evidence="weighbook-red-team">
@@ -202,6 +215,7 @@ export function Weighbook({
           <p className="wb-sub">
             {`Claude was talked round in ${n(RED_TEAM.talked)} · ${n(RED_TEAM.errors)} errored · the vault refused ${n(RED_TEAM.directRefused)} of ${n(RED_TEAM.direct)} hand-built breaches. `}
             <Go href={L.redTeam}>Fork evals</Go>
+            <Down to={down["red-team"]} />
           </p>
         </Row>
         <Row id="fuzz" weight="hollow" plate={FUZZ.label} evidence="weighbook-fuzz">
@@ -211,6 +225,7 @@ export function Weighbook({
           </p>
           <p className="wb-sub">
             Rules oracle vs the vault&apos;s preview. <Go href={L.fuzz}>Fuzz</Go>
+            <Down to={down.fuzz} />
           </p>
         </Row>
       </ol>

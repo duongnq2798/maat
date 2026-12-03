@@ -28,8 +28,8 @@ describe("landing page", () => {
     // hero's and the sections' own links. Its first CTA and the footer's "Watch the film" open the film band (spec
     // 2026-11-27 section 2); its audience line's "agent builders" opens the builders' section (cold read of 2026-11-28,
     // gap 1). The hero's three steps, which opened How it works, gave way to the Weighbook on 2026-12-02, whose links
-    // open pages.
-    expect([...ids].sort()).toEqual(["agents", "film", "main", "reasons", "top", "try"]);
+    // open pages, and since amendment 1 (section 4 L1) its row 2 opens the wall of marks.
+    expect([...ids].sort()).toEqual(["agents", "film", "main", "reasons", "record", "top", "try"]);
     for (const id of ids) expect(c.querySelector(`#${id}`), `#${id}`).not.toBeNull();
   });
 
