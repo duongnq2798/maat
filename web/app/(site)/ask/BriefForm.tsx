@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Address, Hash } from "viem";
 import { Balance } from "@/components/instrument/Balance";
 import { Lamp, type LampState } from "@/components/instrument/Lamp";
@@ -108,8 +108,9 @@ export const LATE_SEND = "Base may still include the first one: sending again se
 /**
  * What the wallets' row says while no browser wallet has announced itself (EIP-6963): what to do instead, in plain
  * words. It keeps within the row's pill height from 320 px up (three lines at most), so a wallet that announces itself
- * late moves nothing (e2e/ask.spec.ts). It names no wallet app's own browser: the page finds a wallet only through
- * EIP-6963 until the window.ethereum fallback lands (traction plan T5).
+ * late moves nothing (e2e/ask.spec.ts). It names no wallet app's own browser: the page falls back to window.ethereum
+ * there (lib/wallet/eip6963.ts), but "open it in the Base App" waits for the owner's test in those browsers (traction
+ * plan P0-11).
  */
 export const NO_WALLET = "No wallet in this browser. Use Base Account below: it signs in with a passkey, no extension needed.";
 
@@ -320,24 +321,39 @@ const STARTER_RAIL = { scrollbarWidth: "none", overflowY: "hidden" } as const;
  */
 const STARTER_FADE = "max-sm:[mask-image:linear-gradient(to_right,transparent,#000_20px,#000_calc(100%-20px),transparent)]";
 
+/**
+ * The agent kit, in its own chunk, loaded the first time "For builders" opens: no first screen shows it, so /ask's
+ * HTML and linked scripts stay as they were (e2e/weight.spec.ts weighs only what the page links).
+ */
+const AgentKit = lazy(() => import("./AgentKit").then((m) => ({ default: m.AgentKit })));
+
 /** The guide for sending a brief from a script or an agent. */
 export const BRIEF_GUIDE = "/docs/guides/brief-the-agent";
 
 /**
- * "For builders", closed by default: the Builder Code and what ERC-8021 does with it, and the guide. A reader who knows
- * nothing about crypto never needs it to send a brief; a builder opens it.
+ * "For builders", closed by default: the Builder Code and what ERC-8021 does with it, the agent kit (the brief in the
+ * box as code a builder's own wallet or agent sends, traction plan P0-9) and the guide. A reader who knows nothing about
+ * crypto never needs it to send a brief; a builder opens it. The kit loads and renders only once the disclosure is
+ * open: in the page, its code and snippets would add about 2.7 kB of gzip to /ask's scripts and 2.2 kB to its HTML.
  */
-function ForBuilders({ code }: { code: BuilderCodeRead | null }) {
+function ForBuilders({ code, inbox, text }: { code: BuilderCodeRead | null; inbox: Address; text: string }) {
+  const [open, setOpen] = useState(false);
   return (
-    <details className="group max-w-[720px]">
+    <details className="group max-w-[720px]" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="tap flex w-fit cursor-pointer list-none items-center gap-1.5 font-mono text-[12px] text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden">
         <span aria-hidden="true" className="inline-block text-[12px] group-open:rotate-90">
           ▸
         </span>
         <span>For builders</span>
+        <span>· send from your agent</span>
       </summary>
       <div className="flex flex-col gap-3 pt-3">
         <CodeLine code={code} />
+        {open ? (
+          <Suspense fallback={<p className="m-0 font-mono text-[12px] text-ink-2">Loading the agent kit…</p>}>
+            <AgentKit inbox={inbox} text={text} code={code?.state === "read" ? code.code : null} />
+          </Suspense>
+        ) : null}
         <a href={BRIEF_GUIDE} className="w-fit text-[13px]">
           Brief the agent from a script or your own agent: the guide
         </a>
@@ -669,7 +685,7 @@ export function BriefForm({
           {CAPS_LINE}
         </p>
       </div>
-      <ForBuilders code={code} />
+      <ForBuilders code={code} inbox={inbox.inbox} text={text} />
     </div>
   );
 }
