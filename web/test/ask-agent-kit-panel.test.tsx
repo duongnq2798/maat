@@ -11,7 +11,7 @@ import { fakeLedgerClient, hash32 } from "./helpers/fake-ledger";
 const VAULT: Address = "0x00000000000000000000000000000000000Aa001";
 const INBOX: Address = "0x00000000000000000000000000000000000B0001";
 
-function setup() {
+async function setup() {
   const config: AskConfig = { open: true, vault: VAULT, deployTx: hash32(4242), inbox: { inbox: INBOX, deployTx: hash32(4242) }, deployments: [] };
   render(
     <AskApp
@@ -36,7 +36,8 @@ function setup() {
     builders.open = true;
     builders.dispatchEvent(new Event("toggle"));
   });
-  return { builders, kit: within(builders).getByRole("region", { name: KIT_TITLE }) };
+  // The kit is its own chunk, loaded on open.
+  return { builders, kit: await within(builders).findByRole("region", { name: KIT_TITLE }) };
 }
 
 const snippet = (kit: HTMLElement, name: string) => kit.querySelector(`[data-kit-snippet="${name}"] pre`)!.textContent!;
@@ -44,8 +45,8 @@ const snippet = (kit: HTMLElement, name: string) => kit.querySelector(`[data-kit
 afterEach(() => vi.unstubAllGlobals());
 
 describe("/ask's agent kit", () => {
-  it("sits under For builders, closed until opened, with its five ways to send", () => {
-    const { builders, kit } = setup();
+  it("sits under For builders, closed until opened, with its five ways to send", async () => {
+    const { builders, kit } = await setup();
     expect(builders.open).toBe(true);
     expect(within(kit).getByRole("heading", { name: KIT_TITLE })).toBeInTheDocument();
     for (const name of ["cast", "viem", "ethereum", "mcp", "bankr"]) expect(kit.querySelector(`[data-kit-snippet="${name}"] pre`), name).not.toBeNull();
@@ -54,8 +55,8 @@ describe("/ask's agent kit", () => {
     expect(kit).toHaveTextContent("scripts/brief.mjs");
   });
 
-  it("marks the Bankr JSON not yet tested, and never claims Bankr works or is a partner", () => {
-    const { kit } = setup();
+  it("marks the Bankr JSON not yet tested, and never claims Bankr works or is a partner", async () => {
+    const { kit } = await setup();
     const bankr = kit.querySelector('[data-kit-snippet="bankr"]')!;
     expect(bankr).toHaveAttribute("data-kit-untested", "");
     expect(within(bankr as HTMLElement).getByText("Not yet tested")).toBeInTheDocument();
@@ -64,8 +65,8 @@ describe("/ask's agent kit", () => {
     expect(kit.textContent).not.toMatch(/no rewards?\b|\b(earn|airdrop|reward|prize|bounty)|answers every|always answers|will answer/i);
   });
 
-  it("builds every snippet from the sample until a brief is written, then from the brief, to the page's inbox", () => {
-    const { kit } = setup();
+  it("builds every snippet from the sample until a brief is written, then from the brief, to the page's inbox", async () => {
+    const { kit } = await setup();
     // The Builder Code cannot be read from this empty chain, so the snippets go without it, as /ask's own send would.
     const sample = agentKit({ inbox: INBOX, text: KIT_SAMPLE, code: null });
     expect(snippet(kit, "bankr")).toBe(sample.bankr);
@@ -82,7 +83,7 @@ describe("/ask's agent kit", () => {
   });
 
   it("copies a snippet, and says so; a refused copy says to select it by hand", async () => {
-    const { kit } = setup();
+    const { kit } = await setup();
     const writeText = vi.fn(async () => {});
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
     const bankr = kit.querySelector('[data-kit-snippet="bankr"]') as HTMLElement;

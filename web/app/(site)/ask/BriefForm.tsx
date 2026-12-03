@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Address, Hash } from "viem";
 import { Balance } from "@/components/instrument/Balance";
 import { Lamp, type LampState } from "@/components/instrument/Lamp";
@@ -16,7 +16,6 @@ import { watchWallets, type Eip1193Provider, type InjectedWallet } from "@/lib/w
 import { suffixIn } from "@/lib/wallet/suffix";
 import { bundleTxHash, declinedInWallet, ensureBase, requestAccount, sendBriefBaseAccount, sendBriefInjected, walletErrorText } from "@/lib/wallet/send";
 import type { JournalRead } from "@/lib/chain/ledger";
-import { AgentKit } from "./AgentKit";
 import { BriefReceipt, type BlockTime, type IncludedBrief } from "./BriefReceipt";
 import { useBriefFollow, type FollowOptions } from "./useBriefFollow";
 
@@ -322,14 +321,20 @@ const STARTER_RAIL = { scrollbarWidth: "none", overflowY: "hidden" } as const;
  */
 const STARTER_FADE = "max-sm:[mask-image:linear-gradient(to_right,transparent,#000_20px,#000_calc(100%-20px),transparent)]";
 
+/**
+ * The agent kit, in its own chunk, loaded the first time "For builders" opens: no first screen shows it, so /ask's
+ * HTML and linked scripts stay as they were (e2e/weight.spec.ts weighs only what the page links).
+ */
+const AgentKit = lazy(() => import("./AgentKit").then((m) => ({ default: m.AgentKit })));
+
 /** The guide for sending a brief from a script or an agent. */
 export const BRIEF_GUIDE = "/docs/guides/brief-the-agent";
 
 /**
  * "For builders", closed by default: the Builder Code and what ERC-8021 does with it, the agent kit (the brief in the
  * box as code a builder's own wallet or agent sends, traction plan P0-9) and the guide. A reader who knows nothing about
- * crypto never needs it to send a brief; a builder opens it. The kit renders only once the disclosure is open: its
- * snippets would otherwise put about 2.2 kB of gzip into /ask's HTML that no first screen shows (e2e/weight.spec.ts).
+ * crypto never needs it to send a brief; a builder opens it. The kit loads and renders only once the disclosure is
+ * open: in the page, its code and snippets would add about 2.7 kB of gzip to /ask's scripts and 2.2 kB to its HTML.
  */
 function ForBuilders({ code, inbox, text }: { code: BuilderCodeRead | null; inbox: Address; text: string }) {
   const [open, setOpen] = useState(false);
@@ -344,7 +349,11 @@ function ForBuilders({ code, inbox, text }: { code: BuilderCodeRead | null; inbo
       </summary>
       <div className="flex flex-col gap-3 pt-3">
         <CodeLine code={code} />
-        {open ? <AgentKit inbox={inbox} text={text} code={code?.state === "read" ? code.code : null} /> : null}
+        {open ? (
+          <Suspense fallback={<p className="m-0 font-mono text-[12px] text-ink-2">Loading the agent kit…</p>}>
+            <AgentKit inbox={inbox} text={text} code={code?.state === "read" ? code.code : null} />
+          </Suspense>
+        ) : null}
         <a href={BRIEF_GUIDE} className="w-fit text-[13px]">
           Brief the agent from a script or your own agent: the guide
         </a>

@@ -9,7 +9,7 @@ import { agentKit, KIT_REPO, KIT_TITLE, MCP_SERVER } from "./agent-kit";
 const COPY = "tap shrink-0 cursor-pointer rounded-md border border-line-strong bg-white px-2 py-0.5 text-xs text-ink hover:border-ink";
 
 /** A snippet's frame: dark, as the site's commands are; long hex wraps anywhere rather than scrolling. */
-const PRE = "m-0 rounded-xl bg-ink px-4 py-3 font-mono text-[12px] leading-[1.65] text-line";
+const PRE = "m-0 rounded-xl bg-ink px-4 py-3 font-mono text-[12px] leading-[1.7] text-line";
 
 function CopySnippet({ text, what }: { text: string; what: string }) {
   const [state, setState] = useState<"no" | "yes" | "failed">("no");
@@ -78,7 +78,7 @@ export function AgentKit({ inbox, text, code }: { inbox: Address; text: string; 
   return (
     <section aria-labelledby="agent-kit-title" className="flex flex-col gap-4 border-t border-line pt-4">
       <div className="flex flex-col gap-1.5">
-        <h3 id="agent-kit-title" className="m-0 text-[16px] font-semibold text-ink">
+        <h3 id="agent-kit-title" className="m-0 text-[17px] font-semibold text-ink">
           {KIT_TITLE}
         </h3>
         <p className="m-0 text-[13px] leading-relaxed text-ink-body">
