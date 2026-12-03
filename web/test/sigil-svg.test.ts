@@ -30,6 +30,21 @@ describe("sigil SVG (spec 3.3, 3.4)", () => {
     expect(sigilParts(s, "night").find((p) => p.part === "ring")!.attrs["stroke-dasharray"]).toBe("3 3");
   });
 
+  it("keeps a simulated ring's gaps visible at small sizes, where the ring is 6 units thick", () => {
+    // Round caps add half the stroke to each end of a dash, so a gap shows only where it is longer than the stroke.
+    // At full size, 3 on 3 at 1.5 leaves a 1.5-unit gap (one stroke); the reduced ring keeps that proportion.
+    for (const kind of ["simulated-allowed", "simulated-refused"] as const) {
+      for (const size of [120, 32, 28]) {
+        const s = sigilShape({ seed, kind, action: "BUY", ...(kind === "simulated-refused" ? { at: { check: 4 } } : {}), size });
+        const ring = sigilParts(s, "night").find((p) => p.part === "ring")!.attrs;
+        const [on, off] = String(ring["stroke-dasharray"]).split(" ").map(Number) as [number, number];
+        const w = Number(ring["stroke-width"]);
+        expect(off - w, `${kind} at ${size} px`).toBeGreaterThanOrEqual(w);
+        expect(on, `${kind} at ${size} px`).toBe(off);
+      }
+    }
+  });
+
   it("writes a hidden, text-free svg of the asked size", () => {
     const svg = sigilSvg(refused, "night", 96);
     expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 120 120" width="96" height="96"/);

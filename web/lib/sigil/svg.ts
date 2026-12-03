@@ -41,7 +41,10 @@ const d = (lines: readonly SigilLine[]) => lines.map((l) => `M${l.x1} ${l.y1}L${
 export function sigilParts(shape: SigilShape, tone: SigilTone): SigilPart[] {
   const c = sigilColours(shape.kind, tone);
   const C = SIGIL.centre;
-  const dash: Record<string, string> = shape.ring.dashed ? { "stroke-dasharray": "3 3" } : {};
+  // 3 on 3 at the 1.5-unit stroke, scaled with the stroke (12 on 12 at the reduced 6): round caps grow each dash by
+  // one stroke, so a fixed 3 on 3 would close every gap of the thick small-size ring and pass for a recorded one.
+  const step = 2 * shape.ring.width;
+  const dash: Record<string, string> = shape.ring.dashed ? { "stroke-dasharray": `${step} ${step}` } : {};
   const parts: SigilPart[] = [
     shape.ring.path === null
       ? { part: "ring", tag: "circle", attrs: { cx: C, cy: C, r: shape.ring.r, stroke: c.ring, "stroke-width": shape.ring.width, ...dash } }

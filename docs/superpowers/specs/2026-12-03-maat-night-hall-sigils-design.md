@@ -222,7 +222,9 @@ The bound is max(r + w/2) = 56.6 + 0.63 < 60, so nothing clips.
 
 Small sizes. At 32 px and under, the shape drops the ticks and the runes and keeps the ring, the gap and the heart,
 with the ring stroke at 6 units (about 1.4 px at 28 px). Small sizes are used by the first-screen strip (section 4.1)
-and the `/ledger` timeline rows (section 5).
+and the `/ledger` timeline rows (section 5). A simulated ring's dash scales with its stroke, twice the stroke on and
+off (3 on 3 at 1.5, 12 on 12 at 6): round caps grow each dash by one stroke, so a fixed 3 on 3 would close at 6 units
+and the mark would pass for a recorded one.
 
 Colours by tone:
 
