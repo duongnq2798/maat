@@ -26,10 +26,13 @@ import {
 import { ASK_OPEN } from "../content/ask-open";
 import { DECISION_ORDER, decisionPath } from "../content/decision-numbers";
 import { CARD_PAGES } from "../content/page-cards";
+import snapshot from "../content/generated/decisions-snapshot.json";
 import rationales from "../content/generated/rationales.json";
 import skill from "../content/generated/skill.json";
 import { reasonsFile } from "../content/reasons";
 import { deploymentConfig, deploymentsFile } from "../lib/chain/config";
+import { decodeVaultLogs } from "../lib/chain/events";
+import { parseSnapshot } from "../lib/chain/snapshot";
 import { inboxDeployment } from "../lib/chain/inbox";
 import { ABI_NAMES, abiFile } from "../lib/docs/abi";
 import { docsData } from "../lib/docs/generated";
@@ -88,14 +91,19 @@ if (existsSync(index)) {
   problems.push(...checkLandingIsolation(html, (url) => read(url)));
 }
 
-// The mainnet ledger: its static state follows the deployments table the build read, and the sitemap lists it.
+// The mainnet ledger: its static state follows the deployments table the build read, the sitemap lists it, and it
+// names no refusal reason the vault never logged (the committed snapshot's refusals; story plan P0-1).
 if (existsSync(join(OUT, "ledger.html")) && existsSync(join(OUT, "sitemap.xml"))) {
+  const vault = deploymentConfig(docsData.deployments)?.vault;
+  const logs = vault ? (parseSnapshot(snapshot, vault)?.logs ?? []) : [];
+  const refusedFor = decodeVaultLogs(logs).flatMap((e) => (e.name === "Decision" && !e.allowed && e.reason !== "OK" ? [e.reason] : []));
   problems.push(
     ...checkLedgerPage({
       html: read("ledger.html"),
-      vaultRecorded: deploymentConfig(docsData.deployments) !== null,
+      vaultRecorded: vault !== undefined,
       sitemap: read("sitemap.xml"),
       url: new URL("/ledger", siteUrl()).href,
+      refusedFor,
     }),
   );
 }

@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { formatHours, PUBLISHED } from "../content/gap-index";
+import { REASON_LABEL, REASONS, type RefusalCode } from "../content/reasons";
 import { DEFAULT_SCENARIO, evaluate, replay } from "../content/simulator";
 import { DATA_COMPONENTS } from "./docs/data-components";
 import { INDEX_NOTE_START, markdownLines, markdownUrl } from "./docs/markdown";
@@ -507,10 +508,12 @@ export function checkMarkdownCopies(text: string, path?: string): string[] {
  * Problems with out/ledger.html: its static state matches the build's deployments table (the waiting view while no
  * vault is recorded, a connecting line and no chain reading once one is, since the browser reads Base), it has the
  * description and OG image the other pages need, it names its canonical URL, its in-page links have targets, it loads
- * no third-party script or Google Fonts, and the sitemap lists it.
+ * no third-party script or Google Fonts, and the sitemap lists it. With `refusedFor`, the refusal reasons the vault has
+ * logged (the committed snapshot's), the mainnet ledger above the fork run names no other reason by its code or its
+ * label, hidden place-holding copies included: a crawler reads those too (story plan P0-1).
  */
-export function checkLedgerPage(opts: { html: string; vaultRecorded: boolean; sitemap: string; url: string }): string[] {
-  const { html, vaultRecorded, sitemap, url } = opts;
+export function checkLedgerPage(opts: { html: string; vaultRecorded: boolean; sitemap: string; url: string; refusedFor?: readonly RefusalCode[] }): string[] {
+  const { html, vaultRecorded, sitemap, url, refusedFor } = opts;
   const problems: string[] = [];
   const need = (ok: boolean, problem: string) => {
     if (!ok) problems.push(problem);
@@ -531,7 +534,31 @@ export function checkLedgerPage(opts: { html: string; vaultRecorded: boolean; si
   for (const [, src] of html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) {
     need((src ?? "").startsWith("/_next/"), `out/ledger.html: third-party script ${src}`);
   }
+  if (refusedFor) problems.push(...unloggedReasons(html, refusedFor));
   need(sitemap.includes(`<loc>${url}</loc>`), `out/sitemap.xml does not list ${url}`);
+  return problems;
+}
+
+/** The text of the mainnet ledger in out/ledger.html: everything above the fork run, with no script or style. */
+function mainnetLedgerText(html: string): string {
+  const fork = html.indexOf(' id="fork"');
+  return (fork < 0 ? html : html.slice(0, fork))
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&amp;/g, "&");
+}
+
+/** One problem per refusal reason the vault never logged that the mainnet ledger names, by its code or else its label. */
+function unloggedReasons(html: string, refusedFor: readonly RefusalCode[]): string[] {
+  const text = mainnetLedgerText(html);
+  const problems: string[] = [];
+  for (const code of REASONS) {
+    if (refusedFor.includes(code)) continue;
+    if (text.includes(code)) problems.push(`out/ledger.html names ${code}, a refusal reason the vault never logged`);
+    else if (text.includes(REASON_LABEL[code])) problems.push(`out/ledger.html names "${REASON_LABEL[code]}" (${code}), a refusal reason the vault never logged`);
+  }
   return problems;
 }
 
@@ -539,7 +566,7 @@ export function checkLedgerPage(opts: { html: string; vaultRecorded: boolean; si
 const PROOF_HEADING = "Proof";
 /** A sentence of the counting rule, which the page must carry in its markup for readers without JavaScript. */
 const PROOF_RULE_MARK = "No line is ever added to another.";
-/** The brief lines, by the data-testid of their value; the bounty line comes from a committed list, not the chain. */
+/** The brief lines, by the data-testid of their value. */
 const PROOF_BRIEF_LINES = ["outside-briefs", "outside-wallets", "verified", "team-briefs", "hidden-briefs"];
 /** The Decision lines, by the data-testid of their value, read from the vault's Decision logs in the browser. */
 const PROOF_DECISION_LINES = ["owner-decisions", "agent-decisions", "probe-decisions", "brief-decisions"];

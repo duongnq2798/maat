@@ -137,7 +137,7 @@ export const CHIPS = {
   stamp: ["PREREG.JSON", "SHA-256", "EAS TIMESTAMP", "CHECK-TIMESTAMP PASS"],
   ask: ["BRIEF TX", "PUBLIC REPLY", "JOURNAL ROW", "/PROOF RULE"],
   /** The rule first: chips 3-4 are the first to drop, and the rule is what a count must name (voice.md). */
-  recount: ["/PROOF RULE", "RECOUNT.MJS", "NO KEY", "TEN LINES"],
+  recount: ["/PROOF RULE", "RECOUNT.MJS", "NO KEY", "NINE LINES"],
 } as const;
 
 /** Every fixed text of this file, for the test that no template holds a digit. */

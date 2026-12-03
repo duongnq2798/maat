@@ -14,6 +14,7 @@ import snapshot from "@/content/generated/decisions-snapshot.json";
 import { pageOgImage } from "@/content/page-cards";
 import { deploymentConfig } from "@/lib/chain/config";
 import { parseSnapshot } from "@/lib/chain/snapshot";
+import { snapshotKpis } from "@/lib/chain/snapshot-kpis";
 import { docsData } from "@/lib/docs/generated";
 import { SITE } from "@/lib/site";
 
@@ -54,6 +55,8 @@ export default function LedgerPage() {
   // The build's deployments table decides the static HTML: the waiting view, or a connecting line once a vault is recorded.
   const facts = ledgerFacts();
   const initial = facts ? "loading" : "waiting";
+  // The Summary tiles' counts until Base is read: the committed snapshot's, never "not read yet" for a count it holds.
+  const seed = facts ? snapshotKpis(snapshot, facts.vault) : null;
   const targets = verifyTargets();
   return (
     <>
@@ -62,7 +65,7 @@ export default function LedgerPage() {
       </a>
       <Nav onLanding={false} />
       <main id="main" tabIndex={-1} className="outline-none">
-        <LedgerApp initial={initial} facts={facts} />
+        <LedgerApp initial={initial} facts={facts} seed={seed} />
         {targets ? <VerifyByHand targets={targets} /> : null}
         <section id="fork" aria-labelledby="fork-title" className="border-t border-line">
           <div className="wrap flex flex-col gap-8 py-16 md:py-24">
