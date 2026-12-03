@@ -1268,6 +1268,17 @@
   [data-world="night"] .balance rect {
     fill: var(--color-lcd);
   }
+  /* The film's poster is a white frame of the posted cut, which keeps the earlier, light look (spec section 12). Until
+     the first play, the night landing shows it as a night print of itself: inverted, its hues turned back, so the
+     verdict stays ember and the link blue, and the player's own controls inverted back as they are. The box is
+     see-through meanwhile (Film.tsx), so its ground never flashes light while the frame loads. Play lifts it
+     (FilmPoster). */
+  [data-world="night"] #film video[poster]:not([data-played]) {
+    filter: invert(1) hue-rotate(180deg);
+  }
+  [data-world="night"] #film video[poster]:not([data-played])::-webkit-media-controls {
+    filter: invert(1) hue-rotate(180deg);
+  }
   /* HallGlow (components/sections/HallArt.tsx): neutral lcd-2 at 0.12 until a live answer lands, faint but seen
      (night-line at 0.18 would measure 1.04:1). PR 3's crossfade sets --hall-glow to lamp-pass or lamp-refuse and
      --hall-glow-opacity to 0.16; the static HTML never claims a verdict. */

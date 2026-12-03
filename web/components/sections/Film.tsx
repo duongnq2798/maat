@@ -39,7 +39,7 @@ export function Film({ film = FILM }: { film?: FilmContent }) {
           height={720}
           aria-labelledby="film-title"
           aria-describedby="film-caption"
-          className="block aspect-video h-auto w-full rounded-[20px] border border-line bg-night lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center"
+          className="block aspect-video h-auto w-full rounded-[20px] border border-line bg-night [&[poster]:not([data-played])]:bg-transparent lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center"
         >
           <track kind="captions" src={film.captions} srcLang="en" label="English" />
           <track kind="descriptions" src={film.onScreenText} srcLang="en" label="English, on-screen text" />

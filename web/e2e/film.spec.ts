@@ -211,3 +211,23 @@ for (const vp of VIEWPORTS) {
     expect(errors).toEqual([]);
   });
 }
+
+// On the night landing the poster, a white frame of the posted (light) cut, is shown as a night print of itself until
+// the visitor presses play: inverted, its hues turned back, the player's own controls left as they are. Play lifts it
+// for good, and the cut plays as it was posted (spec 2026-12-03 section 12 keeps the cut).
+test("on night the poster is a night print of its frame until play, and play shows the cut as posted", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const video = page.locator("#film video");
+  await video.scrollIntoViewIfNeeded();
+  await expect(video).toHaveAttribute("poster", FILM.poster);
+  const look = () => video.evaluate((el) => ({ filter: getComputedStyle(el).filter, ground: getComputedStyle(el).backgroundColor }));
+  // The box is see-through while the frame loads, so the inverted ground never flashes light.
+  await expect.poll(look).toEqual({ filter: "invert(1) hue-rotate(180deg)", ground: "rgba(0, 0, 0, 0)" });
+  await video.evaluate((v: HTMLVideoElement) => v.play().catch(() => undefined));
+  await expect(video).toHaveAttribute("data-played", "");
+  expect((await look()).filter).toBe("none");
+  await video.evaluate((v: HTMLVideoElement) => v.pause());
+  expect((await look()).filter).toBe("none");
+});
