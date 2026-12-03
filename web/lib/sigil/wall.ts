@@ -48,7 +48,12 @@ export interface WallTile {
   n: number;
   /** The Decision's own page, /ledger/<n>. */
   href: string;
-  /** The link's accessible name: the sigil's name and the date in New York (spec 3.4 and 4.2). */
+  /**
+   * The link's accessible name: "Decision n", the verdict, the tile's own sender word and the date in New York (spec 3.4
+   * and 4.2). It carries the tile's sender word, not the mark's longer phrase ("Owner, by hand", not "sent by the owner,
+   * by hand"), so every word the tile shows runs unbroken inside its name, the way a voice user reads it (WCAG 2.5.3,
+   * axe's label-content-name-mismatch).
+   */
   name: string;
   kind: RecordedSigil["kind"];
   word: VerdictParts["word"];
@@ -67,7 +72,7 @@ export const WALL_TILES: readonly WallTile[] = DECISION_PAGES.map((p) => {
   return {
     n: p.n,
     href: decisionPath(p.n),
-    name: `${sigil.name} · ${recordWhen(p.log.blockTime)}`,
+    name: `Decision ${p.n} · ${sigil.verdict} · ${TILE_SENDER[sigil.sender]} · ${recordWhen(p.log.blockTime)}`,
     kind: sigil.kind,
     word,
     reason,

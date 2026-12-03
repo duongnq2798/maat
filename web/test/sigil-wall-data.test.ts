@@ -35,7 +35,7 @@ describe("the wall's data (spec 2026-12-03 section 4.2)", () => {
       const sigil = sigilOf(p);
       expect(t.n).toBe(p.n);
       expect(t.href).toBe(`/ledger/${p.n}`);
-      expect(t.name).toBe(`${sigil.name} · ${recordWhen(p.log.blockTime)}`);
+      expect(t.name).toBe(`Decision ${p.n} · ${sigil.verdict} · ${TILE_SENDER[senderKind(p)]} · ${recordWhen(p.log.blockTime)}`);
       expect(t.name).toMatch(/ · [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} \d{2}:\d{2} ET$/);
       expect(t.kind).toBe(sigil.kind);
       expect(`${t.word} · ${t.reason} ${t.code}`).toBe(sigil.verdict);
