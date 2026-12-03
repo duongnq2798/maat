@@ -112,9 +112,14 @@ const FONT_TOLERANCE = 1_000;
  * (+756) and at HTML + CSS 25,917 and 26,121 (+204), so +960 B in all. Added to CI's weight of feat/ask-agent-kit (JS
  * 353,209, 520,672 B in all), the need is JS 353,965 and 521,632 B. Rounded as above: JS 354,500 is the need plus 0.15%,
  * and 522,500 plus 0.17%.
+ *
+ * /ask's total rose a third time, under the same ruling A4, for the record band's living scale (the Night Hall's PR 2b):
+ * /ask shares the landing's stylesheet, and the scale's rules add to it while the page itself does not change. CI
+ * weighed /ask on feat/night-hall-living at JS 354,138 and CSS 16,962 (+1,132 on its CSS of 15,830 at 6a0e74ec), so
+ * 522,908 B in all. Rounded as above: 523,500 is the need plus 0.11%. Its JS ratchet does not move.
  */
 const RATCHETS = {
-  "/ask": { js: 354_500, total: 522_500 },
+  "/ask": { js: 354_500, total: 523_500 },
   "/ledger": { js: 339_000, total: 520_000 },
   "/proof": { js: 329_000, total: 496_000 },
   "/gap-index": { js: 156_000, total: 598_000 },
