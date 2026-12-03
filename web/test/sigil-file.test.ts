@@ -11,8 +11,30 @@ describe("/data/sigils.json (spec 3.5)", () => {
     expect(f.grammar).toBe("/docs/concepts/sigils");
     expect(f.decisions.map((d) => d.n)).toEqual(DECISION_PAGES.map((p) => p.n));
     const three = f.decisions.find((d) => d.n === 3)!;
-    expect(three).toMatchObject({ kind: "refused", action: "BUY", at: { check: 4 }, verdict: "Refused · Market closed (MARKET_CLOSED)" });
+    expect(three).toMatchObject({ kind: "refused", action: "BUY", check: 4, after: null, verdict: "Refused · Market closed (MARKET_CLOSED)" });
     expect(three.svg).toBe(recordedSigilSvg(RECORDED_SIGILS[2]!, "paper", 120));
+  });
+
+  it("names the failure position as the script's --check or --after, so each entry redraws itself", () => {
+    for (const d of sigilsFile().decisions) {
+      const s = RECORDED_SIGILS.find((r) => r.n === d.n)!;
+      expect([d.check, d.after], `Decision ${d.n}`).toEqual(s.at === null ? [null, null] : "check" in s.at ? [s.at.check, null] : [null, s.at.after]);
+      const where = d.check !== null ? ["--check", String(d.check)] : d.after !== null ? ["--after", String(d.after)] : [];
+      const args = ["--hash", d.hash, "--log-index", String(d.logIndex), "--kind", d.kind, "--action", d.action, ...where, "--tone", "paper"];
+      expect(sigilFromArgs(args), `Decision ${d.n}`).toBe(d.svg);
+    }
+  });
+
+  it("gives each part's path data", () => {
+    for (const d of sigilsFile().decisions) {
+      expect(Object.keys(d.paths)).toEqual(["ring", "ticks", "runes", "cracks"]);
+      expect(d.paths.ring, `Decision ${d.n}`).toMatch(/^M[\d.]+ [\d.]+A44 44 /);
+      for (const part of ["ticks", "runes"] as const) expect(d.svg, `Decision ${d.n} ${part}`).toContain(`d="${d.paths[part]}"`);
+      if (d.kind === "refused") {
+        expect(d.svg).toContain(`d="${d.paths.ring}"`);
+        expect(d.svg).toContain(`d="${d.paths.cracks}"`);
+      } else expect(d.paths.cracks).toBe("");
+    }
   });
 });
 

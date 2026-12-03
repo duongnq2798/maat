@@ -35,7 +35,9 @@ export function sigilColours(kind: SigilKind, tone: SigilTone): Colours {
   }
 }
 
-const d = (lines: readonly SigilLine[]) => lines.map((l) => `M${l.x1} ${l.y1}L${l.x2} ${l.y2}`).join("");
+/** A group of lines as one SVG path's d string ("" for none). */
+export const linesPath = (lines: readonly SigilLine[]) => lines.map((l) => `M${l.x1} ${l.y1}L${l.x2} ${l.y2}`).join("");
+const d = linesPath;
 
 /** The parts in paint order: ring, ticks, runes, cracks, heart. Empty groups are left out. */
 export function sigilParts(shape: SigilShape, tone: SigilTone): SigilPart[] {
