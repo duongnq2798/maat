@@ -38,8 +38,16 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
  * the landing gains 8,527 B (HTML +10,405, CSS +1,271, JS -3,149), so it should weigh 375,096 B on CI (JS 174,942,
  * CSS 15,314), rounded up to the next 500 B with 500 B more: 376,000 is the measured need plus 0.24%, and the JS budget
  * of 176,000 is still the need plus 0.61%. These figures are local and provisional until the PR's CI run gives its own.
+ *
+ * The Night Hall's amendment 1 (spec 2026-12-03, sections 1 and 10, PR N3 feat/paper-landing) scopes the night to the
+ * #record band and restores the paper forms, and the landing falls, so the gate falls with it. Against a local build of
+ * main at 6c8a749b (same machine, same modules) the landing loses 1,884 B: -1,446 B of HTML (the page-wide wrapper, the
+ * night classes and the film poster's night print go), -123 B of JS and -315 B of CSS (the body and root night rules
+ * and the print go; the lead's phone size comes in). Main weighs 375,058 B on CI at 6c8a749b (JS 174,887, CSS 15,509),
+ * so the landing should weigh 373,174 B on CI (JS 174,764, CSS 15,194), rounded up to the next 500 B with 500 B more:
+ * 374,000 is the measured need plus 0.22%, and JS 175,500 the need plus 0.42%. The CSS budget stays 18,000.
  */
-const BUDGET = { total: 376_000, js: 176_000, css: 18_000 } as const;
+const BUDGET = { total: 374_000, js: 175_500, css: 18_000 } as const;
 /** The two Geist woff2 files the landing preloads, gzipped, measured at P-1 (main at 66bd0d0 gives 140,786). */
 const FONT_BASELINE = 140_786;
 const FONT_TOLERANCE = 1_000;

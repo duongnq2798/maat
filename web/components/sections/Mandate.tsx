@@ -39,7 +39,7 @@ export function Mandate() {
           </p>
           <ul className="m-0 flex list-none flex-wrap gap-2.5 p-0">
             {chips.map((t) => (
-              <li key={t} className="rounded-full border border-line bg-night px-3 py-2 font-mono text-xs">
+              <li key={t} className="rounded-full border border-line bg-white px-3 py-2 font-mono text-xs">
                 {t}
               </li>
             ))}

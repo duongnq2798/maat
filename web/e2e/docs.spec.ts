@@ -1313,8 +1313,7 @@ test.describe("the landing", () => {
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     await page.goto("/");
     await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
-    // The landing is night (spec 2026-12-03 section 2.2), its own ground, never the docs' .dark palette.
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(8, 11, 24)");
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(255, 255, 255)");
   });
 });
 

@@ -37,7 +37,7 @@ import {
 
 const MARK_STYLE: Record<CheckMark, string> = {
   PASS: "bg-accent-tint text-accent",
-  FAIL: "bg-night-2 text-refuse-lit ring-1 ring-inset ring-lamp-refuse",
+  FAIL: "bg-refuse text-white",
   SKIP: "bg-line-soft text-ink-2",
 };
 const FIELDSET = "m-0 min-w-0 border-0 p-0";
@@ -58,7 +58,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       aria-pressed={on}
       onClick={onClick}
       className={`tick-colour min-h-10 cursor-pointer rounded-full border px-3.5 py-2 text-[13px] font-medium ${
-        on ? "border-ink bg-ink text-bg" : "border-line-strong bg-night-2 text-lcd hover:border-ink"
+        on ? "border-ink bg-ink text-white" : "border-line-strong bg-white text-ink hover:border-ink"
       }`}
     >
       {children}
@@ -222,7 +222,7 @@ export function Simulator({ vaultDeps }: { vaultDeps?: RealVaultDeps } = {}) {
         <fieldset className={FIELDSET}>
           <legend className={LEGEND}>Amount in USD</legend>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex min-h-10 items-center rounded-full border border-line-strong bg-night-2 pl-3.5 pr-2 focus-within:border-ink">
+            <div className="flex min-h-10 items-center rounded-full border border-line-strong bg-white pl-3.5 pr-2 focus-within:border-ink">
               <span aria-hidden="true" className="font-mono text-sm text-ink-2">
                 $
               </span>
@@ -285,7 +285,7 @@ export function Simulator({ vaultDeps }: { vaultDeps?: RealVaultDeps } = {}) {
               onBlur={() => setDayDraft(undefined)}
               aria-invalid={dayInvalid || undefined}
               aria-describedby={dayInvalid ? "sim-day-hint" : undefined}
-              className="min-h-10 rounded-full border border-line-strong bg-night-2 px-3.5 font-mono text-sm text-lcd"
+              className="min-h-10 rounded-full border border-line-strong bg-white px-3.5 font-mono text-sm text-ink"
             />
             <span className="font-mono text-xs text-ink-2">{dayNote(s.etDay)}</span>
           </div>
@@ -383,14 +383,12 @@ export function Simulator({ vaultDeps }: { vaultDeps?: RealVaultDeps } = {}) {
           <div
             data-verdict={result.allowed ? "allowed" : "refused"}
             data-reason={result.reason}
-            className={`flex flex-col gap-2 rounded-[14px] border bg-night-2 px-[18px] py-4 text-lcd ${result.allowed ? "border-lamp-pass" : "border-lamp-refuse"}`}
+            className={`flex flex-col gap-2 rounded-[14px] px-[18px] py-4 text-white ${result.allowed ? "bg-accent" : "bg-ink"}`}
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-col gap-0.5">
                 <span className="font-mono text-[11px] opacity-80">IF EXECUTED NOW · SIMULATED</span>
-                <span className={`text-[26px] font-semibold tracking-[-0.03em] ${result.allowed ? "text-pass-lit" : "text-refuse-lit"}`}>
-                  {result.allowed ? "Allowed" : "Refused"}
-                </span>
+                <span className="text-[26px] font-semibold tracking-[-0.03em]">{result.allowed ? "Allowed" : "Refused"}</span>
               </div>
               <ReasonTag code={result.reason} tone="verdict" layout="stacked" className="ml-auto text-right [overflow-wrap:anywhere]" />
             </div>
@@ -412,7 +410,7 @@ export function Simulator({ vaultDeps }: { vaultDeps?: RealVaultDeps } = {}) {
           <a className="pill-line" href={postUrl(postText(s, result), link)} target="_blank" rel="noopener noreferrer">
             Post on X<span aria-hidden="true"> ↗</span>
           </a>
-          <button type="button" onClick={copyLink} className="pill-line cursor-pointer bg-night-2">
+          <button type="button" onClick={copyLink} className="pill-line cursor-pointer bg-white">
             {copy === "copied" ? "Link copied" : "Copy link"}
           </button>
         </div>
@@ -429,7 +427,7 @@ export function Simulator({ vaultDeps }: { vaultDeps?: RealVaultDeps } = {}) {
               readOnly
               value={link}
               onFocus={(e) => e.currentTarget.select()}
-              className="min-h-10 w-full min-w-0 rounded-[10px] border border-line-strong bg-night-2 px-3 font-mono text-xs text-lcd"
+              className="min-h-10 w-full min-w-0 rounded-[10px] border border-line-strong bg-white px-3 font-mono text-xs text-ink"
             />
           </div>
         ) : null}
@@ -450,7 +448,7 @@ export function Simulator({ vaultDeps }: { vaultDeps?: RealVaultDeps } = {}) {
                 setNotice("");
               }}
               disabled={s.tape.length === 0}
-              className="min-h-9 cursor-pointer rounded-full border border-line-strong bg-night-2 px-3.5 text-xs font-medium text-lcd hover:border-ink disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-9 cursor-pointer rounded-full border border-line-strong bg-white px-3.5 text-xs font-medium text-ink hover:border-ink disabled:cursor-not-allowed disabled:opacity-50"
             >
               Reset day
             </button>

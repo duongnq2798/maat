@@ -28,14 +28,8 @@ export function FilmPoster({ src }: { src: string }) {
       },
       { rootMargin: "100%" },
     );
-    // The first play lifts the night landing's print of the poster (app/globals.css), for good.
-    const played = () => video.setAttribute("data-played", "");
-    video.addEventListener("play", played, { once: true });
     io.observe(video);
-    return () => {
-      io.disconnect();
-      video.removeEventListener("play", played);
-    };
+    return () => io.disconnect();
   }, [src]);
   return null;
 }

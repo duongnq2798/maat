@@ -93,16 +93,13 @@ export function VaultBarStatus() {
 
 /**
  * The engine card's verdict plate, by kind (culture plan Q5; test/vault-bill.test.ts holds each text to its contrast).
- * Since spec 2026-12-03 (the Night Hall, section 2.2) the card lives only on the night landing, so each plate is a
- * night-2 plate in lcd, its word lit and its border its lamp's. A refusal is refuse-lit inside lamp-refuse, an allowed
- * trade pass-lit inside lamp-pass, and a paid bill plain lcd inside the hall's line: never blue, so a bill never reads
- * as a trade or as Allowed. The ReasonTag takes the plate's lcd (tone "verdict"). Lighting the whole plate instead
- * would put its 11 px labels, at the tag's 80% opacity, under 7:1.
+ * Refused is the loud one, white on solid ink. Allowed is a quiet accent tint, and a paid bill a neutral plate, so
+ * neither outshouts a refusal and a bill never reads as a trade or as Allowed.
  */
 export const VERDICT_PLATE: Readonly<Record<PlateKind, { box: string; label: string; word: string; tag: ReasonTagTone }>> = {
-  refused: { box: "border border-lamp-refuse bg-night-2 text-lcd", label: "text-lcd-2", word: "text-refuse-lit", tag: "verdict" },
-  allowed: { box: "border border-lamp-pass bg-night-2 text-lcd", label: "text-lcd-2", word: "text-pass-lit", tag: "verdict" },
-  bill: { box: "border border-night-line bg-night-2 text-lcd", label: "text-lcd-2", word: "text-lcd", tag: "verdict" },
+  refused: { box: "bg-ink text-white", label: "opacity-80", word: "text-white", tag: "verdict" },
+  allowed: { box: "border border-accent-soft bg-accent-tint text-ink", label: "text-label", word: "text-accent", tag: "neutral" },
+  bill: { box: "border border-line bg-surface-soft text-ink", label: "text-label", word: "text-ink", tag: "neutral" },
 };
 
 /** The plate's word: the vault's verdict, or "Paid" for a bill it paid. */
@@ -153,7 +150,7 @@ export function VaultCard() {
   return (
     <div
       data-vault-card={view.status}
-      className="card overflow-hidden shadow-[0_1px_0_var(--color-line),0_30px_80px_-30px_rgb(0_0_0/0.6)]"
+      className="card overflow-hidden shadow-[0_1px_0_var(--color-line),0_30px_80px_-30px_color-mix(in_srgb,var(--color-ink)_28%,transparent)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface-head px-5 py-4">
         {/* Below sm the ledger link always takes its own row: beside the plate it would fit or not by the plate's

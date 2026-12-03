@@ -58,7 +58,7 @@ export function Nav({ onLanding = true, askOpen = ASK_OPEN, plate }: { onLanding
                 ▾
               </span>
             </summary>
-            <div className="absolute right-0 top-full z-40 mt-2 flex w-52 flex-col gap-1 rounded-[14px] border border-line bg-white night:bg-night-2 p-1.5 shadow-[0_18px_40px_-18px_color-mix(in_srgb,var(--color-ink)_35%,transparent)] night:shadow-[0_18px_40px_-18px_rgb(0_0_0/0.7)]">
+            <div className="absolute right-0 top-full z-40 mt-2 flex w-52 flex-col gap-1 rounded-[14px] border border-line bg-white p-1.5 shadow-[0_18px_40px_-18px_color-mix(in_srgb,var(--color-ink)_35%,transparent)]">
               <ul aria-label="Pages" className="m-0 flex list-none flex-col gap-0.5 p-0">
                 {pages.map((l) => (
                   <li key={l.href}>

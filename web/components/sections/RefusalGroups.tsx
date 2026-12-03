@@ -5,12 +5,11 @@ import { ReasonTag } from "@/components/ui/ReasonTag";
 import { HIGHLIGHT_REASON, REASON_GROUPS, REASON_LABEL, REASON_MEANING } from "@/content/reasons";
 
 /**
- * The highlighted refusal keeps its highlight, on its label: on the night landing (spec 2026-12-03 section 4.3) refuse-lit
- * on night-2, ringed in lamp-refuse. ReasonTag renders the label as its first child and the code as its last, so these
- * child selectors mark the label only and leave the code a muted tag.
+ * The highlighted refusal keeps its filled red highlight, on its label. ReasonTag renders the label as its first child
+ * and the code as its last, so these child selectors fill the label only and leave the code a muted tag.
  */
 const HOT_LABEL =
-  "[&>:first-child]:rounded-md [&>:first-child]:bg-night-2 [&>:first-child]:px-2 [&>:first-child]:py-[3px] [&>:first-child]:text-refuse-lit [&>:first-child]:ring-1 [&>:first-child]:ring-inset [&>:first-child]:ring-lamp-refuse";
+  "[&>:first-child]:rounded-md [&>:first-child]:bg-refuse [&>:first-child]:px-2 [&>:first-child]:py-[3px] [&>:first-child]:text-white";
 
 /** The id of a group's full list, which the toggle controls. */
 const listId = (i: number) => `reasons-codes-${i}`;
@@ -51,7 +50,7 @@ export function RefusalGroups({ total }: { total: number }) {
           opened.current = !open;
           setOpen(!open);
         }}
-        className="pill-line cursor-pointer scroll-mt-4 self-start bg-night-2"
+        className="pill-line cursor-pointer scroll-mt-4 self-start bg-white"
       >
         {open ? "Show the groups only" : `Show all ${total}`}
       </button>
@@ -76,7 +75,7 @@ export function RefusalGroups({ total }: { total: number }) {
                     key={code}
                     data-label={code}
                     data-hot={hot || undefined}
-                    className={`rounded-md px-2 py-[3px] text-sm font-medium ${hot ? "bg-night-2 text-refuse-lit ring-1 ring-inset ring-lamp-refuse" : "bg-line-soft text-ink"}`}
+                    className={`rounded-md px-2 py-[3px] text-sm font-medium ${hot ? "bg-refuse text-white" : "bg-line-soft text-ink"}`}
                   >
                     {REASON_LABEL[code]}
                   </li>

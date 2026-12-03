@@ -278,7 +278,7 @@ describe("the wall of marks (spec 2026-12-03 section 4.2)", () => {
     expect(quiet).toHaveAttribute("data-wall-newer", "recorded");
     expect(quiet).toHaveTextContent(`Recorded at block ${formatInt(Number(snapshot.block))}`);
     const row = quiet.className;
-    expect(row.split(" ")).toEqual(expect.arrayContaining(["flex", "h-11", "items-center"]));
+    expect(row.split(" ")).toEqual(expect.arrayContaining(["flex", "h-8", "items-center"]));
 
     rerender(<WallNewerFace k={2} block={RECORD_BLOCK_LABEL} />);
     const live = container.querySelector("[data-wall-newer]")!;

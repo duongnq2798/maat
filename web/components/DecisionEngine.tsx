@@ -13,7 +13,7 @@ import { prefersReducedMotion } from "@/lib/motion/reduced-motion";
 
 const MARK_STYLE: Record<CheckMark, string> = {
   PASS: "bg-accent-tint text-accent",
-  FAIL: "bg-night-2 text-refuse-lit ring-1 ring-inset ring-lamp-refuse",
+  FAIL: "bg-refuse text-white",
   SKIP: "bg-line-soft text-ink-2",
 };
 
@@ -90,7 +90,7 @@ export function DecisionEngine() {
   };
 
   return (
-    <div className="card overflow-hidden shadow-[0_1px_0_var(--color-line),0_30px_80px_-30px_rgb(0_0_0/0.6)]">
+    <div className="card overflow-hidden shadow-[0_1px_0_var(--color-line),0_30px_80px_-30px_color-mix(in_srgb,var(--color-ink)_28%,transparent)]">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface-head px-5 py-4">
         <div className="flex flex-col gap-0.5">
           <span className="font-mono text-xs font-semibold">DECISION ENGINE</span>
@@ -108,7 +108,7 @@ export function DecisionEngine() {
                 onClick={() => choose(id)}
                 className={`min-h-9 cursor-pointer rounded-full border-0 px-3.5 py-2 text-xs font-medium ${
                   on
-                    ? "bg-night-2 text-lcd ring-1 ring-inset ring-pass-lit"
+                    ? "bg-white text-ink shadow-[0_1px_2px_color-mix(in_srgb,var(--color-ink)_12%,transparent)]"
                     : "bg-transparent text-ink-2 hover:text-ink"
                 }`}
               >
@@ -147,15 +147,13 @@ export function DecisionEngine() {
           key={`verdict-${state.run}`}
           data-verdict={moment.allowed ? "allowed" : "refused"}
           data-reason={moment.reason}
-          className={`anim-stamp flex flex-wrap items-center justify-between gap-3 rounded-[14px] border bg-night-2 px-[18px] py-4 text-lcd ${
-            moment.allowed ? "border-lamp-pass" : "border-lamp-refuse"
+          className={`anim-stamp flex flex-wrap items-center justify-between gap-3 rounded-[14px] px-[18px] py-4 text-white ${
+            moment.allowed ? "bg-accent" : "bg-ink"
           }`}
         >
           <div className="flex flex-col gap-0.5">
             <span className="font-mono text-[11px] opacity-80">VAULT DECISION</span>
-            <span className={`text-[26px] font-semibold tracking-[-0.03em] ${moment.allowed ? "text-pass-lit" : "text-refuse-lit"}`}>
-              {moment.allowed ? "Allowed" : "Refused"}
-            </span>
+            <span className="text-[26px] font-semibold tracking-[-0.03em]">{moment.allowed ? "Allowed" : "Refused"}</span>
           </div>
           <div className="ml-auto flex flex-col gap-1.5 text-right">
             <ReasonTag code={moment.reason} tone="verdict" layout="stacked" />
