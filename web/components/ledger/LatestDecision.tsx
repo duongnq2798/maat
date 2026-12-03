@@ -8,6 +8,7 @@ import { decisionIntent, type DecisionTrail, type MainnetDecision, type SenderLa
 import { reasonDisplay } from "@/lib/chain/reason";
 import { basescanRefusalNote } from "@/lib/live/basescan";
 import { SENDER_LABELS, SenderSlot } from "./AgentTrail";
+import { filler } from "./filler";
 import { OwnLink } from "./OwnLink";
 import { Shim, ShimLine } from "./Shim";
 
@@ -55,7 +56,9 @@ function sourceLine(status: LatestStatus, block: bigint | null): string {
 /**
  * The vault's newest Decision, at the top of /ledger so a phone sees it on the first screen, with where it was read, a
  * jump to the full list, its Basescan link on the Logs tab and, for a refusal, why Basescan says Success. `template`
- * draws the same card with no link, for the invisible copy that holds the card's place (LatestSlot).
+ * draws the same card with no link, for the invisible copy that holds the card's place (LatestSlot): every word that
+ * would say something of a Decision (its source line, intent, verdict, reason, code, sender, time, links and note) is
+ * neutral filler of the same width (filler.ts), so the static HTML claims no Decision the vault never logged.
  */
 export function LatestDecision({
   decision: d,
@@ -80,6 +83,8 @@ export function LatestDecision({
   const reason = reasonDisplay(d.reason);
   const sender = widest?.sender ?? senderOf(d, trail);
   const name = status === "recorded" ? "Newest recorded" : "Latest Decision";
+  // The template's words: filler as wide as the card's, never a Decision's.
+  const say = (text: string) => (template ? filler(text) : text);
   const all = (
     <>
       All {formatInt(count)} {count === 1 ? "Decision" : "Decisions"}
@@ -99,15 +104,16 @@ export function LatestDecision({
         )}
       </div>
       <p data-latest-source="" className="mt-1 text-xs text-ink-2">
-        {sourceLine(status, block)}
+        {say(sourceLine(status, block))}
       </p>
       <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="text-base font-medium text-ink">{decisionIntent(d)}</span>
+        <span className="text-base font-medium text-ink">{say(decisionIntent(d))}</span>
         <span className={`inline-block rounded-lg px-2.5 py-1 text-xs font-semibold ${d.allowed ? "bg-accent-tint text-accent" : "bg-refuse-tint text-refuse"}`}>
-          {d.allowed ? "Allowed" : "Refused"} · {widest?.label ?? reason.label}
+          {say(`${d.allowed ? "Allowed" : "Refused"} · ${widest?.label ?? reason.label}`)}
         </span>
-        <code className="font-mono text-[11px] text-ink-2">{widest?.code ?? reason.code}</code>
-        <SenderSlot label={sender} />
+        <code className="font-mono text-[11px] text-ink-2">{say(widest?.code ?? reason.code)}</code>
+        {/* The slot alone holds the widest sender label's place; the template names no sender. */}
+        <SenderSlot label={template ? null : sender} />
       </p>
       {/* The time is one text node as wide as the longest time ("Fri 27 Nov 13:01 ET", 19 characters of a mono face),
           and the links sit at the line's end, so the line wraps the same and the links stay put when "block N" turns
@@ -116,15 +122,16 @@ export function LatestDecision({
           every width (a cap of 36rem left them mid-card on a wide screen, review V2). The Decision's own page (or its
           row) is the card's link to share. */}
       <p data-latest-links-line="" className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-[12px] text-ink-2">
-        <span style={{ minWidth: "19ch" }}>{d.timestamp !== null ? `${d.timeLabel} ET` : d.timeLabel}</span>
+        <span style={{ minWidth: "19ch" }}>{say(d.timestamp !== null ? `${d.timeLabel} ET` : d.timeLabel)}</span>
         {template ? (
           <span className="flex gap-x-4">
             <span>
-              Decision {formatInt(decisionNumber(d.txHash) ?? count)}
+              {filler(`Decision ${formatInt(decisionNumber(d.txHash) ?? count)}`)}
               <span aria-hidden="true"> →</span>
             </span>
             <span>
-              Basescan<span aria-hidden="true"> ↗</span>
+              {filler("Basescan")}
+              <span aria-hidden="true"> ↗</span>
             </span>
           </span>
         ) : (
@@ -141,9 +148,9 @@ export function LatestDecision({
         // so the line wraps where it did before and a font swap moves the card exactly as much as it did (measured at
         // 141 widths from 320 to 1440 px, PR #168).
         <p data-latest-basescan-note="" className="mt-1.5 text-xs text-ink-2">
-          {`${basescanRefusalNote(widest?.noteReason ?? d.reason)} `}
+          {`${say(basescanRefusalNote(widest?.noteReason ?? d.reason))} `}
           <br />
-          {REVERT_WHY}
+          {say(REVERT_WHY)}
         </p>
       )}
     </div>
@@ -199,8 +206,9 @@ const WIDEST: Widest = {
  * The card's place on /ledger, the same size from the first paint on. `template` (the newest Decision this build
  * records) is laid out under the card, invisible, never announced and never focused, as a refusal with the longest
  * reason label, code, note and sender label, so the place is as tall as any card with every line: a newer Decision read from Base,
- * a refusal of another reason sent by another sender included, moves nothing under it. The card, or its placeholder
- * before Base answers, sits at the top of the place, as tall as its own lines.
+ * a refusal of another reason sent by another sender included, moves nothing under it. Its words are filler of their
+ * width (LatestDecision's `template`), never a refusal the vault did not log. The card, or its placeholder before Base
+ * answers, sits at the top of the place, as tall as its own lines.
  */
 export function LatestSlot({ template, count, children }: { template: MainnetDecision; count: number; children: ReactNode | null }) {
   return (

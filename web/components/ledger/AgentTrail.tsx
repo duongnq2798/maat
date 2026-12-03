@@ -5,6 +5,7 @@ import { etLabel, type AnchorState, type BuilderCodeCheck, type DecisionTrail, t
 import type { LedgerSnapshot } from "@/lib/chain/load";
 import { claudeWrote, GENESIS, type BlobV1, type DecodedBlob } from "@/lib/chain/rationale";
 import { SITE } from "@/lib/site";
+import { filler } from "./filler";
 
 const CHIP = "inline-block rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold";
 
@@ -37,13 +38,14 @@ const WIDEST_LABEL = SENDER_LABELS.reduce((a, b) => (b.length > a.length ? b : a
 
 /**
  * A sender label in a place as wide and tall as the widest label, so its line wraps the same whichever label it holds,
- * or none while the transaction's calldata is not read yet (LatestDecision). The widest chip is unseen and never read out.
+ * or none while the transaction's calldata is not read yet (LatestDecision). The widest chip is unseen and never read out,
+ * and its words are filler of the same width (filler.ts): the static HTML names no sender a Decision did not have.
  */
 export function SenderSlot({ label }: { label: SenderLabel | null }) {
   return (
     <span style={{ display: "inline-grid" }}>
       <span aria-hidden="true" className={CHIP} style={{ gridArea: "1 / 1", visibility: "hidden" }}>
-        {WIDEST_LABEL}
+        {filler(WIDEST_LABEL)}
       </span>
       {label ? (
         <span data-sender-label={label} title={LABEL[label].title} className={`${CHIP} ${LABEL[label].className}`} style={{ gridArea: "1 / 1", justifySelf: "start" }}>
