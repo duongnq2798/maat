@@ -76,11 +76,11 @@ function TeamSet({ team }: { team: TeamTrace }) {
 }
 
 /**
- * The ten lines of the rule and the rows behind them, as plain text: every address and UID is text, never a link.
+ * The nine lines of the rule and the rows behind them, as plain text: every address and UID is text, never a link.
  * While the briefs are read (`state` "reading", `count` null) every line shows "…". When the read is incomplete or no
  * inbox is recorded, the brief lines say so in place of a number and list no row; the Decision lines, from the vault's
- * Decision logs, and the bounty line, from a committed list, keep their number. A Decision line gives under its number
- * how many of its Decisions the vault allowed and refused, and says "not read" while `decisions` is null.
+ * Decision logs, keep their number. A Decision line gives under its number how many of its Decisions the vault allowed
+ * and refused, and says "not read" while `decisions` is null.
  */
 export function ProofCounts({
   count,
@@ -143,9 +143,6 @@ export function ProofCounts({
       ) : null}
       {counted && c.hidden.length > 0 ? (
         <Table label="Hidden briefs" kind="hidden" head={["From", "Brief"]} rows={c.hidden.map((h) => [h.from, `#${h.id}`])} />
-      ) : null}
-      {!reading && c.bounty.length > 0 ? (
-        <Table label="Bounty claimants" kind="bounty" head={["Wallet", "Reproduction"]} rows={c.bounty.map((b) => [b.address, b.evidence])} />
       ) : null}
       {team ? <TeamSet team={team} /> : null}
     </div>

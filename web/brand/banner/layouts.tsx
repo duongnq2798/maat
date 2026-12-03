@@ -668,7 +668,7 @@ const FooterBox = ({ m, canvas, theme, inline = false }: { m: BannerModel; canva
   </div>
 );
 
-/** B6 at 1600: the vault's QR at top right, outside the paper, its caption under it; the ten lines get the whole paper. */
+/** B6 at 1600: the vault's QR at top right, outside the paper, its caption under it; the nine lines get the whole paper. */
 function DataWide({ m, theme, fit }: { m: BannerModel; theme: Theme; fit: Fit }) {
   const canvas = "wide" as const;
   const c = CONTENT[canvas];

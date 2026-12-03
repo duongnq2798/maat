@@ -522,12 +522,12 @@ function checkStamp(c: Captures) {
   return { t, pass };
 }
 
-/** The ten lines of the /proof rule and the --csv counts, from the same --to-block run. */
+/** The nine lines of the /proof rule and the --csv counts, from the same --to-block run. */
 export function recountLines(c: Captures): { lines: string[]; counts: Map<string, number>; toBlock: number } {
   const all = c.recount.stdout.split("\n");
   const start = all.findIndex((l) => l.startsWith("Owner by hand Decisions:"));
-  const lines = all.slice(start, start + 10);
-  if (start < 0 || lines.length !== 10 || !lines[9]!.startsWith("Bounty claimants:")) throw new Error("recount.mjs did not print the ten lines of the rule");
+  const lines = all.slice(start, start + 9);
+  if (start < 0 || lines.length !== 9 || !lines[8]!.startsWith("Hidden briefs:")) throw new Error("recount.mjs did not print the nine lines of the rule");
   const counts = new Map<string, number>();
   for (const row of c.recount.csv.trim().split("\n").slice(1)) {
     const [label, count] = row.split(",");
@@ -976,7 +976,7 @@ function recount(c: Captures): BannerModel {
     // The rule's line leads; the block it was counted to is the promise under it (growth review).
     headline: f.quote(QUOTES.everyAnswer),
     promise: HEADLINES.recount.replace("{block}", to),
-    chips: chips(CHIPS.recount, (chip) => (chip === "TEN LINES" ? lines.length === 10 : chip === "NO KEY" ? script.noKey : true)),
+    chips: chips(CHIPS.recount, (chip) => (chip === "NINE LINES" ? lines.length === 9 : chip === "NO KEY" ? script.noKey : true)),
     checks: null,
     proofLine: `node recount.mjs --to-block ${toRaw} → exit ${exit}`,
     proofChip: null,

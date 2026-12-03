@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Rebuilds the brief and Decision lines of the site's /proof page from Base mainnet alone, by the counting rule of
 // docs/superpowers/specs/2026-11-25-maat-inbox-design.md, section 5. It reads the deployments table from
-// deployments/README.md and the five lists from web/content/ (the team list, the team sends that no vault or inbox log
-// the trace reads gives, the hop stops, the hide-list and the bounty claimants), then every Brief log of the inbox, the
+// deployments/README.md and the four lists from web/content/ (the team list, the team sends that no vault or inbox log
+// the trace reads gives, the hop stops and the hide-list), then every Brief log of the inbox, the
 // team set traced at the block counted to, the vault's Decision logs that trace reads, each labelled by the rule, and
 // the Coinbase Verified Account of each outside wallet, over a keyless JSON-RPC.
 //
@@ -65,8 +65,8 @@ const USAGE = `Rebuilds the /proof brief and Decision lines from Base mainnet al
                      records and each log's transaction receipt holds it, and read only the other blocks; when a team
                      wallet then has fewer sends than its nonce, read the file's blocks from the RPC as well. Without
                      it, every log is read from the RPC, from the vault's deploy block on, and the recount depends on
-                     no file but the deployments table and the five lists.
-  --csv              print only the ten lines of the rule, as CSV with the columns ${CSV_HEAD}: count
+                     no file but the deployments table and the four lists.
+  --csv              print only the nine lines of the rule, as CSV with the columns ${CSV_HEAD}: count
                      is a number, or the word the line gives in place of one; allowed and refused are filled
                      on the Decision lines once they are read. The exit code is the same as without it.
   --sends <wallet>   print the entry of web/content/proof-sends.ts the wallet needs at block n: the transactions it
@@ -155,31 +155,22 @@ function wallets(briefs) {
 }
 
 /**
- * Team briefs apart; every other brief is an outside brief, hidden or not; bounty claimants from their list alone.
+ * Team briefs apart; every other brief is an outside brief, hidden or not.
  * `lists.team` is the whole team set: the members of the team trace.
  */
 export function countBriefs(briefs, lists) {
   const team = new Set(addresses(lists.team, "team"));
-  const claimants = addresses(lists.bounty, "bounty");
   if (!Array.isArray(lists.hidden) || !lists.hidden.every((id) => Number.isSafeInteger(id))) throw new Error("the hide-list is not a list of brief ids");
   const hidden = new Set(lists.hidden);
   const sorted = briefs.map((b) => ({ id: b.id, from: b.from.toLowerCase() })).sort((a, b) => a.id - b.id);
   const outside = sorted.filter((b) => !team.has(b.from));
   const inside = sorted.filter((b) => team.has(b.from));
-  const seen = new Set();
-  const bounty = lists.bounty.flatMap((c, i) => {
-    const address = claimants[i];
-    if (seen.has(address)) return [];
-    seen.add(address);
-    return [{ address, evidence: String(c.evidence) }];
-  });
   return {
     outsideBriefs: outside.length,
     outsideWallets: wallets(outside),
     teamBriefs: inside.length,
     teamWallets: wallets(inside),
     hidden: outside.filter((b) => hidden.has(b.id)),
-    bounty,
   };
 }
 
@@ -190,7 +181,7 @@ const briefsText = (n) => `${formatCount(n)} ${n === 1 ? "brief" : "briefs"}`;
 const STATE_TEXT = { incomplete: "incomplete", "not-deployed": "not deployed" };
 
 /**
- * The ten lines of the rule, in the order its table lists them, each with its number `n` or, when it has none, the
+ * The nine lines of the rule, in the order its table lists them, each with its number `n` or, when it has none, the
  * `word` it gives: a brief line the state's word, a Decision line "not read" until `decisions` is given. `split` is a
  * Decision line's Decisions the vault allowed and refused, once read. The same lines as count.ts proofLines.
  */
@@ -209,7 +200,6 @@ export function countLines(count, verified, state = "counted", decisions = null)
     decision("Brief-driven Decisions", t?.["brief-driven"]),
     brief("Team briefs", count.teamBriefs),
     brief("Hidden briefs", count.hidden.length),
-    { label: "Bounty claimants", n: count.bounty.length, word: null, split: null },
   ];
 }
 
@@ -217,8 +207,8 @@ export function countLines(count, verified, state = "counted", decisions = null)
 const ROW_LABEL = { "owner, by hand": "owner by hand", agent: "agent", probe: "probe", "brief-driven": "brief-driven" };
 
 /**
- * The lines /proof shows, in its words: the ten lines; every Decision with its label; when `state` is "counted", the
- * rows behind the brief lines; the bounty claimants; then `teamText`, the trace's lines. Otherwise each brief line gives
+ * The lines /proof shows, in its words: the nine lines; every Decision with its label; when `state` is "counted", the
+ * rows behind the brief lines; then `teamText`, the trace's lines. Otherwise each brief line gives
  * the state's word in place of a number.
  */
 export function reportLines(count, verified, state = "counted", teamText = [], decisions = null) {
@@ -238,7 +228,6 @@ export function reportLines(count, verified, state = "counted", teamText = [], d
     }),
     ...(counted ? count.teamWallets : []).map((w) => `Team wallet ${w.address}: ${briefsText(w.briefs)}`),
     ...(counted ? count.hidden : []).map((h) => `Hidden brief #${h.id} from ${h.from}`),
-    ...count.bounty.map((c) => `Bounty claimant ${c.address}: ${c.evidence}`),
     ...teamText,
   ];
 }
@@ -246,7 +235,7 @@ export function reportLines(count, verified, state = "counted", teamText = [], d
 /** A CSV cell: quoted, with its quotes doubled, when it holds a comma, a quote or a line break. */
 const csvCell = (v) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 
-/** --csv: CSV_HEAD, then the ten lines of countLines, with plain digits for a number and the line's word for none. */
+/** --csv: CSV_HEAD, then the nine lines of countLines, with plain digits for a number and the line's word for none. */
 export function csvLines(count, verified, state = "counted", decisions = null) {
   return [
     CSV_HEAD,
@@ -740,7 +729,6 @@ export async function main(argv, out = process.stdout, err = process.stderr) {
       sends: await list(root, "web/content/proof-sends.ts", "PROOF_SENDS"),
       stops: await list(root, "web/content/proof-stops.ts", "PROOF_STOPS"),
       hidden: await list(root, "web/content/ask-hidden.ts", "HIDDEN_BRIEFS"),
-      bounty: await list(root, "web/content/proof-bounty.ts", "PROOF_BOUNTY"),
     };
     countBriefs([], lists);
     const { DECISION_NOTE, TEAM_SET_NOTE, snapshotSeed, teamLines, traceTeam } = await import(TEAM_MODULE.href);
@@ -764,7 +752,7 @@ export async function main(argv, out = process.stdout, err = process.stderr) {
     say(`Maat /proof recount, from Base mainnet alone, by the counting rule of ${RULE}.`);
     say(`RPC ${source}: chain id ${chainId}, head block ${latest.toLocaleString("en-US")}.`);
     say(
-      `Lists: ${plural(lists.team.length, "team wallet", "team wallets")} (web/content/proof-team.ts), ${plural(lists.sends.length, "wallet's sent transactions", "wallets' sent transactions")} (web/content/proof-sends.ts), ${plural(lists.stops.length, "hop stop", "hop stops")} (web/content/proof-stops.ts), ${plural(lists.hidden.length, "hidden id", "hidden ids")} (web/content/ask-hidden.ts), ${plural(lists.bounty.length, "bounty claimant", "bounty claimants")} (web/content/proof-bounty.ts).`,
+      `Lists: ${plural(lists.team.length, "team wallet", "team wallets")} (web/content/proof-team.ts), ${plural(lists.sends.length, "wallet's sent transactions", "wallets' sent transactions")} (web/content/proof-sends.ts), ${plural(lists.stops.length, "hop stop", "hop stops")} (web/content/proof-stops.ts), ${plural(lists.hidden.length, "hidden id", "hidden ids")} (web/content/ask-hidden.ts).`,
     );
     if (!record) {
       say("MaatInbox is not recorded in deployments/README.md yet, so there is no brief to count. Counting starts when the inbox is recorded.");
