@@ -42,43 +42,69 @@ describe("the hall behind the hero (spec 2026-12-03 section 2.3)", () => {
     );
   });
 
-  it("lays a faint grid that fades and a floor edge to edge, each line 1 px at any size", () => {
+  it("lays a faint grid that fades and a floor of light edge to edge, lit at its middle and faded at both ends", () => {
     const { container } = render(<HallArt />);
     const room = container.querySelector("[data-hall-room]")!;
     expect(classes(room)).toEqual(expect.arrayContaining(["absolute", "inset-y-0", "left-[calc(50%_-_50vw)]", "w-screen", "h-full"]));
     expect(room.querySelector("pattern#hall-grid")).toHaveAttribute("patternUnits", "userSpaceOnUse");
     expect(room.querySelector("mask#hall-fade")).not.toBeNull();
-    const floor = room.querySelector("path[data-hall-floor]")!;
-    expect(floor.closest("svg")).toHaveAttribute("preserveAspectRatio", "none");
-    expect(floor).toHaveAttribute("vector-effect", "non-scaling-stroke");
+    // The floor runs along the room's last whole pixel row, 1 px, so it is one crisp line.
+    const floor = room.querySelector("line[data-hall-floor]")!;
+    expect(floor).toHaveAttribute("y1", "100%");
+    expect(floor).toHaveAttribute("y2", "100%");
+    expect(floor).toHaveAttribute("transform", "translate(0 -0.5)");
     expect(floor).toHaveAttribute("stroke-width", "1");
-    expect(classes(floor)).toContain("stroke-night-line");
+    // Not a divider: dividers are night-line from edge to edge; the floor is lamp-pass light that fades out at both ends.
+    expect(floor).toHaveAttribute("stroke", "url(#hall-floor-light)");
+    const light = room.querySelector("linearGradient#hall-floor-light")!;
+    expect(light).toHaveAttribute("gradientUnits", "userSpaceOnUse");
+    const stops = [...light.querySelectorAll("stop")];
+    expect(stops.map((st) => Number(st.getAttribute("stop-opacity")))).toEqual([0, 0.7, 0]);
+    for (const st of stops) expect(classes(st)).toContain("[stop-color:var(--color-lamp-pass)]");
   });
 
   it("draws an arch of two thin lines whose pillars stand in the gutter, 14 px and 8 px outside the text (the pillar ruling)", () => {
     const { container } = render(<HallArt />);
     const outer = container.querySelector('[data-hall-arch="outer"]')!;
     const inner = container.querySelector('[data-hall-arch="inner"]')!;
-    expect(classes(outer)).toEqual(expect.arrayContaining(["absolute", "inset-y-0", "-left-3.5", "h-full", "w-[calc(100%_+_28px)]"]));
-    expect(classes(inner)).toEqual(expect.arrayContaining(["absolute", "inset-y-0", "-left-2", "h-full", "w-[calc(100%_+_16px)]"]));
+    expect(classes(outer)).toEqual(expect.arrayContaining(["absolute", "top-0", "bottom-0", "-left-3.5", "w-[calc(100%_+_28px)]"]));
+    // The inner line runs 6 px inside the outer one, its crown 6 px lower.
+    expect(classes(inner)).toEqual(expect.arrayContaining(["absolute", "top-1.5", "bottom-0", "-left-2", "w-[calc(100%_+_16px)]"]));
     for (const box of [outer, inner]) {
-      expect(box).toHaveAttribute("viewBox", "0 0 1000 1000");
-      expect(box).toHaveAttribute("preserveAspectRatio", "none");
-      expect(box).toHaveAttribute("overflow", "visible");
-      const paths = box.querySelectorAll("path");
-      expect(paths).toHaveLength(1);
-      const p = paths[0]!;
-      // The pillars run down each box's edges, x = 0 and x = 1000, so they sit where the box's edges sit.
-      expect(p.getAttribute("d")).toMatch(/^M0 1000V\d+A500 \d+ 0 0 1 1000 \d+V1000$/);
-      expect(p).toHaveAttribute("vector-effect", "non-scaling-stroke");
-      expect(p).toHaveAttribute("stroke-width", "1");
-      expect(p).toHaveAttribute("fill", "none");
+      // The crown: a half ellipse across its box, stretched to the arch's width and the rise's height, 1 px at any size.
+      const crown = box.querySelector("path")!;
+      expect(box.querySelectorAll("path")).toHaveLength(1);
+      expect(crown.getAttribute("d")).toBe("M0 100A500 100 0 0 1 1000 100");
+      expect(crown.closest("svg")).toHaveAttribute("viewBox", "0 0 1000 100");
+      expect(crown.closest("svg")).toHaveAttribute("preserveAspectRatio", "none");
+      expect(crown).toHaveAttribute("vector-effect", "non-scaling-stroke");
+      // The crown's rise is a height in px, the same as the pillars' top, so the arch keeps its shape at every height of
+      // the hero and its crown rises over the text, never through it.
+      const rise = classes(crown.closest("svg")!).filter((c) => /^(sm:|xl:)?h-/.test(c) && c !== "h-full");
+      // Both lines meet their pillars 12 px into the H1's leading; the inner box starts 6 px lower, so it rises 6 px less.
+      expect(rise).toEqual(box === outer ? ["h-11", "sm:h-[52px]", "xl:h-9"] : ["h-[38px]", "sm:h-[46px]", "xl:h-[30px]"]);
+      const pillars = [...box.querySelectorAll("line[data-hall-pillar]")];
+      expect(pillars).toHaveLength(2);
+      const top = classes(pillars[0]!.closest("svg")!.parentElement!).filter((c) => /^(sm:|xl:)?top-/.test(c));
+      expect(top).toEqual(rise.map((c) => c.replace("h-", "top-")));
+      // Each pillar is centred on a whole pixel, half a pixel in from its box's edge: one crisp pixel wide.
+      expect(pillars[0]).toHaveAttribute("x1", "0.5");
+      expect(pillars[0]).toHaveAttribute("x2", "0.5");
+      expect(pillars[1]).toHaveAttribute("x1", "100%");
+      expect(pillars[1]).toHaveAttribute("transform", "translate(-0.5 0)");
+      for (const el of [crown, ...pillars]) {
+        expect(el).toHaveAttribute("stroke-width", "1");
+        expect(el).toHaveAttribute("fill", "none");
+      }
     }
-    expect(classes(outer.querySelector("path")!)).toContain("stroke-night-line");
-    expect(classes(inner.querySelector("path")!)).toContain("stroke-lamp-pass");
-    expect(inner.querySelector("path")).toHaveAttribute("stroke-opacity", "0.35");
+    for (const el of outer.querySelectorAll("path, line")) expect(classes(el)).toContain("stroke-night-line");
+    // The inner line's ruling: lamp-pass at 0.45, 1.8:1 on night, where the spec's 0.35 measured 1.53:1 drawn crisp.
+    for (const el of inner.querySelectorAll("path, line")) {
+      expect(classes(el)).toContain("stroke-lamp-pass");
+      expect(el).toHaveAttribute("stroke-opacity", "0.45");
+    }
     // No gold, no hex: every colour is a token class (spec 2.3, "not used").
-    expect(container.innerHTML).not.toMatch(/#[0-9a-fA-F]{6}\b/);
+    expect(container.innerHTML).not.toMatch(/#[0-9a-fA-F]{6}/);
   });
 
   it("lays a neutral glow behind the live strip's Balance, which never claims a verdict in the static HTML", () => {

@@ -123,8 +123,9 @@ for (const width of [320, 390, 768, 1440]) {
         contentRight: g.right - Number.parseFloat(pad.paddingRight),
         arches: [...document.querySelectorAll("#top [data-hall-arch]")].map((el) => {
           const r = el.getBoundingClientRect();
-          return { left: r.left, right: r.right };
+          return { left: r.left, right: r.right, crownBottom: el.querySelector("svg")!.getBoundingClientRect().bottom };
         }),
+        textTop: Math.min(box("#top h1").top, box("#top [data-weighbook]").top),
       };
     });
     // The pillar ruling: each arch line's pillars run down its box's edges, in the gutter, at least 4 px from the text
@@ -135,6 +136,8 @@ for (const width of [320, 390, 768, 1440]) {
       expect(a.right, `pillar at ${a.right}, text to ${m.contentRight}`).toBeGreaterThanOrEqual(m.contentRight + 4);
       expect(a.left).toBeGreaterThanOrEqual(0);
       expect(a.right).toBeLessThanOrEqual(width);
+      // The crown rises over the text, never through it: it meets its pillars within the H1's own leading, 12 px.
+      expect(a.crownBottom, `crown to ${a.crownBottom}, text from ${m.textTop}`).toBeLessThanOrEqual(m.textTop + 12.5);
     }
     expect(m.z).toBe("-10");
     expect(m.events).toBe("none");
