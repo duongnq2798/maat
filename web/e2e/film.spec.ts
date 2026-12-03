@@ -167,7 +167,7 @@ test("nothing scrolls sideways at 360 px with the band in view", async ({ page }
 
 // 2026-11-30, "the film poster on view": the poster, 52 KB, was the one image the landing fetched on arrival. Now the
 // first screen fetches none of it; the player gets it once it is within a screen of view (FilmPoster's rootMargin), and
-// once. Until then the player is an ink box, the body text's colour, never a white one.
+// once. Until then the player is a night box, the page's own ground (spec 2026-12-03 section 2.2), never a white one.
 for (const vp of VIEWPORTS) {
   test(`at ${vp.width}x${vp.height} the poster waits until the player is within a screen of view, then loads once`, async ({
     page,
@@ -182,11 +182,12 @@ for (const vp of VIEWPORTS) {
     const video = page.locator("#film video");
     await expect(video).not.toHaveAttribute("poster");
     expect(urls).not.toContain(poster);
-    const [box, ink] = await video.evaluate((el) => [
+    const [box, ground] = await video.evaluate((el) => [
       getComputedStyle(el).backgroundColor,
-      getComputedStyle(document.body).color,
+      getComputedStyle(document.body).backgroundColor,
     ]);
-    expect(box).toBe(ink);
+    expect(box).toBe(ground);
+    expect(box).toBe("rgb(8, 11, 24)");
 
     /** Puts the player's top edge `screens` screens below the bottom of the screen, at once. */
     const placeBelow = (screens: number) =>
@@ -210,3 +211,23 @@ for (const vp of VIEWPORTS) {
     expect(errors).toEqual([]);
   });
 }
+
+// On the night landing the poster, a white frame of the posted (light) cut, is shown as a night print of itself until
+// the visitor presses play: inverted, its hues turned back, the player's own controls left as they are. Play lifts it
+// for good, and the cut plays as it was posted (spec 2026-12-03 section 12 keeps the cut).
+test("on night the poster is a night print of its frame until play, and play shows the cut as posted", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const video = page.locator("#film video");
+  await video.scrollIntoViewIfNeeded();
+  await expect(video).toHaveAttribute("poster", FILM.poster);
+  const look = () => video.evaluate((el) => ({ filter: getComputedStyle(el).filter, ground: getComputedStyle(el).backgroundColor }));
+  // The box is see-through while the frame loads, so the inverted ground never flashes light.
+  await expect.poll(look).toEqual({ filter: "invert(1) hue-rotate(180deg)", ground: "rgba(0, 0, 0, 0)" });
+  await video.evaluate((v: HTMLVideoElement) => v.play().catch(() => undefined));
+  await expect(video).toHaveAttribute("data-played", "");
+  expect((await look()).filter).toBe("none");
+  await video.evaluate((v: HTMLVideoElement) => v.pause());
+  expect((await look()).filter).toBe("none");
+});

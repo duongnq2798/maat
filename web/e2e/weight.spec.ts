@@ -24,8 +24,22 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
  * refreshes, which lengthen the rounds line: 368,000 is the measured need plus 0.15%. The cuts the plan lists
  * ("Pay · armed", the day ticks) give back about 250 B, too little to fit; the live lamp and the fuzz row are never cut
  * silently. When a lighter landing lands, this number moves back down by the same rule.
+ *
+ * The owner's 3 Dec approval of the Night Hall (spec 2026-12-03 section 10, item 6 of the design: a gate may rise by
+ * the measured need plus at most 2%, with this comment) raised it to 375,000 for the night world and the wall of marks.
+ * On a local build of feat/night-hall-world against a local build of main at fef0ccad (same machine, same modules) the
+ * landing gains 7,662 B: +9,706 B of HTML (the wall's nine inline marks and the three featured stories,
+ * server-rendered and in their RSC payload, and HallArt), +986 B of CSS (the night remap and its exceptions), and
+ * -3,030 B of JS (OnTheRecord's tablist goes). Main weighs 366,569 B on CI at fef0ccad, so the landing should weigh
+ * 374,231 B on CI (JS 175,061, CSS 15,029), rounded up to the next 500 B with 500 B more: 375,000 is the measured need
+ * plus 0.21%. The JS budget falls by the same rule, from 185,000 to 176,000 (the need plus 0.54%); the CSS rise stays
+ * inside its 18,000. The PR's review fixes (a lit hall, tiles that hold any reason, the film poster's night print) then
+ * raised it to 376,000 by the same rule: measured the same way, against a local build of main's web tree at fef0ccad,
+ * the landing gains 8,527 B (HTML +10,405, CSS +1,271, JS -3,149), so it should weigh 375,096 B on CI (JS 174,942,
+ * CSS 15,314), rounded up to the next 500 B with 500 B more: 376,000 is the measured need plus 0.24%, and the JS budget
+ * of 176,000 is still the need plus 0.61%. These figures are local and provisional until the PR's CI run gives its own.
  */
-const BUDGET = { total: 368_000, js: 185_000, css: 18_000 } as const;
+const BUDGET = { total: 376_000, js: 176_000, css: 18_000 } as const;
 /** The two Geist woff2 files the landing preloads, gzipped, measured at P-1 (main at 66bd0d0 gives 140,786). */
 const FONT_BASELINE = 140_786;
 const FONT_TOLERANCE = 1_000;

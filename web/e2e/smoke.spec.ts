@@ -217,10 +217,11 @@ test("the Refusals section fills only the recorded refusal's label in red, in th
   const chip = section.locator('li[data-label][data-hot="true"]');
   await expect(chip).toHaveText("Market closed");
   await expect(chip).toBeVisible();
-  // --color-refuse #C2410C, white text on it.
-  await expect(chip).toHaveCSS("background-color", "rgb(194, 65, 12)");
-  await expect(chip).toHaveCSS("color", "rgb(255, 255, 255)");
-  await expect(section.locator('li[data-label="FEED_STALE"]')).not.toHaveCSS("background-color", "rgb(194, 65, 12)");
+  // On the night landing (spec 2026-12-03 section 4.3): refuse-lit #FF9B66 on night-2 #0F1427, ringed in lamp-refuse #FF5A1F.
+  await expect(chip).toHaveCSS("background-color", "rgb(15, 20, 39)");
+  await expect(chip).toHaveCSS("color", "rgb(255, 155, 102)");
+  expect(await chip.evaluate((el) => getComputedStyle(el).boxShadow)).toContain("rgb(255, 90, 31)");
+  await expect(section.locator('li[data-label="FEED_STALE"]')).not.toHaveCSS("background-color", "rgb(15, 20, 39)");
   await expect(section.locator("li[data-code]").first()).toBeHidden();
 
   await section.getByRole("button", { name: "Show all 19" }).click();
@@ -230,10 +231,11 @@ test("the Refusals section fills only the recorded refusal's label in red, in th
   const hot = section.locator('li[data-hot] [data-reason-tag="MARKET_CLOSED"]');
   const label = hot.locator("> :first-child");
   await expect(label).toHaveText("Market closed");
-  await expect(label).toHaveCSS("background-color", "rgb(194, 65, 12)");
-  await expect(label).toHaveCSS("color", "rgb(255, 255, 255)");
-  // The code beside it stays a muted tag: --color-ink-2 #5A6170, nothing filled.
-  await expect(hot.locator("> :last-child")).toHaveCSS("color", "rgb(90, 97, 112)");
+  await expect(label).toHaveCSS("background-color", "rgb(15, 20, 39)");
+  await expect(label).toHaveCSS("color", "rgb(255, 155, 102)");
+  expect(await label.evaluate((el) => getComputedStyle(el).boxShadow)).toContain("rgb(255, 90, 31)");
+  // The code beside it stays a muted tag: --color-ink-2, lcd-2 #B4BAC6 on the night landing, nothing filled.
+  await expect(hot.locator("> :last-child")).toHaveCSS("color", "rgb(180, 186, 198)");
   await expect(hot.locator("> :last-child")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   // Any other refusal's label has no fill.
   await expect(section.locator('li[data-code="FEED_STALE"] [data-reason-tag] > :first-child')).toHaveCSS(

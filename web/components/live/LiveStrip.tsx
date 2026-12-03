@@ -239,7 +239,11 @@ function Keys({ state, refreshing, hold, onRefresh, scanLine }: KeysProps) {
   );
 }
 
-/** The strip itself, on the page's one snapshot, in its chassis window. */
+/**
+ * The strip itself, on the page's one snapshot, in its chassis window. On the night landing the window's ground is
+ * transparent (spec 2026-12-03 section 2.3, the Night Hall plan's window ruling): chassis-2 is 1.09:1 on night, so the
+ * bezel keeps the window and the hall's glow reads through it behind the Balance.
+ */
 function Strip({ live }: { live: LiveSnapshotValue }) {
   const { state, refresh, refreshing, hold } = live;
   const { box, onRetry } = useRetry(state, refreshing, refresh);
@@ -253,7 +257,7 @@ function Strip({ live }: { live: LiveSnapshotValue }) {
       tabIndex={-1}
       data-live-strip={hold && state.status === "live" ? "paused" : state.status}
       reserve={STRIP_RESERVE}
-      className="weigh-grid relative pt-2 pb-2 text-[13px] leading-5"
+      className="weigh-grid relative pt-2 pb-2 text-[13px] leading-5 night:bg-transparent"
     >
       <Weighing state={state} refreshing={refreshing} />
       <LiveAnnouncer state={state} sentence={buySentence(hold)} held={hold} />

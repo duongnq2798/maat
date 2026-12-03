@@ -291,7 +291,7 @@ slideshows.
 
 | Shot | Bars at 96 BPM | Screen | Line, voiced word for word and burned in as karaoke |
 | --- | --- | --- | --- |
-| Thanksgiving | 3 (7.5 s) | The fallback, with no weighing yet: the landing's "On the record", Thanksgiving tab, where the recorded Decision prints in, then a slow push toward its verdict. A hook waits for the Decision's own page (`feat/ledger-decision-pages`, `feat/ledger-replay`) | "Thanksgiving. Claude proposed a buy, expecting a no. The vault said no." |
+| Thanksgiving | 3 (7.5 s) | The fallback, with no weighing yet: the landing's "On the record", Decision 3's featured line under the wall of marks, then a slow push toward its tile. A hook waits for the Decision's own page (`feat/ledger-decision-pages`, `feat/ledger-replay`) | "Thanksgiving. Claude proposed a buy, expecting a no. The vault said no." |
 | Replay | 3 (7.5 s) | Hook: the replay from the raw bytes (`feat/ledger-replay`) | "Replay it from the raw bytes: Claude's words, the hash the vault logged, and every check in order." |
 | Basescan | 2 (5 s) | An owner recording, `film/input/basescan-success-note.*`, once `fix/basescan-success-note` is live | "Basescan says Success: a no is recorded, not reverted." |
 | Ask | 2 (5 s) | Hook: a brief weighed on /ask (`feat/ask-weigh`) | "Now brief Maat's agent yourself. The vault weighs what it proposes." |

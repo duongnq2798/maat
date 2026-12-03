@@ -1200,3 +1200,186 @@
     }
   }
 }
+
+/* Night Hall (spec 2026-12-03 section 2.2): the landing, and only the landing, is night. app/(site)/page.tsx wraps
+   everything it renders in one [data-world="night"]. Inside it the light tokens point at night ones, so every token
+   class and the global a, .eyebrow, .lead, .card, .navlink, .wb-* and .time-range rules follow with no per-class edit,
+   and :focus-visible rings in pass-lit. The remap is plain CSS with var() only, never a hex: the token tests read each
+   token's first hex declaration, which stays the light one. line-strong, the control border, is a color-mix of two
+   tokens instead of night-line, so the second CTA's and the simulator's borders keep 3:1 on night and night-2
+   (night-line measures 1.34:1 and 1.25:1). The wrapper paints its own ground too, so a browser without :has() still
+   reads lcd on night. Parts the light pages share take a night form through the night: variant; the landing's own
+   parts have theirs written in (the exceptions table of section 2.2). */
+@custom-variant night (&:where([data-world="night"] *));
+
+@layer base {
+  [data-world="night"] {
+    --color-bg: var(--color-night);
+    --color-surface-head: var(--color-night);
+    --color-surface-soft: var(--color-night-2);
+    --color-ink: var(--color-lcd);
+    --color-ink-body: var(--color-lcd-2);
+    --color-ink-2: var(--color-lcd-2);
+    --color-ink-3: var(--color-lcd-2);
+    --color-label: var(--color-lcd-2);
+    --color-line: var(--color-night-line);
+    --color-line-soft: var(--color-night-line);
+    --color-line-strong: color-mix(in srgb, var(--color-lcd-2) 50%, var(--color-night-2));
+    --color-grid: var(--color-night-line);
+    --color-accent: var(--color-pass-lit);
+    --color-accent-tint: var(--color-night-2);
+    --color-accent-soft: var(--color-night-2);
+    --color-refuse: var(--color-refuse-lit);
+    --color-refuse-tint: var(--color-night-2);
+    background: var(--color-night);
+    color: var(--color-lcd);
+  }
+  /* The ground under the wrapper (overscroll, the gap under the ThumbBar) and the browser's own controls. */
+  :root:has([data-world="night"]) {
+    color-scheme: dark;
+  }
+  :root:has([data-world="night"]) body {
+    background: var(--color-night);
+    color: var(--color-lcd);
+  }
+}
+
+@layer components {
+  /* The hero's light tick ruler gives way to the hall's faint grid (HallArt, section 2.3). Its node stays, as
+     test/instrument-hero.test.tsx pins it. Any other ruler on the landing (the Weighbook's) is drawn in the hall's
+     line. */
+  [data-world="night"] #top > [data-ruler] {
+    display: none;
+  }
+  [data-world="night"] [data-ruler] {
+    --color-tick: var(--color-night-line);
+  }
+  /* Every Balance on the night landing is drawn as tone="inverse" draws one: lcd strokes, and an unlit tick a dark
+     notch. Without this, the engine card's and the fork engine's light Balances would keep MARK's ink, which their
+     attributes set. */
+  [data-world="night"] .balance {
+    --tick-off: var(--color-chassis-line);
+  }
+  [data-world="night"] .balance > path,
+  [data-world="night"] .balance .balance-pan > path:first-child,
+  [data-world="night"] .balance .balance-beam > path:first-child {
+    stroke: var(--color-lcd);
+  }
+  [data-world="night"] .balance rect {
+    fill: var(--color-lcd);
+  }
+  /* HallGlow (components/sections/HallArt.tsx): neutral lcd-2 at 0.12 until a live answer lands, faint but seen
+     (night-line at 0.18 would measure 1.04:1). PR 3's crossfade sets --hall-glow to lamp-pass or lamp-refuse and
+     --hall-glow-opacity to 0.16; the static HTML never claims a verdict. */
+  .hall-glow {
+    opacity: var(--hall-glow-opacity, 0.12);
+  }
+  .hall-glow stop {
+    stop-color: var(--hall-glow, var(--color-lcd-2));
+  }
+  /* SigilWall (components/sections/SigilWall.tsx, spec 2026-12-03 section 4.2). A tile is a night-2 plate in the hall's
+     line; pointed at, and while it is the featured Decision, it is outlined in its lamp (lcd-2 for a bill, never blue).
+     Its ground and border are set here, not in utilities, so the outline's colour wins without !important. */
+  .wall-tile {
+    --tile-lamp: var(--color-lcd-2);
+    border: 1px solid var(--color-night-line);
+    border-radius: 14px;
+    background: var(--color-night-2);
+    color: var(--color-lcd);
+    transition:
+      border-color var(--t-tick) var(--ease-instrument),
+      box-shadow var(--t-tick) var(--ease-instrument);
+  }
+  .wall-tile[data-kind="refused"] {
+    --tile-lamp: var(--color-lamp-refuse);
+  }
+  .wall-tile[data-kind="allowed"] {
+    --tile-lamp: var(--color-lamp-pass);
+  }
+  .wall-tile:hover,
+  .wall-tile[data-feature="holiday"] {
+    border-color: var(--tile-lamp);
+    box-shadow: 0 0 0 1px var(--tile-lamp);
+  }
+  .wall-tile:focus-visible {
+    outline: 2px solid var(--color-pass-lit);
+    outline-offset: 2px;
+  }
+  /* Forced colours set the border's colour and drop the box-shadow, so the border's width is the outline: on the
+     featured tile, on the tile pointed at, and, from md, on the moment the featured line tells (below). */
+  @media (forced-colors: active) {
+    .wall-tile:hover,
+    .wall-tile[data-feature="holiday"] {
+      border-width: 3px;
+    }
+  }
+  /* The featured line: the three stories share one grid cell. Decision 3's shows, with JS or without, and always below
+     md. From md, WallFeature names the last featured tile pointed at or focused in the line's data-shown, and it stays
+     until another is (WCAG 1.4.13): that moment's story shows, its tile is outlined, and Decision 3's outline steps
+     back meanwhile. */
+  [data-featured-line] > [data-featured]:not([data-featured="holiday"]) {
+    visibility: hidden;
+  }
+  @media (min-width: 48rem) {
+    [data-featured-line][data-shown="before-close"] > [data-featured="before-close"],
+    [data-featured-line][data-shown="after-close"] > [data-featured="after-close"] {
+      visibility: visible;
+    }
+    [data-featured-line]:is([data-shown="before-close"], [data-shown="after-close"]) > [data-featured="holiday"] {
+      visibility: hidden;
+    }
+    [data-sigil-wall]:has([data-shown="before-close"]) .wall-tile[data-feature="before-close"],
+    [data-sigil-wall]:has([data-shown="after-close"]) .wall-tile[data-feature="after-close"] {
+      border-color: var(--tile-lamp);
+      box-shadow: 0 0 0 1px var(--tile-lamp);
+    }
+    [data-sigil-wall]:has([data-shown="before-close"], [data-shown="after-close"]) .wall-tile[data-feature="holiday"]:not(:hover) {
+      border-color: var(--color-night-line);
+      box-shadow: none;
+    }
+    @media (forced-colors: active) {
+      [data-sigil-wall]:has([data-shown="before-close"]) .wall-tile[data-feature="before-close"],
+      [data-sigil-wall]:has([data-shown="after-close"]) .wall-tile[data-feature="after-close"] {
+        border-width: 3px;
+      }
+      [data-sigil-wall]:has([data-shown="before-close"], [data-shown="after-close"]) .wall-tile[data-feature="holiday"]:not(:hover) {
+        border-width: 1px;
+      }
+    }
+  }
+  /* The simulator's time slider shades the NYSE session of the chosen day. Through the remap alone the session would be
+     night-2 against closed hours in night-line: darker than them, and 1.25:1 apart. On night the session is lamp-pass,
+     3.40:1 above the track's night-line, so the window that explains a refusal reads as before. The thumb stays the
+     remap's lcd. */
+  [data-world="night"] .time-range::-webkit-slider-runnable-track {
+    background: linear-gradient(
+      to right,
+      var(--color-night-line) var(--open),
+      var(--color-lamp-pass) var(--open) var(--close),
+      var(--color-night-line) var(--close)
+    );
+  }
+  [data-world="night"] .time-range::-moz-range-track {
+    background: linear-gradient(
+      to right,
+      var(--color-night-line) var(--open),
+      var(--color-lamp-pass) var(--open) var(--close),
+      var(--color-night-line) var(--close)
+    );
+  }
+}
+
+/* The film's poster is a white frame of the posted cut, which keeps the earlier, light look (spec 2026-12-03 section
+   12). Until the first play, the night landing shows it as a night print of itself: inverted, its hues turned back, so
+   the verdict stays ember and the link blue, and the player's own controls inverted back as they are. The box is
+   see-through meanwhile, so its inverted ground never flashes light while the frame loads; these rules sit with the
+   utilities, so they outrank the player's bg-night. Play lifts the print for good (FilmPoster). */
+@layer utilities {
+  [data-world="night"] #film video[poster]:not([data-played]) {
+    filter: invert(1) hue-rotate(180deg);
+    background: transparent;
+  }
+  [data-world="night"] #film video[poster]:not([data-played])::-webkit-media-controls {
+    filter: invert(1) hue-rotate(180deg);
+  }
+}

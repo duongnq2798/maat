@@ -131,7 +131,9 @@ describe("Claude's reason in the hero (content/hero-reason.ts)", () => {
     expect(fig.getAttribute("class")!.split(" ")).toEqual(
       expect.arrayContaining(["col-span-full", "max-sm:hidden", "xl:col-span-1", "xl:col-start-1", "xl:row-start-3"]),
     );
-    expect(grid.children).toHaveLength(5);
+    // The hall's two aria-hidden parts lead the grid since spec 2026-12-03 (the Night Hall, section 2.3); the content
+    // is still five children, the reason's figure last.
+    expect([...grid.children].filter((c) => !c.matches("[data-hall-art], [data-hall-glow]"))).toHaveLength(5);
     expect(within(fig).getByText(/^Why Maat's agent made its first allowed trade · Fri 27 Nov 10:15 ET$/)).toBeInTheDocument();
     expect(fig).toHaveTextContent("BUY GOOGLc · $4.64");
     expect(fig).toHaveTextContent("Allowed · All checks passed OK");
