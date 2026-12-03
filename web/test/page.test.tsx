@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import Page from "@/app/(site)/page";
+import { recordedRows } from "@/components/sections/vault-rows";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { REASON_GROUPS, REASON_LABEL, REASON_MEANING, REASONS, type RefusalCode } from "@/content/reasons";
 import { SITE } from "@/lib/site";
@@ -209,26 +210,30 @@ describe("landing page", () => {
 
   it("explains the treasury loop with fact-backed numbers and where each step stands", () => {
     setup();
-    expect(screen.getByRole("heading", { level: 2, name: "Buying is live. Paying is armed." })).toBeInTheDocument();
-    expect(screen.getByText(/rebalanced past a 5% drift/)).toBeInTheDocument();
-    // README "Status": x402 was dropped for this season. On Base mainnet the vault has recorded buys and one sell: supply
-    // and borrow ran in fork tests. Paying is armed, not "not yet": every live round queues a PAY_EXPENSE once the unpaid
-    // Claude bill reaches the minimum, so the label stays true when the first bill lands.
-    const labels = [...document.querySelectorAll("section[aria-labelledby=loop-title] ol > li > span")].map((el) => el.textContent);
-    expect(labels).toEqual([
-      "01 · Earn · dropped",
-      "02 · Buy · live",
-      "03 · Supply · fork only",
-      "04 · Borrow · fork only",
-      "05 · Pay · armed",
-    ]);
+    // Story plan P0-2, ruling R1: the vault paid its first bill, so the heading says so.
+    expect(screen.getByRole("heading", { level: 2, name: "Buying is live. Its first bill is paid." })).toBeInTheDocument();
+    const section = document.querySelector("section[aria-labelledby=loop-title]")!;
+    // DEFAULT_POLICY.driftBps is 500: a stock's weight 5 percentage points off its target, not 5% of it.
+    expect(within(section as HTMLElement).getByText(/rebalanced past a 5-point drift/)).toBeInTheDocument();
+    expect(section.textContent).not.toMatch(/% drift/);
+    expect(readFileSync("../agent/src/policy.ts", "utf8")).toContain("driftBps: 500,");
+    // Only buying and paying are live, so only they are steps. The vault's Decisions say when the one bill was paid:
+    // exactly one PAY_EXPENSE, allowed, on Tue 1 Dec in New York (and in UTC).
+    const labels = [...section.querySelectorAll("ol > li > span")].map((el) => el.textContent);
+    expect(labels).toEqual(["01 · Buy · live", "02 · Pay · paid once, Tue 1 Dec"]);
+    const bills = recordedRows(MAINNET_DECISIONS.value).filter((r) => r.action === "PAY_EXPENSE");
+    expect(bills).toHaveLength(1);
+    expect(bills[0]!.allowed).toBe(true);
+    expect(bills[0]!.timeLabel).toMatch(/^Tue 1 Dec \d\d:\d\d$/);
+    expect(new Date(bills[0]!.timestamp! * 1000).toISOString().slice(0, 10)).toBe("2026-12-01");
     expect(screen.queryByText(/pays its own way/)).toBeNull();
-    const runOnce = readFileSync("../agent/src/loop/runOnce.ts", "utf8");
-    expect(runOnce).toContain("if (unpaid >= d.billMinUsd6) {");
-    expect(runOnce).toContain('queue.push({ p: { action: "PAY_EXPENSE"');
-    // A borrow is refused below the floor, so "never below" (equal is allowed), not "above".
-    expect(screen.getByText("A loan covers compute, never below the health factor floor.")).toBeInTheDocument();
-    expect(readFileSync("../contracts/src/MandateVault.sol", "utf8")).toContain("if (hf < _mandate.minHealthFactor) return Reason.HEALTH_FACTOR_LOW;");
+    // Lending is one line, not three steps: built, tested on a fork of Base, and off for the agent. The vault records no
+    // credit Decision on Base mainnet, and the agent's policy keeps credit actions off by default.
+    expect(within(section as HTMLElement).getByText("Lending: built and tested on a copy of Base, not switched on for the agent.")).toBeInTheDocument();
+    expect(recordedRows(MAINNET_DECISIONS.value).filter((r) => ["SUPPLY", "WITHDRAW_COLLATERAL", "BORROW", "REPAY"].includes(r.action))).toEqual([]);
+    expect(readFileSync("../agent/src/policy.ts", "utf8")).toContain("creditActions: false };");
+    expect(readFileSync("../contracts/test/fork/MandateVaultCreditFork.t.sol", "utf8")).toContain("function test_creditLoopInSession()");
+    expect(section.textContent).not.toMatch(/armed|Equities Hub|health factor|x402|fork only/i);
   });
 
   it("closes with the CTA, disclaimer and tagline verbatim", () => {
