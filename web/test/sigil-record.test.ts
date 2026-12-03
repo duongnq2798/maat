@@ -4,6 +4,9 @@ import { describe, expect, it } from "vitest";
 import snapshot from "@/content/generated/decisions-snapshot.json";
 import { DECISION_PAGES } from "@/content/decision-pages";
 import { RECORDED_SIGILS, recordedSigilSvg } from "@/lib/sigil/record";
+import { scenarioSeed } from "@/lib/sigil/seed";
+import { sigilShape } from "@/lib/sigil/shape";
+import { sigilSvg, type SigilTone } from "@/lib/sigil/svg";
 
 describe("the record's sigils (spec 3.4, 3.6)", () => {
   it("has one sigil per recorded Decision, in page order", () => {
@@ -46,5 +49,27 @@ describe("the record's sigils (spec 3.4, 3.6)", () => {
   it("draws no two recorded marks alike", () => {
     const svgs = RECORDED_SIGILS.map((s) => recordedSigilSvg(s, "night", 120));
     expect(new Set(svgs).size).toBe(svgs.length);
+  });
+
+  it("never draws a simulated seed the same as any recorded mark (spec 3.6)", () => {
+    // The kind attribute is dropped before comparing, so the check is on the drawing itself, not on its label.
+    const drawing = (svg: string) => svg.replace(/ data-sigil-kind="[^"]*"/, "");
+    const scenarios = ["", "?day=2026-11-26&at=10:30&buy=NVDAc-20", "?day=2026-11-27&at=15:59&sell=TSLAc-5", "?day=2026-11-28&at=09:00&buy=AAPLc-1"];
+    const positions = [{ check: 4 }, ...RECORDED_SIGILS.flatMap((s) => (s.at ? [s.at] : []))];
+    for (const tone of ["night", "paper"] as SigilTone[]) {
+      for (const size of [120, 28]) {
+        const recorded = new Set(RECORDED_SIGILS.map((s) => drawing(recordedSigilSvg(s, tone, size))));
+        for (const text of scenarios) {
+          const seed = scenarioSeed(text);
+          for (const action of ["BUY", "SELL", "PAY_EXPENSE"] as const) {
+            const simulated = [
+              sigilShape({ seed, kind: "simulated-allowed", action, size }),
+              ...positions.map((at) => sigilShape({ seed, kind: "simulated-refused", action, at, size })),
+            ];
+            for (const shape of simulated) expect(recorded.has(drawing(sigilSvg(shape, tone, size))), `${shape.kind} ${text} ${action} ${tone} ${size}`).toBe(false);
+          }
+        }
+      }
+    }
   });
 });
