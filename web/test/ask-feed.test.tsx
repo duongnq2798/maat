@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { Address } from "viem";
 import { describe, expect, it } from "vitest";
 import { BriefCounters, BriefFeed } from "@/app/(site)/ask/BriefFeed";
@@ -99,6 +99,69 @@ describe("BriefFeed renders every brief as inert plain text", () => {
   it("says so when there is no brief yet", () => {
     render(<BriefFeed items={[]} />);
     expect(screen.getByText("No brief yet.")).toBeInTheDocument();
+  });
+});
+
+describe("each brief's permalink, /ask#b-N", () => {
+  const two = () => feed([brief(1, ALICE, "first"), brief(2, BOB, "second")]);
+  const row = (id: number) => document.getElementById(`b-${id}`)!;
+
+  it("gives each row the id b-N, so /ask#b-N names it, and keeps the rows free of links", () => {
+    render(<BriefFeed items={two()} />);
+    const items = within(screen.getByRole("list", { name: "Briefs" })).getAllByRole("listitem");
+    expect(items.map((li) => li.id)).toEqual(["b-2", "b-1"]);
+    expect(row(2)).toHaveAttribute("data-brief-id", "2");
+    expect(screen.getByRole("list", { name: "Briefs" }).querySelectorAll("a, [href]")).toHaveLength(0);
+  });
+
+  it("copies the brief's own link, /ask#b-N on this site, and says so to a screen reader", async () => {
+    const copied: string[] = [];
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t: string) => void copied.push(t) } });
+    try {
+      render(<BriefFeed items={two()} />);
+      const button = within(row(1)).getByRole("button", { name: "Copy link to brief #1" });
+      await act(async () => fireEvent.click(button));
+      expect(copied).toEqual([`${window.location.origin}/ask#b-1`]);
+      expect(within(row(1)).getByRole("button", { name: "Copied link to brief #1" })).toBeInTheDocument();
+      const said = row(1).querySelector("[data-link-copied]")!;
+      expect(said).toHaveAttribute("aria-live", "polite");
+      expect(said).toHaveTextContent("Link to brief #1 copied.");
+      expect(row(2).querySelector("[data-link-copied]")).toHaveTextContent("");
+    } finally {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
+  it("shows the link to select by hand, as text, when the clipboard refuses the copy", async () => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => Promise.reject(new Error("denied")) } });
+    try {
+      render(<BriefFeed items={two()} />);
+      await act(async () => fireEvent.click(within(row(2)).getByRole("button", { name: "Copy link to brief #2" })));
+      const said = row(2).querySelector("[data-link-copied]")!;
+      expect(said).toHaveTextContent(`Copy failed. The link is ${window.location.origin}/ask#b-2`);
+      expect(said).not.toHaveClass("sr-only");
+      expect(row(2).querySelectorAll("a, [href]")).toHaveLength(0);
+    } finally {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
+  it("marks \"yours\" only on the briefs the connected wallet sent, whatever the address's case", () => {
+    const { rerender } = render(<BriefFeed items={two()} />);
+    expect(document.querySelectorAll("[data-yours]")).toHaveLength(0);
+    rerender(<BriefFeed items={two()} mine={ALICE.toLowerCase() as Address} />);
+    expect(row(1).querySelector("[data-yours]")).toHaveTextContent("yours");
+    expect(row(2).querySelector("[data-yours]")).toBeNull();
+    rerender(<BriefFeed items={two()} mine={null} />);
+    expect(document.querySelectorAll("[data-yours]")).toHaveLength(0);
+  });
+
+  it("marks the row a permalink names, and lets it take the focus", () => {
+    render(<BriefFeed items={two()} target={1} />);
+    expect(row(1)).toHaveAttribute("data-target");
+    expect(row(1)).toHaveAttribute("tabindex", "-1");
+    expect(row(2)).not.toHaveAttribute("data-target");
+    expect(row(2)).not.toHaveAttribute("tabindex");
   });
 });
 

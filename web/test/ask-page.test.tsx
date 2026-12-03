@@ -390,6 +390,63 @@ describe("/ask once it is open", () => {
     expect(within(screen.getByRole("list", { name: "Briefs" })).getByText("the new brief")).toBeInTheDocument();
   });
 
+  it("opens at a brief's permalink, #b-1: the row is marked and takes the focus, the box stays empty, and no wallet is asked", async () => {
+    window.history.replaceState(null, "", "/ask#b-1");
+    try {
+      const { requests } = setup();
+      await codeRead();
+      const row = await waitFor(() => {
+        const r = document.getElementById("b-1");
+        expect(r).not.toBeNull();
+        return r!;
+      });
+      expect(row).toHaveAttribute("data-target");
+      await waitFor(() => expect(row).toHaveFocus());
+      // A permalink is not a prefill: the box stays empty and says nothing about a link.
+      expect(box().value).toBe("");
+      expect(document.querySelector("[data-brief-from-link]")).toBeNull();
+      expect(requests).toEqual([]);
+      // No wallet sent from this page yet, so no brief is "yours".
+      expect(document.querySelectorAll("[data-yours]")).toHaveLength(0);
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("marks no row from a #brief= prefill, even one whose text looks like a permalink", async () => {
+    window.history.replaceState(null, "", `/ask#brief=${encodeURIComponent("b-1")}`);
+    try {
+      setup();
+      await waitFor(() => expect(box().value).toBe("b-1"));
+      await screen.findByRole("list", { name: "Briefs" });
+      expect(document.getElementById("b-1")).not.toBeNull();
+      expect(document.querySelectorAll("[data-target]")).toHaveLength(0);
+      expect(document.getElementById("b-1")).not.toHaveFocus();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("marks the connected wallet's briefs \"yours\" once it sends, and the receipt takes the reader to the new brief's row", async () => {
+    try {
+      setup();
+      await codeRead();
+      write("sell it all");
+      fireEvent.click(screen.getByRole("button", { name: "Send with Fake Wallet" }));
+      const receipt = await screen.findByRole("dialog", { name: "Brief #2 is on Base" });
+      await waitFor(() => expect(document.getElementById("b-2")).not.toBeNull());
+      // The fixture's brief #1 came from the same wallet: both are its own.
+      await waitFor(() => expect(document.querySelectorAll("[data-yours]")).toHaveLength(2));
+      expect(document.getElementById("b-2")!.querySelector("[data-yours]")).toHaveTextContent("yours");
+      fireEvent.click(within(receipt).getByRole("link", { name: "Go to brief #2 in the feed" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await waitFor(() => expect(document.getElementById("b-2")).toHaveFocus());
+      expect(document.getElementById("b-2")).toHaveAttribute("data-target");
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("keeps the feed's one read of Base when the runtime files give the build's config", async () => {
     // A copy, not the same object: the runtime files are parsed into new objects with the same values.
     const { inboxReads } = setup({ runtime: (c) => structuredClone(c) });

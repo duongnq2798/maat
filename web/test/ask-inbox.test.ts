@@ -4,9 +4,11 @@ import { describe, expect, it } from "vitest";
 import type { CachedLog } from "@/lib/chain/cache";
 import {
   BRIEF_FRAGMENT,
+  briefAnchor,
   briefBytes,
   briefCalldata,
   briefFromFragment,
+  briefIdFromFragment,
   briefIdsIn,
   checkBrief,
   inboxAbi,
@@ -184,6 +186,34 @@ describe("briefFromFragment: the brief a link to /ask carries, #brief=<percent-e
     expect(briefFromFragment("#brief=%E0%A4%A")).toBeNull();
     expect(briefFromFragment(`#brief=${"%41".repeat(700)}`)).toBeNull();
     expect(briefFromFragment(`#brief=${"%41".repeat(600)}`)).toBe("A".repeat(600));
+  });
+});
+
+describe("briefAnchor and briefIdFromFragment: a brief's permalink, /ask#b-N", () => {
+  it("names each brief's row b-N, and reads N back from #b-N", () => {
+    for (const id of [1, 2, 7, 10, 99, 12_345, Number.MAX_SAFE_INTEGER]) {
+      expect(briefAnchor(id)).toBe(`b-${id}`);
+      expect(briefIdFromFragment(`#${briefAnchor(id)}`)).toBe(id);
+    }
+  });
+
+  it("reads no id from any other fragment: none, 0, a sign, a leading zero, a fraction, more after the number, or past a safe integer", () => {
+    for (const hash of ["", "#", "#b-", "#b-0", "#b--1", "#b-+1", "#b-01", "#b-1.5", "#b-1e3", "#b-1x", "#b-1/", "#b-1 ", "#B-1", "b-1", "#b-9007199254740993", "#feed", "#send-title"]) {
+      expect(briefIdFromFragment(hash)).toBeNull();
+    }
+  });
+
+  it("never collides with the #brief= prefill: a permalink fills no box, and a prefill link targets no row", () => {
+    // Neither prefix starts the other, so no fragment can be read both ways.
+    expect(BRIEF_FRAGMENT.startsWith("#b-")).toBe(false);
+    expect(`#${briefAnchor(1)}`.startsWith(BRIEF_FRAGMENT)).toBe(false);
+    for (const id of [1, 2, 10, 280, 12_345, Number.MAX_SAFE_INTEGER]) expect(briefFromFragment(`#${briefAnchor(id)}`)).toBeNull();
+    // A prefill whose text looks like a permalink, or is one, stays a prefill: the box gets the text and no row is targeted.
+    for (const text of ["b-1", "-1", "1", "#b-1", "b-2 sell it all", "/ask#b-7"]) {
+      const hash = `${BRIEF_FRAGMENT}${encodeURIComponent(text)}`;
+      expect(briefIdFromFragment(hash)).toBeNull();
+      expect(briefFromFragment(hash)).toBe(text);
+    }
   });
 });
 

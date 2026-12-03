@@ -9,7 +9,9 @@ import { HIDDEN_BRIEFS } from "@/content/ask-hidden";
 import { useJournal, type JournalView } from "@/components/ledger/useJournal";
 import { RpcErrorCard } from "@/components/ui/RpcErrorCard";
 import {
+  briefAnchor,
   briefAnswers,
+  briefIdFromFragment,
   readBriefs,
   readBriefVerdicts,
   weighingCounts,
@@ -43,11 +45,27 @@ function journalSource(view: JournalView, briefs: readonly Brief[]): JournalSour
 }
 
 /**
+ * The brief the address's fragment names, /ask#b-N, read when the page opens and on every hashchange; `n` counts the
+ * reads, so the same brief named again is gone to again. A #brief= prefill names none (briefIdFromFragment).
+ */
+function useFragmentBrief(): { id: number | null; n: number } {
+  const [target, setTarget] = useState<{ id: number | null; n: number }>({ id: null, n: 0 });
+  useEffect(() => {
+    const read = () => setTarget((t) => ({ id: briefIdFromFragment(window.location.hash), n: t.n + 1 }));
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+  return target;
+}
+
+/**
  * The counters and the feed of weighings. The Brief logs come first, read again whenever `reloadKey` changes, from the
  * committed Brief snapshot once Base confirms it and from Base after it; once they are read, three sources are read
  * beside them, each for its own piece of every weighing: the published agent journal (the reply and the adopted flag),
  * the vault's brief-keyed Decision logs (the verdict), and /proof's team set (the "team" mark and the team's own line).
- * With no brief none of the three is needed.
+ * With no brief none of the three is needed. The brief a permalink names (/ask#b-N) is outlined, scrolled to and given
+ * the focus once its row is in the feed, which can be after a few reads; `mine` marks the connected wallet's briefs.
  */
 export function BriefsPanel({
   inbox,
@@ -59,6 +77,7 @@ export function BriefsPanel({
   journal: readAnswers = readJournal,
   team: readTeam,
   briefsSnapshot = fetchBriefsSnapshotJson,
+  mine = null,
 }: {
   inbox: InboxDeployment;
   vault: Address;
@@ -72,6 +91,8 @@ export function BriefsPanel({
   team?: TeamReader;
   /** The committed Brief snapshot, as /data/briefs-snapshot.json serves it; fetched once, when the panel mounts. */
   briefsSnapshot?: () => Promise<unknown>;
+  /** The wallet this page connected to send a brief, whose briefs say "yours". */
+  mine?: Address | null;
 }) {
   const [read, setRead] = useState<Read>({ state: "reading" });
   const [attempt, setAttempt] = useState(0);
@@ -155,6 +176,24 @@ export function BriefsPanel({
   // Every Retry and "Read again" takes its own button away: the panel, the same element in every state, takes focus
   // first, so a keyboard is not left on <body> while Base is read again, nor when the read fails again.
   const panel = useRef<HTMLDivElement>(null);
+  // Goes to the row a permalink names once it is in the feed, once for each time the address names it.
+  const target = useFragmentBrief();
+  const went = useRef(0);
+  useEffect(() => {
+    if (target.id === null || went.current === target.n) return;
+    const row = document.getElementById(briefAnchor(target.id));
+    if (row === null || row.getAttribute("data-brief-id") !== String(target.id)) return;
+    went.current = target.n;
+    row.scrollIntoView?.({ block: "start" });
+    row.focus({ preventScroll: true });
+  });
+  // A permalink to a brief the complete feed does not show: hidden by the owner, or not on Base (yet).
+  const targetMissing =
+    target.id !== null && read.state === "read" && read.complete && !read.briefs.some((b) => b.id === target.id && !hidden.includes(b.id))
+      ? hidden.includes(target.id) && read.briefs.some((b) => b.id === target.id)
+        ? `Brief #${target.id} is hidden from the feed by the owner.`
+        : `No brief #${target.id} in the feed yet.`
+      : null;
   const retry = () => {
     panel.current?.focus({ preventScroll: true });
     if (journal.state === "error") journal.reload();
@@ -224,7 +263,14 @@ export function BriefsPanel({
           onRetry={retry}
         />
       ) : null}
-      {sources ? <BriefFeed items={weighings(sources)} complete={read.state === "read" && read.complete} fresh={fresh} onPrinted={printed} /> : null}
+      {targetMissing ? (
+        <p data-target-missing="" className="m-0 text-[15px] text-ink-2">
+          {targetMissing}
+        </p>
+      ) : null}
+      {sources ? (
+        <BriefFeed items={weighings(sources)} complete={read.state === "read" && read.complete} fresh={fresh} onPrinted={printed} mine={mine} target={target.id} />
+      ) : null}
     </div>
   );
 }

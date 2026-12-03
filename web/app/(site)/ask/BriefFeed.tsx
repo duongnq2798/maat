@@ -1,15 +1,16 @@
 "use client";
 
 import type { MouseEvent } from "react";
-import type { Hash } from "viem";
+import type { Address, Hash } from "viem";
 import { Balance } from "@/components/instrument/Balance";
 import { CountDigits, READING } from "@/components/instrument/CountDigits";
 import { ClaudeWords } from "@/components/ui/ClaudeWords";
 import { UntrustedText } from "@/components/ui/UntrustedText";
 import { decisionNumber, decisionPath } from "@/content/decision-numbers";
 import { FACTS } from "@/content/facts";
-import type { CountValue, VerdictLine, Weighing, WeighingCounts, WeighingLine } from "@/lib/chain/inbox";
+import { briefAnchor, type CountValue, type VerdictLine, type Weighing, type WeighingCounts, type WeighingLine } from "@/lib/chain/inbox";
 import { isTrade, weighMarks } from "@/lib/live/weigh";
+import { CopyBriefLink } from "./BriefLink";
 
 /** "0x1234…abcd", for a transaction hash shown as text. */
 const shortHash = (h: Hash) => `${h.slice(0, 6)}…${h.slice(-4)}`;
@@ -96,6 +97,11 @@ function NoBrief() {
   );
 }
 
+/** The small chips of the head line: "team" in ink, "yours" in the accent. */
+const CHIP = "rounded-[6px] border px-1.5 py-px text-[11px] font-medium";
+const TEAM_CHIP = `${CHIP} border-line text-ink`;
+const YOURS_CHIP = `${CHIP} border-accent text-accent`;
+
 /** A row that prints in: the Tape's print (app/globals.css, .tape-row[data-fresh]), without the Tape's rule, which marks a verdict. */
 const PRINT_ONLY = { borderLeft: "none", paddingLeft: 0 } as const;
 
@@ -128,43 +134,73 @@ function printed(done: () => void) {
  * Tape's print; `onPrinted` hears when it has. With no brief, the empty card asks for the first one only when the Brief
  * logs were read in full (`complete`): after a partial read, the line above already says briefs may be missing, and the
  * feed shows nothing.
+ *
+ * Each row's id is briefAnchor(N), "b-N", so /ask#b-N is the brief's permalink, and "Copy link" copies it (a button,
+ * never a link). The row `target` names, the one the address's #b-N points to, is outlined and can take the focus. A
+ * brief whose sender is `mine`, the wallet this page connected to send, says "yours".
  */
 export function BriefFeed({
   items,
   complete = true,
   fresh,
   onPrinted,
+  mine = null,
+  target = null,
 }: {
   items: readonly Weighing[];
   complete?: boolean;
   fresh?: ReadonlySet<number>;
   onPrinted?: (id: number) => void;
+  /** The wallet this page connected to send a brief, or null. */
+  mine?: Address | null;
+  /** The brief the address's #b-N names, or null. */
+  target?: number | null;
 }) {
   if (items.length === 0) return complete ? <NoBrief /> : null;
   return (
     <ol aria-label="Briefs" className="m-0 flex list-none flex-col p-0">
       {items.map((w) => {
         const isFresh = fresh?.has(w.id) === true;
+        const isTarget = target === w.id;
+        const yours = mine !== null && w.from.toLowerCase() === mine.toLowerCase();
         return (
         <li
           key={w.id}
+          id={briefAnchor(w.id)}
           ref={isFresh && onPrinted ? printed(() => onPrinted(w.id)) : undefined}
           data-brief-id={w.id}
           data-fresh={isFresh ? "" : undefined}
+          data-target={isTarget ? "" : undefined}
+          tabIndex={isTarget ? -1 : undefined}
           style={isFresh ? PRINT_ONLY : undefined}
-          className={`flex flex-col gap-2 border-b border-line py-5 last:border-b-0${isFresh ? " tape-row" : ""}`}
+          className={`flex flex-col gap-2 border-b border-line py-5 last:border-b-0${isFresh ? " tape-row" : ""}${
+            isTarget ? " rounded-[12px] outline-2 outline-offset-[6px] outline-accent focus-visible:outline-accent" : ""
+          }`}
         >
-          <p data-weighing="head" className="m-0 font-mono text-[12px] leading-normal text-ink-2">
-            #{w.id} · {w.sender}
-            {w.team ? (
-              <>
-                {" · "}
-                <span data-team="" className="rounded-[6px] border border-line px-1.5 py-px text-[11px] font-medium text-ink">
-                  team
-                </span>
-              </>
-            ) : null}
-          </p>
+          <div className="flex max-w-[720px] flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p data-weighing="head" className="m-0 font-mono text-[12px] leading-normal text-ink-2">
+              #{w.id} · {w.sender}
+              {w.team ? (
+                <>
+                  {" · "}
+                  <span data-team="" className={TEAM_CHIP}>
+                    team
+                  </span>
+                </>
+              ) : null}
+              {yours ? (
+                <>
+                  {" · "}
+                  <span data-yours="" title="Sent from the wallet you connected on this page" className={YOURS_CHIP}>
+                    yours
+                  </span>
+                </>
+              ) : null}
+            </p>
+            <span className="flex flex-wrap items-center gap-x-2">
+              <CopyBriefLink id={w.id} />
+            </span>
+          </div>
           <figure className="m-0 flex max-w-[720px] flex-col gap-1 rounded-[10px] border border-line bg-surface-soft px-3 py-2.5">
             <figcaption className="font-mono text-[11px] text-ink-2">Brief text, as sent</figcaption>
             <blockquote className="m-0">
