@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { countBriefs, countDecisions, emptyCount, lineText, proofLines, reportLines, type CountLists } from "@/app/(site)/proof/count";
 import type { VaultDecision } from "@/app/(site)/proof/team";
 import { HIDDEN_BRIEFS } from "@/content/ask-hidden";
-import { PROOF_BOUNTY } from "@/content/proof-bounty";
 import { PROOF_TEAM } from "@/content/proof-team";
 import { executeCalldata, txInput, VECTORS } from "./helpers/maat-v1";
 
@@ -34,11 +33,6 @@ const LISTS: CountLists = {
   team: [{ address: OWNER }, { address: EXECUTOR }],
   // 6 is Carol's; 4 is the owner's, a team brief; 99 was never sent.
   hidden: [6, 4, 99, 6],
-  bounty: [
-    { address: BOB, evidence: "https://github.com/duongnq2798/maat/issues/1" },
-    { address: lower(BOB), evidence: "the same claimant again" },
-    { address: CAROL, evidence: "a fork test" },
-  ],
 };
 
 describe("the counting rule of inbox spec §5, on fixture Brief logs", () => {
@@ -73,15 +67,7 @@ describe("the counting rule of inbox spec §5, on fixture Brief logs", () => {
     expect(shown.hidden).toEqual([]);
   });
 
-  it("keeps bounty claimants on their own line, once per address, and out of every brief count", () => {
-    expect(count.bounty).toEqual([
-      { address: lower(BOB), evidence: "https://github.com/duongnq2798/maat/issues/1" },
-      { address: lower(CAROL), evidence: "a fork test" },
-    ]);
-    expect(countBriefs(BRIEFS, { ...LISTS, bounty: [] }).outsideBriefs).toBe(count.outsideBriefs);
-  });
-
-  it("gives the ten lines in the order of the rule's table, with the Verified Account count from the column", () => {
+  it("gives the nine lines in the order of the rule's table, with the Verified Account count from the column", () => {
     const verified = new Map<string, Hex | null>([
       [lower(ALICE), UID],
       [lower(BOB), null],
@@ -97,8 +83,8 @@ describe("the counting rule of inbox spec §5, on fixture Brief logs", () => {
       ["Brief-driven Decisions", null],
       ["Team briefs", 3],
       ["Hidden briefs", 1],
-      ["Bounty claimants", 2],
     ]);
+    expect(proofLines(count, verified).map((l) => `${l.key} ${l.label}`).join("\n")).not.toMatch(/bount/i);
     expect(proofLines(count, null).find((l) => l.key === "verified")?.value).toBeNull();
   });
 
@@ -118,21 +104,18 @@ describe("the counting rule of inbox spec §5, on fixture Brief logs", () => {
       "Brief-driven Decisions: not read",
       "Team briefs: 3",
       "Hidden briefs: 1",
-      "Bounty claimants: 2",
       `Outside wallet ${lower(ALICE)}: 2 briefs, Verified Account ${UID}`,
       `Outside wallet ${lower(BOB)}: 1 brief, no Verified Account`,
       `Outside wallet ${lower(CAROL)}: 1 brief, no Verified Account`,
       `Team wallet ${lower(OWNER)}: 2 briefs`,
       `Team wallet ${lower(EXECUTOR)}: 1 brief`,
       `Hidden brief #6 from ${lower(CAROL)}`,
-      `Bounty claimant ${lower(BOB)}: https://github.com/duongnq2798/maat/issues/1`,
-      `Bounty claimant ${lower(CAROL)}: a fork test`,
     ]);
   });
 
   it("gives zero on every line and no row before any brief", () => {
     const none = countBriefs([], LISTS);
-    expect(none).toEqual({ ...emptyCount(), bounty: count.bounty });
+    expect(none).toEqual(emptyCount());
     expect(reportLines(emptyCount(), new Map())).toEqual([
       "Owner by hand Decisions: not read",
       "Agent Decisions: not read",
@@ -143,7 +126,6 @@ describe("the counting rule of inbox spec §5, on fixture Brief logs", () => {
       "Brief-driven Decisions: not read",
       "Team briefs: 0",
       "Hidden briefs: 0",
-      "Bounty claimants: 0",
     ]);
   });
 
@@ -162,16 +144,12 @@ describe("the counting rule of inbox spec §5, on fixture Brief logs", () => {
         "Brief-driven Decisions: not read",
         `Team briefs: ${word}`,
         `Hidden briefs: ${word}`,
-        "Bounty claimants: 2",
-        `Bounty claimant ${lower(BOB)}: https://github.com/duongnq2798/maat/issues/1`,
-        `Bounty claimant ${lower(CAROL)}: a fork test`,
       ]);
     }
   });
 
   it("refuses a list address that is not 0x and 40 hex digits", () => {
     expect(() => countBriefs(BRIEFS, { ...LISTS, team: [{ address: "0x1234" }] })).toThrow(/team/);
-    expect(() => countBriefs(BRIEFS, { ...LISTS, bounty: [{ address: "alice.eth", evidence: "x" }] })).toThrow(/bounty/);
   });
 });
 
@@ -228,14 +206,13 @@ describe("the Decision lines of the rule, on fixture Decision logs", () => {
         "Brief-driven Decisions: 2 (1 allowed, 1 refused)",
         `Team briefs: ${state === "counted" ? "3" : state === "incomplete" ? "incomplete" : "not deployed"}`,
         `Hidden briefs: ${state === "counted" ? "1" : state === "incomplete" ? "incomplete" : "not deployed"}`,
-        "Bounty claimants: 2",
       ]);
     }
   });
 
   it("lists every Decision after the lines, with its log, its label in the rule's words and the briefs it cites", () => {
-    const lines = reportLines(countBriefs([], { ...LISTS, bounty: [] }), new Map(), "counted", undefined, decisions);
-    expect(lines.slice(10)).toEqual([
+    const lines = reportLines(countBriefs([], LISTS), new Map(), "counted", undefined, decisions);
+    expect(lines.slice(9)).toEqual([
       `Decision 0x${"1".padStart(64, "0")} log 1 in block 62,000,001: owner by hand, vault refused`,
       `Decision 0x${"2".padStart(64, "0")} log 2 in block 62,000,002: probe, vault refused`,
       `Decision 0x${"3".padStart(64, "0")} log 3 in block 62,000,003: brief-driven citing #7, vault allowed`,
@@ -264,11 +241,7 @@ describe("the committed lists", () => {
     expect(PROOF_TEAM.map((w) => w.role)).toEqual(["owner", "agent executor"]);
   });
 
-  it("has no bounty claimant", () => {
-    expect(PROOF_BOUNTY).toEqual([]);
-  });
-
   it("gives the committed lists to countBriefs without an error", () => {
-    expect(() => countBriefs(BRIEFS, { team: PROOF_TEAM, hidden: HIDDEN_BRIEFS, bounty: PROOF_BOUNTY })).not.toThrow();
+    expect(() => countBriefs(BRIEFS, { team: PROOF_TEAM, hidden: HIDDEN_BRIEFS })).not.toThrow();
   });
 });

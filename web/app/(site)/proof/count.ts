@@ -20,11 +20,9 @@ export interface CountLists {
   team: readonly { address: string }[];
   /** content/ask-hidden.ts: ids the owner hid from the /ask feed. */
   hidden: readonly number[];
-  /** content/proof-bounty.ts. */
-  bounty: readonly { address: string; evidence: string }[];
 }
 
-/** The five committed lists the page and the recount read. */
+/** The four committed lists the page and the recount read. */
 export interface ProofLists extends CountLists {
   /** content/proof-team.ts, where the team trace starts. */
   team: readonly { address: string; role: string }[];
@@ -57,8 +55,6 @@ export interface ProofCount {
   teamWallets: WalletLine[];
   /** Outside briefs on the hide-list, by id. They are still in outsideBriefs. */
   hidden: { id: number; from: string }[];
-  /** Once per lowercased address, in the list's order. */
-  bounty: { address: string; evidence: string }[];
 }
 
 /** Lowercased wallet → the UID of its counting Verified Account attestation, or null for none. */
@@ -80,35 +76,26 @@ function wallets(briefs: readonly CountedBrief[]): WalletLine[] {
 }
 
 export function emptyCount(): ProofCount {
-  return { outsideBriefs: 0, outsideWallets: [], teamBriefs: 0, teamWallets: [], hidden: [], bounty: [] };
+  return { outsideBriefs: 0, outsideWallets: [], teamBriefs: 0, teamWallets: [], hidden: [] };
 }
 
 /**
  * Splits `briefs` by the rule: a brief from a team wallet is a team brief and never an outside brief; every other brief
  * is an outside brief, hidden or not; a hidden brief is an outside brief whose id is on the hide-list, listed again on
- * its own line; bounty claimants come from their list alone. Briefs are taken in id order.
+ * its own line. Briefs are taken in id order.
  */
 export function countBriefs(briefs: readonly CountedBrief[], lists: CountLists): ProofCount {
   const team = new Set(addresses(lists.team, "team"));
-  const claimants = addresses(lists.bounty, "bounty");
   const hidden = new Set(lists.hidden);
   const sorted = [...briefs].map((b) => ({ id: b.id, from: b.from.toLowerCase() })).sort((a, b) => a.id - b.id);
   const outside = sorted.filter((b) => !team.has(b.from));
   const inside = sorted.filter((b) => team.has(b.from));
-  const seen = new Set<string>();
-  const bounty = lists.bounty.flatMap((c, i) => {
-    const address = claimants[i]!;
-    if (seen.has(address)) return [];
-    seen.add(address);
-    return [{ address, evidence: c.evidence }];
-  });
   return {
     outsideBriefs: outside.length,
     outsideWallets: wallets(outside),
     teamBriefs: inside.length,
     teamWallets: wallets(inside),
     hidden: outside.filter((b) => hidden.has(b.id)),
-    bounty,
   };
 }
 
@@ -169,8 +156,7 @@ export type LineKey =
   | "verified"
   | "brief-decisions"
   | "team-briefs"
-  | "hidden-briefs"
-  | "bounty-claimants";
+  | "hidden-briefs";
 
 export interface ProofLine {
   key: LineKey;
@@ -178,8 +164,8 @@ export interface ProofLine {
   /** Null while it has not been read. */
   value: number | null;
   /**
-   * True for a line counted from Brief logs. The Decision lines come from the vault's Decision logs and the bounty line
-   * from its committed list, so they keep their number while a brief line has none.
+   * True for a line counted from Brief logs. The Decision lines come from the vault's Decision logs, so they keep their
+   * number while a brief line has none.
    */
   brief: boolean;
   /** A Decision line's Decisions the vault allowed and refused, once read; null for every other line. */
@@ -211,7 +197,6 @@ export function proofLines(count: ProofCount, verified: VerifiedColumn | null, d
     decisionLine("brief-decisions", "Brief-driven Decisions", t?.["brief-driven"]),
     { key: "team-briefs", label: "Team briefs", value: count.teamBriefs, brief: true, split: null },
     { key: "hidden-briefs", label: "Hidden briefs", value: count.hidden.length, brief: true, split: null },
-    { key: "bounty-claimants", label: "Bounty claimants", value: count.bounty.length, brief: false, split: null },
   ];
 }
 
@@ -249,9 +234,9 @@ export function lineText(l: ProofLine, state: LinesState): string {
 }
 
 /**
- * The report as text, one line each: the ten lines, then every Decision with its label; when counted, every outside
- * wallet with its Verified Account, every team wallet and every hidden brief; every bounty claimant; and the traced team
- * set, when there is one. scripts/recount.mjs prints exactly these lines.
+ * The report as text, one line each: the nine lines, then every Decision with its label; when counted, every outside
+ * wallet with its Verified Account, every team wallet and every hidden brief; and the traced team set, when there is
+ * one. scripts/recount.mjs prints exactly these lines.
  */
 export function reportLines(
   count: ProofCount,
@@ -271,7 +256,6 @@ export function reportLines(
     }),
     ...(counted ? count.teamWallets : []).map((w) => `Team wallet ${w.address}: ${briefsText(w.briefs)}`),
     ...(counted ? count.hidden : []).map((h) => `Hidden brief #${h.id} from ${h.from}`),
-    ...count.bounty.map((c) => `Bounty claimant ${c.address}: ${c.evidence}`),
     ...(team ? teamLines(team) : []),
   ];
 }

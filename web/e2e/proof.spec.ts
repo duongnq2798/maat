@@ -108,7 +108,6 @@ const LINES = [
   "brief-decisions",
   "team-briefs",
   "hidden-briefs",
-  "bounty-claimants",
 ];
 const BRIEF_LINES = ["outside-briefs", "outside-wallets", "verified", "team-briefs", "hidden-briefs"];
 const DECISION_LINES = ["owner-decisions", "agent-decisions", "probe-decisions", "brief-decisions"];
@@ -125,7 +124,9 @@ test.describe("/proof with the committed deployments table", () => {
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/proof$/);
     await expect(page.getByRole("heading", { name: "The counting rule" })).toBeVisible();
     await expect(page.locator("[data-proof-rule]")).toContainText("No line is ever added to another.");
-    await expect(page.locator("[data-proof-rule] table tbody tr")).toHaveCount(8);
+    await expect(page.locator("[data-proof-rule] table tbody tr")).toHaveCount(7);
+    // Maat offers no bounty (inbox spec §6, removed 2026-12-03): no line, row or word of the page names one.
+    await expect(page.locator("main")).not.toContainText(/bount/i);
     await expect(page.locator('nav a[href="/proof"]')).toHaveCount(ASK_OPEN ? 2 : 0);
     expect((await page.request.get("/sitemap.xml").then((r) => r.text())).includes("/proof</loc>")).toBe(true);
 
@@ -185,7 +186,6 @@ test.describe("/proof with a test MaatInbox served in deployments.json", () => {
       verified: "1",
       "team-briefs": "1",
       "hidden-briefs": "0",
-      "bounty-claimants": "0",
     };
     for (const key of LINES) await expect(page.getByTestId(`proof-${key}`)).toHaveText(expected[key]!);
     const shown = page.locator("dl dd[data-testid^='proof-']:not([data-testid$='-split'])");

@@ -247,14 +247,15 @@ describe("each banner's facts are the values their sources give", () => {
     expect(m.qr?.payload).toBe(txPayload(b.txHash));
   });
 
-  it("B6 prints recount.mjs's ten lines verbatim at the block it counted to", () => {
+  it("B6 prints recount.mjs's nine lines verbatim at the block it counted to", () => {
     const m = model("recount");
     if (m.artifact.kind !== "recount") throw new Error("B6 is the recount");
     const all = c.recount.stdout.split("\n");
     const start = all.indexOf(m.artifact.lines[0]!);
-    expect(all.slice(start, start + 10)).toEqual(m.artifact.lines);
+    expect(all.slice(start, start + 9)).toEqual(m.artifact.lines);
     expect(m.artifact.lines[0]).toMatch(/^Owner by hand Decisions: /);
-    expect(m.artifact.lines[9]).toMatch(/^Bounty claimants: /);
+    expect(m.artifact.lines[8]).toMatch(/^Hidden briefs: /);
+    expect(m.artifact.lines.join("\n")).not.toMatch(/bount/i);
     expect(m.headline).toBe(QUOTES.everyAnswer.text);
     expect(m.promise).toBe(`Recounted from Base at block ${int(c.recount.toBlock)}.`);
     expect(m.proofLine).toBe(`node recount.mjs --to-block ${c.recount.toBlock} → exit ${c.recount.exit}`);

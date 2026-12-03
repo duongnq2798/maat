@@ -146,7 +146,6 @@ const TEAM: readonly TeamWallet[] = [
 const LISTS: ProofLists = {
   team: TEAM,
   hidden: [6],
-  bounty: [{ address: CAROL, evidence: "a fork test that previewIntent allows" }],
   sends: [{ wallet: OWNER, txs: [VAULT_TX, DEPLOY_TX, FUND_TX] }],
   stops: [],
 };
@@ -158,7 +157,7 @@ const CONFIG = { inbox: { inbox: INBOX, deployTx: DEPLOY_TX }, deployments: ROWS
 
 const TABLE_HEAD = "| Network | Contract | Address | Tx | Date |\n|---|---|---|---|---|\n";
 
-/** A checkout with only the files the script reads: the deployments table, the five lists and, if given, a snapshot. */
+/** A checkout with only the files the script reads: the deployments table, the four lists and, if given, a snapshot. */
 function fixtureRoot(inboxRow: boolean, lists: ProofLists = LISTS, snapshot?: unknown): string {
   const root = mkdtempSync(join(tmpdir(), "maat-recount-"));
   mkdirSync(join(root, "deployments"));
@@ -170,7 +169,6 @@ function fixtureRoot(inboxRow: boolean, lists: ProofLists = LISTS, snapshot?: un
   const ts = (name: string, value: unknown) => `export const ${name}: readonly unknown[] = ${JSON.stringify(value)};\n`;
   writeFileSync(join(root, "web", "content", "proof-team.ts"), ts("PROOF_TEAM", lists.team));
   writeFileSync(join(root, "web", "content", "ask-hidden.ts"), ts("HIDDEN_BRIEFS", lists.hidden));
-  writeFileSync(join(root, "web", "content", "proof-bounty.ts"), ts("PROOF_BOUNTY", lists.bounty));
   writeFileSync(join(root, "web", "content", "proof-sends.ts"), ts("PROOF_SENDS", lists.sends));
   writeFileSync(join(root, "web", "content", "proof-stops.ts"), ts("PROOF_STOPS", lists.stops));
   if (snapshot !== undefined) {
@@ -230,7 +228,7 @@ describe("node scripts/recount.mjs prints the numbers the page computes, from th
     expect(page.complete).toBe(true);
     expect(page.head).toBe(HEAD);
     const expected = pageLines(page);
-    expect(expected.slice(0, 13)).toEqual([
+    expect(expected.slice(0, 12)).toEqual([
       ...DECISION_LINES,
       "Outside briefs: 4",
       "Outside wallets: 3",
@@ -238,7 +236,6 @@ describe("node scripts/recount.mjs prints the numbers the page computes, from th
       BRIEF_DRIVEN_NONE,
       "Team briefs: 6",
       "Hidden briefs: 1",
-      "Bounty claimants: 1",
       `Decision ${DECISION_TXS[0]} log 0 in block 62,000,100: agent, vault allowed`,
       `Decision ${DECISION_TXS[1]} log 0 in block 62,000,101: agent, vault allowed`,
       `Decision ${DECISION_TXS[2]} log 0 in block 62,000,102: agent, vault allowed`,
@@ -357,7 +354,7 @@ describe("node scripts/recount.mjs prints the numbers the page computes, from th
     for (const block of [String(HEAD - 2n), (HEAD - 2n).toLocaleString("en-US"), "62_119_998"]) {
       const out = await recountRun(["--rpc", rpc.url, "--root", root, "--to-block", block]);
       expect(out.code).toBe(0);
-      expect(reportOf(out.stdout).slice(0, 10)).toEqual([
+      expect(reportOf(out.stdout).slice(0, 9)).toEqual([
         ...DECISION_LINES,
         "Outside briefs: 4",
         "Outside wallets: 3",
@@ -365,7 +362,6 @@ describe("node scripts/recount.mjs prints the numbers the page computes, from th
         BRIEF_DRIVEN_NONE,
         "Team briefs: 5",
         "Hidden briefs: 1",
-        "Bounty claimants: 1",
       ]);
     }
     // Before the executor's first Decision, no Decision line counts one.
@@ -404,7 +400,7 @@ describe("the Decision lines, on the page and in the recount, with a Decision of
     const page = await readProof(proofChainClient(LABELLED_CHAIN), CONFIG, LISTS);
     expect(page.complete).toBe(true);
     const expected = pageLines(page);
-    expect(expected.slice(0, 20)).toEqual([
+    expect(expected.slice(0, 19)).toEqual([
       "Owner by hand Decisions: 1 (0 allowed, 1 refused)",
       "Agent Decisions: 6 (4 allowed, 2 refused)",
       "Probe Decisions: 1 (0 allowed, 1 refused)",
@@ -414,7 +410,6 @@ describe("the Decision lines, on the page and in the recount, with a Decision of
       "Brief-driven Decisions: 2 (1 allowed, 1 refused)",
       "Team briefs: 6",
       "Hidden briefs: 1",
-      "Bounty claimants: 1",
       `Decision ${DECISION_TXS[0]} log 0 in block 62,000,100: agent, vault allowed`,
       `Decision ${DECISION_TXS[1]} log 0 in block 62,000,101: agent, vault allowed`,
       `Decision ${DECISION_TXS[2]} log 0 in block 62,000,102: agent, vault allowed`,
@@ -437,7 +432,7 @@ describe("the Decision lines, on the page and in the recount, with a Decision of
     }
   });
 
-  it("print only the ten lines as CSV with --csv, with the page's numbers, and the same exit code", async () => {
+  it("print only the nine lines as CSV with --csv, with the page's numbers, and the same exit code", async () => {
     const page = await readProof(proofChainClient(LABELLED_CHAIN), CONFIG, LISTS);
     const fromPage = proofLines(page.count, page.verified, page.decisions).map((l) =>
       [l.label, l.value === null ? "not read" : String(l.value), l.split ? String(l.split.allowed) : "", l.split ? String(l.split.refused) : ""].join(","),
@@ -459,7 +454,6 @@ describe("the Decision lines, on the page and in the recount, with a Decision of
         "Brief-driven Decisions,2,1,1",
         "Team briefs,6,,",
         "Hidden briefs,1,,",
-        "Bounty claimants,1,,",
       ]);
       // Incomplete: the brief lines give the word, the Decision lines keep their number, and the exit code is 1.
       const short: ProofLists = { ...LISTS, sends: [{ wallet: OWNER, txs: [VAULT_TX, DEPLOY_TX] }] };
@@ -511,7 +505,7 @@ describe("the recount when a team wallet sent a transaction that no vault or inb
       const lines = reportOf(out.stdout);
       expect(lines).toEqual(pageLines(page));
       // The Decision lines come from the vault's logs, which were all read, so they keep their number.
-      expect(lines.slice(0, 10)).toEqual([
+      expect(lines.slice(0, 9)).toEqual([
         ...DECISION_LINES,
         "Outside briefs: incomplete",
         "Outside wallets: incomplete",
@@ -519,7 +513,6 @@ describe("the recount when a team wallet sent a transaction that no vault or inb
         BRIEF_DRIVEN_NONE,
         "Team briefs: incomplete",
         "Hidden briefs: incomplete",
-        "Bounty claimants: 1",
       ]);
       expect(lines).toContain(`Incomplete: ${page.problems[0]}`);
       expect(out.stderr).toContain(`recount: the count is incomplete: ${ONE_MISSING}`);
@@ -888,9 +881,9 @@ describe("the recount while deployments/README.md records no MaatInbox", () => {
         "Brief-driven Decisions: not read",
         "Team briefs: not deployed",
         "Hidden briefs: not deployed",
-        "Bounty claimants: 1",
-        `Bounty claimant ${lower(CAROL)}: a fork test that previewIntent allows`,
       ]);
+      // Maat offers no bounty: the recount reads no bounty list and prints no bounty line.
+      expect(out.stdout).not.toMatch(/bount/i);
       const csv = await recountRun(["--rpc", rpc.url, "--root", root, "--csv"]);
       expect(csv.code).toBe(0);
       expect(csv.stdout.replace(/\r\n/g, "\n").trimEnd().split("\n")).toEqual([
@@ -904,7 +897,6 @@ describe("the recount while deployments/README.md records no MaatInbox", () => {
         "Brief-driven Decisions,not read,,",
         "Team briefs,not deployed,,",
         "Hidden briefs,not deployed,,",
-        "Bounty claimants,1,,",
       ]);
       expect(preambleOf(out.stdout)).toContain(DECISION_NOTE);
       expect(rpc.seen.methods).not.toContain("eth_getLogs");
