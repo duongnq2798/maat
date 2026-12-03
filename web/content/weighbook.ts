@@ -118,25 +118,6 @@ const SENDER_WORDS: Readonly<Record<SenderKind, (n: number) => string>> = {
 
 const KINDS = ["claude", "owner", "probe", "bill", "code"] as const;
 
-/**
- * Row 2's split as a phone shows it. Up to three kinds it is the wide split, word for word. With four or more, the
- * owner's Decisions and the probes, all sent by the team, are one "by the team" count, so the split keeps one line at
- * 360 px and row 2 stays in the 390x844 first screen (e2e/weighbook.spec.ts measures this with a fourth kind).
- */
-export function phoneSplit(n: Readonly<Partial<Record<SenderKind, number>>>): string {
-  const kinds = KINDS.filter((k) => (n[k] ?? 0) > 0);
-  if (kinds.length <= 3) return kinds.map((k) => SENDER_WORDS[k](n[k]!)).join(" · ");
-  const team = (n.owner ?? 0) + (n.probe ?? 0);
-  return [
-    n.claude ? SENDER_WORDS.claude(n.claude) : null,
-    team ? `${team} by the team` : null,
-    n.bill ? SENDER_WORDS.bill(n.bill) : null,
-    n.code ? SENDER_WORDS.code(n.code) : null,
-  ]
-    .filter((w) => w !== null)
-    .join(" · ");
-}
-
 const claudeRows = DECISION_PAGES.filter((p) => senderKind(p) === "claude");
 
 /** Row 2: the Decisions this build records. */
@@ -144,15 +125,16 @@ export const DECISIONS = {
   total: DECISION_PAGES.length,
   refused: count(DECISION_PAGES, (p) => !p.row.allowed),
   allowed: count(DECISION_PAGES, (p) => p.row.allowed),
-  /** "4 by Claude", "2 by the owner"...: every sender kind with at least one Decision, in this order. */
+  /**
+   * "4 by Claude", "2 by the owner"...: every sender kind with at least one Decision, in this order. Every surface
+   * prints this one split, the wide form, at every width (Night Hall amendment 1, sections 4 L1 and 7).
+   */
   senders: KINDS.map((k) => ({
       kind: k,
       n: count(DECISION_PAGES, (p) => senderKind(p) === k),
     }))
     .filter((s) => s.n > 0)
     .map((s) => ({ ...s, text: SENDER_WORDS[s.kind](s.n) })),
-  /** The split on a phone (phoneSplit). */
-  phoneSenders: phoneSplit(Object.fromEntries(KINDS.map((k) => [k, count(DECISION_PAGES, (p) => senderKind(p) === k)]))),
   /** Claude's Decisions, and how many of them carry words whose keccak256 is the rationaleHash the vault logged. */
   claude: claudeRows.length,
   hashMatched: count(

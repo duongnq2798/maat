@@ -36,22 +36,23 @@ describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
     expect(h1).toHaveTextContent("The AI agent that knows when not to trade.");
   });
 
-  it("says what Maat is right under the H1, who it is for, then the CTAs, the Weighbook, the live strip and the text links", () => {
+  it("says the plain line under the H1, then the finding, what Maat is, who it is for, the CTAs, the key, the Weighbook and the live strip", () => {
     render(<Hero />);
-    // Spec 2026-11-27 section 1, reordered by spec 2026-11-30 (landing "brief the agent first"): the definition, the
-    // audience, the CTAs, then (since 2026-12-02) the Weighbook and the one live line.
+    // Since the Night Hall's amendment 1 (ruling A3, section 4 L1) the DOM follows a phone's order: the H1, the plain
+    // line (story plan R4), the finding (test/hero-finding.test.tsx), the definition, the audience, the CTAs and the
+    // evidence key, then the Weighbook and the live strip with its text links. From xl the grid places them.
     const h1 = screen.getByRole("heading", { level: 1 });
-    const definition = h1.nextElementSibling!;
+    const plain = h1.nextElementSibling!;
+    expect(plain).toHaveAttribute("data-hero-plain");
+    expect(plain).toHaveTextContent(HERO_PLAIN);
+    const finding = plain.nextElementSibling!;
+    expect(finding).toHaveAttribute("data-hero-finding");
+    const definition = finding.nextElementSibling!;
     expect(definition).toHaveAttribute("data-hero-definition");
     expect(definition.tagName).toBe("P");
     expect(definition).toHaveTextContent(HERO_DEFINITION);
-    // Story plan of 2026-12-03, ruling R4: the definition again in plain words, one line under it.
-    const plain = definition.nextElementSibling!;
-    expect(plain.tagName).toBe("P");
-    expect(plain).toHaveAttribute("data-hero-plain");
-    expect(plain).toHaveTextContent(HERO_PLAIN);
     // Cold read of 2026-11-28, gap 1: who Maat is for, as the definition's second half, its builders linked.
-    const audience = plain.nextElementSibling!;
+    const audience = definition.nextElementSibling!;
     expect(audience.tagName).toBe("P");
     expect(audience).toHaveAttribute("data-hero-audience");
     expect(audience.textContent).toBe("For agent builders, not investors: only the owner can fund the vault.");
@@ -60,11 +61,12 @@ describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
     expect(audienceLinks[0]).toHaveAttribute("href", "#agents");
     expect(classes(audienceLinks[0]!)).toContain("tap");
     const ctas = audience.nextElementSibling!;
-    expect(ctas.querySelectorAll("[data-hero-cta]")).toHaveLength(2);
-    // The CTAs end the H1's block. Since 2026-12-02 (plan "First glance", PR C) the Weighbook comes next, in place of
-    // the three steps, then the live strip and the text links.
-    expect(ctas.nextElementSibling).toBeNull();
-    const weighbook = ctas.parentElement!.nextElementSibling!;
+    expect(ctas.querySelectorAll(":scope > [data-hero-cta]")).toHaveLength(2);
+    const key = ctas.nextElementSibling!;
+    expect(key).toHaveAttribute("data-hero-key");
+    // The key ends the hero's first row; the Weighbook heads its second (each row its own grid).
+    expect(key.nextElementSibling).toBeNull();
+    const weighbook = key.parentElement!.nextElementSibling!.firstElementChild!;
     expect(weighbook).toHaveAttribute("data-weighbook");
     expect(hero().querySelector("[data-hero-steps]")).toBeNull();
     const strip = weighbook.nextElementSibling!.firstElementChild!;
@@ -77,7 +79,7 @@ describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
     expect(hero()).not.toHaveTextContent(SITE.description);
   });
 
-  it("ends the H1's block on both CTAs, 48 px and side by side on phones where both fit, 44 px from sm, the Weighbook next", () => {
+  it("sets both CTAs 48 px and side by side on phones where both fit, 44 px from sm, the evidence key next", () => {
     render(<Hero />);
     const ctas = [...hero().querySelectorAll<HTMLAnchorElement>("[data-hero-cta]")];
     expect(ctas.map((a) => a.getAttribute("href"))).toEqual(heroCtas().map((c) => c.href));
@@ -87,13 +89,12 @@ describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
     expect(screen.getByRole("link", { name: FILM_CTA.label })).toBe(ctas[1]);
     expect(ctas[0]!.querySelector('[aria-hidden="true"]')).toHaveTextContent("→");
     expect(ctas[1]!.querySelector('[aria-hidden="true"]')).toBeNull();
-    // Since 2026-12-02 side by side wherever both fit, each growing to fill a phone's row, so the Weighbook's rounds
-    // and row 2 reach the 390x844 first screen (e2e/weighbook.spec.ts); stacked where they do not fit (360 px).
+    // Side by side wherever both fit, each growing to fill a phone's row; stacked where they do not fit (360 px).
     const group = ctas[0]!.parentElement!;
     expect(classes(group)).toEqual(expect.arrayContaining(["flex", "flex-wrap", "gap-3"]));
     expect(classes(group)).not.toContain("flex-col");
     for (const a of ctas) expect(classes(a)).toEqual(expect.arrayContaining(["min-h-12", "grow", "sm:min-h-11", "sm:grow-0", "justify-center"]));
-    expect(group.parentElement!.nextElementSibling).toHaveAttribute("data-weighbook");
+    expect(group.nextElementSibling).toHaveAttribute("data-hero-key");
   });
 
   it("opens /ask with the first CTA and the film band with the second, and the simulator from a text link (spec 2026-11-30)", () => {
@@ -117,7 +118,7 @@ describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
     expect(screen.getByRole("link", { name: TRY_LINK.label })).toHaveAttribute("href", "#try");
   });
 
-  it("keeps the engine card alone in the right column, with no round note copied into the build (first-glance plan, PR B)", () => {
+  it("keeps the engine card alone in its cell, with no round note copied into the build (first-glance plan, PR B)", () => {
     render(<Hero />);
     const card = hero().querySelector("[data-hero-card]")!;
     // The card is the column's only child: the note that sat under it quoted one round, days old when a judge read it.

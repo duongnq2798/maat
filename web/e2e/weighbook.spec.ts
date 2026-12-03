@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 import { RECORDED_CALLDATA } from "../content/recorded-calldata";
-import { phoneSplit, WEIGHBOOK_LINKS } from "../content/weighbook";
+import { WEIGHBOOK_LINKS } from "../content/weighbook";
 import { routeLiveRpc } from "./fake-live-rpc";
 import { installFakeChain, RPC_HOSTS, type FakeScenario } from "./fake-rpc";
 import { collectErrors } from "./helpers";
@@ -35,53 +35,62 @@ async function routeVault(page: Page, chain: FakeScenario = recordedScenario()) 
   );
 }
 
-test("at 390x844 the first screen holds the H1, the CTAs, the Weighbook's rounds with their line, and row 2's counts and lamp", async ({ page }) => {
+const proofBook = (page: Page) => page.locator("main [data-weighbook]");
+const proofRow = (page: Page, id: string) => proofBook(page).locator(`[data-wb-row="${id}"]`);
+
+// The Weighbook's first-screen pins live on /proof since the Night Hall's amendment 1 (ruling A3, section 11): the
+// landing's first screen holds the finding (e2e/instrument.spec.ts), and /proof still leads with the Weighbook under its
+// H1. Row 2 prints one sender split at every width, the wide one.
+test("on /proof at 390x844 the first screen holds the H1, the Weighbook's rounds with their line, and row 2's counts, split and lamp", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await routeLiveRpc(page, "weekend");
-  await page.goto("/");
+  await page.goto("/proof");
   const parts: [string, Locator][] = [
     ["H1", page.getByRole("heading", { level: 1 })],
-    ["CTAs", page.locator("#top div:has(> [data-hero-cta])")],
-    ["Weighbook header", book(page).locator(".wb-head")],
-    ["row 1", row(page, "rounds")],
-    ["rounds line", row(page, "rounds").locator("[data-rounds-line]")],
-    ["row 2 counts", row(page, "decisions").locator(".wb-big").first()],
-    ["row 2 split", row(page, "decisions").locator("[data-wb-senders]")],
-    ["row 2 lamp", row(page, "decisions").locator("[data-wb-lamp]")],
+    ["Weighbook header", proofBook(page).locator(".wb-head")],
+    ["row 1", proofRow(page, "rounds")],
+    ["rounds line", proofRow(page, "rounds").locator("[data-rounds-line]")],
+    ["row 2 counts", proofRow(page, "decisions").locator(".wb-big").first()],
+    ["row 2 split", proofRow(page, "decisions").locator("[data-wb-senders]")],
+    ["row 2 lamp", proofRow(page, "decisions").locator("[data-wb-lamp]")],
   ];
   for (const [name, l] of parts) expect.soft(await bottom(l), name).toBeLessThanOrEqual(844);
-  // A fourth sender kind (a compute bill) keeps the phone's split on one line in the first screen.
-  const split = row(page, "decisions").locator("[data-wb-senders]");
-  const oneLine = await split.evaluate((el) => el.getBoundingClientRect().height);
-  await split.evaluate((el, t) => void (el.textContent = t), phoneSplit({ claude: 4, owner: 2, probe: 2, bill: 1 }));
-  expect.soft(await split.evaluate((el) => el.getBoundingClientRect().height), "four kinds, one line").toBe(oneLine);
-  expect.soft(await bottom(split), "four kinds").toBeLessThanOrEqual(844);
-  // Both CTAs share one row at 390.
-  const tops = await page.locator("#top [data-hero-cta]").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
-  expect(new Set(tops).size).toBe(1);
+  await expect(proofRow(page, "decisions").locator("[data-wb-split]")).toHaveCount(0);
   // No label is cut: the fork rows' plates are whole, and nothing scrolls sideways.
   for (const id of ["red-team", "fuzz"]) {
-    const plate = row(page, id).locator("[data-wb-plate]");
+    const plate = proofRow(page, id).locator("[data-wb-plate]");
     expect(await plate.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
-test("at 1440x900 all four rows are in the first screen, beside the H1, the CTAs and the live strip", async ({ page }) => {
+test("on /proof at 1440x900 all four rows are in the first screen, under the H1", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/proof");
+  await expect(proofBook(page).locator("[data-wb-row]")).toHaveCount(4);
+  for (const id of ["rounds", "decisions", "red-team", "fuzz"]) expect.soft(await bottom(proofRow(page, id)), id).toBeLessThanOrEqual(900);
+});
+
+test("on the landing the Weighbook follows the hero's key below xl and heads the hero's second row beside the strip from xl", async ({ page }) => {
   await routeLiveRpc(page, "weekend");
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  await expect(book(page).locator("[data-wb-row]")).toHaveCount(4);
-  for (const id of ["rounds", "decisions", "red-team", "fuzz"]) expect.soft(await bottom(row(page, id)), id).toBeLessThanOrEqual(900);
-  for (const cta of await page.locator("#top [data-hero-cta]").all()) expect.soft(await bottom(cta)).toBeLessThanOrEqual(900);
-  // The Weighbook heads the right column: its left edge is right of the H1's block.
-  const [h1Right, bookLeft] = await Promise.all([
-    page.getByRole("heading", { level: 1 }).evaluate((el) => el.getBoundingClientRect().right),
-    book(page).evaluate((el) => el.getBoundingClientRect().left),
+  const box = (l: Locator) => l.evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect);
+  const [key, wb, strip, finding] = await Promise.all([
+    box(page.locator("#top [data-hero-key]")),
+    box(book(page)),
+    box(page.locator("#top [data-live-strip]")),
+    box(page.locator("#top [data-hero-finding]")),
   ]);
-  expect(bookLeft).toBeGreaterThan(h1Right);
-  // The strip's Balance stays in the first screen beside it.
-  expect.soft(await bottom(page.locator("#top [data-live-strip] svg.balance"))).toBeLessThanOrEqual(900);
+  // Right column, under the finding; the strip on the left, under the key, their tops level.
+  expect(wb.left).toBeGreaterThan(strip.right);
+  expect(wb.top).toBeGreaterThanOrEqual(finding.bottom);
+  expect(strip.top).toBeGreaterThanOrEqual(key.bottom);
+  expect(Math.abs(wb.top - strip.top)).toBeLessThanOrEqual(2);
+  // Row 2's way down to the wall of marks lands on it.
+  const down = row(page, "decisions").locator("a[data-wb-down]");
+  await expect(down).toHaveAttribute("href", "#record");
+  await expect(down).toHaveAccessibleName("On the record");
+  await expect(page.locator("#record")).toHaveCount(1);
 });
 
 test("row 2's lamp says recorded until Base is read, then live with the block, and the counts never move", async ({ page }) => {

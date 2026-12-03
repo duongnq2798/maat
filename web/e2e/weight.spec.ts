@@ -57,8 +57,18 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
  * CSS 15,606): 1,763 B less. The evidence key adds 363 B (JS -7, CSS +112), so with it the landing should weigh
  * 374,610 B on CI (JS 174,925, CSS 15,399), rounded up to the next 500 B with 500 B more: 375,500 is the measured need
  * plus 0.24%, and JS 175,500 the need plus 0.33%. The CSS budget stays 18,000.
+ *
+ * The hero's finding (amendment 1, ruling A3, section 4 L1, PR N4 feat/hero-finding: Decisions 3 and 4 in their niches
+ * with chart C2, the evidence key and its "as of" line, the hero in two row grids, the Weighbook's "↓" link and one
+ * sender split) raised it to 379,500 under ruling A4 (the measured need plus at most 2%, under the 400,000 B ceiling).
+ * Main weighs 374,616 B on CI at 85643841 (HTML 43,495, JS 174,938, CSS 15,397). On a local build of feat/hero-finding
+ * against a local build of main's web tree at b16cfac1 (same machine, same modules) the landing gains 3,927 B: HTML
+ * +3,540 (the two paper marks inline, server-rendered and in their RSC payload, the niches, the time bar and its words,
+ * the key and the second row's grid), CSS +417 (the niche, the pin and the new utilities) and JS -30 (the ThumbBar's
+ * simpler watch). So it should weigh 378,543 B on CI, rounded up to the next 500 B with 500 B more: 379,500 is the
+ * measured need plus 0.25%. The JS and CSS budgets do not move.
  */
-const BUDGET = { total: 375_500, js: 175_500, css: 18_000 } as const;
+const BUDGET = { total: 379_500, js: 175_500, css: 18_000 } as const;
 /** The two Geist woff2 files the landing preloads, gzipped, measured at P-1 (main at 66bd0d0 gives 140,786). */
 const FONT_BASELINE = 140_786;
 const FONT_TOLERANCE = 1_000;

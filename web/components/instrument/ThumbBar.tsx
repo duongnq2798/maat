@@ -37,15 +37,19 @@ export function thumbWord(state: LiveState | undefined): string | null {
 
 /** What the bar knows of the page. */
 export interface ThumbView {
-  /** Both hero CTAs have scrolled out above the viewport. */
-  ctasAbove: boolean;
+  /** No hero CTA is in the viewport: the page has scrolled past them, or has not reached them yet. */
+  ctasAway: boolean;
   tryInView: boolean;
   footerInView: boolean;
 }
 
-/** The bar shows once both CTAs are gone above, and never over #try or the footer (spec 6.2 and 11 item 12). */
+/**
+ * The bar shows while neither hero CTA is on screen, and never over #try or the footer (spec 6.2 and 11 item 12).
+ * Since the Night Hall's amendment 1 (ruling A3, section 4 L1) a phone's first screen holds the hero's finding and the
+ * CTAs follow it, so the bar carries "Brief the agent" from the first screen on: a way to start is always on screen.
+ */
 export function thumbShown(v: ThumbView): boolean {
-  return v.ctasAbove && !v.tryInView && !v.footerInView;
+  return v.ctasAway && !v.tryInView && !v.footerInView;
 }
 
 type Mode = "none" | "shown" | "hidden";
@@ -57,10 +61,12 @@ type Mode = "none" | "shown" | "hidden";
  * The lamp prints the verdict words of the hero's line, "A buy right now: Refused · Market closed", at the label's 13 px,
  * or says "No live reading" unlit (thumbWord; cold read of 2026-11-28, gap 5). The row is at least 56 px and grows when
  * the words wrap, so "Refused for NVDAc and GOOGLc" stays inside it at 320 px (review of PR #120). It renders nothing
- * until both [data-hero-cta] links have scrolled out above the viewport, so the static HTML and the first screen never
- * hold it; after that it slides up, and back down (inert) while #try or the footer is in view. Two IntersectionObservers
- * of its own watch them: one for the CTAs on a root that reaches far below the screen, so a jump straight past them
- * still counts, and one for #try and the footer on the screen. Where there is none, the bar never shows. Below md only.
+ * until the page has hydrated and its observer has said where the [data-hero-cta] links are, so the static HTML never
+ * holds it; then it slides up while neither CTA is on screen (above it, or below it, as in a phone's first screen since
+ * amendment 1), and back down (inert) while a CTA, #try or the footer is in view. Two IntersectionObservers of its own
+ * watch them on the screen: one for the CTAs and one for #try and the footer. Where there is none, the bar never shows.
+ * Below xl only: below xl the finding comes before the hero CTAs, so a tablet's first screen (768x1024, 1024x768) holds
+ * no CTA either, and the bar carries one there as on a phone (review of PR #229).
  * Mounted from app/(site)/page.tsx, never from the Hero.
  */
 export function ThumbBar({ href = "/ask", label = "Brief the agent" }: { href?: string; label?: string }) {
@@ -73,21 +79,18 @@ export function ThumbBar({ href = "/ask", label = "Brief the agent" }: { href?: 
     if (ctas.length === 0) return;
     const tryIt = document.getElementById("try");
     const footer = document.querySelector("footer");
-    const above = new Map<Element, boolean>(ctas.map((el) => [el, false]));
+    const away = new Map<Element, boolean>(ctas.map((el) => [el, false]));
     const view = { tryInView: false, footerInView: false };
     const onEntries = (entries: IntersectionObserverEntry[]) => {
       for (const e of entries) {
-        if (above.has(e.target)) {
-          // Out of the root above its top edge, the viewport's: scrolled past, not yet to come.
-          above.set(e.target, !e.isIntersecting && e.boundingClientRect.bottom <= (e.rootBounds?.top ?? 0));
-        } else if (e.target === tryIt) view.tryInView = e.isIntersecting;
+        if (away.has(e.target)) away.set(e.target, !e.isIntersecting);
+        else if (e.target === tryIt) view.tryInView = e.isIntersecting;
         else if (e.target === footer) view.footerInView = e.isIntersecting;
       }
-      const shown = thumbShown({ ctasAbove: [...above.values()].every(Boolean), ...view });
+      const shown = thumbShown({ ctasAway: [...away.values()].every(Boolean), ...view });
       setMode((m) => (shown ? "shown" : m === "none" ? "none" : "hidden"));
     };
-    // The root reaches far below the screen, so a CTA leaves it only by passing above the top edge, even in one jump.
-    const ctaIo = new IntersectionObserver(onEntries, { rootMargin: "0px 0px 100000px 0px" });
+    const ctaIo = new IntersectionObserver(onEntries);
     const io = new IntersectionObserver(onEntries);
     for (const el of ctas) ctaIo.observe(el);
     if (tryIt !== null) io.observe(tryIt);
@@ -107,14 +110,16 @@ export function ThumbBar({ href = "/ask", label = "Brief the agent" }: { href?: 
     <div
       data-thumb-bar={mode}
       inert={!shown}
-      className="thumb-bar fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white md:hidden"
+      className="thumb-bar fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white xl:hidden"
     >
       <div className="wrap flex min-h-14 items-center justify-between gap-3 py-1.5">
+        {/* Two lines always, the label over the lamp, so nothing moves when the first reading lands: since amendment 1
+            the bar is up in a phone's first screen, while that reading is still on its way (e2e/landing-weighing.spec.ts). */}
         <span
           data-thumb-verdict=""
-          className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] leading-4 text-label"
+          className="flex min-h-[34px] min-w-0 flex-1 flex-col items-start gap-y-0.5 text-[13px] leading-4 text-label"
         >
-          {word === null ? THUMB_NOT_LIVE : THUMB_LEAD} <Lamp state={thumbLamp(state)} word={word ?? undefined} size="label" />
+          {word === null ? THUMB_NOT_LIVE : THUMB_LEAD} <Lamp state={thumbLamp(state)} word={word ?? undefined} size="label" className="min-h-4" />
         </span>
         <a href={href} className="pill-dark min-h-11 shrink-0 px-4 py-2.5 text-sm">
           {label}

@@ -127,11 +127,14 @@ describe("Claude's reason in the hero (content/hero-reason.ts)", () => {
     expect(fig).toHaveAttribute("data-hero-reason");
     expect(fig.tagName).toBe("FIGURE");
     // Below sm it shows in How it works instead (cold read of 2026-11-28, gap 6). From xl (since 2026-12-02) it fills
-    // the left column beside the engine card, which sits under the Weighbook in the right one.
+    // the left column beside the engine card; since amendment 1 (section 4 L1) under the live strip, in the hero's second
+    // row, beside the Weighbook and the engine card under it.
     expect(fig.getAttribute("class")!.split(" ")).toEqual(
-      expect.arrayContaining(["col-span-full", "max-sm:hidden", "xl:col-span-1", "xl:col-start-1", "xl:row-start-3"]),
+      expect.arrayContaining(["col-span-full", "max-sm:hidden", "xl:col-span-1", "xl:col-start-1", "xl:row-start-2", "xl:row-span-2"]),
     );
-    expect(grid.children).toHaveLength(5);
+    // The hero's second row (its own grid since amendment 1): the Weighbook, the strip, the engine card and this quote.
+    expect(grid).toHaveAttribute("data-hero-row", "second");
+    expect(grid.children).toHaveLength(4);
     expect(within(fig).getByText(/^Why Maat's agent made its first allowed trade · Fri 27 Nov 10:15 ET$/)).toBeInTheDocument();
     expect(fig).toHaveTextContent("BUY GOOGLc (Alphabet) · $4.64");
     expect(fig).toHaveTextContent("Allowed · All checks passed OK");

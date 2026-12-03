@@ -65,3 +65,9 @@ export const TRY_LINK: HeroCta = { label: "Try to make it say no in the simulato
  * 320 px that still say it is the simulator, not the vault (review of PR #154).
  */
 export const THUMB_TRY: { label: string; href: string } = { label: "Try the simulator", href: TRY_LINK.href };
+
+/**
+ * The evidence key's lead in the hero (Night Hall amendment 1, section 4 L1, item 6), above the chips Real and
+ * Rehearsal. Simulation joins them once the simulator's band ships on paper (amendment 1, section 8, PR 6).
+ */
+export const HERO_KEY_LEAD = "Every number on this page says where it comes from.";
