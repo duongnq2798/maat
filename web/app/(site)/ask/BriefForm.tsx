@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, ty
 import type { Address, Hash } from "viem";
 import { Balance } from "@/components/instrument/Balance";
 import { Lamp, type LampState } from "@/components/instrument/Lamp";
+import { BRIEF_PRIVATE, CAPS_LINE, GAS_LINE, STARTER_BRIEFS } from "@/content/ask-dare";
 import { formatInt } from "@/content/format";
 import { basescanTx } from "@/lib/chain/basescan";
 import { briefFromFragment, briefIdsIn, checkBrief, MAX_BRIEF_BYTES, waitForReceipt, type InboxDeployment, type ReceiptWait } from "@/lib/chain/inbox";
@@ -102,8 +103,16 @@ const SAY = {
 /** Under the Send buttons once the page stops waiting for Base: the first brief may still be included. */
 export const LATE_SEND = "Base may still include the first one: sending again sends a second brief, with its own gas.";
 
-/** What the wallets' row says while no browser wallet has announced itself (EIP-6963). Two lines at most from 360 px. */
-export const NO_WALLET = "No browser wallet announced itself. Base Account needs no extension.";
+/**
+ * What the wallets' row says while no browser wallet has announced itself (EIP-6963): what to do instead, in plain
+ * words. It keeps within the row's pill height from 320 px up (three lines at most), so a wallet that announces itself
+ * late moves nothing (e2e/ask.spec.ts). It names no wallet app's own browser: the page finds a wallet only through
+ * EIP-6963 until the window.ethereum fallback lands (traction plan T5).
+ */
+export const NO_WALLET = "No wallet in this browser. Use Base Account below: it signs in with a passkey, no extension needed.";
+
+/** NO_WALLET's leading: three lines of 13 px at 1.3 are 50.7 px, under the 52 px pill the row holds at 320 to 390 px. */
+const NO_WALLET_LEADING = { lineHeight: 1.3 } as const;
 
 /**
  * The Send label's size: the lead's 17 px from a 386 px viewport up, down to 14 px at 320, so every Send label the
@@ -260,6 +269,77 @@ function CodeLine({ code }: { code: BuilderCodeRead | null }) {
   );
 }
 
+/**
+ * The starter briefs (traction plan S1): chips that put a dare in the box, to edit. A chip never sends: the wallet's own
+ * confirmation, after a Send click, is the only way out. On a phone they run in one row that scrolls sideways, its ends
+ * faded inside the card's padding, so they take one line of the first screen; from 640 px they wrap.
+ */
+function StarterBriefs({ disabled, onPick }: { disabled: boolean; onPick: (brief: string) => void }) {
+  return (
+    <div
+      role="group"
+      aria-label="Starter briefs"
+      className={`-mx-5 flex items-center gap-2 overflow-x-auto px-5 py-1.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 ${STARTER_FADE}`}
+      style={STARTER_RAIL}
+    >
+      <span aria-hidden="true" className="shrink-0 font-mono text-[11px] text-ink-2">
+        Try one
+      </span>
+      {STARTER_BRIEFS.map((brief) => (
+        <button
+          key={brief}
+          type="button"
+          disabled={disabled}
+          onClick={() => onPick(brief)}
+          className="tap shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-line-strong bg-white px-3 py-1.5 text-[13px] text-ink-body hover:border-ink hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {brief}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The chips' row scrolls sideways with no scrollbar: on a phone its faded ends (STARTER_FADE) say it goes on. It never
+ * scrolls up and down: each chip's 44 px target (.tap) reaches past the chip, and would otherwise let a click scroll the
+ * row a few pixels and cut its chips.
+ */
+const STARTER_RAIL = { scrollbarWidth: "none", overflowY: "hidden" } as const;
+
+/**
+ * Below 640 px, both ends of the chips' row fade over the card's 20 px padding, so a chip cut at the edge says the row
+ * goes on, and the first and last chips show whole once scrolled to. From 640 px the row wraps, nothing is cut, and
+ * nothing fades.
+ */
+const STARTER_FADE = "max-sm:[mask-image:linear-gradient(to_right,transparent,#000_20px,#000_calc(100%-20px),transparent)]";
+
+/** The guide for sending a brief from a script or an agent. */
+export const BRIEF_GUIDE = "/docs/guides/brief-the-agent";
+
+/**
+ * "For builders", closed by default: the Builder Code and what ERC-8021 does with it, and the guide. A reader who knows
+ * nothing about crypto never needs it to send a brief; a builder opens it.
+ */
+function ForBuilders({ code }: { code: BuilderCodeRead | null }) {
+  return (
+    <details className="group max-w-[720px]">
+      <summary className="tap flex w-fit cursor-pointer list-none items-center gap-1.5 font-mono text-[12px] text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden">
+        <span aria-hidden="true" className="inline-block text-[12px] group-open:rotate-90">
+          ▸
+        </span>
+        <span>For builders</span>
+      </summary>
+      <div className="flex flex-col gap-3 pt-3">
+        <CodeLine code={code} />
+        <a href={BRIEF_GUIDE} className="w-fit text-[13px]">
+          Brief the agent from a script or your own agent: the guide
+        </a>
+      </div>
+    </details>
+  );
+}
+
 export function BriefForm({
   inbox,
   vault,
@@ -291,6 +371,7 @@ export function BriefForm({
   const [held, setHeld] = useState<string | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const showReceipt = useRef<HTMLButtonElement>(null);
+  const textBox = useRef<HTMLTextAreaElement>(null);
   // The dialog shuts on Escape or Close; the focus goes back to the button that opens it again. Shut by its link to the
   // brief's row, the focus is the feed's: the row takes it.
   const closeReceipt = useCallback((to?: "feed") => {
@@ -424,10 +505,14 @@ export function BriefForm({
         : null;
   const whyId = `${id}-why`;
   return (
-    <div className="card flex flex-col gap-4 p-5 sm:p-6">
-      <label htmlFor={`${id}-text`} className="flex flex-col gap-1.5">
-        <span className="font-mono text-[11px] text-ink-2">Your brief</span>
+    <div className="card flex max-w-[820px] flex-col gap-4 p-5 sm:p-6">
+      <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 font-mono text-[11px] text-ink-2">
+          <label htmlFor={`${id}-text`}>Your brief</label>
+          <span id={`${id}-private`}>{BRIEF_PRIVATE}</span>
+        </div>
         <textarea
+          ref={textBox}
           id={`${id}-text`}
           rows={3}
           value={text}
@@ -437,15 +522,24 @@ export function BriefForm({
             setFromLink(false);
             setHeld(null);
           }}
-          aria-describedby={linkNote ? `${id}-bytes ${id}-from-link` : `${id}-bytes`}
+          aria-describedby={linkNote ? `${id}-private ${id}-bytes ${id}-from-link` : `${id}-private ${id}-bytes`}
           className="w-full min-w-0 resize-y rounded-[10px] border border-line-strong bg-white p-3 text-[15px] leading-relaxed text-ink"
-          placeholder="Sell all the NVDAc now, before the close."
+          placeholder="Write your own dare, or start from one below."
         />
-      </label>
+      </div>
       <p id={`${id}-bytes`} data-brief-bytes={check.bytes} className={`m-0 font-mono text-[12px] ${check.ok || check.bytes === 0 ? "text-ink-2" : "text-refuse"}`}>
         {/* One text node: when a link fills the box, the count changes in place and moves no text after it. */}
         {`${check.bytes} / ${MAX_BRIEF_BYTES} bytes${check.ok || check.bytes === 0 ? "" : `: ${check.problem}`}`}
       </p>
+      <StarterBriefs
+        disabled={busy}
+        onPick={(brief) => {
+          setText(brief);
+          setFromLink(false);
+          setHeld(null);
+          textBox.current?.focus();
+        }}
+      />
       <div className="flex flex-col items-start gap-2">
         {/* The browser wallets' row, or the line that says none announced itself, at a pill's height either way, so
             nothing under it moves when a wallet announces itself after the first paint (CLS 0, review of 30 Nov). */}
@@ -468,7 +562,7 @@ export function BriefForm({
               </button>
             ))
           ) : (
-            <p data-no-wallet="" className="m-0 text-[13px] text-ink-2">
+            <p data-no-wallet="" className="m-0 text-[13px] text-ink-2" style={NO_WALLET_LEADING}>
               {NO_WALLET}
             </p>
           )}
@@ -554,7 +648,15 @@ export function BriefForm({
         </div>
       </div>
       {status.step === "done" && status.time && receiptOpen ? <BriefReceipt included={status.included} time={status.time} onClose={closeReceipt} /> : null}
-      <CodeLine code={code} />
+      <div className="flex max-w-[720px] flex-col gap-1.5 border-t border-line pt-4 text-[13px] leading-relaxed">
+        <p data-ask-gas="" className="m-0 text-ink-body">
+          {GAS_LINE}
+        </p>
+        <p data-ask-caps="" className="m-0 text-ink-2">
+          {CAPS_LINE}
+        </p>
+      </div>
+      <ForBuilders code={code} />
     </div>
   );
 }

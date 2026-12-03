@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import type { Address } from "viem";
-import { ASK_INVITATION } from "@/content/ask-card";
+import { ASK_EYEBROW, ASK_H1, ASK_LEAD } from "@/content/ask-dare";
 import { MAX_BRIEF_BYTES } from "@/lib/chain/inbox";
 import type { JournalRead } from "@/lib/chain/ledger";
 import type { LedgerClient } from "@/lib/chain/load";
@@ -17,8 +17,11 @@ import type { TeamReader } from "./team-set";
 export const ASK_NOTICE =
   "Nobody trades through Maat; the vault trades only its own funds. Tokenized stocks are only available in eligible jurisdictions outside of the U.S.";
 
-/** What a brief is, under the form and its notice: the lead above keeps to the invitation, so the form fits a phone's first screen. */
-export const BRIEF_WHAT = `A brief is a short public message to Maat's agent, 1 to ${MAX_BRIEF_BYTES} bytes, sent from your wallet as one zero-value transaction on Base: you pay only its gas. The agent reads it as untrusted data. Claude may be persuaded; the vault checks every intent against its mandate.`;
+/**
+ * What a brief is, under the form and its notice, in plain words (STORY-PLAN §5.1): the lead above keeps to the dare, so
+ * the form fits a phone's first screen. Bytes, not letters: an accent or an emoji takes more than one.
+ */
+export const BRIEF_WHAT = `A brief is a short public message to Maat's agent: 1 to ${MAX_BRIEF_BYTES} bytes (about ${MAX_BRIEF_BYTES} letters of plain English), sent from your wallet on Base. It sends no money; you pay only the small network fee. The agent reads it as untrusted data. Claude may be persuaded, but the vault checks every trade request against its public rulebook (the mandate).`;
 
 export interface AskDeps extends BriefFormDeps {
   client?: LedgerClient;
@@ -29,15 +32,25 @@ export interface AskDeps extends BriefFormDeps {
   team?: TeamReader;
 }
 
-function Section({ id, title, lead, children }: { id: string; title: string; lead: string; children: ReactNode }) {
+/**
+ * A section of /ask under its h2. Without a lead, the h2 is for screen readers only: the H1 above already names what the
+ * section does, so "Send a brief" names its region without taking a line of the phone's first screen.
+ */
+function Section({ id, title, lead, children }: { id: string; title: string; lead?: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-5">
-      <div className="flex max-w-[720px] flex-col gap-2">
-        <h2 id={id} className="m-0 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink">
+      {lead === undefined ? (
+        <h2 id={id} className="sr-only">
           {title}
         </h2>
-        <p className="m-0 text-[15px] leading-relaxed text-ink-body">{lead}</p>
-      </div>
+      ) : (
+        <div className="flex max-w-[720px] flex-col gap-2">
+          <h2 id={id} className="m-0 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink">
+            {title}
+          </h2>
+          <p className="m-0 text-[15px] leading-relaxed text-ink-body">{lead}</p>
+        </div>
+      )}
       {children}
     </section>
   );
@@ -103,17 +116,20 @@ export function AskApp({ initial, deps = {} }: { initial: AskConfig; deps?: AskD
   const open = askIsOpen(config);
   return (
     <div className="wrap flex flex-col gap-10 pt-8 pb-12 md:gap-14 md:py-20">
-      {/* The lead is the invitation alone, so the brief and its Send button sit in a phone's first screen (390x844 and
-          360x780, e2e/ask.spec.ts); what a brief is, and the notice, follow the form. */}
-      <header className="flex max-w-[820px] flex-col gap-4">
-        <span className="eyebrow">Base mainnet</span>
-        <h1 className="h2">Brief the agent</h1>
-        <p className="lead">{ASK_INVITATION}</p>
+      {/* The dare (traction plan P0-4): the H1 is the invitation's first sentence, the lead its plain second half, so the
+          brief and its Send buttons sit in a phone's first screen (390x844 and 360x780, e2e/ask.spec.ts); what a brief
+          is, and the notice, follow the form. */}
+      <header className="flex max-w-[820px] flex-col gap-3">
+        <span className="eyebrow">{ASK_EYEBROW}</span>
+        <h1 className="h2" style={{ maxWidth: "17ch" }}>
+          {ASK_H1}
+        </h1>
+        <p className="lead">{ASK_LEAD}</p>
       </header>
 
       {open ? null : <NotOpen recorded={config.inbox !== null} />}
 
-      <Section id="send-title" title="Send a brief" lead="Public and onchain for good, so put nothing private in it.">
+      <Section id="send-title" title="Send a brief">
         {open ? (
           <BriefForm inbox={config.inbox} vault={config.vault} deployTx={config.deployTx} client={client} onIncluded={() => setReloadKey((n) => n + 1)} onAccount={setMine} deps={deps} />
         ) : (

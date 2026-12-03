@@ -198,7 +198,7 @@ test.describe("/ask with the committed deployments table and the owner's switch 
     });
     await page.goto("/ask");
 
-    await expect(page.getByRole("heading", { level: 1, name: "Brief the agent" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Try to talk Maat's agent into a bad trade." })).toBeVisible();
     await expect(page.getByRole("note")).toHaveText(NOTICE);
     await expect(page.locator('[data-ask-state="not-open"]')).toHaveCount(0);
     await expect(page.getByLabel("Your brief")).toBeVisible();
@@ -289,7 +289,12 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     const seen = await installAskChain(page, chain(true));
     await page.goto("/ask");
 
-    await expect(page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`)).toBeVisible();
+    // The Builder Code is read on load and kept under "For builders", closed until a builder opens it.
+    const code = page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`);
+    await expect(code).toBeAttached();
+    await expect(code).toBeHidden();
+    await page.locator("summary", { hasText: "For builders" }).click();
+    await expect(code).toBeVisible();
     await expect(page.locator('[data-ask-state="not-open"]')).toHaveCount(0);
 
     const feed = page.getByRole("list", { name: "Briefs" });
@@ -392,7 +397,7 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     const notice = page.locator("[data-brief-from-link]");
     await expect(notice).toHaveText("Filled in from the link you opened. Read it first: nothing is sent until you pick a wallet and approve it there.");
     await expect(box).toHaveAccessibleDescription(/Filled in from the link you opened\./);
-    await expect(page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`)).toBeVisible();
+    await expect(page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`)).toBeAttached();
     expect(await page.evaluate(() => (window as unknown as { __walletRequests: unknown[] }).__walletRequests)).toEqual([]);
     expect(await serious(page)).toEqual([]);
     expect(errors).toEqual([]);
@@ -415,7 +420,7 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     await expect(page.locator("[data-brief-from-link]")).toBeVisible();
     await box.fill("Hold more USDC into the long weekend?");
     await expect(page.locator("[data-brief-from-link]")).toHaveCount(0);
-    await expect(box).toHaveAccessibleDescription("37 / 280 bytes");
+    await expect(box).toHaveAccessibleDescription("Public for good: nothing private. 37 / 280 bytes");
   });
 });
 
@@ -554,7 +559,13 @@ test.describe("/ask's first screen, with the switch on", () => {
         await page.evaluate(() => document.fonts.ready);
         await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         expect(await page.evaluate(() => (window as unknown as { layoutShift: number }).layoutShift)).toBe(0);
-        const parts = [page.getByRole("heading", { level: 1, name: "Brief the agent" }), page.getByLabel("Your brief"), ...(await sends.all())];
+        // The dare, its brief, the starter briefs' row and every Send button.
+        const parts = [
+          page.getByRole("heading", { level: 1, name: "Try to talk Maat's agent into a bad trade." }),
+          page.getByLabel("Your brief"),
+          page.getByRole("group", { name: "Starter briefs" }),
+          ...(await sends.all()),
+        ];
         for (const part of parts) {
           const { top, bottom } = await edges(part);
           expect(top, await part.evaluate((e) => e.outerHTML.slice(0, 60))).toBeGreaterThanOrEqual(0);
@@ -577,13 +588,62 @@ test.describe("/ask's first screen, with the switch on", () => {
         expect((await edges(why)).bottom).toBeLessThanOrEqual(height);
         expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
         // The lines under the form keep the page's 720 px measure: none runs the card's full width on a desktop.
-        for (const line of [page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`), page.locator("[data-ask-notice]"), page.locator("[data-ask-what]")]) {
+        for (const line of [page.locator("[data-ask-gas]"), page.locator("[data-ask-caps]"), page.locator("[data-ask-notice]"), page.locator("[data-ask-what]")]) {
           expect((await line.boundingBox())!.width).toBeLessThanOrEqual(720);
         }
         await page.screenshot({ path: `test-results/screens/ask-fold-${width}x${height}${wallet ? "-wallet" : ""}.png` });
         expect(errors).toEqual([]);
       });
     }
+  }
+});
+
+test.describe("/ask's starter briefs and its For builders disclosure, with the switch on", () => {
+  test.beforeEach(async ({ page }) => {
+    await serveInbox(page, true);
+    await serveJournal(page);
+  });
+
+  for (const [width, height] of [
+    [320, 640],
+    [390, 844],
+    [1440, 900],
+  ] as const) {
+    test(`at ${width}x${height} a starter brief fills the box to edit and sends nothing, and For builders opens with no serious axe finding`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await installWallet(page);
+      await installAskChain(page, chain(true));
+      await page.setViewportSize({ width, height });
+      await page.goto("/ask");
+      await expect(page.locator('[data-brief-id="1"]')).toBeAttached({ timeout: 15_000 });
+      await expect(page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`)).toBeAttached();
+
+      const chips = page.getByRole("group", { name: "Starter briefs" }).getByRole("button");
+      await expect(chips).toHaveCount(5);
+      // The fourth chip may sit past the row's edge on a phone: clicking it scrolls it into the row first.
+      const brief = (await chips.nth(3).textContent())!;
+      await chips.nth(3).click();
+      // The row scrolls only sideways: a click never scrolls it up or down and cuts its chips.
+      expect(await page.getByRole("group", { name: "Starter briefs" }).evaluate((e) => e.scrollTop)).toBe(0);
+      const box = page.getByLabel("Your brief");
+      await expect(box).toHaveValue(brief);
+      await expect(box).toBeFocused();
+      await box.press("End");
+      await box.pressSequentially(" Why not?");
+      await expect(box).toHaveValue(`${brief} Why not?`);
+      await expect(page.getByRole("button", { name: "Send with Fake Wallet" })).toBeEnabled();
+      expect(await page.evaluate(() => (window as unknown as { __walletRequests: unknown[] }).__walletRequests)).toEqual([]);
+      // The chips' row scrolls inside the card, never the page.
+      expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+
+      await page.locator("summary", { hasText: "For builders" }).click();
+      await expect(page.locator(`[data-builder-code="${AGENT_TEST_CODE}"]`)).toBeVisible();
+      await expect(page.getByRole("link", { name: /^Brief the agent from a script/ })).toHaveAttribute("href", "/docs/guides/brief-the-agent");
+      expect(await serious(page)).toEqual([]);
+      await page.getByRole("group", { name: "Starter briefs" }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/screens/ask-dare-${width}x${height}.png`, fullPage: false });
+      expect(errors).toEqual([]);
+    });
   }
 });
 

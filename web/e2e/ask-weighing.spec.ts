@@ -428,7 +428,8 @@ test.describe("/ask's feed in print (redesign 2026-11-30, M3, L4, M4)", () => {
       expect(violations.map((v) => v.id)).toEqual([]);
       await card.getByRole("link", { name: "Write the first one" }).click();
       await expect(page.getByLabel("Your brief")).toBeFocused();
-      await expect(page.getByRole("heading", { name: "Send a brief" })).toBeInViewport();
+      // "Send a brief" names the form's region for screen readers only (the H1 says it), so the box itself is in view.
+      await expect(page.getByLabel("Your brief")).toBeInViewport();
       expect(errors).toEqual([]);
     });
   }
