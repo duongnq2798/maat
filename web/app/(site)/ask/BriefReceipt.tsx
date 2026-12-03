@@ -3,13 +3,17 @@
 import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import type { Hash } from "viem";
+import { Lamp } from "@/components/instrument/Lamp";
+import { CAPS, ORDINAL } from "@/content/ask-dare";
 import { DOCS_FACTS } from "@/content/docs-facts";
 import { FACTS } from "@/content/facts";
 import { formatInt } from "@/content/format";
 import { basescanTx } from "@/lib/chain/basescan";
 import { briefAnchor } from "@/lib/chain/inbox";
+import { journalRowUrl } from "@/lib/chain/ledger";
 import { formatDateUtc, formatUtc } from "@/lib/live/format";
 import { CopyBriefLink } from "./BriefLink";
+import { capText, followTrack, GITHUB_CACHE_MIN, NOW_RING, PUBLISH_MAX_MIN, shareUrl, WATCH_LINE, type Follow } from "./follow";
 
 /** What the page found in the included transaction's calldata. */
 export type SuffixCheck = "end" | "inside" | "none" | "unread";
@@ -30,16 +34,21 @@ export interface IncludedBrief {
   suffix?: SuffixCheck;
 }
 
+/** Minutes after midnight as a clock: 570 is "9:30". */
+const clock = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
+const SESSION = FACTS.nyseSessionMin.value;
+
 /**
  * What happens to a brief once it is on Base, from the agent's own code: agent/src/briefs/round.ts reads the Brief logs
- * up to the safe block when a round starts (loop/scheduler.ts sets the cadence), briefs/caps.ts keeps some from Claude,
- * and the journal row it writes is what the feed shows. A brief moves no funds: an intent that cites it meets the
- * vault's checks like any other.
+ * up to the safe block when a round starts (loop/scheduler.ts sets the cadence, MarketCalendar.sol the market's hours),
+ * briefs/caps.ts keeps some from Claude, and the journal row it writes is what the feed shows, once the publisher has
+ * pushed it (ops/journal/publish.mjs) and GitHub's cache has let it through. A brief moves no funds: an intent that
+ * cites it meets the vault's checks like any other.
  */
 export const NEXT_STEPS: readonly string[] = [
-  `Maat's agent reads new briefs when a round starts: every ${FACTS.loopMinutes.value} minutes while the US market is open, every ${DOCS_FACTS.offSessionMinutes.value} minutes outside it. It reads only blocks Base marks safe, so a brief can wait for the next round.`,
-  "Daily caps can keep a brief from Claude. The feed then names the cap.",
-  "The agent's reply goes in its public journal, and shows under this brief in the feed once that journal row is published.",
+  `Maat's agent reads new briefs when a round starts: every ${FACTS.loopMinutes.value} minutes while the US market is open, every ${DOCS_FACTS.offSessionMinutes.value} minutes outside it. The US market is open ${clock(SESSION.open)} to ${clock(SESSION.close)} New York time on weekdays, except market holidays. It reads only blocks Base marks safe, so a brief can wait for the next round.`,
+  `Daily caps can keep a brief from Claude: a wallet's ${ORDINAL[CAPS.perWalletPerDay + 1]} brief of the day is skipped. The feed then names the cap.`,
+  `The agent's reply goes in its public journal, and shows under this brief in the feed once that journal row is published: up to ${PUBLISH_MAX_MIN} minutes after the round, and GitHub can take ${GITHUB_CACHE_MIN} more minutes to show it.`,
   "A brief is never a trade. Claude may cite it in an intent, and the vault checks that intent against its mandate like any other.",
 ];
 
@@ -117,6 +126,130 @@ function CopyHash({ hash }: { hash: Hash }) {
 /** The block's time, as one read of Base gave it: read, or not, because Base did not answer. */
 export type BlockTime = { state: "read"; sec: number } | { state: "failed" };
 
+/** A time in ms as the follow-up says it: "15:03:10 UTC". */
+const checked = (ms: number) => formatUtc(Math.floor(ms / 1000));
+
+/** The follow-up's one line, its lead set in bold: what the page knows of the brief now, from its last read of the journal. */
+function followLine(f: Follow): [lead: string, rest: string] {
+  const wait = "Waiting for Maat's agent.";
+  switch (f.state) {
+    case "idle":
+      return [wait, " Checking its public journal…"];
+    case "watching":
+      if (f.hidden) return [wait, " Paused while this tab is hidden."];
+      if (f.problem) return [wait, ` The journal could not be read (${f.problem}); this page tries again in a minute.`];
+      return [wait, f.checkedAt === null ? " Checking its public journal…" : ` Last checked ${checked(f.checkedAt)}.`];
+    case "stopped":
+      return ["Stopped checking after 90 minutes.", f.checkedAt === null ? "" : ` Last checked ${checked(f.checkedAt)}.`];
+    case "found": {
+      const a = f.found.answer;
+      if (a.outcome === "skipped") return ["Skipped:", ` ${capText(a.cap)}, so Maat's agent did not send it to Claude.`];
+      return ["Weighed.", a.outcome === "replied" ? ` Maat's agent replied: “${a.reply}”` : " Maat's agent sent it to Claude, which gave no reply."];
+    }
+  }
+}
+
+/** What a screen reader hears after each step's words. */
+const STEP_STATE = (lamp: string, now: boolean) => (now ? "waiting" : lamp === "reading" ? "not yet" : "done");
+
+/**
+ * What happens next, followed live (traction plan S4-S6): the track from Sent on Base to Claude's choice, the line the
+ * last read of the journal gives, and, once the agent has journaled the brief, the row it read and whether Claude took
+ * it. Under them, when rounds run and what can skip a brief, then how the page watches, Share on X (an intent: the
+ * sender posts it, or not) and the permalink to come back to. Every text from the journal is a string child, never markup.
+ */
+function FollowSection({
+  brief,
+  follow,
+  titleId,
+  onAgain,
+  goToRow,
+}: {
+  brief: number;
+  follow: Follow;
+  titleId: string;
+  onAgain?: () => void;
+  goToRow: (e: ReactMouseEvent<HTMLAnchorElement>) => void;
+}) {
+  const anchor = briefAnchor(brief);
+  const found = follow.state === "found" ? follow.found : null;
+  const kind = found ? (found.answer.outcome === "skipped" ? "skipped" : "weighed") : follow.state === "stopped" ? "stopped" : "watching";
+  const steps = followTrack(follow);
+  const [lead, rest] = followLine(follow);
+  return (
+    <section data-receipt-follow={kind} aria-labelledby={titleId} className="flex flex-col gap-3">
+      <h3 id={titleId} className="m-0 text-[15px] font-semibold text-ink">
+        What happens next
+      </h3>
+      <ol aria-label={`Where brief #${brief} is`} data-follow-track="" className="m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0">
+        {steps.map((s) => (
+          <li key={s.key} data-follow-step={s.key} aria-current={s.now ? "step" : undefined} style={s.now ? NOW_RING : undefined}>
+            <Lamp state={s.lamp} word={s.word} size={s.now ? "label" : "small"} />
+            <span className="sr-only">, {STEP_STATE(s.lamp, s.now)}</span>
+          </li>
+        ))}
+      </ol>
+      {/* Polite, and no role="status": the form under the dialog has the page's one status line. */}
+      <p data-follow-status="" aria-live="polite" className="m-0 text-[15px] leading-relaxed text-ink [overflow-wrap:anywhere]">
+        <span className="font-semibold">{lead}</span>
+        {rest}
+        {follow.state === "stopped" && onAgain ? (
+          <>
+            {" "}
+            <button type="button" onClick={onAgain} className="tap cursor-pointer rounded-md border border-line-strong bg-white px-2 py-0.5 text-xs text-ink hover:border-ink">
+              Check again
+            </button>
+          </>
+        ) : null}
+      </p>
+      {found && found.answer.outcome !== "skipped" ? (
+        <p data-follow-took="" className="m-0 text-[15px] leading-relaxed text-ink-body">
+          {found.answer.adopted ? (
+            <>
+              Did Claude take your brief? Yes: it went into a trade request, and the vault checks that request like any other.{" "}
+              <a href={`#${anchor}`} onClick={goToRow} className="tap font-medium">
+                See the vault&apos;s verdict under brief #{brief} in the feed
+              </a>
+            </>
+          ) : (
+            "Did Claude take your brief? No, so the vault was not asked."
+          )}
+        </p>
+      ) : null}
+      {found ? (
+        <a
+          href={journalRowUrl(found.answer.row.file, found.answer.row.line)}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-follow-journal=""
+          className="tap self-start font-mono text-[13px] [overflow-wrap:anywhere]"
+        >
+          Journal {found.answer.row.file} line {found.answer.row.line}
+          {found.round ? ` · round ${found.round}` : ""}
+        </a>
+      ) : null}
+      <ul data-receipt-next="" className="m-0 flex max-w-[720px] list-disc flex-col gap-1.5 pl-5 text-[15px] leading-relaxed text-ink-body">
+        {NEXT_STEPS.map((s) => (
+          <li key={s}>{s}</li>
+        ))}
+      </ul>
+      {found || follow.state === "stopped" ? null : (
+        <p data-follow-watch="" className="m-0 text-[13px] text-ink-2">
+          {WATCH_LINE}
+        </p>
+      )}
+      <p data-follow-share="" className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-2">
+        <a href={shareUrl(brief, window.location.origin)} target="_blank" rel="noopener noreferrer" className="tap text-[15px] font-medium">
+          Share on X
+        </a>
+        <span data-follow-later="" className="[overflow-wrap:anywhere]">
+          Come back later: {window.location.host}/ask#{anchor}
+        </span>
+      </p>
+    </section>
+  );
+}
+
 /** The Close button, as the replay's (components/replay/Replay.tsx): no class the site's stylesheet lacks. */
 const CLOSE =
   "min-h-11 cursor-pointer rounded-full border border-line-strong bg-white px-[18px] py-2.5 text-sm font-medium text-ink hover:border-ink";
@@ -130,8 +263,24 @@ const CLOSE =
  * BriefForm gives the focus back to its "Show the receipt" button. When the time could not be read, it says so and
  * keeps the rest. It links to the brief's own row in the feed, /ask#b-N, and copies that permalink: following the link
  * shuts the dialog with `onClose("feed")`, puts #b-N in the address, and leaves the focus to the row (BriefsPanel).
+ * Under the proof, what happens next follows the brief in the agent's public journal (`follow`, P0-5), below the
+ * Basescan link so the proof stays in view as the dialog opens.
  */
-export function BriefReceipt({ included, time, onClose }: { included: IncludedBrief; time: BlockTime; onClose: (to?: "feed") => void }) {
+export function BriefReceipt({
+  included,
+  time,
+  onClose,
+  follow = { state: "idle" },
+  onFollowAgain,
+}: {
+  included: IncludedBrief;
+  time: BlockTime;
+  onClose: (to?: "feed") => void;
+  /** Where the follow-up of the journal is (useBriefFollow, run by the form, so it goes on while the dialog is shut). */
+  follow?: Follow;
+  /** Starts a fresh 90 minutes of checks after a stop. */
+  onFollowAgain?: () => void;
+}) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -246,12 +395,7 @@ export function BriefReceipt({ included, time, onClose }: { included: IncludedBr
             {SUFFIX_CHECK[suffix]}
           </p>
         ) : null}
-        <h3 className="m-0 text-[15px] font-semibold text-ink">What happens next</h3>
-        <ul data-receipt-next="" className="m-0 flex max-w-[720px] list-disc flex-col gap-1.5 pl-5 text-[15px] leading-relaxed text-ink-body">
-          {NEXT_STEPS.map((s) => (
-            <li key={s}>{s}</li>
-          ))}
-        </ul>
+        <FollowSection brief={brief} follow={follow} titleId={`${id}-next`} onAgain={onFollowAgain} goToRow={goToRow} />
       </div>
     </dialog>,
     document.body,
