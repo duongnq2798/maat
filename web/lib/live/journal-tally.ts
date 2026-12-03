@@ -78,6 +78,13 @@ export interface JournalTally {
      */
     costUsd6: { sum: number; mean: number };
   };
+  /**
+   * Every round, in time order (ties keep journal order): `[tsSec, proposed, declinedClosed]`. `tsSec` is the round's
+   * `ts` in unix seconds, floored; `proposed` its `proposals` when ok, else 0; `declinedClosed` 1 when it is one of
+   * `runs.declined.closed` (ok, the policy suggested, Claude proposed none, NYSE's regular session closed), else 0.
+   * The length is `runs.n`; the sums match `runs.proposals` and `runs.declined.closed`.
+   */
+  rounds: [tsSec: number, proposed: number, declinedClosed: 0 | 1][];
   /** `perHour[i]` = ok rounds in the New York wall-clock hour `hour0 + i`; an hour without one is 0. */
   perHour: number[];
   /** The New York wall-clock hour of the first ok round, counted in hours from 1970-01-01 00:00 ET (see etHour). */
@@ -181,7 +188,8 @@ export function tally(rows: readonly JournalRow[]): JournalTally {
   const rounds = rows.filter((r) => r.fields.kind === "run").map(roundOf);
   if (rounds.length === 0) throw new Error("the journal has no run row");
   const ok = rounds.filter((r) => r.ok);
-  const declined = ok.filter((r) => r.suggestions > 0 && r.proposals === 0);
+  const declinedOf = (r: Round) => r.ok && r.suggestions > 0 && r.proposals === 0;
+  const declined = ok.filter(declinedOf);
   // Journal order is the order the agent wrote; the gaps are taken in time order all the same.
   const timed = [...rounds].sort((a, b) => a.ms - b.ms);
 
@@ -230,6 +238,7 @@ export function tally(rows: readonly JournalRow[]): JournalTally {
       },
       costUsd6: { sum, mean: Math.round(sum / rounds.length) },
     },
+    rounds: timed.map((r) => [Math.floor(r.ms / 1000), r.ok ? r.proposals : 0, declinedOf(r) && !r.open ? 1 : 0]),
     perHour,
     hour0,
   };

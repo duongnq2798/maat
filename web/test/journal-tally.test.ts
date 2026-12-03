@@ -121,6 +121,21 @@ describe("tally (lib/live/journal-tally.ts)", () => {
     expect(t.hour0 % 24).toBe(8);
   });
 
+  it("lists every round in time order as [tsSec, proposed, declinedClosed], a failed round as neither", () => {
+    const sec = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+    expect(t.rounds).toEqual([
+      [sec("2026-12-01T13:00:00.000Z"), 0, 0],
+      [sec("2026-12-01T14:00:00.000Z"), 0, 1], // closed: the policy suggested, Claude waited
+      [sec("2026-12-01T15:00:00.000Z"), 2, 0], // the .400 s are floored
+      [sec("2026-12-01T15:15:00.000Z"), 0, 0], // a decline in session is not a closed decline
+      [sec("2026-12-01T15:30:00.000Z"), 0, 0],
+      [sec("2026-12-01T17:00:00.000Z"), 0, 0], // failed: its suggestions are not a decline
+      [sec("2026-12-01T18:00:00.000Z"), 1, 0],
+    ]);
+    const shuffled = chain([SAMPLE[3]!, SAMPLE[0]!, ...SAMPLE.slice(1, 3), ...SAMPLE.slice(4)]);
+    expect(tally(shuffled).rounds).toEqual(t.rounds);
+  });
+
   it("refuses rows it cannot count", () => {
     expect(() => tally([])).toThrow("no row");
     expect(() => tally(chain([SAMPLE[2]!]))).toThrow("no run row");
@@ -152,7 +167,8 @@ const files = readdirSync(FIXTURE_DIR)
   .sort();
 const texts = files.map((name) => ({ name, text: readFileSync(join(FIXTURE_DIR, name), "utf8") }));
 const verified = verifyJournal(texts);
-const committed = TALLY as JournalTally;
+// JSON imports widen the round tuples to number[][]; the tests below check their shape.
+const committed = TALLY as unknown as JournalTally;
 
 /** New York wall clock of an ISO time, from Intl (not content/calendar.ts). */
 const NY = new Intl.DateTimeFormat("en-US", {
@@ -284,6 +300,66 @@ describe("content/generated/journal-tally.json", () => {
     expect(committed.perHour).toEqual(expected);
     expect(committed.hour0).toBe(from);
     expect(committed.hour0 % 24).toBe(nyClock(tsOf(byTime.find((f) => f.ok === true)!)).hour);
+  });
+
+  it("lists each round once, sorted by tsSec, recounted from the raw rows", () => {
+    const rounds = committed.rounds;
+    expect(rounds.length).toBe(committed.runs.n);
+    for (let i = 1; i < rounds.length; i++) expect(rounds[i]![0]).toBeGreaterThanOrEqual(rounds[i - 1]![0]);
+    expect(rounds).toEqual(
+      byTime.map((f) => {
+        const ok = f.ok === true;
+        const proposed = ok ? (f.proposals as number) : 0;
+        const closedDecline = ok && (f.suggestions as number) > 0 && f.proposals === 0 && !sessionOpen(tsOf(f));
+        return [Math.floor(Date.parse(tsOf(f)) / 1000), proposed, closedDecline ? 1 : 0];
+      }),
+    );
+    expect(rounds.filter((r) => r[1] > 0).length).toBe(committed.runs.proposing);
+    expect(rounds.reduce((s, r) => s + r[1], 0)).toBe(committed.runs.proposals);
+    expect(rounds.filter((r) => r[1] === 0).length).toBe(committed.runs.holds + committed.runs.failed);
+    expect(rounds.reduce((s, r) => s + r[2], 0)).toBe(committed.runs.declined.closed);
+    expect(rounds.every((r) => r[2] === 0 || r[1] === 0)).toBe(true);
+    expect(rounds[0]![0]).toBe(Math.floor(Date.parse(committed.runs.first) / 1000));
+    expect(rounds.at(-1)![0]).toBe(Math.floor(Date.parse(committed.runs.last) / 1000));
+  });
+
+  it("sums per New York day to the totals: looks to runs.n, proposing rounds, proposals and closed declines", () => {
+    const days = new Map<string, { looks: number; proposing: number; proposals: number; closed: number }>();
+    for (const [tsSec, proposed, closed] of committed.rounds) {
+      const day = nyClock(new Date(tsSec * 1000).toISOString()).date;
+      const d = days.get(day) ?? { looks: 0, proposing: 0, proposals: 0, closed: 0 };
+      d.looks += 1;
+      d.proposing += proposed > 0 ? 1 : 0;
+      d.proposals += proposed;
+      d.closed += closed;
+      days.set(day, d);
+    }
+    const sum = (k: "looks" | "proposing" | "proposals" | "closed") => [...days.values()].reduce((s, d) => s + d[k], 0);
+    expect(sum("looks")).toBe(committed.runs.n);
+    expect(sum("proposing")).toBe(committed.runs.proposing);
+    expect(sum("proposals")).toBe(committed.runs.proposals);
+    expect(sum("closed")).toBe(committed.runs.declined.closed);
+    // C1 draws one row per New York day from the first round's day to the asOf day; no day in between is missing a look.
+    const keys = [...days.keys()];
+    expect(keys).toEqual([...keys].sort());
+    expect(keys[0]).toBe(nyClock(committed.runs.first).date);
+    expect(keys.at(-1)).toBe(nyClock(committed.asOf).date);
+    const span = (Date.parse(`${keys.at(-1)}T00:00:00Z`) - Date.parse(`${keys[0]}T00:00:00Z`)) / 86_400_000 + 1;
+    expect(keys.length).toBe(span);
+  });
+
+  // L4 dates its ring note to Thanksgiving night only while this holds; a refresh that breaks it moves L4 to the
+  // undated line ("{n} times while the market was closed") and this test with it.
+  it("puts every closed decline outside the session, on Thanksgiving night: Thu 26 Nov 20:00 ET to the Fri 27 Nov 09:30 open", () => {
+    const closed = committed.rounds.filter((r) => r[2] === 1).map((r) => new Date(r[0] * 1000).toISOString());
+    expect(closed.length).toBe(committed.runs.declined.closed);
+    for (const iso of closed) {
+      expect(sessionOpen(iso)).toBe(false);
+      const c = nyClock(iso);
+      const min = c.hour * 60 + c.minute;
+      const night = (c.date === "2026-11-26" && min >= 20 * 60) || (c.date === "2026-11-27" && min < FACTS.nyseSessionMin.value.open);
+      expect(night, iso).toBe(true);
+    }
   });
 
   it("adds up", () => {

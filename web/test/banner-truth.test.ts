@@ -14,7 +14,7 @@ import { bannerModel, briefShown, dropsOf, gapLabel, POST_ID, RE_RENDER, SLUGS, 
 import { addressPayload, txPayload } from "@/lib/banner/qr";
 import { filmExpect, journalDay, journalRow, preregDigest, REPO_ROOT, shortenVerifyLine, stampTable, verifyTranscript } from "@/lib/banner/sources";
 import txs from "./fixtures/decision-txs.json";
-import { SIGNAL, SIGNAL_TOKEN } from "@/lib/banner/tokens";
+import { SIGNAL, SIGNAL_KEPT, SIGNAL_TOKEN } from "@/lib/banner/tokens";
 import { captures, digitTokens, factTexts, modelTexts } from "./helpers/banner";
 
 // The post banners print only values a committed file or a keyless Base read gives (lib/banner/model.ts). These tests
@@ -444,12 +444,21 @@ describe("the words", () => {
 });
 
 describe("the colours", () => {
-  it("copies each Signal token from app/globals.css", () => {
+  it("copies each Signal token from app/globals.css, except the accent the Receipts system keeps", () => {
     const css = repo("web/app/globals.css");
     for (const [name, token] of Object.entries(SIGNAL_TOKEN)) {
+      if (name in SIGNAL_KEPT) continue;
       const m = new RegExp(`${token}:\\s*(#[0-9A-Fa-f]{6})`).exec(css);
       expect(m?.[1]?.toUpperCase(), token).toBe(SIGNAL[name as keyof typeof SIGNAL].toUpperCase());
     }
+  });
+
+  it("keeps the banners' accent at #1F3BFF while the site's moves to Base Blue (amendment 1, N1)", () => {
+    const css = repo("web/app/globals.css");
+    expect(Object.keys(SIGNAL_KEPT)).toEqual(["accent"]);
+    expect(SIGNAL.accent).toBe("#1F3BFF");
+    expect(SIGNAL_KEPT.accent).toBe(SIGNAL.accent);
+    expect(/--color-accent:\s*(#[0-9A-Fa-f]{6})/.exec(css)?.[1]?.toUpperCase()).toBe("#0000FF");
   });
 });
 

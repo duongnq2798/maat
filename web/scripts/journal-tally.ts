@@ -1,5 +1,6 @@
 // Writes content/generated/journal-tally.json: the tally of Maat's public agent journal (lib/live/journal-tally.ts),
-// rounds, holds, cadence, sends and briefs by who wrote them, computed Claude cost and rounds per New York hour, after the whole hash chain of the branch verified
+// rounds, holds, cadence, sends and briefs by who wrote them, computed Claude cost, every round as [tsSec, proposed,
+// declinedClosed] and rounds per New York hour, after the whole hash chain of the branch verified
 // as /now verifies it (lib/chain/ledger.ts verifyJournal). It writes nothing when the chain breaks or a run row cannot
 // be read. Beside it, it copies the day files it tallied, byte for byte, into test/fixtures/agent-journal/, so that
 // test/journal-tally.test.ts re-verifies the chain and recounts every field without a network or a git ref: a number
@@ -62,7 +63,8 @@ async function main(): Promise<void> {
   const { runs } = result;
   console.log(
     `content/generated/journal-tally.json: ${result.rows} rows verified, head ${result.head}; ${runs.n} rounds (${runs.failed} failed), ${runs.holds} without a proposal, ` +
-      `declined ${runs.declined.session} in session and ${runs.declined.closed} while closed, cadence ${runs.cadence.sessionMin}/${runs.cadence.offMin} min, ${result.perHour.length} hours; ` +
+      `declined ${runs.declined.session} in session and ${runs.declined.closed} while closed, cadence ${runs.cadence.sessionMin}/${runs.cadence.offMin} min, ` +
+      `${result.rounds.length} rounds listed, ${result.perHour.length} hours; ` +
       `${read.files.length} day files copied to test/fixtures/agent-journal/`,
   );
 }

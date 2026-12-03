@@ -43,7 +43,7 @@ describe("/ask with the owner's switch in web/content/ask-open.ts on", () => {
 
   it("shows the notice word for word, the send form, the free preview and the feed, with no not-open state", () => {
     render(<AskPage />);
-    expect(screen.getByRole("heading", { level: 1, name: "Brief the agent" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Try to talk Maat's agent into a bad trade." })).toBeInTheDocument();
     expect(screen.getByRole("note").textContent).toBe(
       "Nobody trades through Maat; the vault trades only its own funds. Tokenized stocks are only available in eligible jurisdictions outside of the U.S.",
     );
@@ -73,10 +73,12 @@ describe("/ask with the owner's switch in web/content/ask-open.ts on", () => {
     expect(ASK_OG_IMAGE.url).toBe("/og/ask.png");
   });
 
-  it("leads with the invitation line, word for word, and nothing else, so the form sits in a phone's first screen", () => {
+  it("heads with the invitation line, its first sentence as the H1 and its second in plain words as the lead, and nothing else, so the form sits in a phone's first screen", () => {
     render(<AskPage />);
-    const header = screen.getByRole("heading", { level: 1, name: "Brief the agent" }).closest("header")!;
-    expect(within(header).getByText("Try to talk Maat's agent into a bad trade. The vault has the last word.")).toHaveClass("lead");
+    const h1 = screen.getByRole("heading", { level: 1, name: "Try to talk Maat's agent into a bad trade." });
+    const header = h1.closest("header")!;
+    expect("Try to talk Maat's agent into a bad trade. The vault has the last word.".startsWith(h1.textContent!)).toBe(true);
+    expect(within(header).getByText("The vault on Base has the last word, and it can say no.")).toHaveClass("lead");
     expect(within(header).queryByRole("note")).toBeNull();
   });
 
