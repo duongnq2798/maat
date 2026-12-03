@@ -1459,3 +1459,308 @@
     );
   }
 }
+
+/* The band's living scale (components/sections/HallScale.tsx, lib/motion/hall-scale.ts; the Night Hall's living band,
+   PR 2b). The scene is drawn at 560 x 172 base px and scaled whole to its column (0.8 from 64rem to 80rem, where it
+   stands beside the heading in a narrower column), so the motion's numbers hold at every width. Every piece is
+   absolutely placed in a box of fixed height, so nothing it does moves the layout. It is drawn in the hall's own
+   night tokens: silver metal (lcd, lcd-2), the session in lamp-pass, a passed check pass-lit, the failed one
+   refuse-lit. Only transform, translate, rotate, scale and opacity ever animate. Not shown below md (amendment 1,
+   section 1.5: the phone band has no room for a stage). */
+@layer components {
+  .hs {
+    --hs-s: 1;
+    --hs-lamp: var(--color-lcd-2);
+  }
+  @media (min-width: 64rem) and (max-width: 79.99rem) {
+    .hs {
+      --hs-s: 0.8;
+    }
+  }
+  .hs[data-weigh="allowed"] {
+    --hs-lamp: var(--color-lamp-pass);
+  }
+  .hs[data-weigh="refused"] {
+    --hs-lamp: var(--color-lamp-refuse);
+  }
+  .hs-box {
+    height: calc(172px * var(--hs-s));
+  }
+  .hs-scene {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 560px;
+    height: 172px;
+    margin-left: -280px;
+    transform: scale(var(--hs-s));
+    transform-origin: 50% 0;
+  }
+  .hs-scene > * {
+    position: absolute;
+  }
+  /* The flood reaches a little past the stage and fades out before its own edges, so it never shows a box. Each
+     answer's flood swells from the pivot when the answer lands and shrinks away when the next weighing starts: it is
+     scaled, never parked at opacity 0 (test/tokens.test.ts). */
+  .hs-flood {
+    position: absolute;
+    inset: -40px -32px -24px;
+  }
+  .hs-flood > i {
+    position: absolute;
+    inset: 0;
+    visibility: hidden;
+    scale: 0;
+    transform-origin: 50% calc(40px + 80px * var(--hs-s));
+    background: radial-gradient(closest-side at 50% calc(40px + 80px * var(--hs-s)), var(--hs-flood), transparent);
+    transition:
+      scale var(--t-weigh) var(--ease-instrument),
+      visibility var(--t-weigh);
+  }
+  .hs-flood > [data-flood="allowed"] {
+    --hs-flood: color-mix(in srgb, var(--color-lamp-pass) 22%, transparent);
+  }
+  .hs-flood > [data-flood="refused"] {
+    --hs-flood: color-mix(in srgb, var(--color-lamp-refuse) 22%, transparent);
+  }
+  .hs-flood > [data-flood="bill"] {
+    --hs-flood: color-mix(in srgb, var(--color-lcd-2) 14%, transparent);
+  }
+  .hs[data-weigh="allowed"] [data-flood="allowed"],
+  .hs[data-weigh="refused"] [data-flood="refused"],
+  .hs[data-weigh="bill"] [data-flood="bill"] {
+    visibility: visible;
+    scale: 1;
+  }
+  .hs-hanger {
+    top: 0;
+    stroke: var(--color-lcd-2);
+    stroke-width: 1;
+    stroke-dasharray: 3 2;
+    opacity: 0.6;
+  }
+  .hs-bloom {
+    width: 160px;
+    height: 160px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--hs-lamp) 55%, transparent), transparent);
+    opacity: 0.45;
+  }
+  .hs[data-weigh="reading"] .hs-bloom {
+    visibility: hidden;
+  }
+  .hs-beam {
+    height: 12px;
+    transform-origin: 50% 50%;
+  }
+  .hs-beam path {
+    fill: var(--color-lcd-2);
+  }
+  .hs-beam .hs-shine {
+    fill: none;
+    stroke: var(--color-lcd);
+    stroke-width: 0.75;
+  }
+  .hs-beam circle,
+  .hs-rim {
+    fill: none;
+    stroke: var(--color-lcd);
+    stroke-width: 1.5;
+  }
+  .hs-pan {
+    width: 132px;
+    height: 84px;
+    transform-origin: 66px 0;
+  }
+  .hs-chain {
+    fill: none;
+    stroke: var(--color-lcd-2);
+    stroke-width: 1;
+    stroke-dasharray: 3 2;
+  }
+  .hs-bowl {
+    fill: color-mix(in srgb, var(--color-lcd-2) 30%, var(--color-night));
+  }
+  .hs-feather path:first-child {
+    fill: color-mix(in srgb, var(--color-pass-lit) 32%, transparent);
+    stroke: var(--color-pass-lit);
+    stroke-width: 0.16;
+  }
+  .hs-feather path + path {
+    fill: none;
+    stroke: var(--color-lcd);
+    stroke-width: 0.09;
+  }
+  .hs-chip {
+    position: absolute;
+    left: 66px;
+    translate: -50% -100%;
+    padding: 3px 8px;
+    border: 1px solid var(--color-lcd-2);
+    border-radius: 6px;
+    background: var(--color-night-2);
+    color: var(--color-lcd);
+    font: 500 14px/18px var(--font-mono);
+    white-space: nowrap;
+  }
+  /* The rim takes the answer at the tip, with no transition: a border or a shadow cannot change on the compositor. */
+  .hs[data-weigh="allowed"] .hs-chip {
+    border-color: var(--color-pass-lit);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--color-lamp-pass) 55%, transparent);
+  }
+  .hs[data-weigh="refused"] .hs-chip {
+    border-color: var(--color-refuse-lit);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--color-lamp-refuse) 55%, transparent);
+  }
+  .hs[data-weigh="bill"] .hs-chip {
+    border-color: var(--color-lcd);
+  }
+  .hs-face {
+    fill: var(--color-night);
+    stroke: var(--color-lcd);
+    stroke-width: 1.5;
+  }
+  /* Each tick is one dash, centred on its hour: 1 px wide on the hour ring, 1.2 px every six hours, noon at the top. */
+  .hs-ticks {
+    fill: none;
+    stroke: var(--color-lcd-2);
+    stroke-width: 3;
+    stroke-dasharray: 0.15 0.85;
+    stroke-dashoffset: 0.075;
+  }
+  .hs-ticks-6 {
+    stroke: var(--color-lcd);
+    stroke-width: 6;
+    stroke-dasharray: 0.032 0.968;
+    stroke-dashoffset: 0.016;
+  }
+  .hs-arc {
+    fill: none;
+    stroke: var(--color-lamp-pass);
+    stroke-width: 3;
+  }
+  .hs-hub {
+    fill: var(--color-lcd);
+  }
+  .hs-hand {
+    width: 2px;
+    border-radius: 1px;
+    background: var(--color-lcd);
+    transform-origin: 1px 100%;
+  }
+  .hs-lamp {
+    position: absolute;
+    top: -3px;
+    left: -3px;
+    transform: rotate(calc(var(--i) * 18deg)) translateY(var(--lr));
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-night-line);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-lcd-2) 45%, transparent);
+    transform-origin: 3px 3px;
+  }
+  .hs-lamp > i {
+    display: none;
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+  }
+  .hs-lamp[data-t="P"] > i {
+    display: block;
+    background: var(--color-pass-lit);
+    box-shadow: 0 0 8px 1px var(--color-lamp-pass);
+  }
+  .hs-lamp[data-t="F"] > i {
+    display: block;
+    background: var(--color-refuse-lit);
+    box-shadow: 0 0 8px 1px var(--color-lamp-refuse);
+  }
+  .hs-label {
+    position: absolute;
+    top: 0;
+    left: 0;
+    margin: 0;
+    font: 500 11px/16px var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-lcd-2);
+  }
+  .hs-pause {
+    position: absolute;
+    top: -4px;
+    right: 0;
+    min-height: 24px;
+    padding: 0 10px;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 999px;
+    background: var(--color-night-2);
+    color: var(--color-lcd);
+    font: 500 11px/22px var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .hs-pause:focus-visible {
+    outline: 2px solid var(--color-pass-lit);
+    outline-offset: 2px;
+  }
+  .hs-cap {
+    min-height: 36px;
+    margin: 8px 0 0;
+    font-size: 13px;
+    line-height: 18px;
+    text-align: center;
+    color: var(--color-lcd-2);
+  }
+  .hs-cap [data-hs-said] {
+    display: block;
+    color: var(--color-lcd);
+  }
+  .hs-cap [data-hs-answer] {
+    font-weight: 600;
+    color: var(--color-lcd);
+  }
+  .hs[data-weigh="allowed"] [data-hs-answer] {
+    color: var(--color-pass-lit);
+  }
+  .hs[data-weigh="refused"] [data-hs-answer] {
+    color: var(--color-refuse-lit);
+  }
+  /* The Decision the scale is weighing: its tile's mark swells a little and a soft light of its lamp gathers behind it.
+     From md, where the scale stands. */
+  @media (min-width: 48rem) {
+    .wall-tile {
+      position: relative;
+      isolation: isolate;
+    }
+    .wall-tile > svg {
+      transition: scale var(--t-weigh) var(--ease-instrument);
+    }
+    .wall-tile::before {
+      content: "";
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      z-index: -1;
+      width: 112px;
+      height: 112px;
+      margin-left: -56px;
+      border-radius: 50%;
+      background: radial-gradient(closest-side, color-mix(in srgb, var(--tile-lamp) 30%, transparent), transparent);
+      visibility: hidden;
+      scale: 0;
+      pointer-events: none;
+      transition:
+        scale var(--t-weigh) var(--ease-instrument),
+        visibility var(--t-weigh);
+    }
+    .wall-tile[data-weighed] > svg {
+      scale: 1.08;
+    }
+    .wall-tile[data-weighed]::before {
+      visibility: visible;
+      scale: 1;
+    }
+  }
+}
