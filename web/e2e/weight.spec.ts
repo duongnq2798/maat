@@ -38,8 +38,17 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
  * the landing gains 8,527 B (HTML +10,405, CSS +1,271, JS -3,149), so it should weigh 375,096 B on CI (JS 174,942,
  * CSS 15,314), rounded up to the next 500 B with 500 B more: 376,000 is the measured need plus 0.24%, and the JS budget
  * of 176,000 is still the need plus 0.61%. These figures are local and provisional until the PR's CI run gives its own.
+ *
+ * The evidence key (story plan of 2026-12-03, P0-6: the REAL · REHEARSAL · SIMULATION chips) raised it to 377,000 under
+ * ruling A4 of the Night Hall's amendment 1 (docs/superpowers/specs/2026-12-03-maat-night-hall-amendment-1-design.md: a
+ * gate rises by the measured need plus at most 2%, with this comment, under a 400,000 B ceiling for the landing). Main weighs 375,981 B on CI at bec93862, 19 B under 376,000. On a local build of feat/evidence-key against
+ * a local build of main at bec93862 (same machine, same modules) the landing gains 363 B: HTML +258 (the chips on the
+ * Weighbook's two fork rows, the engine card's and Try it's, server-rendered and in their RSC payload), CSS +112 (the
+ * chip's one rule set) and JS -7 (the engine card's chips are rendered on the server and handed to it). So it should
+ * weigh 376,344 B on CI, rounded up to the next 500 B with 500 B more: 377,000 is the measured need plus 0.17%. The JS
+ * and CSS budgets do not move.
  */
-const BUDGET = { total: 376_000, js: 176_000, css: 18_000 } as const;
+const BUDGET = { total: 377_000, js: 176_000, css: 18_000 } as const;
 /** The two Geist woff2 files the landing preloads, gzipped, measured at P-1 (main at 66bd0d0 gives 140,786). */
 const FONT_BASELINE = 140_786;
 const FONT_TOLERANCE = 1_000;

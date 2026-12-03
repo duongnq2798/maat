@@ -5,6 +5,7 @@ import { Footer } from "@/components/sections/Footer";
 import { Nav } from "@/components/sections/Nav";
 import { ReplayButton } from "@/components/replay/ReplayButton";
 import { ClaudeWords } from "@/components/ui/ClaudeWords";
+import { EvidenceChip } from "@/components/ui/EvidenceChip";
 import { DECISION_PAGES, decisionHeading, decisionOgImage, decisionPage, decisionPath, hashGroups, type DecisionPage } from "@/content/decision-pages";
 import { FACTS } from "@/content/facts";
 import { formatInt, numberWord } from "@/content/format";
@@ -91,12 +92,16 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
       <main id="main" tabIndex={-1} className="outline-none">
         <article data-decision-page={p.n} className="wrap flex flex-col gap-10 py-12 md:py-20">
           <header className="flex max-w-[820px] flex-col gap-4">
-            <span className="eyebrow">
-              <a href="/ledger" className="underline underline-offset-2">
-                Mainnet ledger
-              </a>{" "}
-              · Recorded Decision{"\u00a0"}{formatInt(p.n)}{"\u00a0of\u00a0"}{formatInt(DECISION_PAGES.length)}
-            </span>
+            {/* The evidence key's chip (story plan of 2026-12-03, P0-6): a Decision of the vault on Base mainnet. */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <span className="eyebrow">
+                <a href="/ledger" className="underline underline-offset-2">
+                  Mainnet ledger
+                </a>{" "}
+                · Recorded Decision{"\u00a0"}{formatInt(p.n)}{"\u00a0of\u00a0"}{formatInt(DECISION_PAGES.length)}
+              </span>
+              <EvidenceChip surface="ledger-decision" />
+            </div>
             <h1 className="h2">{decisionHeading(p)}</h1>
             <p className="lead">
               {!row.allowed

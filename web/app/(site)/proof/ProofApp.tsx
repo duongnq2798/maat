@@ -11,6 +11,7 @@ import type { InboxDeployment } from "@/lib/chain/inbox";
 import { createLedgerClient } from "@/lib/chain/rpc";
 import { rpcFailure, type RpcFailure } from "@/lib/chain/rpc-error";
 import { fetchBriefsSnapshotJson, fetchSnapshotJson } from "@/lib/chain/snapshot";
+import { EvidenceChip } from "@/components/ui/EvidenceChip";
 import { RpcErrorCard } from "@/components/ui/RpcErrorCard";
 import { fetchProofConfig, sameProofConfig, type ProofConfig } from "./config";
 import { countBriefs, formatCount, type ProofLists } from "./count";
@@ -282,7 +283,11 @@ export function ProofApp({
       {/* The page's head (eyebrow and H1), the Weighbook as its sibling, then the lead: one group, 16 px apart. */}
       <div className="flex flex-col gap-4">
         <header className="flex flex-col gap-4">
-          <span className="eyebrow">Base mainnet</span>
+          {/* The evidence key's chip (story plan of 2026-12-03, P0-6): every count here is read from Base mainnet. */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="eyebrow">Base mainnet</span>
+            <EvidenceChip surface="proof" />
+          </div>
           <h1 className="h2">Proof</h1>
         </header>
         <ProofLampContext value={shownLamp}>{top}</ProofLampContext>

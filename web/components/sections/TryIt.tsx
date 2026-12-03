@@ -1,5 +1,6 @@
 import { Simulator } from "@/components/Simulator";
 import { DataBadge } from "@/components/ui/DataBadge";
+import { EvidenceChip } from "@/components/ui/EvidenceChip";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { isoOfDay, WINDOW } from "@/content/calendar";
 import { FACTS } from "@/content/facts";
@@ -43,7 +44,15 @@ export function TryIt() {
           id="try-title"
           layout="split"
           title="Try to make it say no."
-          lead={`A simulation of the default mandate, with the live vault's ${pctText(SIM_MAX_WEIGHT_BPS)} cap per stock, running in your browser. Pick a stock, an amount and a moment. The contract is the source of truth.`}
+          // The evidence key's chip (story plan of 2026-12-03, P0-6) heads the lead, on a line of its own: nothing here is
+          // sent to Base.
+          lead={
+            <>
+              <EvidenceChip surface="try" />
+              <br />
+              {`A simulation of the default mandate, with the live vault's ${pctText(SIM_MAX_WEIGHT_BPS)} cap per stock, running in your browser. Pick a stock, an amount and a moment. The contract is the source of truth.`}
+            </>
+          }
         />
         <Simulator />
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-x-10 gap-y-5 text-sm leading-relaxed text-ink-2">
