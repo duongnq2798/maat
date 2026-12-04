@@ -8,17 +8,99 @@ import { ClaudeWords } from "@/components/ui/ClaudeWords";
 import { UntrustedText } from "@/components/ui/UntrustedText";
 import { decisionNumber, decisionPath } from "@/content/decision-numbers";
 import { FACTS } from "@/content/facts";
-import { briefAnchor, type CountValue, type VerdictLine, type Weighing, type WeighingCounts, type WeighingLine } from "@/lib/chain/inbox";
+import { briefAnchor, type CountValue, type JournalRef, type SealLine, type VerdictLine, type Weighing, type WeighingCounts, type WeighingLine } from "@/lib/chain/inbox";
+import { journalRowUrl } from "@/lib/chain/ledger";
 import { isTrade, weighMarks } from "@/lib/live/weigh";
 import { CopyBriefLink } from "./BriefLink";
 
 /** "0x1234…abcd", for a transaction hash shown as text. */
 const shortHash = (h: Hash) => `${h.slice(0, 6)}…${h.slice(-4)}`;
 
-/** "journal 2026-11-30.jsonl line 3 · agent commit 0123456": where the reply is, and the code that wrote the row. */
-function journalLabel(row: NonNullable<Weighing["reply"]["row"]>): string {
-  const commit = row.commit === null ? "no agent commit" : `agent commit ${row.commit === "unknown" ? "unknown" : row.commit.slice(0, 7)}${row.commit.endsWith("-dirty") ? "-dirty" : ""}`;
-  return `journal ${row.file} line ${row.line} · ${commit}`;
+/** "2026-11-30", the day a journal file is for: "2026-11-30.jsonl" without its extension. */
+const dayOf = (file: string) => file.replace(/\.jsonl$/, "");
+
+/** "agent commit 0123456", the code that wrote the row, as /ledger names it. */
+function commitLabel(commit: JournalRef["commit"]): string {
+  return commit === null ? "no agent commit" : `agent commit ${commit === "unknown" ? "unknown" : commit.slice(0, 7)}${commit.endsWith("-dirty") ? "-dirty" : ""}`;
+}
+
+/**
+ * The seal's mark, 12 px: a filled disc with a tick once a Decision seals the row, a dashed ring while none does, so the
+ * shape says it as well as the words and the colour. aria-hidden: the words beside it say the same.
+ */
+function SealMark({ sealed }: { sealed: boolean }) {
+  return (
+    <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" className="mr-1.5 inline-block shrink-0 align-[-1px]">
+      {sealed ? (
+        <>
+          <circle cx="6" cy="6" r="6" className="fill-accent" />
+          <path d="M3.4 6.2 5.2 8l3.4-3.8" fill="none" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      ) : (
+        <circle cx="6" cy="6" r="5.25" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2.2 1.9" />
+      )}
+    </svg>
+  );
+}
+
+/** The seal half of the proof line: the Decision that seals the row, with its page, or why none does yet. */
+function SealText({ seal }: { seal: SealLine }) {
+  if (seal.state !== "sealed") {
+    return (
+      <span data-seal={seal.state} className="block">
+        {seal.state === "unsealed" ? <SealMark sealed={false} /> : null}
+        {seal.text}
+      </span>
+    );
+  }
+  const link = decisionLink(seal.decision.txHash);
+  return (
+    <span data-seal="sealed" data-seal-tx={seal.decision.txHash} className="block text-ink">
+      {/* As the row line: a phone breaks the seal only between words, never inside "Decision 8" or the row it names. */}
+      <span className="whitespace-nowrap">
+        <SealMark sealed />
+        Sealed onchain by{" "}
+        <a href={link.href} className="tap font-medium">
+          {link.text}
+        </a>
+      </span>
+      <span className="text-ink-2">
+        {" · its blob checks against its rationaleHash and names "}
+        <a href={journalRowUrl(seal.names.file, seal.names.line)} target="_blank" rel="noopener noreferrer" data-journal-link="" className="tap whitespace-nowrap">
+          journal {dayOf(seal.names.file)} line {seal.names.line}
+        </a>
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The proof line of a journaled answer (traction plan S5): where the row is in the agent's public journal, linked to
+ * that line on the agent-journal branch, the round that wrote it, the row's hash and the agent commit; then whether a
+ * Decision seals it onchain. Every part is the site's own text or a value its pattern checked; the link is built from
+ * the verified file name and line, never taken from the row.
+ */
+function ProofLine({ row, seal }: { row: JournalRef; seal: SealLine | null }) {
+  const hash = row.hash;
+  return (
+    <span data-proof-line="" className="flex flex-col gap-1 font-mono text-[11px] leading-normal text-ink-2 [overflow-wrap:anywhere]">
+      <span data-journal-row="" data-row-hash={hash ?? undefined} className="block">
+        <a href={journalRowUrl(row.file, row.line)} target="_blank" rel="noopener noreferrer" data-journal-link="" className="tap whitespace-nowrap font-medium">
+          Journal {dayOf(row.file)} line {row.line}
+        </a>
+        {/* Each part keeps to one line, so a narrow screen breaks the line only between parts, never inside an id. */}
+        {[row.round === null ? null : `round ${row.round}`, hash === null ? null : `row ${hash.slice(0, 6)}…${hash.slice(-4)}`, commitLabel(row.commit)].map((part) =>
+          part === null ? null : (
+            <span key={part}>
+              {" · "}
+              <span className="whitespace-nowrap">{part}</span>
+            </span>
+          ),
+        )}
+      </span>
+      {seal ? <SealText seal={seal} /> : null}
+    </span>
+  );
 }
 
 const VERDICT_TONE: Record<Weighing["verdicts"][number]["state"], string> = {
@@ -218,11 +300,7 @@ export function BriefFeed({
                   <ClaudeWords text={w.reply.quote} />
                 </>
               )}
-              {w.reply.row ? (
-                <span data-journal-row="" className="block font-mono text-[11px] leading-normal text-ink-2">
-                  {journalLabel(w.reply.row)}
-                </span>
-              ) : null}
+              {w.reply.row ? <ProofLine row={w.reply.row} seal={w.seal} /> : null}
             </div>
             <p data-weighing="persuaded" data-persuaded={w.persuaded.state} className="m-0 text-ink-body">
               {w.persuaded.text}

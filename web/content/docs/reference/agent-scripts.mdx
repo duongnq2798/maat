@@ -25,6 +25,7 @@ sources:
   - agent/scripts/heartbeat.ts
   - agent/scripts/restart-loop.ts
   - agent/scripts/verify-decision.ts
+  - agent/scripts/verify-brief.ts
   - agent/src/rationale/verify.ts
   - agent/src/loop/heartbeat.ts
   - agent/src/runtime.ts
@@ -217,6 +218,12 @@ PASS anchor    j 0x892d2dce569c783139f62dec297729642d35ff7e88bccd9d21dcb2defe2b8
 PASS
 ```
 
+### verify:brief
+
+<ScriptEntry name="verify:brief" />
+
+It prints a brief's proof line as /ask shows it. See [agent/README.md](https://github.com/duongnq2798/maat/blob/main/agent/README.md#verify-a-briefs-proof-line).
+
 ### eval:briefs
 
 <ScriptEntry name="eval:briefs" />
@@ -314,7 +321,7 @@ It exits with 0 when the mode finished, 1 when a disagreement is not classified 
 
 ## Script files
 
-Seven files have an npm script: `eval-briefs.ts` (`eval:briefs`), `fork-evals.ts` (`eval:fork`), `fuzz.ts` (`eval:fuzz`), `gen-abis.ts` (`gen:abi`), `heartbeat.ts` (`agent:heartbeat`), `restart-loop.ts` (`agent:loop`) and `verify-decision.ts` (`verify`). You run the other files in `agent/scripts` with Node or `npx tsx`.
+Eight files have an npm script: `eval-briefs.ts` (`eval:briefs`), `fork-evals.ts` (`eval:fork`), `fuzz.ts` (`eval:fuzz`), `gen-abis.ts` (`gen:abi`), `heartbeat.ts` (`agent:heartbeat`), `restart-loop.ts` (`agent:loop`), `verify-brief.ts` (`verify:brief`) and `verify-decision.ts` (`verify`). You run the other files in `agent/scripts` with Node or `npx tsx`.
 
 ### cdp-setup.ts
 
@@ -384,6 +391,12 @@ The file behind `npm run gen:abi`. Its list of targets is `MandateVault`, `ICred
 <ScriptFile name="verify-decision.ts" />
 
 The file behind `npm run verify`.
+
+### verify-brief.ts
+
+<ScriptFile name="verify-brief.ts" />
+
+The file behind `npm run verify:brief`.
 
 ### eval-briefs.ts
 

@@ -137,12 +137,18 @@ const FONT_TOLERANCE = 1_000;
  * weighed /ask on feat/night-hall-living at JS 354,138 and CSS 16,962 (+1,132 on its CSS of 15,830 at 6a0e74ec), so
  * 522,908 B in all. Rounded as above: 523,500 is the need plus 0.11%. Its JS ratchet does not move.
  *
- * /ask's total rose a fourth time, under the same ruling A4, for the looks by day (amendment 1, PR N7): the chart's rules
- * add to the shared stylesheet while /ask itself does not change. CI weighed /ask on feat/looks-by-day at JS 354,173 and
- * CSS 18,228, so 524,210 B in all. Rounded as above: 525,000 is the need plus 0.15%. Its JS ratchet does not move.
+ * /ask rose a fourth time, under the same ruling A4, for each reply's proof line (traction plan T7): the journal row's
+ * link, round and hash, and the seal, which checks each Decision's blob against its rationaleHash before it says
+ * "Sealed onchain by Decision N" (lib/chain/ledger.ts sealOf, lib/chain/rationale.ts checkedBlob). CI weighed main at
+ * 8eebcea1 at JS 354,173 and 523,447 B in all, and feat/brief-proof-line merged with it at JS 355,278 (+1,105) and
+ * 524,561 B in all (+1,114). Rounded as above: JS 356,000 is the need plus 0.20%, and 525,500 plus 0.18%.
+ *
+ * The looks by day (amendment 1, PR N7) add their chart's rules to the stylesheet /ask shares, while /ask itself does
+ * not change: CI weighed feat/looks-by-day at CSS 18,228 (+679 on 17,549), and its review fixes add 20 B more, so
+ * 524,561 + 699 = 525,260 B in all. 525,500 already covers it, with 0.05% to spare, so the total does not move again.
  */
 const RATCHETS = {
-  "/ask": { js: 354_500, total: 525_000 },
+  "/ask": { js: 356_000, total: 525_500 },
   "/ledger": { js: 339_000, total: 520_000 },
   "/proof": { js: 329_000, total: 496_000 },
   "/gap-index": { js: 156_000, total: 598_000 },
