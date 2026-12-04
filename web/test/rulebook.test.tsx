@@ -154,6 +154,22 @@ describe("chart C5, the plan against the limit", () => {
     expect(note).toHaveTextContent("The plan: keep 30% in cash and split the rest evenly across NVIDIA, Alphabet and Apple.");
     expect(within(note as HTMLElement).getByRole("link", { name: "Decision 8" })).toHaveAttribute("href", "/ledger/8");
   });
+
+  it("keeps the key's marks their own size beside a long label (a narrow phone squeezed Apple's ring to an oval)", () => {
+    const marks = [...section().querySelectorAll("[data-cap-key] > li > i")];
+    expect(marks).toHaveLength(3);
+    for (const i of marks) expect(i.className).toMatch(/\bflex-none\b|\bcb-k\b/);
+  });
+});
+
+describe("the rulebook's wrapping", () => {
+  it("never breaks a hyphenated compound (24-hour, per-stock) across lines", () => {
+    const s = section();
+    const words = [...RULE_LINES.map((l) => l.text), ...RECORD_LINES.map((l) => l.text)].flatMap((t) => t.match(/\S+-\S+/g) ?? []);
+    expect(words.length).toBeGreaterThan(0);
+    const kept = [...s.querySelectorAll(".whitespace-nowrap")].map((el) => el.textContent);
+    for (const w of words) expect(kept).toContain(w);
+  });
 });
 
 describe("what 'on the public record' means", () => {

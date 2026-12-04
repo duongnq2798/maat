@@ -678,8 +678,11 @@ test("at 1440 px the Menu gives way to the pages, and the problem section links 
 // The rulebook's cap line (components/sections/WeightCap.tsx) on a production build: the committed keyless read,
 // "recorded", while Base does not answer; then the live vault's cap once the landing's one read of the vault lands,
 // "live", at the same height, so the plate's words move nothing. The card is far below the first screen, where the
-// CLS tests above cannot see a shift, so its height is held here. The cap is test/fixtures/decision-txs.json's.
+// CLS tests above cannot see a shift, so its height is held here. The cap is test/fixtures/decision-txs.json's. At 360
+// the line is just too narrow for "recorded" beside the cap but wide enough for "live", so the plate keeps the longer
+// word's width (WeightCap.tsx) or the line would lose a row when the read lands.
 for (const vp of [
+  { width: 360, height: 780 },
   { width: 390, height: 844 },
   { width: 1440, height: 900 },
 ]) {

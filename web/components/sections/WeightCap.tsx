@@ -19,7 +19,10 @@ export function WeightCap({ recorded, view }: { recorded: number; view?: VaultVi
       <code>
         maxWeightBps · <span data-weight-value="">{bpsText(cap ?? recorded)}</span>
       </code>
-      <SourcePlate kind={cap === null ? "edition" : "live"} data-weight-source="">
+      {/* The plate keeps the width of "recorded" (7.03em of its 11 px mono, engraved), so that between 340 and 375 px,
+          where "recorded" wraps under the cap and "live" would not, the line keeps its height when the read lands. Inline,
+          not a utility: the stylesheet is shared with /ledger, whose gzip ratchet has a few bytes left. */}
+      <SourcePlate kind={cap === null ? "edition" : "live"} data-weight-source="" style={{ minWidth: "7.25em" }}>
         {cap === null ? "recorded" : "live"}
       </SourcePlate>
     </span>

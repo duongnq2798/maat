@@ -17,6 +17,11 @@ import {
 /** The rule lines, and the lending fold after them, run down two columns from lg: this many rows, the first the longer. */
 const RULE_ROWS = Math.ceil((RULE_LINES.length + 1) / 2);
 
+/** The text with each hyphenated compound ("24-hour", "per-stock") kept on one line, so no line ends on its hyphen. */
+function keepCompounds(text: string) {
+  return text.split(/(\S+-\S+)/).map((part, i) => (i % 2 === 1 ? <span key={i} className="whitespace-nowrap">{part}</span> : part));
+}
+
 /** A percent of the bar's 0-30% span, as a CSS length from its left edge. */
 const at = (pct: number) => `${(pct / CAP_BAR.max) * 100}%`;
 
@@ -59,11 +64,11 @@ function CapBar() {
           {`The agent's plan: ${CAP_BAR.planPct}% per stock`}
         </li>
         <li className="flex items-center gap-3">
-          <i aria-hidden="true" className="lk-k-pt mx-1.5" />
+          <i aria-hidden="true" className="lk-k-pt mx-1.5 flex-none" />
           {`Limit: no buy past ${CAP_BAR.capPct}%`}
         </li>
         <li className="flex items-center gap-3">
-          <i aria-hidden="true" className="lk-ring h-3.5 w-3.5 border-2" />
+          <i aria-hidden="true" className="lk-ring h-3.5 w-3.5 flex-none border-2" />
           {`Apple before Decision ${CAP_BAR.apple.decision}, by price moves; Claude's own count: ${CAP_BAR.apple.pct}%`}
         </li>
       </ul>
@@ -94,7 +99,11 @@ export function Mandate() {
           id="mandate-title"
           layout="split"
           title="The rulebook fits on one card."
-          lead="The vault's rules in plain words. After each one, in grey, the names its code gives it."
+          lead={
+            <>
+              The vault&apos;s rules in plain words. After each one, in grey, the names its code <span className="whitespace-nowrap">gives it.</span>
+            </>
+          }
         />
         <div data-rulebook-grid="" className="flex flex-col gap-4 md:gap-7">
           <div data-rulebook="" className="card flex min-w-0 flex-col overflow-hidden">
@@ -105,7 +114,7 @@ export function Mandate() {
             <ol data-rules="" className="rb-rules m-0 list-none px-5 py-1 sm:px-[22px]" style={{ "--rb-rows": RULE_ROWS } as CSSProperties}>
               {RULE_LINES.map((r, i) => (
                 <li key={r.code} className={`flex flex-col gap-1 py-3.5 ${i === 0 ? "" : i === RULE_ROWS ? "border-t border-line-soft lg:border-t-0" : "border-t border-line-soft"}`}>
-                  <span className="text-pretty text-[16px] leading-[1.45] text-ink sm:text-[17px]">{r.text}</span>
+                  <span className="text-pretty text-[16px] leading-[1.45] text-ink sm:text-[17px]">{keepCompounds(r.text)}</span>
                   {r.fields.includes("maxWeightBps") ? (
                     <WeightCap recorded={LIVE_CAP.bps} />
                   ) : (
@@ -154,7 +163,7 @@ export function Mandate() {
                       <span aria-hidden="true" className="text-[34px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink">
                         {l.figure}
                       </span>
-                      <span className="text-pretty text-[16px] leading-[1.5] text-ink-body">{l.text}</span>
+                      <span className="text-pretty text-[16px] leading-[1.5] text-ink-body">{keepCompounds(l.text)}</span>
                     </li>
                   ))}
                 </ul>
