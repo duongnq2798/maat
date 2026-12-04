@@ -134,10 +134,17 @@ const FONT_TOLERANCE = 1_000;
  * at HTML 24,028 and 516,753 B in all on main at 60a3b5f1, and on feat/night-hall-bands at HTML 30,899 (+6,871), JS
  * 335,130 and CSS 17,078, so 523,893 B in all. Rounded as above: 524,500 is the need plus 0.12%. Its JS ratchet does
  * not move.
+ *
+ * /ask's total rose a fourth time and /ledger's a second, under the same ruling A4, when feat/night-hall-bands met
+ * main with How it weighs (PR N5, CSS +465 on the shared stylesheet): the two share the landing's stylesheet, which the
+ * band adds 126 B to, while neither page's own HTML or JS changes for it. CI weighed both on feat/night-hall-bands
+ * merged with main at 8eebcea1, CSS 17,634: /ask at 523,617 B in all (HTML 11,024, JS 354,173) and /ledger at 524,489
+ * (HTML 30,939, JS 335,130). Rounded as above: 524,500 is /ask's need plus 0.17%, and 525,000 /ledger's plus 0.10%.
+ * Neither JS ratchet moves.
  */
 const RATCHETS = {
-  "/ask": { js: 354_500, total: 523_500 },
-  "/ledger": { js: 339_000, total: 524_500 },
+  "/ask": { js: 354_500, total: 524_500 },
+  "/ledger": { js: 339_000, total: 525_000 },
   "/proof": { js: 329_000, total: 496_000 },
   "/gap-index": { js: 156_000, total: 598_000 },
 } as const;
