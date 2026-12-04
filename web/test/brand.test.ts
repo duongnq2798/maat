@@ -5,8 +5,9 @@ import { fileURLToPath } from "node:url";
 import type { SatoriNode } from "satori";
 import { beforeAll, describe, expect, it } from "vitest";
 import { MARK, PALETTE } from "@/brand/mark";
-import { BANNER_LEFT, type BrandFile, LIGHT_INSET, markSvg, OG_RECORD_LEAD, ogSvg, pngSize, renderBrand, xBannerSvg } from "@/brand/render";
+import { BANNER_LEFT, type BrandFile, LIGHT_INSET, markSvg, OG_BAND, OG_RECORD_LEAD, ogSvg, pngSize, renderBrand, xBannerSvg } from "@/brand/render";
 import { DECISION_PAGES } from "@/content/decision-pages";
+import { RECORD_EYEBROW } from "@/content/record";
 import { SITE } from "@/lib/site";
 import { decisionSeed } from "@/lib/sigil/seed";
 
@@ -124,6 +125,12 @@ describe("brand assets (spec §6)", () => {
       const label = at.boxes.find((b) => b.text === String(p.n) && b.top >= marks[i]!.bottom);
       expect(label, `Decision ${p.n}'s number`).toBeDefined();
     }
+    // The band's content sits in its middle: as much night above the eyebrow as under the numbers.
+    const bandTop = 630 - OG_BAND.height; // under the 1 px seam
+    const numbers = at.boxes.filter((b) => DECISION_PAGES.some((p) => b.text === String(p.n)) && b.top >= marks[0]!.bottom);
+    const above = Math.min(at(RECORD_EYEBROW.toUpperCase()).top, lead.top) - bandTop;
+    const below = 630 - Math.max(...numbers.map((b) => b.bottom));
+    expect(Math.abs(above - below), `night above ${above} px, under ${below} px`).toBeLessThanOrEqual(6);
   }, 30_000);
 
   it("the X banner draws the tagline, the H1 and every recorded mark right of x = 560", async () => {

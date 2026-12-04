@@ -156,9 +156,10 @@ export function Lockup({ mark, tile = "night" }: { mark: number; tile?: MarkTile
  * The night band of the landing's link preview and the X banner (amendment 1, section 1: night is the hall, paper is
  * the daylight): a full-width night strip, a hard night-line rule at its top, the hall's grid in night-line, and every
  * recorded Decision's mark in the night tone, numbered, from DECISION_PAGES through RECORDED_SIGILS (never a typed
- * count). Base Blue never stands on night: the marks use the accent's night tints.
+ * count). Base Blue never stands on night: the marks use the accent's night tints. `height` is the band under its 1 px
+ * seam (satori sizes the content box), with its content centred in it.
  */
-export const OG_BAND = { height: 236, markMax: 104, gap: 14 } as const;
+export const OG_BAND = { height: 258, markMax: 104, gap: 14 } as const;
 
 /** The largest mark size, up to `max`, at which `count` marks and their gaps fit `width`. */
 export function bandMarkSize(count: number, width: number, max: number = OG_BAND.markMax, gap: number = OG_BAND.gap): number {
@@ -224,10 +225,11 @@ function Og() {
           position: "relative",
           display: "flex",
           flexDirection: "column",
+          justifyContent: "center",
           gap: 18,
           height: OG_BAND.height,
           flexShrink: 0,
-          padding: "22px 72px 0",
+          padding: "0 72px",
           backgroundColor: PALETTE.night,
           borderTop: `1px solid ${PALETTE.nightLine}`,
         }}

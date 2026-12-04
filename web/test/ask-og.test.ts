@@ -21,7 +21,7 @@ describe("the landing's link preview", () => {
     // sha256 of web/brand/out/og.png as npm run brand drew it in feat/night-hall-brand (the Night Hall, section 8, and
     // amendment 1: the paper landing over the night band of the record), where app/opengraph-image.png is a copy of it.
     // The card draws every recorded Decision's mark: when the record grows, this fails, so the PNGs are drawn again.
-    const OG_SHA256 = "ca6c08a1dddda588a220f711f01e732c1e581bb11412030da305d573764ac947";
+    const OG_SHA256 = "892955d63c5c3f0aff99bc5bd6c609871c5bedb859c4f2a3e9c31540a17a52da";
     const OG_RECORD = 9;
     expect(DECISION_PAGES.length, "the record grew: run npm run brand, then pin the new og.png here").toBe(OG_RECORD);
     expect(sha256("brand/out/og.png")).toBe(OG_SHA256);
