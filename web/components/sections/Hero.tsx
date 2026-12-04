@@ -34,11 +34,12 @@ const CTA_LOOK = ["pill-dark", "pill-line"] as const;
 
 /**
  * The Weighbook rows' "↓" links on the landing, each to the chart that shows its count (amendment 1, section 4 L1):
- * row 2 to the wall of marks. Rows 1, 3 and 4 gain theirs, #looks and #rehearsal, in the PRs that add those charts
- * (amendment 1, section 9.2, N7 and N9), so no link here points at a section the page does not hold
+ * row 1 to the looks by day (N7), row 2 to the wall of marks. Rows 3 and 4 gain theirs, #rehearsal, in the PR that
+ * adds that chart (amendment 1, section 9.2, N9), so no link here points at a section the page does not hold
  * (test/hero-finding.test.tsx checks each target against the landing).
  */
 export const WEIGHBOOK_DOWN: WeighbookDown = {
+  rounds: { href: "#looks", label: "Looks by day" },
   decisions: { href: "#record", label: "On the record" },
 };
 

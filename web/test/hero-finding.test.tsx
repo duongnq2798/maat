@@ -221,11 +221,19 @@ describe("the hero around it", () => {
     const { container } = render(<Hero />);
     const downs = [...container.querySelectorAll<HTMLAnchorElement>("[data-weighbook] a[data-wb-down]")];
     expect(downs.map((a) => [a.closest("[data-wb-row]")!.getAttribute("data-wb-row"), a.getAttribute("href"), text(a)])).toEqual([
+      ["rounds", "#looks", "Looks by day ↓"],
       ["decisions", "#record", "On the record ↓"],
     ]);
     const page = readFileSync("app/(site)/page.tsx", "utf8");
-    const sigilWall = readFileSync("components/sections/SigilWall.tsx", "utf8");
-    expect(page).toContain("<SigilWall />");
-    for (const to of Object.values(WEIGHBOOK_DOWN)) expect(sigilWall).toContain(`id="${to!.href.slice(1)}"`);
+    // Each target's section, and the component on the landing that holds it.
+    const holds: Record<string, [string, string]> = {
+      looks: ["<Looks />", readFileSync("content/looks.ts", "utf8")],
+      record: ["<SigilWall />", readFileSync("components/sections/SigilWall.tsx", "utf8")],
+    };
+    for (const to of Object.values(WEIGHBOOK_DOWN)) {
+      const [tag, src] = holds[to!.href.slice(1)]!;
+      expect(page).toContain(tag);
+      expect(src).toMatch(new RegExp(`id="${to!.href.slice(1)}"|_ID = "${to!.href.slice(1)}"`));
+    }
   });
 });

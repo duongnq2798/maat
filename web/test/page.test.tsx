@@ -28,8 +28,8 @@ describe("landing page", () => {
     // hero's and the sections' own links. Its first CTA and the footer's "Watch the film" open the film band (spec
     // 2026-11-27 section 2); its audience line's "agent builders" opens the builders' section (cold read of 2026-11-28,
     // gap 1). The hero's three steps, which opened How it works, gave way to the Weighbook on 2026-12-02, whose links
-    // open pages, and since amendment 1 (section 4 L1) its row 2 opens the wall of marks.
-    expect([...ids].sort()).toEqual(["agents", "film", "main", "reasons", "record", "top", "try"]);
+    // open pages, and since amendment 1 (section 4 L1) its row 2 opens the wall of marks and its row 1 the looks (L4).
+    expect([...ids].sort()).toEqual(["agents", "film", "looks", "main", "reasons", "record", "top", "try"]);
     for (const id of ids) expect(c.querySelector(`#${id}`), `#${id}`).not.toBeNull();
   });
 
@@ -59,6 +59,7 @@ describe("landing page", () => {
       "top",
       "record",
       "film",
+      "looks",
       "problem-title",
       "how",
       "agents",
@@ -75,7 +76,8 @@ describe("landing page", () => {
   it("leaves the fork run's ledger to /ledger: no ledger section, table or fork rows on the landing", () => {
     const c = setup();
     expect(c.querySelector("#ledger")).toBeNull();
-    expect(c.querySelector("table")).toBeNull();
+    // The one table on the landing is the looks chart's table view (amendment 1, section 5, C1), not a ledger.
+    expect([...c.querySelectorAll("table")].map((t) => t.closest("section")?.id)).toEqual(["looks"]);
     expect(screen.queryByRole("region", { name: "Decision ledger" })).toBeNull();
     expect(c.textContent).not.toContain("Every answer is public.");
   });
