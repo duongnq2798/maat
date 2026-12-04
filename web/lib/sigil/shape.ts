@@ -6,12 +6,19 @@ import type { ReasonAt } from "@/content/reasons";
  * the CLI and the docs figure all draw, so every surface draws the same lines. Every part is a fact (verdict, action,
  * the check that failed) or a pure function of the seed's bytes 0-20; bytes 21-31 are never read.
  */
-export type SigilKind = "allowed" | "refused" | "bill" | "simulated-allowed" | "simulated-refused";
+export type DecisionKind = "allowed" | "refused" | "bill" | "simulated-allowed" | "simulated-refused";
+
+/**
+ * Every kind of mark the site draws: a Decision's, or "brief" (traction plan T8), a brief's own mark, drawn by
+ * lib/sigil/brief.ts from the same seed rule and the same ticks and runes. A brief's parts live there, apart from the
+ * Decisions' grammar, so the pages that draw only Decisions carry none of its code.
+ */
+export type SigilKind = DecisionKind | "brief";
 
 export interface SigilInput {
   /** 32 bytes: decisionSeed(hash, logIndex) or scenarioSeed(text) (lib/sigil/seed.ts). */
   seed: Uint8Array;
-  kind: SigilKind;
+  kind: DecisionKind;
   action: ActionName;
   /** Where a refusal failed (content/reasons.ts REASON_AT). Required for refused kinds, ignored otherwise. */
   at?: ReasonAt;
@@ -29,7 +36,7 @@ export interface SigilLine {
 export type SigilHeart = { kind: "disc"; r: number } | { kind: "ring"; r: number } | { kind: "block"; size: number; radius: number };
 
 export interface SigilShape {
-  kind: SigilKind;
+  kind: DecisionKind;
   reduced: boolean;
   /** `path` is the broken ring's arc when there is a gap; a closed ring is a circle and has no path. */
   ring: { r: number; width: number; dashed: boolean; gapCentre: number | null; path: string | null };
@@ -87,8 +94,8 @@ export function gapAngle(at: ReasonAt): number {
   }
 }
 
-const refusedKind = (k: SigilKind) => k === "refused" || k === "simulated-refused";
-const simulatedKind = (k: SigilKind) => k === "simulated-allowed" || k === "simulated-refused";
+const refusedKind = (k: DecisionKind) => k === "refused" || k === "simulated-refused";
+const simulatedKind = (k: DecisionKind) => k === "simulated-allowed" || k === "simulated-refused";
 
 /** Nibble i: the high nibble of byte ⌊i/2⌋ for even i, the low nibble for odd i. */
 function nibble(seed: Uint8Array, i: number): number {
@@ -96,7 +103,7 @@ function nibble(seed: Uint8Array, i: number): number {
   return i % 2 === 0 ? b >> 4 : b & 0x0f;
 }
 
-function ticksOf(seed: Uint8Array, gap: number | null): SigilLine[] {
+export function ticksOf(seed: Uint8Array, gap: number | null): SigilLine[] {
   const out: SigilLine[] = [];
   for (let i = 0; i < 12; i++) {
     const a = i * 30;
@@ -107,7 +114,7 @@ function ticksOf(seed: Uint8Array, gap: number | null): SigilLine[] {
   return out;
 }
 
-function runesOf(seed: Uint8Array): SigilLine[] {
+export function runesOf(seed: Uint8Array): SigilLine[] {
   const out: SigilLine[] = [];
   for (let k = 0; k < 5; k++) {
     const [b0, b1, b2] = [seed[6 + 3 * k]!, seed[7 + 3 * k]!, seed[8 + 3 * k]!];

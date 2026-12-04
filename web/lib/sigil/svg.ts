@@ -1,5 +1,5 @@
 import { PALETTE } from "@/brand/mark";
-import type { SigilKind, SigilLine, SigilShape } from "./shape";
+import type { DecisionKind, SigilKind, SigilLine, SigilShape } from "./shape";
 import { SIGIL } from "./shape";
 
 /** Night tone for the night ground and hall bands; paper tone for the light pages (spec 3.3, colours by tone). */
@@ -16,7 +16,7 @@ type Colours = { ring: string; ticks: string; runes: string; heart: string; crac
 
 const all = (c: string): Colours => ({ ring: c, ticks: c, runes: c, heart: c, cracks: c });
 
-export function sigilColours(kind: SigilKind, tone: SigilTone): Colours {
+export function sigilColours(kind: DecisionKind, tone: SigilTone): Colours {
   const night = tone === "night";
   const pass = night ? { line: PALETTE.lampPass, ink: PALETTE.passLit } : { line: PALETTE.accent, ink: PALETTE.accent };
   const refuse = night ? { line: PALETTE.lampRefuse, ink: PALETTE.refuseLit } : { line: PALETTE.refuse, ink: PALETTE.refuse };
@@ -69,8 +69,11 @@ const attr = (a: Record<string, string | number>) =>
 
 /** The sigil as one standalone SVG string: no text node, no title, hidden from assistive technology. */
 export function sigilSvg(shape: SigilShape, tone: SigilTone, size: number): string {
-  const inner = sigilParts(shape, tone)
-    .map((p) => `<${p.tag} data-part="${p.part}"${attr(p.attrs)}/>`)
-    .join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SIGIL.box} ${SIGIL.box}" width="${size}" height="${size}" fill="none" stroke-linecap="round" aria-hidden="true" focusable="false" data-sigil-kind="${shape.kind}">${inner}</svg>`;
+  return partsSvg(shape.kind, sigilParts(shape, tone), size);
+}
+
+/** Any mark's parts (a Decision's, or a brief's from lib/sigil/brief.ts) as one standalone SVG string. */
+export function partsSvg(kind: SigilKind, parts: readonly SigilPart[], size: number): string {
+  const inner = parts.map((p) => `<${p.tag} data-part="${p.part}"${attr(p.attrs)}/>`).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SIGIL.box} ${SIGIL.box}" width="${size}" height="${size}" fill="none" stroke-linecap="round" aria-hidden="true" focusable="false" data-sigil-kind="${kind}">${inner}</svg>`;
 }
