@@ -5,6 +5,7 @@ import { DEFAULT_SCENARIO, evaluate, replay } from "../content/simulator";
 import { DATA_COMPONENTS } from "./docs/data-components";
 import { INDEX_NOTE_START, markdownLines, markdownUrl } from "./docs/markdown";
 import { OG_IMAGE_SIZE, ogImageUrl } from "./docs/og";
+import { STAGE, STAGE_POSED, stageWords } from "../content/hero-stage";
 import { SITE } from "./site";
 
 /** Problems with the exported landing page; an empty list means it is ready to ship. */
@@ -15,48 +16,83 @@ export function checkExport(html: string): string[] {
   };
 
   need(html.includes('<html lang="en"'), 'missing <html lang="en">');
-  need(html.includes(`<title>${SITE.title}</title>`), "title does not match SITE.title");
-  need(html.includes(`<meta name="description" content="${SITE.description}"/>`), "meta description does not match SITE.description");
-  const og = /<meta property="og:image" content="([^"]+)"/.exec(html)?.[1];
-  need(og !== undefined && /^https?:\/\//.test(og), "og:image is missing or not an absolute URL");
-  need(html.includes('<meta name="twitter:card" content="summary_large_image"/>'), "twitter:card is not summary_large_image");
-  need(html.includes(`<meta name="twitter:site" content="${SITE.xHandle}"/>`), "twitter:site is not the X handle");
-
-  // Crawlers, link previews and no-JS readers never hydrate. The hero's engine card opens on the mainnet vault, and the
-  // fork run is drawn only once its tab is opened (WOW plan V1): the HTML holds the mainnet face and the fork's empty,
-  // labelled, hidden panel, never a replay nobody asked for.
   need(
-    /<div role="tabpanel" id="engine-panel-mainnet" aria-labelledby="engine-tab-mainnet"><div data-vault-card=/.test(html),
-    "the hero's engine card does not open on the mainnet vault in the exported HTML",
+    html.includes(`<title>${SITE.title}</title>`),
+    "title does not match SITE.title",
   );
   need(
-    /<div role="tabpanel" id="engine-panel-fork" aria-labelledby="engine-tab-fork" hidden=""><\/div>/.test(html),
-    "the fork run's tab panel is missing, not hidden or not empty in the exported HTML",
+    html.includes(`<meta name="description" content="${SITE.description}"/>`),
+    "meta description does not match SITE.description",
+  );
+  const og = /<meta property="og:image" content="([^"]+)"/.exec(html)?.[1];
+  need(
+    og !== undefined && /^https?:\/\//.test(og),
+    "og:image is missing or not an absolute URL",
+  );
+  need(
+    html.includes('<meta name="twitter:card" content="summary_large_image"/>'),
+    "twitter:card is not summary_large_image",
+  );
+  need(
+    html.includes(`<meta name="twitter:site" content="${SITE.xHandle}"/>`),
+    "twitter:site is not the X handle",
+  );
+
+  // Crawlers, link previews and no-JS readers never hydrate. The first screen (paper redesign, PLAN section 2) is the
+  // record itself: the stage is posed on the finding's refusal, its verdict and refusal sentence are final, the tape
+  // holds every recorded Decision, and the hero's fine print opens with the disclosure (amendment 2, ruling M6).
+  const top = /<header id="top"[\s\S]*?<\/header>/.exec(html)?.[0] ?? "";
+  need(top !== "", "the hero #top is missing");
+  need(
+    top.includes(`data-stage="" data-n="${STAGE_POSED.n}"`),
+    `the stage is not posed on Decision ${STAGE_POSED.n} in the exported HTML`,
+  );
+  need(
+    top.includes(`>${STAGE_POSED.word}.</p>`),
+    `the stage's verdict "${STAGE_POSED.word}." is not in the exported HTML`,
+  );
+  need(
+    top.includes(stageWords(STAGE_POSED).b),
+    "the stage's sentence is not in the exported HTML",
+  );
+  need(
+    (top.match(/class="rt-cell"/g) ?? []).length === STAGE.length,
+    `the tape does not hold all ${STAGE.length} recorded Decisions`,
+  );
+  need(
+    top.includes(`data-fine="" class="hero-fine">${SITE.footerLine}`),
+    "the hero's fine print does not open with SITE.footerLine",
   );
 
   // The simulator opens on the fork's allowed BUY; no-JS readers see that verdict in its own live region.
-  const sim = evaluate(replay(DEFAULT_SCENARIO.etDay, DEFAULT_SCENARIO.tape), DEFAULT_SCENARIO.intent);
+  const sim = evaluate(
+    replay(DEFAULT_SCENARIO.etDay, DEFAULT_SCENARIO.tape),
+    DEFAULT_SCENARIO.intent,
+  );
   const simVerdict = sim.allowed ? "allowed" : "refused";
   const tryAt = html.indexOf(' id="try"');
   need(tryAt >= 0, "the simulator section #try is missing");
   need(
     tryAt >= 0 &&
-      new RegExp(`role="status"[^>]*><div[^>]*\\sdata-verdict="${simVerdict}"[^>]*\\sdata-reason="${sim.reason}"`).test(
-        html.slice(tryAt),
-      ),
+      new RegExp(
+        `role="status"[^>]*><div[^>]*\\sdata-verdict="${simVerdict}"[^>]*\\sdata-reason="${sim.reason}"`,
+      ).test(html.slice(tryAt)),
     `the simulator's default verdict (${simVerdict} · ${sim.reason}) is not in the exported HTML`,
   );
 
-  // The live strip reads Base in the browser: the export holds its reading state and never a chain value, a live pill or a
-  // verdict.
-  need(html.includes("Reading Base mainnet"), "the live strip's reading state is not in the exported HTML");
-  need(!html.includes(">LIVE<"), "the exported HTML shows a LIVE pill, so a reading was baked into the page");
-  need(!html.includes("basescan.org/block/"), "the exported HTML links a Base block, so a reading was baked into the page");
-  need(!html.includes("data-verdict-line"), "the exported HTML holds a verdict line, so a reading was baked into the page");
-  // The Weighing (WOW plan V1) paints a level beam, unlit ticks and "reading Base…" until the vault answers in the browser.
+  // The live strip and the engine card left the landing (PLAN section 3: checkNowPage and checkProofPage hold their first
+  // frames now), and no reading of Base is ever baked into the page: no live pill, no block, no verdict line.
   need(
-    html.includes('data-weigh="reading"') && /<svg[^>]*\sdata-verdict="reading"[^>]*\sdata-tone="inverse"/.test(html),
-    "the Weighing's first frame (a level beam, unlit ticks, reading Base…) is not in the exported HTML",
+    !html.includes(">LIVE<"),
+    "the exported HTML shows a LIVE pill, so a reading was baked into the page",
+  );
+  need(
+    !html.includes("basescan.org/block/"),
+    "the exported HTML links a Base block, so a reading was baked into the page",
+  );
+  need(
+    !html.includes("data-verdict-line"),
+    "the exported HTML holds a verdict line, so a reading was baked into the page",
   );
   need(
     !html.includes("data-weigh-verdict") && !html.includes("eth_call at block"),
@@ -69,26 +105,46 @@ export function checkExport(html: string): string[] {
   for (const [, src] of html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) {
     need((src ?? "").startsWith("/_next/"), `third-party script: ${src}`);
   }
-  need(!/fonts\.(googleapis|gstatic)\.com/.test(html), "the page loads Google Fonts at runtime");
+  need(
+    !/fonts\.(googleapis|gstatic)\.com/.test(html),
+    "the page loads Google Fonts at runtime",
+  );
 
   // The film band (spec 2026-11-27 section 2): the site serves the cut, its poster and its captions itself, and the
   // browser fetches no byte of the cut before the visitor presses play, nor its poster before the band nears the screen
   // (2026-11-30, "the film poster on view"). An embed would load a third party on arrival.
   // Attribute names are matched in any case: React writes some in camelCase (playsInline=""), and HTML reads them so.
   const media = [...html.matchAll(/<(video|audio|source|track)\b[^>]*>/gi)];
-  const videos = media.filter(([, tag]) => tag?.toLowerCase() === "video").map(([el]) => el);
+  const videos = media
+    .filter(([, tag]) => tag?.toLowerCase() === "video")
+    .map(([el]) => el);
   need(videos.length > 0, "the film band's <video> is missing");
   for (const video of videos) {
-    need(/\spreload="none"/i.test(video), `a <video> without preload="none" loads the film before play: ${video.slice(0, 80)}`);
-    need(!/\sautoplay\b/i.test(video), `a <video> plays on its own: ${video.slice(0, 80)}`);
-    need(!/\sposter=/i.test(video), `a <video> names its poster in the static HTML, so it loads on arrival: ${video.slice(0, 80)}`);
+    need(
+      /\spreload="none"/i.test(video),
+      `a <video> without preload="none" loads the film before play: ${video.slice(0, 80)}`,
+    );
+    need(
+      !/\sautoplay\b/i.test(video),
+      `a <video> plays on its own: ${video.slice(0, 80)}`,
+    );
+    need(
+      !/\sposter=/i.test(video),
+      `a <video> names its poster in the static HTML, so it loads on arrival: ${video.slice(0, 80)}`,
+    );
   }
   for (const [el] of media) {
     for (const [, attr, url] of el.matchAll(/\s(src|poster)="([^"]+)"/gi)) {
-      need(/^\/(?!\/)/.test(url ?? ""), `a media ${attr} loads from outside the site: ${url}`);
+      need(
+        /^\/(?!\/)/.test(url ?? ""),
+        `a media ${attr} loads from outside the site: ${url}`,
+      );
     }
   }
-  need(!/<(?:iframe|embed|object)\b/i.test(html), "the page embeds an iframe, embed or object, which loads before a click");
+  need(
+    !/<(?:iframe|embed|object)\b/i.test(html),
+    "the page embeds an iframe, embed or object, which loads before a click",
+  );
   return problems;
 }
 
@@ -100,12 +156,20 @@ type Need = (ok: boolean, problem: string) => void;
  * description of 50 to 160 characters and an absolute og:image.
  */
 function needDescriptionAndOgImage(html: string, need: Need): void {
-  const description = /<meta name="description" content="([^"]*)"/.exec(html)?.[1];
+  const description = /<meta name="description" content="([^"]*)"/.exec(
+    html,
+  )?.[1];
   // An entity such as &#x27; counts as one character.
   const length = description?.replace(/&[^;\s]+;/g, "x").length ?? 0;
-  need(length >= 50 && length <= 160, `meta description is ${description === undefined ? "missing" : `${length} characters`}, want 50 to 160`);
+  need(
+    length >= 50 && length <= 160,
+    `meta description is ${description === undefined ? "missing" : `${length} characters`}, want 50 to 160`,
+  );
   const og = /<meta property="og:image" content="([^"]+)"/.exec(html)?.[1];
-  need(og !== undefined && /^https?:\/\//.test(og), "og:image is missing or not an absolute URL");
+  need(
+    og !== undefined && /^https?:\/\//.test(og),
+    "og:image is missing or not an absolute URL",
+  );
 }
 
 /** The /now page's h1; its title is this, then the site's name. */
@@ -124,23 +188,74 @@ export function checkNowPage(html: string): string[] {
 
   need(html.includes('<html lang="en"'), 'missing <html lang="en">');
   const title = /<title>([^<]*)<\/title>/.exec(html)?.[1];
-  need(title === `${NOW_HEADING} · ${SITE.name}`, `title "${title ?? ""}" is not "${NOW_HEADING} · ${SITE.name}"`);
+  need(
+    title === `${NOW_HEADING} · ${SITE.name}`,
+    `title "${title ?? ""}" is not "${NOW_HEADING} · ${SITE.name}"`,
+  );
   needDescriptionAndOgImage(html, need);
-  need(/<link rel="canonical" href="https?:\/\/[^"/]+\/now"/.test(html), "the canonical link is missing, not absolute or not /now");
-  need(new RegExp(`<h1[^>]*>${NOW_HEADING}</h1>`).test(html), `the h1 is not "${NOW_HEADING}"`);
+  need(
+    /<link rel="canonical" href="https?:\/\/[^"/]+\/now"/.test(html),
+    "the canonical link is missing, not absolute or not /now",
+  );
+  need(
+    new RegExp(`<h1[^>]*>${NOW_HEADING}</h1>`).test(html),
+    `the h1 is not "${NOW_HEADING}"`,
+  );
 
-  need(html.includes("Reading Base mainnet"), "the board's reading state is not in the exported HTML");
-  need(!html.includes(">LIVE<"), "the exported HTML shows a LIVE pill, so a reading was baked into the page");
-  need(!html.includes("basescan.org/block/"), "the exported HTML links a Base block, so a reading was baked into the page");
-  need(!html.includes("data-verdict-line"), "the exported HTML holds a verdict line, so a reading was baked into the page");
+  need(
+    html.includes("Reading Base mainnet"),
+    "the board's reading state is not in the exported HTML",
+  );
+  need(
+    !html.includes(">LIVE<"),
+    "the exported HTML shows a LIVE pill, so a reading was baked into the page",
+  );
+  need(
+    !html.includes("basescan.org/block/"),
+    "the exported HTML links a Base block, so a reading was baked into the page",
+  );
+  need(
+    !html.includes("data-verdict-line"),
+    "the exported HTML holds a verdict line, so a reading was baked into the page",
+  );
 
   // The market week is drawn from the visitor's clock, its line from the reading, its ticks and the agent's note from
   // reads in the browser: the export holds the waiting week and none of them.
-  need(html.includes('data-market-week="waiting"'), "the market week's waiting state is not in the exported HTML");
-  need(!html.includes("data-now-marker"), "the exported HTML holds the week's now line, so a clock was baked into the page");
-  need(!html.includes("data-session-line="), "the exported HTML holds a session line, so a reading was baked into the page");
-  need(!html.includes("data-tick"), "the exported HTML holds a Decision tick, so a read of the vault was baked into the page");
-  need(!html.includes("data-agent-note"), "the exported HTML holds the agent note, so a read of the journal was baked into the page");
+  need(
+    html.includes('data-market-week="waiting"'),
+    "the market week's waiting state is not in the exported HTML",
+  );
+  need(
+    !html.includes("data-now-marker"),
+    "the exported HTML holds the week's now line, so a clock was baked into the page",
+  );
+  need(
+    !html.includes("data-session-line="),
+    "the exported HTML holds a session line, so a reading was baked into the page",
+  );
+  // A Decision tick on the week is data-tick=""; the Weighing's Balance draws its nine checks as data-tick="SKIP" until the
+  // vault answers, which is no reading.
+  need(
+    !html.includes('data-tick=""'),
+    "the exported HTML holds a Decision tick, so a read of the vault was baked into the page",
+  );
+  need(
+    !html.includes("data-agent-note"),
+    "the exported HTML holds the agent note, so a read of the journal was baked into the page",
+  );
+
+  // The live strip, here since the paper redesign (PLAN section 3), reads Base in the browser too. The Weighing (WOW plan
+  // V1) paints a level beam, unlit ticks and "reading Base…" until the vault answers, and no preview is baked in.
+  need(html.includes("data-live-strip"), "the live strip is not on /now");
+  need(
+    html.includes('data-weigh="reading"') &&
+      /<svg[^>]*\sdata-verdict="reading"[^>]*\sdata-tone="inverse"/.test(html),
+    "the Weighing's first frame (a level beam, unlit ticks, reading Base…) is not in the exported HTML",
+  );
+  need(
+    !html.includes("data-weigh-verdict") && !html.includes("eth_call at block"),
+    "the exported HTML holds a preview of the vault, so a reading was baked into the page",
+  );
 
   for (const [, id] of html.matchAll(/<a[^>]*\shref="#([^"]+)"/g)) {
     need(html.includes(` id="${id}"`), `link #${id} has no target`);
@@ -148,7 +263,10 @@ export function checkNowPage(html: string): string[] {
   for (const [, src] of html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) {
     need((src ?? "").startsWith("/_next/"), `third-party script: ${src}`);
   }
-  need(!/fonts\.(googleapis|gstatic)\.com/.test(html), "the page loads Google Fonts at runtime");
+  need(
+    !/fonts\.(googleapis|gstatic)\.com/.test(html),
+    "the page loads Google Fonts at runtime",
+  );
   return problems;
 }
 
@@ -178,15 +296,27 @@ export function checkGapIndexPage(html: string): string[] {
 
   need(html.includes('<html lang="en"'), 'missing <html lang="en">');
   const title = /<title>([^<]*)<\/title>/.exec(html)?.[1];
-  need(title === `${GAP_INDEX_HEADING} · ${SITE.name}`, `title "${title ?? ""}" is not "${GAP_INDEX_HEADING} · ${SITE.name}"`);
+  need(
+    title === `${GAP_INDEX_HEADING} · ${SITE.name}`,
+    `title "${title ?? ""}" is not "${GAP_INDEX_HEADING} · ${SITE.name}"`,
+  );
   needDescriptionAndOgImage(html, need);
-  need(/<link rel="canonical" href="https?:\/\/[^"/]+\/gap-index"/.test(html), "the canonical link is missing, not absolute or not /gap-index");
-  need(new RegExp(`<h1[^>]*>${GAP_INDEX_HEADING}</h1>`).test(html), `the h1 is not "${GAP_INDEX_HEADING}"`);
+  need(
+    /<link rel="canonical" href="https?:\/\/[^"/]+\/gap-index"/.test(html),
+    "the canonical link is missing, not absolute or not /gap-index",
+  );
+  need(
+    new RegExp(`<h1[^>]*>${GAP_INDEX_HEADING}</h1>`).test(html),
+    `the h1 is not "${GAP_INDEX_HEADING}"`,
+  );
   // Looked for in the markup alone: the inline scripts carry React's copy of the page, which a reader without
   // JavaScript and a crawler never see.
   const markup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
   const hours = firstNvdaHours();
-  need(hours === null || markup.includes(hours), `NVDAc's ${hours} in the first complete window is not in the exported markup`);
+  need(
+    hours === null || markup.includes(hours),
+    `NVDAc's ${hours} in the first complete window is not in the exported markup`,
+  );
   need(!/safe/i.test(html), 'the page says "safe"');
 
   for (const [, id] of html.matchAll(/<a[^>]*\shref="#([^"]+)"/g)) {
@@ -195,7 +325,10 @@ export function checkGapIndexPage(html: string): string[] {
   for (const [, src] of html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) {
     need((src ?? "").startsWith("/_next/"), `third-party script: ${src}`);
   }
-  need(!/fonts\.(googleapis|gstatic)\.com/.test(html), "the page loads Google Fonts at runtime");
+  need(
+    !/fonts\.(googleapis|gstatic)\.com/.test(html),
+    "the page loads Google Fonts at runtime",
+  );
   return problems;
 }
 
@@ -203,7 +336,12 @@ export function checkGapIndexPage(html: string): string[] {
  * Problems with one exported docs page. `known` holds the URL path of every exported docs page (/docs, /docs/x).
  * `exported` says whether a URL path outside /docs is a file in out/ (/, /llms.txt, /data/abi/x.json).
  */
-export function checkDocsPage(html: string, path: string, known: ReadonlySet<string>, exported?: (path: string) => boolean): string[] {
+export function checkDocsPage(
+  html: string,
+  path: string,
+  known: ReadonlySet<string>,
+  exported?: (path: string) => boolean,
+): string[] {
   const problems: string[] = [];
   const need = (ok: boolean, problem: string) => {
     if (!ok) problems.push(`${path}: ${problem}`);
@@ -213,25 +351,49 @@ export function checkDocsPage(html: string, path: string, known: ReadonlySet<str
   // The title template of app/(docs)/layout.tsx; the docs home, out/docs.html, is titled with the docs center's name alone.
   const suffix = ` · ${SITE.name} Docs`;
   const title = /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? "";
-  if (path === "out/docs.html") need(title === `${SITE.name} Docs`, `title "${title}" is not "${SITE.name} Docs"`);
-  else need(title.endsWith(suffix) && title.length > suffix.length, `title "${title}" does not end with "${suffix}"`);
+  if (path === "out/docs.html")
+    need(
+      title === `${SITE.name} Docs`,
+      `title "${title}" is not "${SITE.name} Docs"`,
+    );
+  else
+    need(
+      title.endsWith(suffix) && title.length > suffix.length,
+      `title "${title}" does not end with "${suffix}"`,
+    );
   needDescriptionAndOgImage(html, need);
-  need(/<link rel="canonical" href="https?:\/\/[^"]+"/.test(html), "canonical link is missing or not absolute");
+  need(
+    /<link rel="canonical" href="https?:\/\/[^"]+"/.test(html),
+    "canonical link is missing or not absolute",
+  );
   for (const [, src] of html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) {
     need((src ?? "").startsWith("/_next/"), `third-party script: ${src}`);
   }
-  need(!/fonts\.(googleapis|gstatic)\.com/.test(html), "the page loads Google Fonts at runtime");
+  need(
+    !/fonts\.(googleapis|gstatic)\.com/.test(html),
+    "the page loads Google Fonts at runtime",
+  );
   // MDX puts a block component written without blank lines around it inside a <p>, which breaks hydration.
-  need(!/<p(?:\s[^>]*)?>(?:(?!<\/p>)[\s\S])*?<(?:div|figure|table|ul|ol|pre)[\s>]/.test(html), "a block element is inside a paragraph (add blank lines around the MDX component)");
+  need(
+    !/<p(?:\s[^>]*)?>(?:(?!<\/p>)[\s\S])*?<(?:div|figure|table|ul|ol|pre)[\s>]/.test(
+      html,
+    ),
+    "a block element is inside a paragraph (add blank lines around the MDX component)",
+  );
   for (const [, id] of html.matchAll(/<a[^>]*\shref="#([^"]+)"/g)) {
     need(html.includes(` id="${id}"`), `link #${id} has no target`);
   }
   for (const [, href] of html.matchAll(/<a[^>]*\shref="(\/docs[^"#?]*)/g)) {
-    need(known.has(href!.replace(/(.)\/$/, "$1")), `link ${href} points to no exported docs page`);
+    need(
+      known.has(href!.replace(/(.)\/$/, "$1")),
+      `link ${href} points to no exported docs page`,
+    );
   }
   // Every other link to the site itself: the landing page and the files beside the pages, such as the ABIs.
   if (exported) {
-    for (const [, href] of html.matchAll(/<a[^>]*\shref="(\/(?!\/|docs[/"#?])[^"#?]*)/g)) {
+    for (const [, href] of html.matchAll(
+      /<a[^>]*\shref="(\/(?!\/|docs[/"#?])[^"#?]*)/g,
+    )) {
       need(exported(href!), `link ${href} points to no exported file`);
     }
   }
@@ -244,45 +406,86 @@ export function checkDocsPage(html: string, path: string, known: ReadonlySet<str
  * that file is a PNG in out/ of the size the tags give. `read` returns an exported file by its path under out/, or
  * undefined. `path` names the page in each problem.
  */
-export function checkOgImage(html: string, pageUrl: string, path: string, read: (path: string) => Buffer | undefined): string[] {
+export function checkOgImage(
+  html: string,
+  pageUrl: string,
+  path: string,
+  read: (path: string) => Buffer | undefined,
+): string[] {
   const problems: string[] = [];
   const need = (ok: boolean, problem: string) => {
     if (!ok) problems.push(`${path}: ${problem}`);
   };
   const own = ogImageUrl(pageUrl);
-  for (const [name, attribute] of [["og:image", "property"], ["twitter:image", "name"]] as const) {
-    const url = new RegExp(`<meta ${attribute}="${name}" content="([^"]+)"`).exec(html)?.[1];
+  for (const [name, attribute] of [
+    ["og:image", "property"],
+    ["twitter:image", "name"],
+  ] as const) {
+    const url = new RegExp(
+      `<meta ${attribute}="${name}" content="([^"]+)"`,
+    ).exec(html)?.[1];
     // An absolute URL whose path is the page's own image; checkDocsPage already wants og:image absolute.
-    need(url !== undefined && /^https?:\/\/[^/]+(\/[^?#]*)/.exec(url)?.[1] === own, `${name} is ${url ?? "missing"}, not the page's own image ${own}`);
+    need(
+      url !== undefined && /^https?:\/\/[^/]+(\/[^?#]*)/.exec(url)?.[1] === own,
+      `${name} is ${url ?? "missing"}, not the page's own image ${own}`,
+    );
   }
   const { width, height } = OG_IMAGE_SIZE;
-  const tag = (name: string) => new RegExp(`<meta property="og:image:${name}" content="([^"]*)"`).exec(html)?.[1] ?? "none";
+  const tag = (name: string) =>
+    new RegExp(`<meta property="og:image:${name}" content="([^"]*)"`).exec(
+      html,
+    )?.[1] ?? "none";
   const said = `${tag("width")}x${tag("height")}`;
-  need(said === `${width}x${height}`, `og:image:width and og:image:height say ${said}, want ${width}x${height}`);
+  need(
+    said === `${width}x${height}`,
+    `og:image:width and og:image:height say ${said}, want ${width}x${height}`,
+  );
   const file = read(own.slice(1));
   if (file === undefined) need(false, `missing out${own}`);
-  else if (file.length < 24 || file.readUInt32BE(0) !== 0x89504e47 || file.readUInt32BE(4) !== 0x0d0a1a0a) need(false, `out${own} is not a PNG`);
+  else if (
+    file.length < 24 ||
+    file.readUInt32BE(0) !== 0x89504e47 ||
+    file.readUInt32BE(4) !== 0x0d0a1a0a
+  )
+    need(false, `out${own} is not a PNG`);
   else {
     const size = `${file.readUInt32BE(16)}x${file.readUInt32BE(20)}`;
-    need(size === `${width}x${height}`, `out${own} is ${size}, want ${width}x${height}`);
+    need(
+      size === `${width}x${height}`,
+      `out${own} is ${size}, want ${width}x${height}`,
+    );
   }
   return problems;
 }
 
 /** Strings only the docs bundle contains. One of them in the landing's CSS or JS means docs code leaked in. */
-export const DOCS_MARKERS = ["--color-fd-", "nd-docs-layout", "fumadocs", "next-themes", "zbsearch"] as const;
+export const DOCS_MARKERS = [
+  "--color-fd-",
+  "nd-docs-layout",
+  "fumadocs",
+  "next-themes",
+  "zbsearch",
+] as const;
 
 /** Problems with the landing's isolation from the docs. `read` returns the text of an exported file by URL path. */
-export function checkLandingIsolation(html: string, read: (url: string) => string): string[] {
+export function checkLandingIsolation(
+  html: string,
+  read: (url: string) => string,
+): string[] {
   const assets = [
-    ...[...html.matchAll(/<link[^>]*\srel="stylesheet"[^>]*\shref="([^"]+)"/g)].map((m) => m[1]!),
+    ...[
+      ...html.matchAll(/<link[^>]*\srel="stylesheet"[^>]*\shref="([^"]+)"/g),
+    ].map((m) => m[1]!),
     ...[...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]!),
   ];
-  if (assets.length === 0) return ["the landing links no CSS or JS, so isolation cannot be checked"];
+  if (assets.length === 0)
+    return ["the landing links no CSS or JS, so isolation cannot be checked"];
   const problems: string[] = [];
   for (const url of assets) {
     const text = read(url.split("?")[0]!);
-    for (const marker of DOCS_MARKERS) if (text.includes(marker)) problems.push(`landing asset ${url} contains "${marker}"`);
+    for (const marker of DOCS_MARKERS)
+      if (text.includes(marker))
+        problems.push(`landing asset ${url} contains "${marker}"`);
   }
   return problems;
 }
@@ -299,56 +502,103 @@ export function checkDocsIndexes(
   exported: (path: string) => boolean,
 ): string[] {
   const problems: string[] = [];
-  if (!/^> .+\n\nStatus: \S/m.test(files.llms)) problems.push("llms.txt has no Status line under its summary");
+  if (!/^> .+\n\nStatus: \S/m.test(files.llms))
+    problems.push("llms.txt has no Status line under its summary");
   for (const url of urls) {
     const md = new URL(markdownUrl(new URL(url).pathname), url).href;
-    if (!files.llms.includes(`](${md})`)) problems.push(`llms.txt does not link the Markdown copy ${md}`);
-    if (!files.llms.includes(`Web page: ${url}\n`)) problems.push(`llms.txt does not give the web page ${url}`);
-    if (!files.llmsFull.includes(`URL: ${url}\n`)) problems.push(`llms-full.txt has no page with URL ${url}`);
-    if (!files.sitemap.includes(`<loc>${url}</loc>`)) problems.push(`sitemap.xml does not list ${url}`);
+    if (!files.llms.includes(`](${md})`))
+      problems.push(`llms.txt does not link the Markdown copy ${md}`);
+    if (!files.llms.includes(`Web page: ${url}\n`))
+      problems.push(`llms.txt does not give the web page ${url}`);
+    if (!files.llmsFull.includes(`URL: ${url}\n`))
+      problems.push(`llms-full.txt has no page with URL ${url}`);
+    if (!files.sitemap.includes(`<loc>${url}</loc>`))
+      problems.push(`sitemap.xml does not list ${url}`);
   }
   const origin = urls[0] && new URL(urls[0]).origin;
   for (const [, link] of files.llms.matchAll(/\]\((https?:\/\/[^)\s]+)\)/g)) {
     const target = new URL(link!);
     if (target.origin !== origin) continue;
-    if (!exported(target.pathname)) problems.push(`llms.txt links ${link}, which is not in out/`);
+    if (!exported(target.pathname))
+      problems.push(`llms.txt links ${link}, which is not in out/`);
     // A tool reads the Markdown copy, not the HTML with its navigation; "Web page:" names the HTML as text, not a link.
     if (target.pathname === "/docs" || target.pathname.startsWith("/docs/")) {
-      problems.push(`llms.txt links the web page ${link}: link its Markdown copy ${new URL(markdownUrl(target.pathname), target).href}`);
+      problems.push(
+        `llms.txt links the web page ${link}: link its Markdown copy ${new URL(markdownUrl(target.pathname), target).href}`,
+      );
     }
   }
-  if (files.llmsFull.includes(INDEX_NOTE_START)) problems.push("llms-full.txt repeats the index note of the pages' own Markdown files");
+  if (files.llmsFull.includes(INDEX_NOTE_START))
+    problems.push(
+      "llms-full.txt repeats the index note of the pages' own Markdown files",
+    );
   return problems;
 }
 
 /** The header line of a Markdown copy: the paragraph after its URL line. */
-const copyFrame = (md: string) => /^URL: [^\n]*\n\n([^\n]*)/m.exec(md)?.[1] ?? "";
+const copyFrame = (md: string) =>
+  /^URL: [^\n]*\n\n([^\n]*)/m.exec(md)?.[1] ?? "";
 
 /**
  * Problems with the Markdown copy (out/md/...md) of one exported docs page, against the page's HTML: it opens with the
  * index note, gives the status label and review date the page's header shows and no other, and ends with the files of
  * the page's Source of truth box, in its order. `path` names the copy in each problem.
  */
-export function checkMarkdownCopy(html: string, md: string, path: string): string[] {
+export function checkMarkdownCopy(
+  html: string,
+  md: string,
+  path: string,
+): string[] {
   const problems: string[] = [];
   const need = (ok: boolean, problem: string) => {
     if (!ok) problems.push(`${path} ${problem}`);
   };
   need(md.startsWith(INDEX_NOTE_START), "does not open with the index note");
   const frame = copyFrame(md);
-  const label = /aria-label="Status: ([^"]+)\. What this label means"/.exec(html)?.[1];
-  if (label) need(frame.startsWith(`Status: ${label}. `), `does not say "Status: ${label}." after its URL, as its page does`);
-  else need(!frame.startsWith("Status: "), "gives a Status line, but its page shows no status label");
+  const label = /aria-label="Status: ([^"]+)\. What this label means"/.exec(
+    html,
+  )?.[1];
+  if (label)
+    need(
+      frame.startsWith(`Status: ${label}. `),
+      `does not say "Status: ${label}." after its URL, as its page does`,
+    );
+  else
+    need(
+      !frame.startsWith("Status: "),
+      "gives a Status line, but its page shows no status label",
+    );
   const reviewed = /Last reviewed <time dateTime="([0-9-]+)"/.exec(html)?.[1];
-  if (reviewed) need(frame.endsWith(`Last reviewed: ${reviewed}.`), `does not say "Last reviewed: ${reviewed}." after its URL, as its page does`);
-  else need(!frame.includes("Last reviewed: "), "gives a review date, but its page shows none");
-  const box = /<aside aria-labelledby="source-of-truth"[\s\S]*?<\/aside>/.exec(html)?.[0];
+  if (reviewed)
+    need(
+      frame.endsWith(`Last reviewed: ${reviewed}.`),
+      `does not say "Last reviewed: ${reviewed}." after its URL, as its page does`,
+    );
+  else
+    need(
+      !frame.includes("Last reviewed: "),
+      "gives a review date, but its page shows none",
+    );
+  const box = /<aside aria-labelledby="source-of-truth"[\s\S]*?<\/aside>/.exec(
+    html,
+  )?.[0];
   const listed = md.split("\n## Source of truth\n")[1];
   if (box) {
-    const files = [...box.matchAll(/<a href="([^"]+\/blob\/main\/[^"]+)"/g)].map(([, href]) => `](${href})`);
-    const links = [...(listed ?? "").matchAll(/\]\([^)\s]+\)/g)].map(([link]) => link);
-    need(files.length > 0 && links.join("\n") === files.join("\n"), "does not list the page's Source of truth files");
-  } else need(listed === undefined, "lists Source of truth files, but its page has no Source of truth box");
+    const files = [
+      ...box.matchAll(/<a href="([^"]+\/blob\/main\/[^"]+)"/g),
+    ].map(([, href]) => `](${href})`);
+    const links = [...(listed ?? "").matchAll(/\]\([^)\s]+\)/g)].map(
+      ([link]) => link,
+    );
+    need(
+      files.length > 0 && links.join("\n") === files.join("\n"),
+      "does not list the page's Source of truth files",
+    );
+  } else
+    need(
+      listed === undefined,
+      "lists Source of truth files, but its page has no Source of truth box",
+    );
   return problems;
 }
 
@@ -356,7 +606,10 @@ export function checkMarkdownCopy(html: string, md: string, path: string): strin
  * Problems with the published ABIs: each out/data/abi/<name>.json must hold the JSON its route writes from the committed
  * copy of agent/src/abi/generated.ts. `read` returns an exported file's text by its path under out/, or undefined.
  */
-export function checkAbiFiles(expected: Readonly<Record<string, unknown>>, read: (path: string) => string | undefined): string[] {
+export function checkAbiFiles(
+  expected: Readonly<Record<string, unknown>>,
+  read: (path: string) => string | undefined,
+): string[] {
   const problems: string[] = [];
   for (const [name, file] of Object.entries(expected)) {
     const path = `data/abi/${name}.json`;
@@ -372,13 +625,19 @@ export function checkAbiFiles(expected: Readonly<Record<string, unknown>>, read:
       problems.push(`out/${path} is not JSON`);
       continue;
     }
-    if (!isDeepStrictEqual(json, file)) problems.push(`out/${path} is not the committed ABI (run npm run docs:gen and build again)`);
+    if (!isDeepStrictEqual(json, file))
+      problems.push(
+        `out/${path} is not the committed ABI (run npm run docs:gen and build again)`,
+      );
   }
   return problems;
 }
 
 /** Each generated data file in out/ (keyed by its path, such as data/deployments.json), parsed, equals its source. */
-export function checkDataFiles(expected: Readonly<Record<string, unknown>>, read: (path: string) => string | undefined): string[] {
+export function checkDataFiles(
+  expected: Readonly<Record<string, unknown>>,
+  read: (path: string) => string | undefined,
+): string[] {
   const problems: string[] = [];
   for (const [path, data] of Object.entries(expected)) {
     const text = read(path);
@@ -393,7 +652,10 @@ export function checkDataFiles(expected: Readonly<Record<string, unknown>>, read
       problems.push(`out/${path} is not JSON`);
       continue;
     }
-    if (!isDeepStrictEqual(json, data)) problems.push(`out/${path} is not its generated source (run npm run docs:gen and build again)`);
+    if (!isDeepStrictEqual(json, data))
+      problems.push(
+        `out/${path} is not its generated source (run npm run docs:gen and build again)`,
+      );
   }
   return problems;
 }
@@ -403,14 +665,19 @@ export function checkDataFiles(expected: Readonly<Record<string, unknown>>, read
  * its source file in the repo.
  */
 export function checkTextFiles(
-  expected: Readonly<Record<string, { readonly source: string; readonly text: string }>>,
+  expected: Readonly<
+    Record<string, { readonly source: string; readonly text: string }>
+  >,
   read: (path: string) => string | undefined,
 ): string[] {
   const problems: string[] = [];
   for (const [path, { source, text }] of Object.entries(expected)) {
     const got = read(path);
     if (got === undefined) problems.push(`missing out/${path}`);
-    else if (got !== text) problems.push(`out/${path} is not ${source} (run npm run docs:gen and build again)`);
+    else if (got !== text)
+      problems.push(
+        `out/${path} is not ${source} (run npm run docs:gen and build again)`,
+      );
   }
   return problems;
 }
@@ -424,7 +691,9 @@ export function shipsPublicly(env: Env = process.env): boolean {
 
 /** Every http://localhost URL in a text, without the punctuation that ends a sentence or closes a quote. */
 function localhostUrls(text: string): string[] {
-  return [...text.matchAll(/http:\/\/localhost[^\s"'<>()[\]`\\]*/g)].map(([url]) => url.replace(/[.,;:!?]+$/, ""));
+  return [...text.matchAll(/http:\/\/localhost[^\s"'<>()[\]`\\]*/g)].map(
+    ([url]) => url.replace(/[.,;:!?]+$/, ""),
+  );
 }
 
 /** Host names that only ever mean the machine the build ran on. */
@@ -439,10 +708,15 @@ const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
  * bare origin http://localhost:3000, the same URL the quickstart writes, so a file whose only leak is that origin, such
  * as the landing page's canonical URL, would pass the file scan alone.
  */
-export function checkLocalhost(files: Iterable<{ path: string; text: string }>, allowed: ReadonlySet<string>, site: URL): string[] {
+export function checkLocalhost(
+  files: Iterable<{ path: string; text: string }>,
+  allowed: ReadonlySet<string>,
+  site: URL,
+): string[] {
   const fix = "set NEXT_PUBLIC_SITE_URL to the public site and build again";
   const problems: string[] = [];
-  if (LOOPBACK_HOSTS.has(site.hostname)) problems.push(`the site URL is ${site.href}: ${fix}`);
+  if (LOOPBACK_HOSTS.has(site.hostname))
+    problems.push(`the site URL is ${site.href}: ${fix}`);
   for (const { path, text } of files) {
     const url = localhostUrls(text).find((u) => !allowed.has(u));
     if (url) problems.push(`${path} links ${url}: ${fix}`);
@@ -474,18 +748,34 @@ export const SEARCH_INDEX_GZIP_BUDGET = 1_048_000;
  * that opens a docs page that was not exported, or a heading its page does not have. `page` returns the HTML of an
  * exported docs page by URL path (/docs, /docs/x), or undefined.
  */
-export function checkSearchIndex(json: string, gzipped: number, page: (path: string) => string | undefined): string[] {
+export function checkSearchIndex(
+  json: string,
+  gzipped: number,
+  page: (path: string) => string | undefined,
+): string[] {
   const problems: string[] = [];
   if (gzipped > SEARCH_INDEX_GZIP_BUDGET) {
-    problems.push(`out/api/search.json is ${gzipped} bytes gzipped, over its budget of ${SEARCH_INDEX_GZIP_BUDGET}`);
+    problems.push(
+      `out/api/search.json is ${gzipped} bytes gzipped, over its budget of ${SEARCH_INDEX_GZIP_BUDGET}`,
+    );
   }
-  const records = Object.values((JSON.parse(json) as { docs: { docs: Record<string, { url: string }> } }).docs.docs);
-  if (records.length === 0) problems.push("out/api/search.json holds no search records");
+  const records = Object.values(
+    (JSON.parse(json) as { docs: { docs: Record<string, { url: string }> } })
+      .docs.docs,
+  );
+  if (records.length === 0)
+    problems.push("out/api/search.json holds no search records");
   for (const url of new Set(records.map((r) => r.url))) {
     const [path = "", id] = url.split("#");
     const html = page(path);
-    if (html === undefined) problems.push(`out/api/search.json: result ${url} points to no exported docs page`);
-    else if (id !== undefined && !html.includes(` id="${id}"`)) problems.push(`out/api/search.json: result ${url} has no heading with that id on its page`);
+    if (html === undefined)
+      problems.push(
+        `out/api/search.json: result ${url} points to no exported docs page`,
+      );
+    else if (id !== undefined && !html.includes(` id="${id}"`))
+      problems.push(
+        `out/api/search.json: result ${url} has no heading with that id on its page`,
+      );
   }
   return problems;
 }
@@ -502,7 +792,10 @@ export function checkMarkdownCopies(text: string, path?: string): string[] {
   const where = path ? `${path} ` : "";
   markdownLines(text).forEach(({ text: line, inFence }, i) => {
     if (inFence) return;
-    for (const [, name] of line.matchAll(DATA_TAG)) problems.push(`${where}line ${i + 1}: <${name}> was left in the Markdown instead of its text`);
+    for (const [, name] of line.matchAll(DATA_TAG))
+      problems.push(
+        `${where}line ${i + 1}: <${name}> was left in the Markdown instead of its text`,
+      );
   });
   return problems;
 }
@@ -515,7 +808,13 @@ export function checkMarkdownCopies(text: string, path?: string): string[] {
  * logged (the committed snapshot's), the mainnet ledger above the fork run names no other reason by its code or its
  * label, hidden place-holding copies included: a crawler reads those too (story plan P0-1).
  */
-export function checkLedgerPage(opts: { html: string; vaultRecorded: boolean; sitemap: string; url: string; refusedFor?: readonly RefusalCode[] }): string[] {
+export function checkLedgerPage(opts: {
+  html: string;
+  vaultRecorded: boolean;
+  sitemap: string;
+  url: string;
+  refusedFor?: readonly RefusalCode[];
+}): string[] {
   const { html, vaultRecorded, sitemap, url, refusedFor } = opts;
   const problems: string[] = [];
   const need = (ok: boolean, problem: string) => {
@@ -523,22 +822,55 @@ export function checkLedgerPage(opts: { html: string; vaultRecorded: boolean; si
   };
   const waiting = html.includes("Waiting for the mainnet deploy");
   if (vaultRecorded) {
-    need(!waiting, "out/ledger.html shows the waiting state, but a vault is recorded");
-    need(html.includes("Connecting to Base"), "out/ledger.html does not show the connecting line, but a vault is recorded");
-    need(!html.includes("Reading Base mainnet"), "out/ledger.html has a chain reading in its HTML (Reading Base mainnet)");
-    need(!html.includes("basescan.org/tx/"), "out/ledger.html has a chain reading in its HTML (a Basescan transaction link)");
-  } else need(waiting, "out/ledger.html does not show the waiting state, but no vault is recorded");
-  needDescriptionAndOgImage(html, (ok, problem) => need(ok, `out/ledger.html: ${problem}`));
-  need(!/fonts\.(googleapis|gstatic)\.com/.test(html), "out/ledger.html: the page loads Google Fonts at runtime");
-  need(/<link rel="canonical" href="[^"]*\/ledger"/.test(html), "out/ledger.html has no canonical URL ending in /ledger");
+    need(
+      !waiting,
+      "out/ledger.html shows the waiting state, but a vault is recorded",
+    );
+    need(
+      html.includes("Connecting to Base"),
+      "out/ledger.html does not show the connecting line, but a vault is recorded",
+    );
+    need(
+      !html.includes("Reading Base mainnet"),
+      "out/ledger.html has a chain reading in its HTML (Reading Base mainnet)",
+    );
+    need(
+      !html.includes("basescan.org/tx/"),
+      "out/ledger.html has a chain reading in its HTML (a Basescan transaction link)",
+    );
+  } else
+    need(
+      waiting,
+      "out/ledger.html does not show the waiting state, but no vault is recorded",
+    );
+  needDescriptionAndOgImage(html, (ok, problem) =>
+    need(ok, `out/ledger.html: ${problem}`),
+  );
+  need(
+    !/fonts\.(googleapis|gstatic)\.com/.test(html),
+    "out/ledger.html: the page loads Google Fonts at runtime",
+  );
+  need(
+    /<link rel="canonical" href="[^"]*\/ledger"/.test(html),
+    "out/ledger.html has no canonical URL ending in /ledger",
+  );
   for (const [, id] of html.matchAll(/<a[^>]*\shref="#([^"]+)"/g)) {
-    need(html.includes(` id="${id}"`), `out/ledger.html: link #${id} has no target`);
+    need(
+      html.includes(` id="${id}"`),
+      `out/ledger.html: link #${id} has no target`,
+    );
   }
   for (const [, src] of html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) {
-    need((src ?? "").startsWith("/_next/"), `out/ledger.html: third-party script ${src}`);
+    need(
+      (src ?? "").startsWith("/_next/"),
+      `out/ledger.html: third-party script ${src}`,
+    );
   }
   if (refusedFor) problems.push(...unloggedReasons(html, refusedFor));
-  need(sitemap.includes(`<loc>${url}</loc>`), `out/sitemap.xml does not list ${url}`);
+  need(
+    sitemap.includes(`<loc>${url}</loc>`),
+    `out/sitemap.xml does not list ${url}`,
+  );
   return problems;
 }
 
@@ -554,13 +886,22 @@ function mainnetLedgerText(html: string): string {
 }
 
 /** One problem per refusal reason the vault never logged that the mainnet ledger names, by its code or else its label. */
-function unloggedReasons(html: string, refusedFor: readonly RefusalCode[]): string[] {
+function unloggedReasons(
+  html: string,
+  refusedFor: readonly RefusalCode[],
+): string[] {
   const text = mainnetLedgerText(html);
   const problems: string[] = [];
   for (const code of REASONS) {
     if (refusedFor.includes(code)) continue;
-    if (text.includes(code)) problems.push(`out/ledger.html names ${code}, a refusal reason the vault never logged`);
-    else if (text.includes(REASON_LABEL[code])) problems.push(`out/ledger.html names "${REASON_LABEL[code]}" (${code}), a refusal reason the vault never logged`);
+    if (text.includes(code))
+      problems.push(
+        `out/ledger.html names ${code}, a refusal reason the vault never logged`,
+      );
+    else if (text.includes(REASON_LABEL[code]))
+      problems.push(
+        `out/ledger.html names "${REASON_LABEL[code]}" (${code}), a refusal reason the vault never logged`,
+      );
   }
   return problems;
 }
@@ -570,9 +911,20 @@ const PROOF_HEADING = "Proof";
 /** A sentence of the counting rule, which the page must carry in its markup for readers without JavaScript. */
 const PROOF_RULE_MARK = "No line is ever added to another.";
 /** The brief lines, by the data-testid of their value. */
-const PROOF_BRIEF_LINES = ["outside-briefs", "outside-wallets", "verified", "team-briefs", "hidden-briefs"];
+const PROOF_BRIEF_LINES = [
+  "outside-briefs",
+  "outside-wallets",
+  "verified",
+  "team-briefs",
+  "hidden-briefs",
+];
 /** The Decision lines, by the data-testid of their value, read from the vault's Decision logs in the browser. */
-const PROOF_DECISION_LINES = ["owner-decisions", "agent-decisions", "probe-decisions", "brief-decisions"];
+const PROOF_DECISION_LINES = [
+  "owner-decisions",
+  "agent-decisions",
+  "probe-decisions",
+  "brief-decisions",
+];
 
 /**
  * Problems with out/proof.html. It is a public page, so it may not ask not to be indexed and the sitemap lists it. Its
@@ -580,37 +932,99 @@ const PROOF_DECISION_LINES = ["owner-decisions", "agent-decisions", "probe-decis
  * every brief line says "not deployed" and every Decision line "not read", with no number and no wallet or brief row;
  * after, it shows the reading state and no count, since the browser reads the logs. Its markup holds the counting rule.
  */
-export function checkProofPage(opts: { html: string; inboxRecorded: boolean; sitemap: string; url: string }): string[] {
+export function checkProofPage(opts: {
+  html: string;
+  inboxRecorded: boolean;
+  sitemap: string;
+  url: string;
+}): string[] {
   const { html, inboxRecorded, sitemap, url } = opts;
   const problems: string[] = [];
   const need = (ok: boolean, problem: string) => {
-    if (!ok) problems.push(`out/proof.html${problem.startsWith(" ") ? "" : ": "}${problem}`);
+    if (!ok)
+      problems.push(
+        `out/proof.html${problem.startsWith(" ") ? "" : ": "}${problem}`,
+      );
   };
   need(html.includes('<html lang="en"'), 'missing <html lang="en">');
   const title = /<title>([^<]*)<\/title>/.exec(html)?.[1];
-  need(title === `${PROOF_HEADING} · ${SITE.name}`, `title "${title ?? ""}" is not "${PROOF_HEADING} · ${SITE.name}"`);
+  need(
+    title === `${PROOF_HEADING} · ${SITE.name}`,
+    `title "${title ?? ""}" is not "${PROOF_HEADING} · ${SITE.name}"`,
+  );
   needDescriptionAndOgImage(html, need);
-  need(/<link rel="canonical" href="https?:\/\/[^"/]+\/proof"/.test(html), "the canonical link is missing, not absolute or not /proof");
-  need(new RegExp(`<h1[^>]*>${PROOF_HEADING}</h1>`).test(html), `the h1 is not "${PROOF_HEADING}"`);
-  need(!/<meta name="robots" content="[^"]*noindex/.test(html), " asks not to be indexed, but /proof is a public page");
+  need(
+    /<link rel="canonical" href="https?:\/\/[^"/]+\/proof"/.test(html),
+    "the canonical link is missing, not absolute or not /proof",
+  );
+  need(
+    new RegExp(`<h1[^>]*>${PROOF_HEADING}</h1>`).test(html),
+    `the h1 is not "${PROOF_HEADING}"`,
+  );
+  need(
+    !/<meta name="robots" content="[^"]*noindex/.test(html),
+    " asks not to be indexed, but /proof is a public page",
+  );
 
   const markup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
-  need(markup.includes(PROOF_RULE_MARK), " does not hold the counting rule in its markup");
+  need(
+    markup.includes(PROOF_RULE_MARK),
+    " does not hold the counting rule in its markup",
+  );
+  // The engine card, here since the paper redesign (PLAN section 3). Crawlers, link previews and no-JS readers never
+  // hydrate: it opens on the mainnet vault, and the fork run is drawn only once its tab is opened (WOW plan V1), so the
+  // HTML holds the mainnet face and the fork's empty, labelled, hidden panel, never a replay nobody asked for.
+  need(
+    /<div role="tabpanel" id="engine-panel-mainnet" aria-labelledby="engine-tab-mainnet"><div data-vault-card=/.test(
+      markup,
+    ),
+    "the engine card does not open on the mainnet vault in the exported HTML",
+  );
+  need(
+    /<div role="tabpanel" id="engine-panel-fork" aria-labelledby="engine-tab-fork" hidden=""><\/div>/.test(
+      markup,
+    ),
+    "the fork run's tab panel is missing, not hidden or not empty in the exported HTML",
+  );
   // A line's text, through the cells a count is drawn in (CountDigits: one span per character).
-  const valueOf = (key: string) => new RegExp(`data-testid="proof-${key}"[^>]*>([\\s\\S]*?)</dd>`).exec(markup)?.[1]?.replace(/<[^>]*>/g, "");
+  const valueOf = (key: string) =>
+    new RegExp(`data-testid="proof-${key}"[^>]*>([\\s\\S]*?)</dd>`)
+      .exec(markup)?.[1]
+      ?.replace(/<[^>]*>/g, "");
   const values = PROOF_BRIEF_LINES.map(valueOf);
   const decisions = PROOF_DECISION_LINES.map(valueOf);
   if (inboxRecorded) {
     const reading = markup.includes('data-proof-state="reading"');
-    need(reading, " does not show the reading state, but a MaatInbox is recorded");
-    if (reading) need([...values, ...decisions].every((v) => v === undefined || v === "…"), " has a count in its HTML, read at build time");
+    need(
+      reading,
+      " does not show the reading state, but a MaatInbox is recorded",
+    );
+    if (reading)
+      need(
+        [...values, ...decisions].every((v) => v === undefined || v === "…"),
+        " has a count in its HTML, read at build time",
+      );
   } else {
-    const waiting = markup.includes('data-proof-state="not-recorded"') && markup.includes("Counting starts when the inbox is recorded.");
-    need(waiting, " does not say counting starts when the inbox is recorded, but no MaatInbox is recorded");
+    const waiting =
+      markup.includes('data-proof-state="not-recorded"') &&
+      markup.includes("Counting starts when the inbox is recorded.");
+    need(
+      waiting,
+      " does not say counting starts when the inbox is recorded, but no MaatInbox is recorded",
+    );
     if (waiting) {
-      need(values.every((v) => v === undefined || v === "not deployed"), " shows a brief line other than not deployed, but no MaatInbox is recorded");
-      need(decisions.every((v) => v === undefined || v === "not read"), " shows a Decision line other than not read, but no MaatInbox is recorded");
-      need(!/data-proof-row="(?:outside|team|hidden)"/.test(markup), " lists a wallet or a brief, but no MaatInbox is recorded");
+      need(
+        values.every((v) => v === undefined || v === "not deployed"),
+        " shows a brief line other than not deployed, but no MaatInbox is recorded",
+      );
+      need(
+        decisions.every((v) => v === undefined || v === "not read"),
+        " shows a Decision line other than not read, but no MaatInbox is recorded",
+      );
+      need(
+        !/data-proof-row="(?:outside|team|hidden)"/.test(markup),
+        " lists a wallet or a brief, but no MaatInbox is recorded",
+      );
     }
   }
 
@@ -620,7 +1034,11 @@ export function checkProofPage(opts: { html: string; inboxRecorded: boolean; sit
   for (const [, src] of html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) {
     need((src ?? "").startsWith("/_next/"), `third-party script ${src}`);
   }
-  need(!/fonts\.(googleapis|gstatic)\.com/.test(html), "the page loads Google Fonts at runtime");
-  if (!sitemap.includes(`<loc>${url}</loc>`)) problems.push(`out/sitemap.xml does not list ${url}`);
+  need(
+    !/fonts\.(googleapis|gstatic)\.com/.test(html),
+    "the page loads Google Fonts at runtime",
+  );
+  if (!sitemap.includes(`<loc>${url}</loc>`))
+    problems.push(`out/sitemap.xml does not list ${url}`);
   return problems;
 }

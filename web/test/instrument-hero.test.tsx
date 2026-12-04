@@ -2,135 +2,158 @@ import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Hero } from "@/components/sections/Hero";
-import { ASK_CTA, FILM_CTA, HERO_DEFINITION, HERO_PLAIN, heroCtas, TRY_LINK } from "@/content/hero";
+import { ASK_INVITATION } from "@/content/ask-card";
+import {
+  ASK_CTA,
+  HERO_SUB,
+  heroCtas,
+  RECORD_CTA,
+  TRY_LINK,
+} from "@/content/hero";
 import { SITE } from "@/lib/site";
 
 const css = readFileSync("app/globals.css", "utf8");
+/** The hero's own rules, which the landing inlines (components/sections/hero-css.ts), as written. */
+const heroCss = readFileSync("components/sections/hero-css.ts", "utf8");
 const hero = () => document.getElementById("top")!;
 const classes = (el: Element) => el.getAttribute("class")!.split(" ");
+/** The body of the first CSS rule for `selector` (outside any media query, as the file lists it first). */
+const rule = (selector: string) => {
+  const at = heroCss.indexOf(`\n  ${selector} {`);
+  expect(at).toBeGreaterThan(-1);
+  return heroCss.slice(at, heroCss.indexOf("}", at));
+};
 
-describe("the hero (spec 2026-11-23 sections 6.1, 6.2 and 9.1)", () => {
-  it("draws the tick ruler where the masked grid was", () => {
+describe("the hero (paper redesign, PLAN sections 1 and 2)", () => {
+  it("draws no ruler, grid or glow: the paper is the ground", () => {
     render(<Hero />);
-    const ruler = hero().querySelector(":scope > [data-ruler]");
-    expect(ruler).not.toBeNull();
-    expect(ruler).toHaveAttribute("aria-hidden", "true");
+    expect(hero().querySelector("[data-ruler]")).toBeNull();
     expect(hero().querySelector(".grid-bg")).toBeNull();
-    // The desktop glow meant nothing, so the landing's second pass took it out (redesign "One balance", Q8).
     expect(hero().querySelector(".hero-glow")).toBeNull();
   });
 
-  it("sets the H1 at clamp(44px,5.4vw,78px), line-height .96 and -0.055em, balanced, with its words unchanged", () => {
+  it("sets the H1 in four unbroken lines, sized by its column, weight 650, line-height .92 and -0.055em, its words unchanged", () => {
     render(<Hero />);
     const h1 = screen.getByRole("heading", { level: 1 });
-    // Balanced so no width leaves "trade." alone on the last line (review finding #36 of 2026-11-28).
-    expect(classes(h1)).toEqual(
-      expect.arrayContaining([
-        "text-[clamp(44px,5.4vw,78px)]",
-        "leading-[0.96]",
-        "tracking-[-0.055em]",
-        "font-semibold",
-        "[text-wrap:balance]",
-      ]),
-    );
+    expect(classes(h1)).toContain("hero-h1");
     expect(h1).toHaveTextContent("The AI agent that knows when not to trade.");
+    expect(
+      [...h1.querySelectorAll(".ln")].map((l) => l.textContent!.trim()),
+    ).toEqual(["The AI agent", "that knows", "when not", "to trade."]);
+    // The last two lines in Base Blue.
+    expect(h1.querySelector(".text-accent")!.textContent).toBe(
+      "when not to trade.",
+    );
+    const h = rule(".hero-h1");
+    expect(h).toContain("font-size: clamp(44px, min(17.4cqi, 13.2vh), 150px)");
+    expect(h).toContain("font-weight: 650");
+    expect(h).toContain("line-height: 0.92");
+    expect(h).toContain("letter-spacing: -0.055em");
+    expect(rule(".hero-h1 .ln")).toContain("white-space: nowrap");
+    // Container units of the text column, so "The AI agent" always fits it.
+    expect(rule(".hero-text")).toContain("container-type: inline-size");
   });
 
-  it("says the plain line under the H1, then the finding, what Maat is, who it is for, the CTAs, the key, the Weighbook and the live strip", () => {
+  it("says the subline under the H1, its yes in Base Blue and its no in ember, said in words too", () => {
     render(<Hero />);
-    // Since the Night Hall's amendment 1 (ruling A3, section 4 L1) the DOM follows a phone's order: the H1, the plain
-    // line (story plan R4), the finding (test/hero-finding.test.tsx), the definition, the audience, the CTAs and the
-    // evidence key, then the Weighbook and the live strip with its text links. From xl the grid places them.
-    const h1 = screen.getByRole("heading", { level: 1 });
-    const plain = h1.nextElementSibling!;
-    expect(plain).toHaveAttribute("data-hero-plain");
-    expect(plain).toHaveTextContent(HERO_PLAIN);
-    const finding = plain.nextElementSibling!;
-    expect(finding).toHaveAttribute("data-hero-finding");
-    const definition = finding.nextElementSibling!;
-    expect(definition).toHaveAttribute("data-hero-definition");
-    expect(definition.tagName).toBe("P");
-    expect(definition).toHaveTextContent(HERO_DEFINITION);
-    // Cold read of 2026-11-28, gap 1: who Maat is for, as the definition's second half, its builders linked.
-    const audience = definition.nextElementSibling!;
-    expect(audience.tagName).toBe("P");
-    expect(audience).toHaveAttribute("data-hero-audience");
-    expect(audience.textContent).toBe("For agent builders, not investors: only the owner can fund the vault.");
-    const audienceLinks = [...audience.querySelectorAll("a")];
-    expect(audienceLinks).toHaveLength(1);
-    expect(audienceLinks[0]).toHaveAttribute("href", "#agents");
-    expect(classes(audienceLinks[0]!)).toContain("tap");
-    const ctas = audience.nextElementSibling!;
-    expect(ctas.querySelectorAll(":scope > [data-hero-cta]")).toHaveLength(2);
-    const key = ctas.nextElementSibling!;
-    expect(key).toHaveAttribute("data-hero-key");
-    // The key ends the hero's first row; the Weighbook heads its second (each row its own grid).
-    expect(key.nextElementSibling).toBeNull();
-    const weighbook = key.parentElement!.nextElementSibling!.firstElementChild!;
-    expect(weighbook).toHaveAttribute("data-weighbook");
-    expect(hero().querySelector("[data-hero-steps]")).toBeNull();
-    const strip = weighbook.nextElementSibling!.firstElementChild!;
-    expect(strip).toHaveAttribute("data-live-strip");
-    // The text links end the strip's block.
-    const row = strip.nextElementSibling!;
-    expect(row.querySelector('a[href="#try"]')).not.toBeNull();
-    expect(row.nextElementSibling).toBeNull();
-    // The site's description stays the meta description; the hero no longer repeats it.
+    const sub = hero().querySelector("[data-hero-sub]")!;
+    expect(sub.textContent).toBe(HERO_SUB);
+    expect(HERO_SUB).toBe(
+      "Claude suggests stock trades. A public rulebook it can't change says yes or no. Every answer stays on Base for anyone to check.",
+    );
+    expect(sub.querySelector(".text-accent")!.textContent).toBe("yes");
+    expect(sub.querySelector(".text-refuse")!.textContent).toBe("no");
+    // The site's description stays the meta description; the hero does not repeat it.
     expect(hero()).not.toHaveTextContent(SITE.description);
   });
 
-  it("sets both CTAs 48 px and side by side on phones where both fit, 44 px from sm, the evidence key next", () => {
-    render(<Hero />);
-    const ctas = [...hero().querySelectorAll<HTMLAnchorElement>("[data-hero-cta]")];
-    expect(ctas.map((a) => a.getAttribute("href"))).toEqual(heroCtas().map((c) => c.href));
-    expect(ctas.map((a) => a.className.split(" ")[0])).toEqual(["pill-dark", "pill-line"]);
-    // The arrow is drawn, not read: each link's name is its label, and "Brief the agent" is /ask's own H1.
-    expect(screen.getByRole("link", { name: ASK_CTA.label })).toBe(ctas[0]);
-    expect(screen.getByRole("link", { name: FILM_CTA.label })).toBe(ctas[1]);
-    expect(ctas[0]!.querySelector('[aria-hidden="true"]')).toHaveTextContent("→");
-    expect(ctas[1]!.querySelector('[aria-hidden="true"]')).toBeNull();
-    // Side by side wherever both fit, each growing to fill a phone's row; stacked where they do not fit (360 px).
-    const group = ctas[0]!.parentElement!;
-    expect(classes(group)).toEqual(expect.arrayContaining(["flex", "flex-wrap", "gap-3"]));
-    expect(classes(group)).not.toContain("flex-col");
-    for (const a of ctas) expect(classes(a)).toEqual(expect.arrayContaining(["min-h-12", "grow", "sm:min-h-11", "sm:grow-0", "justify-center"]));
-    expect(group.nextElementSibling).toHaveAttribute("data-hero-key");
-  });
-
-  it("opens /ask with the first CTA and the film band with the second, and the simulator from a text link (spec 2026-11-30)", () => {
-    expect(heroCtas(true)).toEqual([
-      { label: "Brief the agent", href: "/ask", arrow: "→" },
-      { label: "Watch the film (1:40)", href: "#film" },
-    ]);
+  it("dares the visitor first, in /ask's own words, then points down to the record", () => {
+    expect(ASK_CTA).toEqual({
+      label: "Try to talk it into a bad trade",
+      href: "/ask",
+      arrow: "→",
+    });
+    expect(
+      ASK_INVITATION.startsWith(
+        ASK_CTA.label.replace(" it ", " Maat's agent "),
+      ),
+    ).toBe(true);
+    expect(heroCtas(true)).toEqual([ASK_CTA, RECORD_CTA]);
+    expect(RECORD_CTA).toEqual({
+      label: "See the record",
+      href: "#record",
+      arrow: "↓",
+    });
     // While the owner's switch keeps /ask closed the nav does not link it (test/top.test.tsx), and nor does the hero.
-    expect(heroCtas(false)).toEqual([FILM_CTA]);
-    // The simulator runs in the browser, not on the vault, and its link says so.
-    expect(TRY_LINK).toEqual({ label: "Try to make it say no in the simulator", href: "#try", arrow: "↓" });
+    expect(heroCtas(false)).toEqual([RECORD_CTA]);
     render(<Hero />);
-    const row = hero().querySelector('a[href="#try"]')!.parentElement!;
-    expect([...row.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-      ["Try to make it say no in the simulator ↓", "#try"],
-      ["Run the tests in 5 minutes →", SITE.quickstartUrl],
+    const ctas = [
+      ...hero().querySelectorAll<HTMLAnchorElement>("[data-hero-cta]"),
+    ];
+    expect(ctas.map((a) => a.getAttribute("href"))).toEqual(
+      heroCtas().map((c) => c.href),
+    );
+    expect(ctas.map((a) => classes(a))).toEqual([
+      ["hero-btn", "hero-btn-primary"],
+      ["hero-btn", "hero-btn-quiet"],
     ]);
-    for (const a of row.querySelectorAll("a")) expect(classes(a)).toEqual(["tap"]);
-    // 24 px between wrapped rows, so neither link's 44 px tap area reaches the other.
-    expect(classes(row)).toEqual(expect.arrayContaining(["flex", "flex-wrap", "gap-6"]));
-    expect(screen.getByRole("link", { name: TRY_LINK.label })).toHaveAttribute("href", "#try");
+    // The arrow is drawn, not read: each link's name is its label.
+    expect(screen.getByRole("link", { name: ASK_CTA.label })).toBe(ctas[0]);
+    expect(screen.getByRole("link", { name: RECORD_CTA.label })).toBe(ctas[1]);
+    expect(ctas[0]!.querySelector('[aria-hidden="true"]')).toHaveTextContent(
+      "→",
+    );
+    expect(ctas[1]!.querySelector('[aria-hidden="true"]')).toHaveTextContent(
+      "↓",
+    );
+    // 50 px tall: past the 44 px target, on paper's pill.
+    expect(rule(".hero-btn")).toContain("min-height: 50px");
+    // The simulator keeps its own words for the ThumbBar while /ask is closed.
+    expect(TRY_LINK.href).toBe("#try");
   });
 
-  it("keeps the engine card alone in its cell, with no round note copied into the build (first-glance plan, PR B)", () => {
+  it("keeps the fine print on the first screen at every width: own treasury only, not offered to US persons", () => {
     render(<Hero />);
-    const card = hero().querySelector("[data-hero-card]")!;
-    // The card is the column's only child: the note that sat under it quoted one round, days old when a judge read it.
-    expect(card.parentElement!.children).toHaveLength(1);
-    expect(hero().querySelector("[data-hero-note]")).toBeNull();
-    expect(hero()).not.toHaveTextContent("last round recorded in this build");
-    expect(hero()).not.toHaveTextContent("Newer rounds on /now");
+    const fine = hero().querySelector("[data-fine]")!;
+    expect(fine.tagName).toBe("P");
+    expect(fine.textContent).toBe(
+      `${SITE.footerLine} Unaudited, small on purpose.`,
+    );
+    expect(SITE.footerLine).toBe(
+      "Own treasury only. Not offered to US persons.",
+    );
+    // Only its second sentence hides on a phone; the first never does.
+    const phone = heroCss.slice(
+      heroCss.indexOf("@media (max-width: 640px) {\n    .hero {"),
+    );
+    const hidden = phone.slice(0, phone.indexOf("display: none"));
+    expect(hidden).toContain(".hero-fine-x");
+    expect(hidden).not.toMatch(/\.hero-fine[,\s]/);
   });
 
   it("sets .h2 at clamp(32px, 3.6vw, 52px) and -0.045em, balanced", () => {
     expect(css).toMatch(
       /\.h2\s*\{\s*margin:\s*0;\s*font-size:\s*clamp\(32px, 3\.6vw, 52px\);\s*line-height:\s*1\.02;\s*letter-spacing:\s*-0\.045em;\s*font-weight:\s*600;\s*text-wrap:\s*balance;\s*\}/,
+    );
+  });
+});
+
+describe("the hero's own stylesheet (components/sections/hero-css.ts)", () => {
+  it("ships only on the landing, in the components layer, and leaves the shared stylesheet", async () => {
+    const { HERO_CSS } = await import("@/components/sections/hero-css");
+    // The shared stylesheet's own layer order comes first, so a utility class still wins over the hero's rules.
+    expect(
+      HERO_CSS.startsWith(
+        "@layer theme,base,components,utilities;@layer components{.frame{",
+      ),
+    ).toBe(true);
+    expect(HERO_CSS).not.toMatch(/\/\*|\n/);
+    // A pseudo-class after a descendant space keeps its space: ".st-stamp :is(...)" is not ".st-stamp:is(...)".
+    expect(HERO_CSS).toContain(".st-stamp :is(");
+    expect(css).not.toMatch(/\.hero-h1\s*\{|\.st-scale\s*\{|\.rt-row\s*\{/);
+    // Hero renders it once, hoisted into the head: no other page renders Hero.
+    expect(readFileSync("components/sections/Hero.tsx", "utf8")).toContain(
+      '<style href="hero-paper" precedence="default">',
     );
   });
 });

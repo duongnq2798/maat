@@ -1267,8 +1267,8 @@
 
 /* The hero finding (Night Hall amendment 1, section 4 L1). Its niche is B's line-art arch in line-strong, with an
    inner arch in line for depth, both decorative; the mark stands on the niche's floor, over the label's rule. The
-   niche is the mark's link, so its focus ring follows the arch. A pin is a dot on the time bar (chart C2) with a
-   paper ring, so it reads over the closed span's ground and the bar's border. */
+   niche is the mark's link, so its focus ring follows the arch. Since the paper redesign the niche stands only in
+   /ledger's hall band (components/ledger/HallBand.tsx). */
 @layer components {
   .hf-niche {
     position: relative;
@@ -1295,16 +1295,10 @@
       padding-top: 44px;
     }
   }
-  .hf-pin {
-    position: absolute;
-    top: 21px;
-    width: 14px;
-    height: 14px;
-    translate: -50% 0;
-    border: 2px solid var(--color-bg);
-    border-radius: 50%;
-  }
 }
+
+/* The paper hero's rules (components/sections/Hero.tsx, HeroStage.tsx, RecordTape.tsx and the landing's ThumbBar) live in
+   components/sections/hero-css.ts, inlined in the landing's own HTML: no other page draws the hero, so none downloads them. */
 
 /* How the vault weighs one trade (Night Hall amendment 1, section 4 L5; chart C6b). Two radios pick the worked trade
    and CSS alone shows its panel, so the toggle needs no script. A check-bar segment's lit layer shows while --hw-lit

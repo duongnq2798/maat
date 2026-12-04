@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Footer } from "@/components/sections/Footer";
 import { Nav } from "@/components/sections/Nav";
+import { ProofEngine } from "@/components/sections/ProofEngine";
 import { Rehearsal, REHEARSAL_DOWN } from "@/components/sections/Rehearsal";
 import { Weighbook } from "@/components/sections/Weighbook";
 import { DECISIONS } from "@/content/weighbook";
@@ -13,7 +14,8 @@ import { ProofLamp } from "./ProofLamp";
 import { ProofSummary } from "./ProofSummary";
 
 const TITLE = `Proof · ${SITE.name}`;
-const DESCRIPTION = "How Maat counts outside briefs to its AI agent, and the counts, rebuilt from MaatInbox logs on Base by a script anyone can run.";
+const DESCRIPTION =
+  "How Maat counts outside briefs to its AI agent, and the counts, rebuilt from MaatInbox logs on Base by a script anyone can run.";
 
 /** The build's deployments table: the static HTML shows the state the page settles on, before any chain read. */
 const initial = proofConfig(docsData.deployments);
@@ -24,8 +26,23 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   alternates: { canonical: "/proof" },
   // Its own card (content/page-cards.ts), drawn at build time by app/og/proof.png/route.ts; the landing's image stays the landing's.
-  openGraph: { type: "website", url: "/proof", siteName: SITE.name, title: TITLE, description: DESCRIPTION, locale: "en_US", images: [pageOgImage("/proof")] },
-  twitter: { card: "summary_large_image", site: SITE.xHandle, creator: SITE.xHandle, title: TITLE, description: DESCRIPTION, images: [pageOgImage("/proof")] },
+  openGraph: {
+    type: "website",
+    url: "/proof",
+    siteName: SITE.name,
+    title: TITLE,
+    description: DESCRIPTION,
+    locale: "en_US",
+    images: [pageOgImage("/proof")],
+  },
+  twitter: {
+    card: "summary_large_image",
+    site: SITE.xHandle,
+    creator: SITE.xHandle,
+    title: TITLE,
+    description: DESCRIPTION,
+    images: [pageOgImage("/proof")],
+  },
 };
 
 export default function ProofPage() {
@@ -42,9 +59,15 @@ export default function ProofPage() {
         <ProofApp
           initial={initial}
           top={
-            <Weighbook className="wb-page" lamp={<ProofLamp recorded={DECISIONS.total} />} briefs={false} down={REHEARSAL_DOWN} />
+            <Weighbook
+              className="wb-page"
+              lamp={<ProofLamp recorded={DECISIONS.total} />}
+              briefs={false}
+              down={REHEARSAL_DOWN}
+            />
           }
           summary={<ProofSummary />}
+          engine={<ProofEngine />}
           rehearsal={<Rehearsal page="proof" />}
         />
       </main>
