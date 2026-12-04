@@ -186,7 +186,7 @@ export function VaultCard() {
                   <Intent row={latest} />
                 </span>
               ) : (
-                <span data-latest-line="" className="text-[19px] font-semibold leading-[1.3] tracking-[-0.02em]">
+                <span data-latest-line="" className="text-[19px] font-semibold leading-[1.3] tracking-[-0.02em] [text-wrap:balance]">
                   {latestBill}
                 </span>
               )}
