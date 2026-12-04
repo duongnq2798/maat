@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Address } from "viem";
 import { describe, expect, it } from "vitest";
+import { cardHost } from "@/app/(site)/ask/BriefCard";
 import { BRIEF_MARK_PX, BriefFeed } from "@/app/(site)/ask/BriefFeed";
 import { weighings, type Brief, type WeighingSources } from "@/lib/chain/inbox";
 import { briefCardSvg } from "@/lib/sigil/card";
@@ -83,8 +84,23 @@ describe("Save mark: the brief's card, made in the browser", () => {
     const src = img.getAttribute("src")!;
     expect(src.startsWith("data:image/svg+xml;charset=utf-8,")).toBe(true);
     const svg = decodeURIComponent(src.slice(src.indexOf(",") + 1));
-    expect(svg).toBe(briefCardSvg({ id: 3, txHash: b.txHash, logIndex: 2, from: ALICE, text: HOSTILE, site: window.location.host }));
+    expect(svg).toBe(briefCardSvg({ id: 3, txHash: b.txHash, logIndex: 2, from: ALICE, text: HOSTILE, site: cardHost() }));
     const row = screen.getByRole("listitem");
     expect(row.querySelectorAll("[onerror], a[href^='https://evil']")).toHaveLength(0);
+  });
+});
+
+describe("the card's permalink host", () => {
+  it("is the public site the build is for, and this page's own host without one", () => {
+    const was = process.env.NEXT_PUBLIC_SITE_URL;
+    try {
+      process.env.NEXT_PUBLIC_SITE_URL = "https://maatonbase.xyz";
+      expect(cardHost()).toBe("maatonbase.xyz");
+      delete process.env.NEXT_PUBLIC_SITE_URL;
+      expect(cardHost()).toBe(window.location.host);
+    } finally {
+      if (was === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+      else process.env.NEXT_PUBLIC_SITE_URL = was;
+    }
   });
 });

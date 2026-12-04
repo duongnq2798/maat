@@ -50,7 +50,21 @@ async function pngOf(svg: string): Promise<Blob> {
   }
 }
 
-type Saved = { state: "idle" } | { state: "making" } | { state: "saved"; name: string } | { state: "failed" };
+/**
+ * The host the card's permalink names: the public site this build is for (NEXT_PUBLIC_SITE_URL, inlined at build), so a
+ * card saved from a preview deployment still points at the site; this page's own host when the build has none.
+ */
+export function cardHost(): string {
+  const site = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  try {
+    if (site) return new URL(site).host;
+  } catch {
+    // A malformed value falls through to the page's host.
+  }
+  return window.location.host;
+}
+
+type Saved ={ state: "idle" } | { state: "making" } | { state: "saved"; name: string } | { state: "failed" };
 
 /**
  * "Save your brief's mark" (traction plan S5): a preview of the card (lib/sigil/card.ts), made in this browser from the
@@ -59,7 +73,7 @@ type Saved = { state: "idle" } | { state: "making" } | { state: "saved"; name: s
  * the lead line and the card say it is decoration, not proof.
  */
 export function BriefCard({ id, txHash, logIndex, from, text, yours }: { id: number; txHash: Hash; logIndex: number; from: Address; text: string; yours: boolean }) {
-  const svg = useMemo(() => briefCardSvg({ id, txHash, logIndex, from, text, site: window.location.host }), [id, txHash, logIndex, from, text]);
+  const svg = useMemo(() => briefCardSvg({ id, txHash, logIndex, from, text, site: cardHost() }), [id, txHash, logIndex, from, text]);
   const src = useMemo(() => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, [svg]);
   const [saved, setSaved] = useState<Saved>({ state: "idle" });
   const png = () => {
