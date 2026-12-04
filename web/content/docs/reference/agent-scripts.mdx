@@ -55,7 +55,7 @@ This page covers the npm scripts in `agent/package.json` and the files in `agent
 | `npm run typecheck` | Type-checks the TypeScript | Nothing | None |
 | `npm run gen:abi` | Rewrites the generated ABI file | The compiled contracts | None |
 | `npm run verify` | Checks a `Decision`'s [rationale blob](/docs/help/glossary#rationale-blob) and the journal | A transaction input, or a hash and an RPC URL | The RPC given with `--rpc`, read only |
-| `npm run verify:brief` | Prints a brief's proof line, as /ask shows it: its journal row, and the `Decision` that seals it onchain, if one does | A brief's transaction hash | A keyless Base RPC, read only, and the public journal on GitHub |
+| `npm run verify:brief` | Prints a brief's proof line | A brief's transaction hash | A Base RPC and GitHub, read only |
 | `npm run eval:briefs` | Owner only. Sends prompt-injection briefs to Claude and grades the answers | `ANTHROPIC_API_KEY` and the `--call-claude` flag | Claude (paid). Without the flag, none |
 | `npm run eval:fork` | Owner only for paid modes. Runs the fork evals: hostile briefs and no-brief rounds through the agent's prompt and Claude, each intent checked on a local fork of Base mainnet | A mode; for paid modes `ANTHROPIC_API_KEY`, the `--call-claude` flag and `--round-minute`; for fork modes the Base build of Anvil | Claude (paid) in paid modes, a Base RPC (read only) in fork modes, and `git fetch` of the live journal. `corpus`, `summary` and `verify` use none |
 | `npm run eval:fuzz` | Runs the [differential fuzz](/docs/security/differential-fuzz): seeded intents that the oracle and the deployed vault's `previewIntent` each answer on a local fork of Base, and counts where they disagree | The Base build of Anvil and the `MockFeed` build for `run` and `repro` | A keyless Base RPC, read only, in `run` and `repro`. `summary` and `verify` use none. No Claude call and no CDP call |
@@ -228,7 +228,7 @@ cd agent
 npm run verify:brief -- --tx <BRIEF_TX_HASH>
 ```
 
-It prints the proof line /ask shows under a journaled reply: the [journal](/docs/help/glossary#journal) row that answers the brief, linked to its line on the `agent-journal` branch, with its round and row hash, then `Sealed onchain by Decision N` only when a vault Decision's [rationale blob](/docs/help/glossary#rationale-blob) hashes to its onchain `rationaleHash` and names that row or a later one as its journal head `j`. Otherwise it says `Not sealed yet` and why. It re-hashes every published journal line, reads every `Decision` log of the vault from its deploy block over `base-rpc.publicnode.com` (or `--rpc`), and sends nothing. It exits with 0 when sealed, 2 when not sealed yet or the journal has no row for the brief yet, 1 when the brief or the journal does not check, and 3 on a bad argument or a failed read. It is a repository tool, never part of the running agent. `node scripts/brief.mjs --status <BRIEF_TX_HASH>` at the repository root prints the same line with no dependency. [agent/README.md](https://github.com/duongnq2798/maat/blob/main/agent/README.md#verify-a-briefs-proof-line) lists its flags. Run on brief #1 on 4 Dec 2026, it printed `Sealed onchain by Decision 8`, whose blob names journal 2026-11-30 line 26.
+It prints a brief's proof line as /ask shows it, and `Sealed onchain by Decision N` only after the blob checks. [agent/README.md](https://github.com/duongnq2798/maat/blob/main/agent/README.md#verify-a-briefs-proof-line) lists its flags and exit codes.
 
 ### eval:briefs
 
@@ -402,7 +402,7 @@ The file behind `npm run verify`.
 
 <ScriptFile name="verify-brief.ts" />
 
-The file behind `npm run verify:brief`. `npm test` runs its unit tests in `agent/test/verifyBrief.test.ts` with a fake RPC and a fake journal, so they make no network call.
+The file behind `npm run verify:brief`.
 
 ### eval-briefs.ts
 
