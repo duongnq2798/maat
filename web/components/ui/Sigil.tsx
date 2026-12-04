@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { type CSSProperties, createElement } from "react";
 import type { RecordedSigil } from "@/lib/sigil/record";
 import { decisionSeed } from "@/lib/sigil/seed";
 import { SIGIL, sigilShape, type SigilShape } from "@/lib/sigil/shape";
@@ -15,7 +15,7 @@ const REACT_NAME: Record<string, string> = {
  * A sigil (spec 2026-12-03 section 3), drawn from the same parts as lib/sigil/svg.ts's string so the page and every
  * image draw the same lines. Always aria-hidden: the link around it carries the name (RecordedSigil.name).
  */
-export function Sigil({ shape, tone, size, className }: { shape: SigilShape; tone: SigilTone; size: number; className?: string }) {
+export function Sigil({ shape, tone, size, className, style }: { shape: SigilShape; tone: SigilTone; size: number; className?: string; style?: CSSProperties }) {
   return (
     <svg
       viewBox={`0 0 ${SIGIL.box} ${SIGIL.box}`}
@@ -27,6 +27,7 @@ export function Sigil({ shape, tone, size, className }: { shape: SigilShape; ton
       focusable="false"
       data-sigil-kind={shape.kind}
       className={className}
+      style={style}
     >
       {sigilParts(shape, tone).map((p) =>
         createElement(p.tag, {
@@ -40,7 +41,20 @@ export function Sigil({ shape, tone, size, className }: { shape: SigilShape; ton
 }
 
 /** A recorded Decision's sigil, server-rendered from the committed record. */
-export function RecordedSigilMark({ sigil, tone, size, className }: { sigil: RecordedSigil; tone: SigilTone; size: number; className?: string }) {
+export function RecordedSigilMark({
+  sigil,
+  tone,
+  size,
+  className,
+  style,
+}: {
+  sigil: RecordedSigil;
+  tone: SigilTone;
+  size: number;
+  className?: string;
+  /** A drawn size other than `size` (an inline width and height), which keeps the grammar `size` chooses. */
+  style?: CSSProperties;
+}) {
   const shape = sigilShape({
     seed: decisionSeed(sigil.hash, sigil.logIndex),
     kind: sigil.kind,
@@ -48,5 +62,5 @@ export function RecordedSigilMark({ sigil, tone, size, className }: { sigil: Rec
     ...(sigil.at ? { at: sigil.at } : {}),
     size,
   });
-  return <Sigil shape={shape} tone={tone} size={size} {...(className ? { className } : {})} />;
+  return <Sigil shape={shape} tone={tone} size={size} {...(className ? { className } : {})} {...(style ? { style } : {})} />;
 }

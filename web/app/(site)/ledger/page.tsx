@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getAddress, isAddress } from "viem";
 import { LedgerTable } from "@/components/LedgerTable";
+import { RecordBand, timelineMarks } from "@/components/ledger/HallBand";
 import { HowWeRead } from "@/components/ledger/HowWeRead";
 import { LedgerApp } from "@/components/ledger/LedgerApp";
 import type { LedgerFacts } from "@/components/ledger/StatusStrip";
@@ -65,7 +66,9 @@ export default function LedgerPage() {
       </a>
       <Nav onLanding={false} />
       <main id="main" tabIndex={-1} className="outline-none">
-        <LedgerApp initial={initial} facts={facts} seed={seed} />
+        {/* The record's hall band (the Night Hall, section 5): every recorded mark on night, above the light page. */}
+        <RecordBand />
+        <LedgerApp initial={initial} facts={facts} seed={seed} marks={timelineMarks()} />
         {targets ? <VerifyByHand targets={targets} /> : null}
         <section id="fork" aria-labelledby="fork-title" className="border-t border-line">
           <div className="wrap flex flex-col gap-8 py-16 md:py-24">
