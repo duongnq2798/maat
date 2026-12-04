@@ -171,7 +171,8 @@ export function gapFits(layout: CardLayout, decisions: number): Fit[] {
 function Header({ m, spec }: { m: GapCardModel; spec: Spec }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0 }}>
-      <Lockup mark={44} />
+      {/* The post cards keep the mark before the Night Hall (its section 8 keeps the Weighing card byte for byte). */}
+      <Lockup mark={44} tile="ink" />
       <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
         <span style={{ fontFamily: MONO, fontWeight: 500, fontSize: spec.title, color: PALETTE.ink }}>{m.title}</span>
         <span style={{ fontFamily: MONO, fontWeight: 500, fontSize: spec.blocks, color: PALETTE.ink2 }}>{m.blocks}</span>

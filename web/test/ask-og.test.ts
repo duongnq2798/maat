@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { GET } from "@/app/og/ask.png/route";
 import { askOgSvg, pngSize, renderAskOg } from "@/brand/render";
 import { ASK_INVITATION, ASK_OG_ALT, ASK_OG_IMAGE } from "@/content/ask-card";
+import { DECISION_PAGES } from "@/content/decision-pages";
 
 // The /ask link preview (culture plan, Move 1): a static card drawn when the site is built, with the invitation line and
 // the mark. The landing's image stays byte for byte as it is.
@@ -16,9 +17,13 @@ const WEB = fileURLToPath(new URL("../", import.meta.url));
 const sha256 = (path: string) => createHash("sha256").update(readFileSync(join(WEB, path))).digest("hex");
 
 describe("the landing's link preview", () => {
-  it("is byte for byte the og.png of main before /ask had its own card", () => {
-    // sha256 of web/brand/out/og.png at 5bb8aad (origin/main on 2026-11-26), where app/opengraph-image.png is a copy of it.
-    const OG_SHA256 = "19abf09479c039daaf91810b5ac423c5957cfc82da858ecac19c67038c7182f0";
+  it("is byte for byte the og.png the Night Hall's brand PR drew, from the record it holds", () => {
+    // sha256 of web/brand/out/og.png as npm run brand drew it in feat/night-hall-brand (the Night Hall, section 8, and
+    // amendment 1: the paper landing over the night band of the record), where app/opengraph-image.png is a copy of it.
+    // The card draws every recorded Decision's mark: when the record grows, this fails, so the PNGs are drawn again.
+    const OG_SHA256 = "ca6c08a1dddda588a220f711f01e732c1e581bb11412030da305d573764ac947";
+    const OG_RECORD = 9;
+    expect(DECISION_PAGES.length, "the record grew: run npm run brand, then pin the new og.png here").toBe(OG_RECORD);
     expect(sha256("brand/out/og.png")).toBe(OG_SHA256);
     expect(sha256("app/opengraph-image.png")).toBe(OG_SHA256);
   });

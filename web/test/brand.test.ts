@@ -5,7 +5,10 @@ import { fileURLToPath } from "node:url";
 import type { SatoriNode } from "satori";
 import { beforeAll, describe, expect, it } from "vitest";
 import { MARK, PALETTE } from "@/brand/mark";
-import { type BrandFile, ogSvg, pngSize, renderBrand, xBannerSvg } from "@/brand/render";
+import { BANNER_LEFT, type BrandFile, LIGHT_INSET, markSvg, OG_RECORD_LEAD, ogSvg, pngSize, renderBrand, xBannerSvg } from "@/brand/render";
+import { DECISION_PAGES } from "@/content/decision-pages";
+import { SITE } from "@/lib/site";
+import { decisionSeed } from "@/lib/sigil/seed";
 
 const WEB = fileURLToPath(new URL("../", import.meta.url));
 let files: BrandFile[] = [];
@@ -15,18 +18,24 @@ const file = (path: string) => {
   return f;
 };
 
-/** Draws an image with satori's node callback and returns a finder for the box of each text it drew. */
+/** Draws an image with satori's node callback and returns a finder for the box of each text it drew, and its images. */
 async function drawnText(draw: (onNode: (node: SatoriNode) => void) => Promise<string>) {
   const boxes: { text: string; left: number; top: number; right: number; bottom: number }[] = [];
+  const images: { src: string; left: number; top: number; right: number; bottom: number }[] = [];
   await draw((n) => {
-    if (n.textContent) boxes.push({ text: n.textContent, left: n.left, top: n.top, right: n.left + n.width, bottom: n.top + n.height });
+    const box = { left: n.left, top: n.top, right: n.left + n.width, bottom: n.top + n.height };
+    if (n.textContent) boxes.push({ text: n.textContent, ...box });
+    if (n.type === "img") images.push({ src: String((n.props as { src?: unknown }).src), ...box });
   });
-  return (text: string) => {
+  const at = (text: string) => {
     const box = boxes.find((b) => b.text === text);
     if (!box) throw new Error(`not drawn: "${text}"; drawn: ${boxes.map((b) => `"${b.text}"`).join(", ")}`);
     return box;
   };
+  return Object.assign(at, { boxes, images });
 }
+
+const decoded = (src: string) => Buffer.from(src.replace(/^data:image\/svg\+xml;base64,/, ""), "base64").toString("utf8");
 
 beforeAll(async () => {
   files = await renderBrand();
@@ -65,35 +74,68 @@ describe("brand assets (spec §6)", () => {
     expect(file("brand/src/lockup.svg").data).not.toContain("<text");
   });
 
-  it("the committed OG alt text has no trailing newline", () => {
+  it("the committed OG alt text has no trailing newline, and says what the card shows without a count", () => {
     // Reads the file on disk: the in-memory string cannot catch a newline added when it was written.
-    expect(readFileSync(join(WEB, "app/opengraph-image.alt.txt"), "utf8")).toBe(
-      "Maat: the AI agent that knows when not to trade. The market session check fails, and the vault refuses: Market closed (MARKET_CLOSED).",
+    const alt = readFileSync(join(WEB, "app/opengraph-image.alt.txt"), "utf8");
+    expect(alt).toBe(
+      `Maat: the AI agent that knows when not to trade. ${SITE.tagline} Under the headline, on a night band, the mark of every Decision recorded on Base mainnet, each drawn from its own transaction hash.`,
     );
+    expect(alt).not.toMatch(/\d/);
   });
 
-  it("the OG card's verdict names the refusal in plain words, with its code small under it", async () => {
+  it("the README's og.png alt is the card's own alt text", () => {
+    const readme = readFileSync(join(WEB, "../README.md"), "utf8");
+    const alt = /<img src="web\/brand\/out\/og\.png" alt="([^"]*)"/.exec(readme)?.[1];
+    expect(alt).toBe(readFileSync(join(WEB, "app/opengraph-image.alt.txt"), "utf8"));
+  });
+
+  it("the OG card is the paper landing: the lockup, the tagline and the H1 on paper, the H1's last words in Base Blue", async () => {
     const at = await drawnText((onNode) => ogSvg(onNode));
-    const refused = at("Refused");
-    const label = at("Market closed");
-    const code = at("MARKET_CLOSED");
-    expect(label.left, "the label sits right of Refused").toBeGreaterThan(refused.right);
-    // Og(): the card's right edge is 72 px from the image's.
-    expect(label.right, "the label stays inside the card").toBeLessThanOrEqual(1200 - 72);
-    expect(code.top, "the code sits under the label").toBeGreaterThanOrEqual(label.bottom);
-    expect(code.right, "the code lines up with the label's right edge").toBe(label.right);
-    expect(code.bottom - code.top, "the code is smaller than the label").toBeLessThan(label.bottom - label.top);
+    const tagline = at(SITE.tagline);
+    const first = at("The AI agent that knows");
+    const last = at("when not to trade.");
+    // Og(): 72 px side margins.
+    for (const box of [tagline, first, last]) {
+      expect(box.left).toBeGreaterThanOrEqual(72);
+      expect(box.right).toBeLessThanOrEqual(1200 - 72);
+    }
+    expect(last.top, "the blue line is the H1's second").toBeGreaterThanOrEqual(first.bottom - 1);
+    expect(tagline.bottom, "the tagline is on the lockup's row, above the H1").toBeLessThan(first.top);
+    const svg = await ogSvg();
+    expect(svg).toContain(`fill="${PALETTE.accent}"`);
   }, 30_000);
 
-  it("the X banner's failing badge names the refusal in plain words, with its code small beside it", async () => {
+  it("the OG card's night band draws every recorded Decision's mark, numbered, under the H1, with no Base Blue on night", async () => {
+    const at = await drawnText((onNode) => ogSvg(onNode));
+    const marks = at.images.filter((i) => decoded(i.src).includes('viewBox="0 0 120 120"'));
+    expect(marks).toHaveLength(DECISION_PAGES.length);
+    const h1 = at("when not to trade.");
+    const lead = at(OG_RECORD_LEAD);
+    expect(lead.top, "the band's lead is under the H1").toBeGreaterThan(h1.bottom);
+    for (const m of marks) {
+      expect(m.top).toBeGreaterThan(lead.bottom);
+      expect(m.left).toBeGreaterThanOrEqual(72);
+      expect(m.right).toBeLessThanOrEqual(1200 - 72);
+      expect(m.bottom).toBeLessThanOrEqual(630);
+      expect(decoded(m.src).toUpperCase(), "Base Blue never stands on night").not.toContain(PALETTE.accent.toUpperCase());
+    }
+    // Each mark carries its Decision's number under it.
+    for (const [i, p] of DECISION_PAGES.entries()) {
+      const label = at.boxes.find((b) => b.text === String(p.n) && b.top >= marks[i]!.bottom);
+      expect(label, `Decision ${p.n}'s number`).toBeDefined();
+    }
+  }, 30_000);
+
+  it("the X banner draws the tagline, the H1 and every recorded mark right of x = 560", async () => {
     const at = await drawnText((onNode) => xBannerSvg(onNode));
-    const label = at("FAIL · Market closed");
-    const code = at("MARKET_CLOSED");
-    expect(code.left, "the code sits right of the label").toBeGreaterThan(label.right);
-    expect(code.bottom - code.top, "the code is smaller than the label").toBeLessThan(label.bottom - label.top);
-    // Banner(): the content starts at x = 560, clear of the avatar, and keeps 96 px from the right edge.
-    expect(label.left).toBeGreaterThanOrEqual(560);
-    expect(code.right).toBeLessThanOrEqual(1500 - 96);
+    expect(BANNER_LEFT).toBe(560);
+    const marks = at.images.filter((i) => decoded(i.src).includes('viewBox="0 0 120 120"'));
+    expect(marks).toHaveLength(DECISION_PAGES.length);
+    for (const box of [at(SITE.tagline), at("The AI agent that knows"), at("when not to trade."), ...marks]) {
+      expect(box.left).toBeGreaterThanOrEqual(BANNER_LEFT);
+      expect(box.right).toBeLessThanOrEqual(1500 - 96);
+    }
+    for (const m of marks) expect(decoded(m.src).toUpperCase()).not.toContain(PALETTE.accent.toUpperCase());
   }, 30_000);
 
   it("committed SVGs and alt text match a fresh render (run npm run brand after changing the mark)", () => {
@@ -105,6 +147,46 @@ describe("brand assets (spec §6)", () => {
     ]) {
       expect(readFileSync(join(WEB, p), "utf8"), p).toBe(file(p).data);
     }
+  });
+
+  it("the feather ring is redrawn from Decision 2, the vault's first Yes (the Night Hall, section 8)", () => {
+    const first = DECISION_PAGES.find((p) => p.row.allowed);
+    expect(first?.n).toBe(MARK.ring.decision);
+    const seed = decisionSeed(first!.log.transactionHash, first!.log.logIndex);
+    const nibble = (i: number) => (i % 2 === 0 ? seed[i >> 1]! >> 4 : seed[i >> 1]! & 0x0f);
+    const r2 = (v: number) => Math.round(v * 100) / 100;
+    const c = MARK.size / 2;
+    let d = "";
+    for (let i = 0; i < 12; i++) {
+      const a = (i * 30 * Math.PI) / 180;
+      const at = (r: number) => `${r2(c + r * Math.sin(a))} ${r2(c - r * Math.cos(a))}`;
+      d += `M${at(MARK.ring.from)}L${at(MARK.ring.from - MARK.ring.lengths[nibble(i) % 3]!)}`;
+    }
+    expect(MARK.ring.d).toBe(d);
+  });
+
+  it("the ring stays clear of the beam and the order block, and inside the tile", () => {
+    const cap = MARK.ring.width / 2;
+    const inner = MARK.ring.from - Math.max(...MARK.ring.lengths) - cap;
+    const outer = MARK.ring.from + cap;
+    // The glyph's farthest points from the centre: the crossbar's ends (7, 10) and (23, 10) with the stroke's half.
+    const glyph = Math.hypot(15 - 7, 15 - 10) + MARK.beamWidth / 2;
+    expect(inner).toBeGreaterThan(glyph);
+    expect(outer).toBeLessThan(MARK.size / 2);
+    // The light mark's outline (1.5 wide, at 0.75) has its inner edge 13.5 from the centre: the inset ring keeps 1.5 clear.
+    expect(outer * LIGHT_INSET).toBeLessThanOrEqual(MARK.size / 2 - 1.5 - 1.5);
+  });
+
+  it("the site mark stands on the night tile inside its ring; the ink tile keeps the mark before it, for the Receipts banners", () => {
+    const night = markSvg("dark");
+    expect(night).toContain(`fill="${PALETTE.night}"`);
+    expect(night).toContain(`<path d="${MARK.ring.d}" fill="none" stroke="${PALETTE.feather}"`);
+    expect(file("brand/src/mark.svg").data).toBe(night);
+    const ink = markSvg("dark", PALETTE.accent, "ink");
+    expect(ink).toContain(`fill="${PALETTE.ink}"`);
+    expect(ink).not.toContain(MARK.ring.d);
+    expect(markSvg("light", "#123456", "ink")).not.toContain(MARK.ring.d);
+    expect(markSvg("light")).toContain(`stroke="${PALETTE.accent}"`);
   });
 
   it("PALETTE matches the CSS tokens", () => {

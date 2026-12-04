@@ -5,11 +5,13 @@ import satori, { type SatoriOptions } from "satori";
 import { ASK_INVITATION } from "../content/ask-card";
 import { decisionLine, hashGroups, type DecisionPage } from "../content/decision-pages";
 import { type CardPage, PAGE_CARDS, type PageCard } from "../content/page-cards";
-import { REASON_LABEL, type RefusalCode, reasonText } from "../content/reasons";
+import { REASON_LABEL } from "../content/reasons";
+import { RECORD_EYEBROW, RECORD_LEAD } from "../content/record";
 import { OG_IMAGE_SIZE, type OgCard } from "../lib/docs/og";
 import { SITE } from "../lib/site";
-import { recordedSigilSvg, sigilOf } from "../lib/sigil/record";
-import { MARK, PALETTE } from "./mark";
+import { RECORDED_SIGILS, recordedSigilSvg, sigilOf } from "../lib/sigil/record";
+import { WALL_LEAD } from "../lib/sigil/wall";
+import { MARK, type MarkTile, PALETTE } from "./mark";
 
 export interface BrandFile {
   /** Relative to web/. */
@@ -20,9 +22,12 @@ export interface BrandFile {
 // From web/, where npm runs the brand script, the tests and next build. Not new URL(..., import.meta.url): next build
 // bundles this file for app/og/[...slug]/route.ts, and Turbopack cannot resolve a folder named that way.
 const FONT_DIR = join(process.cwd(), "node_modules/geist/dist/fonts");
-/** The refusal the OG card and the X banner show: check 04, the market session, fails. */
-const REFUSAL: RefusalCode = "MARKET_CLOSED";
-const OG_ALT = `Maat: the AI agent that knows when not to trade. The market session check fails, and the vault refuses: ${reasonText(REFUSAL)}.`;
+/**
+ * The landing preview's alt text: what it shows, with no count, so README.md's copy of it (held to it by
+ * test/brand.test.ts) never goes stale when the record grows.
+ */
+const OG_ALT =
+  `Maat: the AI agent that knows when not to trade. ${SITE.tagline} Under the headline, on a night band, the mark of every Decision recorded on Base mainnet, each drawn from its own transaction hash.`;
 /** Wide enough for mark + gap + "maat". Tune by eye in Step 5 so the wordmark ends 4-8 px from the right edge. */
 const LOCKUP_WIDTH = 184;
 
@@ -51,23 +56,43 @@ function glyph(fg: string, feather: string): string {
   );
 }
 
+/** The light mark's ringed glyph scale: (13.5 - 1.5) / 13.9, the ring's outer caps 1.5 units inside the outline. */
+export const LIGHT_INSET = 0.86;
+
+/** The feather ring (MARK.ring), in the feather's colour: it belongs to the feather. */
+function ring(colour: string): string {
+  return `<path d="${MARK.ring.d}" fill="none" stroke="${colour}" stroke-width="${MARK.ring.width}" stroke-linecap="round"/>`;
+}
+
 /**
- * dark: the site mark. light: outlined tile for white backgrounds, its feather in `accent` (the site's light accent
- * unless a caller keeps another: the Receipts banners keep theirs, lib/banner/tokens.ts SIGNAL_KEPT).
+ * dark: the site mark, on the night tile inside its feather ring (the Night Hall, section 8). light: outlined tile for
+ * white backgrounds, its feather and ring in `accent` (the site's light accent unless a caller keeps another: the
+ * Receipts banners keep theirs, lib/banner/tokens.ts SIGNAL_KEPT). `tile` "ink" draws the mark before the Night Hall,
+ * on the ink tile and without the ring, which the Receipts banners keep (brand/banner/parts.tsx).
  */
-export function markSvg(variant: "dark" | "light" = "dark", accent: string = PALETTE.accent): string {
+export function markSvg(variant: "dark" | "light" = "dark", accent: string = PALETTE.accent, tile: MarkTile = "night"): string {
+  const ringed = tile === "night";
   if (variant === "dark") {
-    return svgDoc(`<rect width="30" height="30" rx="${MARK.radius}" fill="${PALETTE.ink}"/>${glyph(PALETTE.paper, PALETTE.feather)}`);
+    const ground = ringed ? PALETTE.night : PALETTE.ink;
+    return svgDoc(`<rect width="30" height="30" rx="${MARK.radius}" fill="${ground}"/>${ringed ? ring(PALETTE.feather) : ""}${glyph(PALETTE.paper, PALETTE.feather)}`);
   }
+  const outline = `<rect x="0.75" y="0.75" width="28.5" height="28.5" rx="${MARK.radius - 0.75}" fill="${PALETTE.paper}" stroke="${PALETTE.ink}" stroke-width="1.5"/>`;
+  // The outline's inner edge is 13.5 from the centre, where the ring starts, so the ringed mark is set at LIGHT_INSET
+  // inside it: the ring's outer caps end 1.5 units clear of the outline.
   return svgDoc(
-    `<rect x="0.75" y="0.75" width="28.5" height="28.5" rx="${MARK.radius - 0.75}" fill="${PALETTE.paper}" stroke="${PALETTE.ink}" stroke-width="1.5"/>${glyph(PALETTE.ink, accent)}`,
+    ringed
+      ? `${outline}<g transform="translate(15 15) scale(${LIGHT_INSET}) translate(-15 -15)">${ring(accent)}${glyph(PALETTE.ink, accent)}</g>`
+      : `${outline}${glyph(PALETTE.ink, accent)}`,
   );
 }
 
-/** Full-bleed tile for the X avatar and Apple touch icon; those platforms crop or round it themselves. */
+/**
+ * Full-bleed night tile for the X avatar and Apple touch icon; those platforms crop or round it themselves, so the
+ * ringed mark is set at 0.8 of the tile, inside the circle X crops to.
+ */
 export function avatarSvg(): string {
   return svgDoc(
-    `<rect width="30" height="30" fill="${PALETTE.ink}"/><g transform="translate(15 15) scale(0.8) translate(-15 -14.5)">${glyph(PALETTE.paper, PALETTE.feather)}</g>`,
+    `<rect width="30" height="30" fill="${PALETTE.night}"/><g transform="translate(15 15) scale(0.8) translate(-15 -15)">${ring(PALETTE.feather)}${glyph(PALETTE.paper, PALETTE.feather)}</g>`,
   );
 }
 
@@ -115,10 +140,11 @@ export function Grid() {
   );
 }
 
-export function Lockup({ mark }: { mark: number }) {
+/** The mark and the wordmark. `tile` as markSvg's: the Receipts banners pass "ink" and keep the mark before the Night Hall. */
+export function Lockup({ mark, tile = "night" }: { mark: number; tile?: MarkTile }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: Math.round(mark * 0.33) }}>
-      <img src={dataUri(markSvg("dark"))} width={mark} height={mark} />
+      <img src={dataUri(markSvg("dark", PALETTE.accent, tile))} width={mark} height={mark} />
       <span style={{ fontSize: Math.round(mark * 0.7), fontWeight: 600, letterSpacing: "-0.03em", color: PALETTE.ink }}>
         maat
       </span>
@@ -126,110 +152,93 @@ export function Lockup({ mark }: { mark: number }) {
   );
 }
 
-function CheckRow({ n, label, fail }: { n: string; label: string; fail?: boolean }) {
+/**
+ * The night band of the landing's link preview and the X banner (amendment 1, section 1: night is the hall, paper is
+ * the daylight): a full-width night strip, a hard night-line rule at its top, the hall's grid in night-line, and every
+ * recorded Decision's mark in the night tone, numbered, from DECISION_PAGES through RECORDED_SIGILS (never a typed
+ * count). Base Blue never stands on night: the marks use the accent's night tints.
+ */
+export const OG_BAND = { height: 236, markMax: 104, gap: 14 } as const;
+
+/** The largest mark size, up to `max`, at which `count` marks and their gaps fit `width`. */
+export function bandMarkSize(count: number, width: number, max: number = OG_BAND.markMax, gap: number = OG_BAND.gap): number {
+  return Math.min(max, Math.floor((width - gap * (count - 1)) / count));
+}
+
+function NightGrid() {
   return (
     <div
       style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
         display: "flex",
-        alignItems: "center",
-        gap: 14,
-        padding: "12px 14px",
-        borderRadius: 12,
-        backgroundColor: fail ? PALETTE.refuseTint : PALETTE.paper,
+        backgroundImage: `linear-gradient(${PALETTE.nightLine} 1px, transparent 1px), linear-gradient(90deg, ${PALETTE.nightLine} 1px, transparent 1px)`,
+        backgroundSize: "56px 56px",
       }}
-    >
-      <span style={{ fontFamily: "Geist Mono", fontSize: 16, fontWeight: 500, color: PALETTE.ink2 }}>{n}</span>
-      <span style={{ flexGrow: 1, fontSize: 20, fontWeight: 500 }}>{label}</span>
-      <span
-        style={{
-          fontFamily: "Geist Mono",
-          fontSize: 15,
-          fontWeight: 600,
-          padding: "5px 10px",
-          borderRadius: 8,
-          color: fail ? PALETTE.paper : PALETTE.accent,
-          backgroundColor: fail ? PALETTE.refuse : PALETTE.accentTint,
-        }}
-      >
-        {fail ? "FAIL" : "PASS"}
-      </span>
+    />
+  );
+}
+
+function RecordMarks({ size }: { size: number }) {
+  return (
+    <div style={{ display: "flex", gap: OG_BAND.gap }}>
+      {RECORDED_SIGILS.map((s) => (
+        <div key={s.n} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, width: size }}>
+          <img src={dataUri(recordedSigilSvg(s, "night", size))} width={size} height={size} />
+          <span style={{ fontFamily: "Geist Mono", fontSize: 15, fontWeight: 500, color: PALETTE.lcd2 }}>{String(s.n)}</span>
+        </div>
+      ))}
     </div>
   );
 }
 
+/** The band's eyebrow: "ON THE RECORD", as the landing's band and /ledger's name it. */
+const RECORD_EYEBROW_CAPS = RECORD_EYEBROW.toUpperCase();
+/** The landing band's lead, its counts in words (lib/sigil/wall.ts WALL_LEAD): "Nine Decisions on Base mainnet, ...". */
+export const OG_RECORD_LEAD = `${WALL_LEAD.decisions}${RECORD_LEAD.afterN}${WALL_LEAD.refused}${RECORD_LEAD.end}`;
+
+/**
+ * The landing's link preview, as the landing reads since amendment 1 (Claude's ruling under the owner's delegation of
+ * 3 Dec, recorded in PR feat/night-hall-brand): white paper with the lockup, the tagline and the H1, its last words in
+ * Base Blue as on the page, over the night band of the record. Paper uses only #0000FF; night only its tints.
+ */
 function Og() {
+  const size = bandMarkSize(RECORDED_SIGILS.length, 1200 - 2 * 72);
   return (
-    <div
-      style={{
-        width: 1200,
-        height: 630,
-        display: "flex",
-        position: "relative",
-        backgroundColor: PALETTE.paper,
-        fontFamily: "Geist",
-        color: PALETTE.ink,
-      }}
-    >
-      <Grid />
-      {/* position: relative keeps this column above the absolutely positioned Grid (non-positioned boxes paint below positioned ones). */}
+    <div style={{ width: 1200, height: 630, display: "flex", flexDirection: "column", backgroundColor: PALETTE.paper, fontFamily: "Geist", color: PALETTE.ink }}>
+      <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", flexGrow: 1, padding: "56px 72px 46px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <Lockup mark={44} />
+          <span style={{ fontFamily: "Geist Mono", fontSize: 22, fontWeight: 500, color: PALETTE.ink2 }}>{SITE.tagline}</span>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", fontSize: 84, fontWeight: 600, letterSpacing: "-0.055em", lineHeight: 1 }}>
+          <span>The AI agent that knows</span>
+          <span style={{ color: PALETTE.accent }}>when not to trade.</span>
+        </div>
+      </div>
       <div
         style={{
           position: "relative",
           display: "flex",
           flexDirection: "column",
-          justifyContent: "space-between",
-          padding: "64px 72px",
-          width: 720,
+          gap: 18,
+          height: OG_BAND.height,
+          flexShrink: 0,
+          padding: "22px 72px 0",
+          backgroundColor: PALETTE.night,
+          borderTop: `1px solid ${PALETTE.nightLine}`,
         }}
       >
-        <Lockup mark={44} />
-        <div style={{ display: "flex", flexDirection: "column", fontSize: 72, fontWeight: 600, letterSpacing: "-0.05em", lineHeight: 1.02 }}>
-          <span>The AI agent</span>
-          <span>that knows</span>
-          <span style={{ color: PALETTE.accent }}>when not to trade.</span>
+        <NightGrid />
+        <div style={{ position: "relative", display: "flex", alignItems: "baseline", gap: 20 }}>
+          <span style={{ fontFamily: "Geist Mono", fontSize: 15, fontWeight: 600, letterSpacing: "0.12em", color: PALETTE.passLit }}>{RECORD_EYEBROW_CAPS}</span>
+          <span style={{ fontSize: 17, fontWeight: 500, color: PALETTE.lcd2 }}>{OG_RECORD_LEAD}</span>
         </div>
-        <span style={{ fontFamily: "Geist Mono", fontSize: 22, fontWeight: 500, color: PALETTE.ink2 }}>{SITE.tagline}</span>
-      </div>
-      <div
-        style={{
-          position: "absolute",
-          right: 72,
-          top: 168,
-          width: 380,
-          display: "flex",
-          flexDirection: "column",
-          gap: 8,
-          padding: 16,
-          backgroundColor: PALETTE.paper,
-          border: `1px solid ${PALETTE.line}`,
-          borderRadius: 24,
-          // No negative spread: resvg 2.6.2 panics on it.
-          boxShadow: "0 24px 48px rgba(11,13,18,0.14)",
-        }}
-      >
-        <CheckRow n="03" label="Vault policy" />
-        <CheckRow n="04" label="Market session" fail />
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginTop: 6,
-            padding: "18px 20px",
-            borderRadius: 16,
-            backgroundColor: PALETTE.ink,
-            color: PALETTE.paper,
-          }}
-        >
-          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ fontFamily: "Geist Mono", fontSize: 13, fontWeight: 500, opacity: 0.8 }}>VAULT DECISION</span>
-            <span style={{ fontSize: 34, fontWeight: 600, letterSpacing: "-0.03em" }}>Refused</span>
-          </div>
-          {/* The plain label first, the onchain code small under it, as the site's stacked ReasonTag shows a refusal. */}
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
-            <span style={{ fontSize: 24, fontWeight: 600, letterSpacing: "-0.02em" }}>{REASON_LABEL[REFUSAL]}</span>
-            <span style={{ fontFamily: "Geist Mono", fontSize: 13, fontWeight: 500, opacity: 0.8 }}>{REFUSAL}</span>
-          </div>
+        <div style={{ position: "relative", display: "flex" }}>
+          <RecordMarks size={size} />
         </div>
       </div>
     </div>
@@ -500,43 +509,43 @@ function DecisionOg({ page }: { page: DecisionPage }) {
   );
 }
 
-/** Content sits right of x = 560 so the avatar never covers it. */
+/** Where the X banner's content starts: right of x = 560, so the avatar never covers it. */
+export const BANNER_LEFT = 560;
+
+/**
+ * The X header, as the landing's link preview: paper over the night band of the record. Everything sits right of
+ * BANNER_LEFT and 96 px clear of the right edge: the tagline and the H1 on paper, the marks on night.
+ */
 function Banner() {
+  const width = 1500 - BANNER_LEFT - 96;
+  const size = bandMarkSize(RECORDED_SIGILS.length, width, 88, 12);
   return (
-    <div
-      style={{
-        width: 1500,
-        height: 500,
-        display: "flex",
-        position: "relative",
-        backgroundColor: PALETTE.paper,
-        fontFamily: "Geist",
-        color: PALETTE.ink,
-      }}
-    >
-      <Grid />
+    <div style={{ width: 1500, height: 500, display: "flex", flexDirection: "column", backgroundColor: PALETTE.paper, fontFamily: "Geist", color: PALETTE.ink }}>
+      <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 18, flexGrow: 1, paddingLeft: BANNER_LEFT, paddingRight: 96 }}>
+        <span style={{ fontSize: 68, fontWeight: 600, letterSpacing: "-0.05em", lineHeight: 1 }}>{SITE.tagline}</span>
+        <div style={{ display: "flex", gap: 8, fontSize: 30, fontWeight: 600, letterSpacing: "-0.03em" }}>
+          <span>The AI agent that knows</span>
+          <span style={{ color: PALETTE.accent }}>when not to trade.</span>
+        </div>
+      </div>
       <div
         style={{
-          position: "absolute",
-          left: 560,
-          right: 96,
-          top: 0,
-          bottom: 0,
+          position: "relative",
           display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          gap: 28,
+          alignItems: "center",
+          height: 196,
+          flexShrink: 0,
+          paddingLeft: BANNER_LEFT,
+          backgroundColor: PALETTE.night,
+          borderTop: `1px solid ${PALETTE.nightLine}`,
         }}
       >
-        <span style={{ fontSize: 68, fontWeight: 600, letterSpacing: "-0.05em", lineHeight: 1 }}>{SITE.tagline}</span>
-        <div style={{ display: "flex", gap: 12 }}>
-          <Badge text="PASS" />
-          <Badge text="PASS" />
-          <Badge text={`FAIL · ${REASON_LABEL[REFUSAL]}`} code={REFUSAL} fail />
+        <NightGrid />
+        <div style={{ position: "relative", display: "flex", gap: 12 }}>
+          {RECORDED_SIGILS.map((s) => (
+            <img key={s.n} src={dataUri(recordedSigilSvg(s, "night", size))} width={size} height={size} />
+          ))}
         </div>
-        <span style={{ fontFamily: "Geist Mono", fontSize: 20, fontWeight: 500, color: PALETTE.ink2 }}>
-          The AI agent that knows when not to trade.
-        </span>
       </div>
     </div>
   );
