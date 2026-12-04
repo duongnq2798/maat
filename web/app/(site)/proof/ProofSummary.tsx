@@ -35,11 +35,16 @@ const Plain = ({ text }: { text: string }) => (
 
 /**
  * One line of the summary: its kind on top (an evidence chip, or the words "Not proven yet"), the sentence, then its
- * source and its way to the proof, pinned to the card's foot so the three cards' feet line up.
+ * source and its way to the proof, pinned to the card's foot so the three cards' feet line up. Below 360 px (a 320 px
+ * phone) the rehearsal chip with its gloss is wider than the card, so there the gloss is kept for screen readers only
+ * and the chip says its word alone; the card never pushes the page sideways (min-w-0).
  */
 function Line({ id, kind, children, foot }: { id: string; kind: ReactNode; children: string; foot: ReactNode }) {
   return (
-    <li data-proof-summary-line={id} className="card flex flex-col items-start gap-3 p-5 sm:p-6">
+    <li
+      data-proof-summary-line={id}
+      className="card flex min-w-0 flex-col items-start gap-3 p-5 sm:p-6 max-[359px]:[&_.ev>span]:sr-only"
+    >
       {kind}
       <p className="m-0 text-[17px] leading-relaxed text-ink">
         <Plain text={children} />
@@ -76,7 +81,9 @@ export function ProofSummary() {
           kind={<EvidenceChip surface="proof-summary-rehearsal" />}
           foot={
             <>
-              {`${SUMMARY_REHEARSAL.label} · `}
+              <span data-proof-summary-label="" className="block">
+                {SUMMARY_REHEARSAL.label}
+              </span>
               <Go href={L.redTeam}>Fork evals</Go>
             </>
           }

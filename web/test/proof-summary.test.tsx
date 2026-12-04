@@ -98,6 +98,24 @@ describe("the summary on the page", () => {
     expect(text(section)).toContain(SUMMARY_LINES.asOf);
   });
 
+  it("sets the rehearsal's fork label on its own line, word for word, with its link under it and no stray separator", () => {
+    const { container } = render(<ProofSummary />);
+    const line = container.querySelector('[data-proof-summary-line="rehearsal"]')!;
+    const label = line.querySelector<HTMLElement>("[data-proof-summary-label]")!;
+    expect(label.textContent).toBe(forkEvals.label);
+    expect(label.className).toContain("block");
+    const foot = label.parentElement!;
+    expect(label.nextElementSibling?.getAttribute("href")).toBe("/docs/security/fork-evals");
+    expect(foot.textContent).not.toContain("·");
+  });
+
+  it("never lets a card push a narrow phone sideways: each card may shrink, and below 360 px the chip's gloss is for screen readers only", () => {
+    const { container } = render(<ProofSummary />);
+    for (const li of container.querySelectorAll("[data-proof-summary-line]")) {
+      expect(li.className.split(" ")).toEqual(expect.arrayContaining(["min-w-0", "max-[359px]:[&_.ev>span]:sr-only"]));
+    }
+  });
+
   it("keeps each number on the line of its word and each hyphenated word whole, with no broken escape", () => {
     const { container } = render(<ProofSummary />);
     const raw = container.textContent ?? "";

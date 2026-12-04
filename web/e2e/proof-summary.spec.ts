@@ -5,13 +5,14 @@ import { RPC_HOSTS } from "./fake-rpc";
 /**
  * /proof's plain summary (story plan of 2026-12-03, P1-6): three cards between the lead and the counts. They need no
  * read of Base, so every RPC is refused here. From lg the cards stand in one row and end together (the owner's rule:
- * no column ends short); below it they stack in the column's full width. No width scrolls sideways.
+ * no column ends short); below it they stack in the column's full width. No width scrolls sideways, down to 320 px.
  */
 test.beforeEach(async ({ page }) => {
   await page.route((url) => RPC_HOSTS.includes(url.host), (route) => route.abort());
 });
 
 for (const [width, height] of [
+  [320, 700],
   [390, 844],
   [768, 1024],
   [1440, 900],
