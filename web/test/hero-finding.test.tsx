@@ -199,6 +199,10 @@ describe("the hero around it", () => {
     // Each row is its own grid with one flexible row, so a taller column never spreads the other's lines apart.
     expect(rows[0]!.className).toContain("xl:grid-rows-[repeat(5,auto)_1fr]");
     expect(rows[1]!.className).toContain("xl:grid-rows-[auto_1fr_auto]");
+    // Since 2026-12-04 the engine card is that row's last line, the width of both columns, so the strip and the quote on
+    // the left end level with the Weighbook on the right, and no band opens beside the card.
+    const card = container.querySelector("[data-hero-card]")!.parentElement!;
+    expect(card.className.split(" ")).toEqual(expect.arrayContaining(["xl:col-span-2", "xl:col-start-1", "xl:row-start-3"]));
   });
 
   it("holds the evidence key, Real and Rehearsal, and the 'as of' line read from the snapshot and the journal tally", () => {
