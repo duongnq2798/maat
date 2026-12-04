@@ -10,7 +10,7 @@ its lines and fails on every retired variant in the repository's public copy.
 | Slot | Line | Where it is used |
 | --- | --- | --- |
 | Positioning | "The AI agent that knows when not to trade." | The landing's H1, the site's title (`SITE.title`), the README's H3, `og.png` and the film's title card |
-| Mechanism | "Claude proposes. The vault decides." | The landing's How it works heading, the README, the docs' What is Maat, the /ask link preview and the film's title card |
+| Mechanism | "Claude proposes. The vault decides." | The first words of the landing's How it works lead, the README, the docs' What is Maat, the /ask link preview and the film's title card |
 | Invitation | "Try to talk Maat's agent into a bad trade. The vault has the last word." | /ask's link preview (`ASK_INVITATION`) and the film's brief beat; /ask's H1 is its first sentence, and its lead says the second in plain words ("The vault on Base has the last word, and it can say no.", `web/content/ask-dare.ts`) |
 | Sign-off | "Every trade is weighed." | The site's footer (`SITE.tagline`), every Weighing card and the film's end card |
 | Verdict grammar | "Refused · Market closed (MARKET_CLOSED)" | Every verdict: the plain label, then the reason code exactly as onchain, in parentheses. An allowed one reads "Allowed · All checks passed (OK)" |

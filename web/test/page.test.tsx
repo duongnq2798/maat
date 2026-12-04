@@ -264,13 +264,14 @@ describe("landing page", () => {
     expect(screen.getByText(SITE.tagline)).toBeInTheDocument();
   });
 
-  it("never shows a made-up hash: How it works decodes the agent's recorded Decision, its rationaleHash shortened", () => {
+  it("never shows a made-up hash, and leaves the decoded event to the Decision's own page (story plan P0-9)", () => {
     const text = setup().textContent ?? "";
     expect(text).not.toMatch(/0x[0-9a-fA-F]{40,}/);
     expect(text).not.toContain("[from mainnet tx]");
     const agent = MAINNET_DECISIONS.value.find((l) => l.sender === "agent")!;
     const rationaleHash = `0x${agent.data.slice(2 + 4 * 64)}`;
-    expect(text).toContain(`rationaleHash${rationaleHash.slice(0, 10)}…${rationaleHash.slice(-4)}`);
+    expect(text).not.toContain(rationaleHash.slice(0, 10));
+    expect(text).not.toContain("event Decision");
   });
 
   // Cold read of 2026-11-28, gap 6: below sm Claude's reason shows in How it works, from sm at the foot of the hero.

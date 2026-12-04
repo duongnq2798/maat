@@ -6,12 +6,15 @@ import { Footer } from "@/components/sections/Footer";
 import { Nav } from "@/components/sections/Nav";
 import { ReplayButton } from "@/components/replay/ReplayButton";
 import { ClaudeWords } from "@/components/ui/ClaudeWords";
+import { CodePanel } from "@/components/ui/CodePanel";
 import { EvidenceChip } from "@/components/ui/EvidenceChip";
 import { DECISION_PAGES, decisionHeading, decisionOgImage, decisionPage, decisionPath, hashGroups, type DecisionPage } from "@/content/decision-pages";
 import { FACTS } from "@/content/facts";
 import { formatInt, numberWord } from "@/content/format";
 import { reasonGloss } from "@/content/hero-reason";
+import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
 import { basescanDecision } from "@/lib/chain/basescan";
+import { decodeExecuteInput } from "@/lib/chain/rationale";
 import { reasonDisplay } from "@/lib/chain/reason";
 import { basescanRefusalNote } from "@/lib/live/basescan";
 import { SITE } from "@/lib/site";
@@ -71,6 +74,77 @@ function Hash({ hash }: { hash: string }) {
       </span>
       <span className="sr-only">{hash}</span>
     </span>
+  );
+}
+
+/**
+ * "Check it yourself" (story plan of 2026-12-03, P0-9): the Decision event as the vault wrote it into the transaction's
+ * log, decoded field by field, beside its declaration in Solidity. It moved here from the landing's How it works, which
+ * keeps only the verdict and a link to this section. The fingerprint and Builder Code lines are said only where this
+ * Decision's own calldata shows them: the note's keccak256 equal to the logged rationale hash, and an ERC-8021 suffix.
+ */
+function CheckItYourself({ p }: { p: DecisionPage }) {
+  const { row, log } = p;
+  const tx = RECORDED_CALLDATA[log.transactionHash];
+  const call = tx ? decodeExecuteInput(tx.input) : null;
+  const fingerprint = call?.blobHash != null && call.blobHash.toLowerCase() === row.rationaleHash.toLowerCase();
+  const decoded: readonly { k: string; v: React.ReactNode; tone?: string; note?: string }[] = [
+    { k: "action", v: row.action },
+    { k: "token", v: row.symbol },
+    { k: "amount", v: p.amount.text },
+    { k: "allowed", v: String(row.allowed), tone: row.allowed ? "text-accent" : "font-semibold text-refuse" },
+    // The value stays the decoded code; its plain label follows as a comment.
+    { k: "reason", v: row.reason, tone: row.allowed ? "text-accent" : "font-semibold text-refuse", note: reasonDisplay(row.reason).label },
+    { k: "rationaleHash", v: <Hash hash={row.rationaleHash} /> },
+  ];
+  return (
+    <section aria-labelledby="check-it-yourself" className="flex flex-col gap-4">
+      <h2 id="check-it-yourself" className="text-lg font-semibold tracking-[-0.01em] text-ink">
+        Check it yourself
+      </h2>
+      <p data-check-lead="" className="max-w-[720px] text-sm text-ink-2">
+        The vault wrote its answer as one Decision event in the transaction&apos;s log. Here it is decoded, field by field,
+        as Basescan shows it on the Logs tab, beside the event as the contract declares it.
+      </p>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,460px),1fr))] gap-4">
+        <div data-decoded="" className="card flex flex-col gap-4 p-5 md:p-7">
+          <span className="font-mono text-xs text-ink-2">
+            DECODED · {row.timeLabel.toUpperCase()} ET · BASE MAINNET · LOG {formatInt(log.logIndex)}
+          </span>
+          <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3 font-mono text-sm">
+            {/* Every dt/dd pair sits in its own div: a <dl> may not mix bare pairs with wrapped ones. */}
+            {decoded.map((d) => (
+              <div key={d.k} className="contents">
+                <dt className="text-ink-2">{d.k}</dt>
+                <dd className={`m-0 min-w-0 [overflow-wrap:anywhere] ${d.tone ?? ""}`}>
+                  {d.v}
+                  {/* One inline block after a plain space: when the line runs out, "//" moves down with its label. */}
+                  {d.note ? (
+                    <>
+                      {" "}
+                      <span className="inline-block font-normal text-ink-2">{`// ${d.note}`}</span>
+                    </>
+                  ) : null}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {fingerprint ? (
+            <p data-check-fingerprint="" className="m-0 text-sm leading-[1.6] text-ink-2">
+              rationaleHash is the keccak256 of the note attached to the transaction: a fingerprint, so changing one letter
+              of the note would break the match. This one matches.
+            </p>
+          ) : null}
+          {call?.codes ? (
+            <p data-check-builder="" className="m-0 text-sm leading-[1.6] text-ink-2">
+              The transaction ends with a Base Builder Code (ERC-8021), {call.codes.join(", ")}, so the Decision is
+              attributable to Maat on Base.
+            </p>
+          ) : null}
+        </div>
+        <CodePanel />
+      </div>
+    </section>
   );
 }
 
@@ -223,6 +297,8 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
               </p>
             </section>
           ) : null}
+
+          <CheckItYourself p={p} />
 
           <section aria-labelledby="decision-replay" className="flex max-w-[820px] flex-col gap-4">
             <h2 id="decision-replay" className="text-lg font-semibold tracking-[-0.01em] text-ink">

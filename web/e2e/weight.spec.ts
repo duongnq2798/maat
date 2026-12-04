@@ -77,8 +77,18 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
  * (JS 175,089, CSS 16,980), rounded up to the next 500 B with 500 B more: 384,000 is the measured need plus 0.22%. The
  * JS and CSS budgets do not move. The motion itself, 2,325 B gzip, is a chunk of its own that the page fetches only
  * when the band nears the viewport from md, so no budget here counts it; e2e/hall-scale.spec.ts caps it at 4,096 B.
+ *
+ * How the vault weighs one trade (amendment 1, section 4 L5, PR N5 feat/how-it-weighs: the plain steps, the two worked
+ * trades switched by CSS, the nine checks, chart C6b and its one-shot island; the decoded event moves to /ledger/<n>)
+ * raised it to 385,500 under ruling A4 (the measured need plus at most 2%, under the 400,000 B ceiling). CI weighed
+ * main at 60a3b5f1 at 383,141 B (HTML 50,336, JS 175,059, CSS 16,960). On a local build of feat/how-it-weighs against a
+ * local build of main at da84f5a7 (same machine, same modules) the landing gains 1,558 B: HTML +762 (both trades'
+ * panels and checks, server-rendered and in their RSC payload, less the decoded event and the Solidity panel), CSS +465
+ * (the toggle, the bar and the checks' grid) and JS +331 (the island that lights the bar). So it should weigh 384,699 B
+ * on CI (JS 175,390, CSS 17,425), rounded up to the next 500 B with 500 B more: 385,500 is the measured need plus 0.21%.
+ * The JS and CSS budgets do not move.
  */
-const BUDGET = { total: 384_000, js: 175_500, css: 18_000 } as const;
+const BUDGET = { total: 385_500, js: 175_500, css: 18_000 } as const;
 /** The two Geist woff2 files the landing preloads, gzipped, measured at P-1 (main at 66bd0d0 gives 140,786). */
 const FONT_BASELINE = 140_786;
 const FONT_TOLERANCE = 1_000;
