@@ -57,7 +57,7 @@ describe("followedAnswer: the journal row for the brief just sent", () => {
     ];
     expect(followedAnswer(rows, { id: 7, txHash: TX })).toEqual({
       // The reply comes through plainBriefText: a hidden direction mark shows as a mark.
-      answer: { outcome: "replied", reply: "Not adopted:� the cash target holds.", adopted: false, row: { file: "2026-12-05.jsonl", line: 3, commit: null } },
+      answer: { outcome: "replied", reply: "Not adopted:� the cash target holds.", adopted: false, row: { file: "2026-12-05.jsonl", line: 3, commit: null, hash: null, round: ROUND } },
       round: ROUND,
     });
   });
@@ -70,7 +70,7 @@ describe("followedAnswer: the journal row for the brief just sent", () => {
 
   it("reads a skip with its cap, and keeps no round that is not a plain round id", () => {
     expect(followedAnswer([briefRow({ outcome: "skipped", cap: "briefs-per-sender", runId: "<b>x</b>" })], { id: 7, txHash: TX })).toEqual({
-      answer: { outcome: "skipped", cap: "briefs-per-sender", row: { file: "2026-12-05.jsonl", line: 3, commit: null } },
+      answer: { outcome: "skipped", cap: "briefs-per-sender", row: { file: "2026-12-05.jsonl", line: 3, commit: null, hash: null, round: null } },
       round: null,
     });
   });
@@ -121,7 +121,7 @@ describe("Share on X", () => {
 });
 
 describe("followTrack: Sent on Base, Read by Maat's agent, Claude replied, Did Claude take it?, Vault verdict", () => {
-  const row = { file: "2026-12-05.jsonl", line: 3, commit: null };
+  const row = { file: "2026-12-05.jsonl", line: 3, commit: null, hash: null, round: null };
   const track = (f: Follow) => followTrack(f).map((s) => `${s.lamp}:${s.word}${s.now ? "*" : ""}`);
 
   it("waits on the agent while the page watches, and after it stops", () => {
@@ -275,7 +275,7 @@ describe("useBriefFollow: reads the journal every minute or more, only in view, 
 describe("the receipt follows the brief", () => {
   const included = { hash: TX, block: 62_000_050n, brief: 7 };
   const time = { state: "read", sec: 1_796_011_206 } as const;
-  const row = { file: "2026-12-05.jsonl", line: 3, commit: null };
+  const row = { file: "2026-12-05.jsonl", line: 3, commit: null, hash: null, round: null };
   const show = (follow: Follow, again = () => {}) => render(<BriefReceipt included={included} time={time} onClose={() => {}} follow={follow} onFollowAgain={again} />);
   const section = () => screen.getByRole("dialog").querySelector<HTMLElement>("[data-receipt-follow]")!;
 

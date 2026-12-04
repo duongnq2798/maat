@@ -42,7 +42,7 @@ type Read =
 function journalSource(view: JournalView, briefs: readonly Brief[]): JournalSource {
   if (view.state === "idle" || view.state === "loading") return { state: "reading" };
   if (view.state !== "read") return view;
-  return { state: "read", answers: briefAnswers(view.rows, briefs), complete: view.failure === null };
+  return { state: "read", answers: briefAnswers(view.rows, briefs), complete: view.failure === null, chain: view.rows };
 }
 
 /**

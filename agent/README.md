@@ -132,6 +132,14 @@ npm run verify -- --tx <hash> --rpc <url> --journal data/journal.jsonl
 
 `scripts/verify-decision.ts` decodes the input (hex, a file, or read over `--rpc` with the receipt's Decision and the vault's `owner()`; with `--rpc`, the calldata check fails unless the tx calls the vault, the Base mainnet MandateVault or the one `--vault <address>` names), re-derives keccak256 of the blob and compares it with the intent's `rationaleHash` (and the Decision's), checks the journal's hash chain, and checks that the blob's `j` names a row before the Decision's own row: the `sent` or `reconcile` row with the `--tx` hash, or, without `--tx`, the row that carries the blob. It prints one line per check and `PASS`, `FAIL` or `PENDING` (exit 0, 1 or 2; 3 for bad arguments). It sends nothing and never prints the RPC URL.
 
+## Verify a brief's proof line
+
+```bash
+npm run verify:brief -- --tx <the brief's tx hash> [--rpc <url>] [--journal day.jsonl ...]
+```
+
+`scripts/verify-brief.ts` prints the proof line /ask shows under a journaled reply: the journal row that answers the brief (its day file and line, linked to that line on the `agent-journal` branch, its round and its row hash), then `Sealed onchain by Decision N` only when a vault Decision's maat:v1 blob hashes to its onchain `rationaleHash` and its `j` is that row or a later one, or `Not sealed yet` with the reason. It re-hashes every published journal line (read from GitHub unless `--journal` gives the day files) and reads every Decision log of the vault from its deploy block, so N is the number of the Decision's `/ledger` page; the default RPC, `base-rpc.publicnode.com`, answers `eth_getLogs` over 50,000 blocks. Exit 0: sealed. 2: not sealed yet, or no journal row yet. 1: the brief or the journal does not check. 3: bad arguments or a failed read. It is a repository tool, never part of the running agent; it sends nothing and holds no key. `node scripts/brief.mjs --status <tx>` at the repository root prints the same proof line with no dependency.
+
 ## Test
 
 ```bash
