@@ -247,12 +247,18 @@ export function ProofApp({
   deps = {},
   askOpen = ASK_OPEN,
   top,
+  rehearsal,
 }: {
   initial: ProofConfig;
   deps?: ProofDeps;
   askOpen?: boolean;
   /** What the page shows right under its H1, rendered on the server (page.tsx gives it the Weighbook). */
   top?: ReactNode;
+  /**
+   * What follows the lead, before the counts, rendered on the server (page.tsx gives it the Rehearsal's sieve, story
+   * plan P1-6): what the vault did on a copy of Base, each figure with its REHEARSAL chip.
+   */
+  rehearsal?: ReactNode;
 }) {
   const [config, setConfig] = useState(initial);
   // createLedgerClient builds a viem PublicClient, which has request as well.
@@ -300,6 +306,8 @@ export function ProofApp({
           </p>
         </div>
       </div>
+
+      {rehearsal}
 
       <Section
         id="counts-title"

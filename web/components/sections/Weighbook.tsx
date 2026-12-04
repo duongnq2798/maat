@@ -140,7 +140,7 @@ export function Weighbook({
   lamp?: ReactNode;
   /**
    * The rows' "↓" links to their charts further down the page: the landing passes those its page holds
-   * (components/sections/Hero.tsx WEIGHBOOK_DOWN); /proof, whose page holds none of those charts, passes none.
+   * (components/sections/Hero.tsx WEIGHBOOK_DOWN); /proof passes rows 3 and 4 theirs, to the rehearsal it holds.
    */
   down?: WeighbookDown;
   /**

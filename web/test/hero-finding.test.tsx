@@ -227,12 +227,15 @@ describe("the hero around it", () => {
     expect(downs.map((a) => [a.closest("[data-wb-row]")!.getAttribute("data-wb-row"), a.getAttribute("href"), text(a)])).toEqual([
       ["rounds", "#looks", "Looks by day ↓"],
       ["decisions", "#record", "On the record ↓"],
+      ["red-team", "#rehearsal", "In rehearsal ↓"],
+      ["fuzz", "#rehearsal", "In rehearsal ↓"],
     ]);
     const page = readFileSync("app/(site)/page.tsx", "utf8");
     // Each target's section, and the component on the landing that holds it.
     const holds: Record<string, [string, string]> = {
       looks: ["<Looks />", readFileSync("content/looks.ts", "utf8")],
       record: ["<SigilWall />", readFileSync("components/sections/SigilWall.tsx", "utf8")],
+      rehearsal: ["<Rehearsal />", readFileSync("content/rehearsal.ts", "utf8")],
     };
     for (const to of Object.values(WEIGHBOOK_DOWN)) {
       const [tag, src] = holds[to!.href.slice(1)]!;
