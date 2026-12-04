@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { senderGloss } from "../components/ledger/AgentTrail";
 import { DECISION_PAGES, decisionHeading, hashGroups } from "../content/decision-pages";
+import { glue, storySentence } from "../lib/story/sentence";
 import { installFakeChain } from "./fake-rpc";
 import { collectErrors, measureFit } from "./helpers";
 import { recordedScenario, withNewerRefusal } from "./recorded-chain";
@@ -37,6 +38,10 @@ for (const [width, height] of [
         await page.goto(`/ledger/${p.n}`);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(decisionHeading(p));
         await expect(page.locator("[data-recorded]")).toContainText("This page reads Base only when you replay the Decision");
+        // The Decision in plain words opens the page: its sentence starts inside the first screen.
+        await expect(page.locator("[data-story-sentence]")).toHaveText(glue(storySentence(p)));
+        expect((await page.locator("[data-story-sentence]").boundingBox())!.y).toBeLessThan(height);
+        await expect(page.locator("[data-plain-receipt] [data-receipt-field]")).toHaveCount(6);
         await expect(page.locator("[data-sender-label]")).toHaveText(p.sender);
         await expect(page.locator("[data-sender-gloss]")).toHaveText(senderGloss(p.sender));
         await expect(page.getByText(`0x ${hashGroups(p.log.transactionHash).join(" ")}`)).toBeVisible();
