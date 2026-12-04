@@ -5,6 +5,10 @@ the owner's delegation of 3 Dec, which hands design and motion calls to Claude (
 I give you the decision"). Until the PRs of section 9 land, the merged Night Hall (PR #211 `feat/sigil-engine`, PR #214
 `feat/night-hall-world`) stays as it is on `main`.
 
+**Amendment 2 (2026-12-05):** [the paper card, alive](2026-12-05-maat-landing-amendment-2-design.md) makes `/` paper
+only, retires the `#record` night band, and gives the first screen one focal point: Maat's scale weighing Decision 3,
+then Decision 4. Where the two texts differ, amendment 2 wins.
+
 It amends `docs/superpowers/specs/2026-12-03-maat-night-hall-sigils-design.md` as it is on `main` at `2d7d6da0`. That
 includes the living hall of its section 6.1 (PR #212). Section numbers written "§n" refer to that spec. Everything this
 amendment does not name still holds.
