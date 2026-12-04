@@ -6,6 +6,7 @@ import { gapAngle, polar, SIGIL, sigilShape, type SigilInput, type SigilShape } 
 const zero = () => new Uint8Array(32);
 const base = (over: Partial<SigilInput> = {}): SigilInput => ({ seed: zero(), kind: "allowed", action: "BUY", size: 120, ...over });
 const json = (s: SigilShape) => JSON.stringify(s);
+const xy = ([x, y]: [number, number], end: 1 | 2) => (end === 1 ? { x1: x, y1: y } : { x2: x, y2: y });
 const withByte = (i: number, v: number) => {
   const s = zero();
   s[i] = v;
@@ -115,6 +116,45 @@ describe("sigil shape (spec 3.3)", () => {
     expect(s.ring.width).toBe(SIGIL.stroke.reducedRing);
     expect(s.cracks).toHaveLength(2);
     expect(sigilShape(base({ size: 33 })).reduced).toBe(false);
+  });
+
+  // Night Hall amendment 1 section 2.2 (N6): the thick reduced ring's round caps take 6 of a 24 degree gap's 18.4 units.
+  const gapEnds = (s: SigilShape) => {
+    const m = /^M([\d.-]+) ([\d.-]+)A44 44 0 1 1 ([\d.-]+) ([\d.-]+)$/.exec(s.ring.path ?? "");
+    expect(m, "a broken ring's arc").not.toBeNull();
+    return { from: [Number(m![1]), Number(m![2])], to: [Number(m![3]), Number(m![4])] };
+  };
+  const positions = Object.values(REASON_AT);
+
+  it("widens a refusal's gap to 40 degrees at 32 px and under, centred at its position's angle, cracks at its ends", () => {
+    expect(SIGIL.reducedGapDeg).toBe(40);
+    for (const size of [32, 28, 24, 20])
+      for (const kind of ["refused", "simulated-refused"] as const)
+        for (const at of positions) {
+          const s = sigilShape(base({ size, kind, at }));
+          const c = gapAngle(at);
+          expect(s.ring.gapCentre).toBe(c);
+          expect(gapEnds(s), `${kind} at ${size} px`).toEqual({ from: polar(44, c + 20), to: polar(44, c - 20) });
+          expect(s.cracks).toEqual([c - 20, c + 20].map((a) => ({ ...xy(polar(44, a), 1), ...xy(polar(SIGIL.crackTo, a), 2) })));
+        }
+  });
+
+  it("keeps the 24 degree gap above 32 px", () => {
+    expect(SIGIL.gapDeg).toBe(24);
+    for (const size of [33, 72, 96, 120])
+      for (const at of positions) {
+        const s = sigilShape(base({ size, kind: "refused", at }));
+        const c = gapAngle(at);
+        expect(gapEnds(s), `${size} px`).toEqual({ from: polar(44, c + 12), to: polar(44, c - 12) });
+        expect(s.cracks.map((l) => [l.x1, l.y1])).toEqual([polar(44, c - 12), polar(44, c + 12)]);
+      }
+  });
+
+  it("leaves a reduced break of at least 4 px between the round caps, even at the strip's 20 px", () => {
+    // Arc length of the gap minus one ring stroke (half a stroke of cap at each end), in CSS px at the drawn size.
+    const visible = (size: number) => (((SIGIL.ringR * SIGIL.reducedGapDeg * Math.PI) / 180 - SIGIL.stroke.reducedRing) * size) / SIGIL.box;
+    expect(visible(20)).toBeGreaterThanOrEqual(4);
+    expect(visible(24)).toBeGreaterThanOrEqual(4.8);
   });
 
   it("keeps every stroke inside r 59 (nothing clips at the viewBox)", () => {

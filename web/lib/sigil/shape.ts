@@ -47,6 +47,11 @@ export const SIGIL = {
   tickLengths: [2, 4, 6],
   runeRadii: [18, 26, 34, 40],
   gapDeg: 24,
+  /**
+   * The refusal gap at reducedMaxPx or less (Night Hall amendment 1 section 2.2). The 6-unit ring's round caps eat
+   * 3 units at each end, so 24 degrees left 12.4 units (2.5 px at 24 px); 40 degrees leaves 24.7 (4.9 px at 24 px).
+   */
+  reducedGapDeg: 40,
   crackTo: 46.5,
   stroke: { ring: 1.5, tick: 1.25, rune: 1.5, crack: 1.5, reducedRing: 6 },
   reducedMaxPx: 32,
@@ -132,7 +137,7 @@ export function sigilShape(input: SigilInput): SigilShape {
     if (!input.at) throw new Error(`sigil: a ${kind} sigil needs the position its check failed at`);
     gapCentre = gapAngle(input.at);
   }
-  const half = SIGIL.gapDeg / 2;
+  const half = (reduced ? SIGIL.reducedGapDeg : SIGIL.gapDeg) / 2;
   const R = SIGIL.ringR;
   let path: string | null = null;
   let cracks: SigilLine[] = [];
