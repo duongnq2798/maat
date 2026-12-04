@@ -87,7 +87,8 @@ describe("the generator's packages", () => {
     // the story plan (P0-6), under the Night Hall amendment's ruling A4; down to 375,500 (JS 175,500) with amendment 1's
     // paper landing, which scopes the night to one band; 379,500 for the hero's finding (amendment 1, A3), under A4;
     // 384,000 for the band's living scale (PR 2b), under A4; 385,500 for How the vault weighs one trade (N5), under A4;
-    // 391,000 (CSS 18,500) for the looks by day (N7), under A4 (e2e/weight.spec.ts says why); never for banners.
-    expect(spec).toContain("const BUDGET = { total: 391_000, js: 175_500, css: 18_500 } as const;");
+    // 391,000 (CSS 18,500) for the looks by day (N7), under A4; 394,500 (CSS 19,000) for the rehearsal's sieve (N9), under
+    // A4 (e2e/weight.spec.ts says why); never for banners.
+    expect(spec).toContain("const BUDGET = { total: 394_500, js: 175_500, css: 19_000 } as const;");
   });
 });

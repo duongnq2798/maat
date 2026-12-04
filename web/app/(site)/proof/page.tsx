@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Footer } from "@/components/sections/Footer";
 import { Nav } from "@/components/sections/Nav";
+import { Rehearsal, REHEARSAL_DOWN } from "@/components/sections/Rehearsal";
 import { Weighbook } from "@/components/sections/Weighbook";
 import { DECISIONS } from "@/content/weighbook";
 import { pageOgImage } from "@/content/page-cards";
@@ -36,11 +37,15 @@ export default function ProofPage() {
       <Nav onLanding={false} />
       <main id="main" tabIndex={-1} className="outline-none">
         {/* Row 2's lamp reads the page's own count of the vault's Decision logs; the foot leaves the brief counts to the
-            live count below. The plain summary (story plan P1-6) sits between the lead and the counts. */}
+            live count below. Rows 3 and 4 link down to the rehearsal's sieve, which this page holds above its counts. Story
+            plan P1-6 puts the plain summary first after the lead, then the sieve under it. */}
         <ProofApp
           initial={initial}
-          top={<Weighbook className="wb-page" lamp={<ProofLamp recorded={DECISIONS.total} />} briefs={false} />}
+          top={
+            <Weighbook className="wb-page" lamp={<ProofLamp recorded={DECISIONS.total} />} briefs={false} down={REHEARSAL_DOWN} />
+          }
           summary={<ProofSummary />}
+          rehearsal={<Rehearsal page="proof" />}
         />
       </main>
       <Footer />

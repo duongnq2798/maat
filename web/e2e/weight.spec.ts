@@ -96,8 +96,18 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
  * so the payload holds no element per tick) and CSS +679 (the chart's rules). CI weighed feat/looks-by-day at 390,169 B
  * (HTML 55,700, JS 175,455, CSS 18,228), rounded up to the next 500 B with 500 B more: 391,000 is the measured need plus
  * 0.21%. The CSS budget rises by the same rule capped at 2%: 18,500 is the need plus 1.49%. The JS budget does not move.
+ *
+ * The rehearsal's sieve (amendment 1, section 4 L8, PR N9 feat/rehearsal-sieve: chart C6, its sentence, the two tiles,
+ * the fuzz line and the footline, one component on the landing and on /proof) raised it to 394,500 under ruling A4 (the
+ * measured need plus at most 2%, under the 400,000 B ceiling). On a local build against a local build of main's web tree
+ * at 3cef6fc9 (same machine, same modules) the landing gains 3,261 B: HTML +3,002 (the section, server-rendered and once
+ * more in its RSC payload; the dots are one string, so the payload holds no element per dot), CSS +258 (the sieve's
+ * rules) and JS +1. Main should weigh about 390,317 B on CI (feat/looks-by-day's 390,169 with the night hall bands'
+ * CSS +148), so the landing should weigh 393,578 B, rounded up to the next 500 B with 500 B more: 394,500 is the
+ * measured need plus 0.23%. The CSS budget rises by the same rule capped at 2%: 18,634 B is the need, and 19,000 the
+ * need plus 1.96%. The JS budget does not move.
  */
-const BUDGET = { total: 391_000, js: 175_500, css: 18_500 } as const;
+const BUDGET = { total: 394_500, js: 175_500, css: 19_000 } as const;
 /** The two Geist woff2 files the landing preloads, gzipped, measured at P-1 (main at 66bd0d0 gives 140,786). */
 const FONT_BASELINE = 140_786;
 const FONT_TOLERANCE = 1_000;
@@ -165,17 +175,29 @@ const FONT_TOLERANCE = 1_000;
  * ruling A4, each total that rises is rounded as above: /ask 526,000 (the need plus 0.10%), /ledger 526,500 (plus
  * 0.11%) and /proof 497,000 (plus 0.16%). No JS ratchet moves.
  *
+ * The rehearsal's sieve (amendment 1, PR N9) stands on /proof too, above the counts (story plan P1-6), and adds its
+ * rules to the shared stylesheet (+258 B). Local production builds of main at 3cef6fc9 and of feat/rehearsal-sieve
+ * weigh /proof at 353,510 and 356,225 B without fonts (+2,715: HTML +2,437, CSS +258, JS +20), so it needs
+ * 496,206 + 2,715 = 498,921 B. Under ruling A4 its total is rounded as above: 499,500 is the need plus 0.12%. /ask
+ * (525,745 B) and /ledger (526,163 B) stay under their totals; no JS ratchet moves.
+ *
  * /proof's total rose again, under the same ruling A4, for its plain summary (story plan of 2026-12-03, P1-6,
  * feat/proof-plain-summary): three server-rendered cards between the lead and the counts, in the page's HTML and again
  * in its RSC payload, with no new CSS and no new script. CI weighed /proof on main's tree (897cc2e4, merged as 65a02104)
  * at 496,262 B; two local production builds, that tree and this branch, weighed it at HTML 13,572 and 14,765 (+1,193)
  * and JS 321,563 and 321,583 (+20), so the need is 496,262 + 1,213 = 497,475 B. Rounded as above: 498,000 is the need
  * plus 0.11%. Its JS ratchet does not move.
+ *
+ * Both land together: on main after the sieve (need about 498,921 B), the plain summary adds HTML +1,283 (its cards,
+ * then a review fix that set the fork label on its own line), JS +20 and one CSS rule on the shared stylesheet (the
+ * 320 px chip gloss, about +90 B, under the /ask, /ledger and landing totals),
+ * about +1,380 B in all, so the need is about 500,300 B. Rounded as above: 501,000 is that need plus 0.14%. Its JS
+ * ratchet does not move.
  */
 const RATCHETS = {
   "/ask": { js: 356_000, total: 526_000 },
   "/ledger": { js: 339_000, total: 526_500 },
-  "/proof": { js: 329_000, total: 498_000 },
+  "/proof": { js: 329_000, total: 501_000 },
   "/gap-index": { js: 156_000, total: 598_000 },
 } as const;
 

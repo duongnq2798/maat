@@ -12,6 +12,7 @@ import { Nav } from "@/components/sections/Nav";
 import { SigilWall } from "@/components/sections/SigilWall";
 import { Problem } from "@/components/sections/Problem";
 import { Refusals } from "@/components/sections/Refusals";
+import { Rehearsal } from "@/components/sections/Rehearsal";
 import { TreasuryLoop } from "@/components/sections/TreasuryLoop";
 import { TryIt } from "@/components/sections/TryIt";
 import { VaultDecisionsProvider } from "@/components/sections/VaultDecisions";
@@ -48,6 +49,7 @@ export default function Page() {
           <Looks />
           <Problem />
           <HowItWorks />
+          <Rehearsal />
           <AgentBuilders />
           <TryIt />
           <Refusals />
