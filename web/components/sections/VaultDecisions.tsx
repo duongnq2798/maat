@@ -22,8 +22,8 @@ export interface VaultView {
   /** The block the live read reached, decimal, or null before one lands. */
   head: string | null;
   /**
-   * The weight cap every stock on the vault shares, from its tokenConfig in the same read (the Mandate card's weight
-   * row); null before a live read lands, when the read gave no treasury, or when the stocks' caps differ.
+   * The weight cap every stock on the vault shares, from its tokenConfig in the same read (the rulebook's cap
+   * line); null before a live read lands, when the read gave no treasury, or when the stocks' caps differ.
    */
   cap: number | null;
   /** Starts the read again after it failed; null while there is nothing to retry. */

@@ -2250,3 +2250,54 @@
     }
   }
 }
+
+/* The rulebook's chart C5 (Night Hall amendment 1, section 5; components/sections/Mandate.tsx): marks over the 24 px
+   track, placed by `left`, so they keep their shape at every width. The plan is a 2 px accent tick the bar's height,
+   the limit a 2 px ink wall standing 6 px past the bar on both sides, Apple a hollow ink-2 ring. The key draws the plan
+   as a filled swatch with its tick, and reuses the looks chart's wall (.lk-k-pt) and ring (.lk-ring). */
+@layer components {
+  .cb-plan,
+  .cb-wall,
+  .cb-ring {
+    position: absolute;
+    translate: -50% 0;
+  }
+  .cb-plan {
+    top: -1px;
+    width: 2px;
+    height: 24px;
+    background: var(--color-accent);
+  }
+  .cb-wall {
+    top: -7px;
+    width: 2px;
+    height: 36px;
+    background: var(--color-ink);
+  }
+  .cb-ring {
+    top: 4px;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--color-ink-2);
+    border-radius: 50%;
+    background: var(--color-bg);
+  }
+  .cb-k {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border-right: 2px solid var(--color-accent);
+    background: var(--color-accent-soft);
+  }
+}
+
+/* The rulebook's lines (components/sections/Mandate.tsx) run down two columns from lg, --rb-rows to a column. */
+@media (min-width: 64rem) {
+  .rb-rules {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(var(--rb-rows), auto);
+    column-gap: 48px;
+  }
+}

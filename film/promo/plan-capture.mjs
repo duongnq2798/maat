@@ -4,7 +4,7 @@
 //
 // Before any frame it reads the sources the plan's words name: the fork evals' and the fuzz's results files (a shot
 // whose source is not in the checkout is cut, its documented variant) and the CHAIN values from the live pages (the
-// cap from the landing's Mandate card while its plate says live, the outside wallets from /proof). Every line is filled
+// cap from the landing rulebook's cap line while its plate says live, the outside wallets from /proof). Every line is filled
 // from them (lib/fill.mjs) and written into the manifest, which assemble compares the voice takes with.
 
 import { spawnSync } from "node:child_process";

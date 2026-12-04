@@ -115,6 +115,7 @@ export const FACTS = {
   ),
   loopMinutes: fact(15, "agent/src/loop/scheduler.ts IN_SESSION_MS, agent loop cadence in session"),
   rebalanceDriftPct: fact(5, "agent/src/policy.ts DEFAULT_POLICY.driftBps, rebalance past a 5-point drift"),
+  cashReserveBps: fact(3000, "agent/src/policy.ts DEFAULT_POLICY.cashReserveBps, the share of the vault the agent keeps in cash"),
   targetWeightPct: fact(
     23.3,
     "agent/src/policy.ts DEFAULT_POLICY: (10,000 - cashReserveBps 3000) / 3 tokens = 2,333 bps per token",

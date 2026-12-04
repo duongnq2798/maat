@@ -106,8 +106,17 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
  * CSS +148), so the landing should weigh 393,578 B, rounded up to the next 500 B with 500 B more: 394,500 is the
  * measured need plus 0.23%. The CSS budget rises by the same rule capped at 2%: 18,634 B is the need, and 19,000 the
  * need plus 1.96%. The JS budget does not move.
+ *
+ * The plain rulebook (amendment 1, section 4 L12, PR N10 feat/plain-rulebook: the rule lines with their names, the
+ * lending fold, chart C5 and what "on the public record" means, which replace the twelve-row sheet) raised it to 397,500
+ * under ruling A4 (the measured need plus at most 2%, under the 400,000 B ceiling). CI weighed main's tree at 39fb6e36
+ * (PR #240) at 394,100 B (HTML 59,116, JS 175,455, CSS 18,743). On a local build against a local build of that tree
+ * (same machine, same modules) the landing gains 2,627 B: HTML +2,537 (the lines, the chart and the band,
+ * server-rendered and once more in their RSC payload), CSS +163 (the chart's marks and the two-column list) and JS -73.
+ * So it should weigh about 396,727 B on CI, rounded up to the next 500 B with 500 B more: 397,500 is the measured need
+ * plus 0.19%. The JS and CSS budgets do not move. Its links are plain anchors: next/link would add 3.3 KB of JS.
  */
-const BUDGET = { total: 394_500, js: 175_500, css: 19_000 } as const;
+const BUDGET = { total: 397_500, js: 175_500, css: 19_000 } as const;
 /** The two Geist woff2 files the landing preloads, gzipped, measured at P-1 (main at 66bd0d0 gives 140,786). */
 const FONT_BASELINE = 140_786;
 const FONT_TOLERANCE = 1_000;

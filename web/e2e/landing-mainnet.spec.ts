@@ -675,7 +675,7 @@ test("at 1440 px the Menu gives way to the pages, and the problem section links 
   await expect(gap).toHaveAttribute("href", "/gap-index");
 });
 
-// The Mandate card's weight row (components/sections/WeightCap.tsx) on a production build: the committed keyless read,
+// The rulebook's cap line (components/sections/WeightCap.tsx) on a production build: the committed keyless read,
 // "recorded", while Base does not answer; then the live vault's cap once the landing's one read of the vault lands,
 // "live", at the same height, so the plate's words move nothing. The card is far below the first screen, where the
 // CLS tests above cannot see a shift, so its height is held here. The cap is test/fixtures/decision-txs.json's.
@@ -683,7 +683,7 @@ for (const vp of [
   { width: 390, height: 844 },
   { width: 1440, height: 900 },
 ]) {
-  test(`at ${vp.width}x${vp.height} the Mandate card's weight row reads the live vault's cap, recorded until then, and keeps its height`, async ({
+  test(`at ${vp.width}x${vp.height} the rulebook's cap line reads the live vault's cap, recorded until then, and keeps its height`, async ({
     page,
   }) => {
     await page.setViewportSize(vp);
@@ -692,11 +692,11 @@ for (const vp of [
     await page.goto("/");
     const card = vaultCard(page);
     await expect(card).toHaveAttribute("data-vault-card", "recorded", { timeout: 20_000 });
-    const row = page.locator("#mandate dl > div").filter({ has: page.locator("[data-weight-source]") });
+    const row = page.locator("#mandate [data-rules] > li").filter({ has: page.locator("[data-weight-source]") });
     const plate = row.locator("[data-weight-source]");
     await expect(row).toHaveCount(1);
     await expect(plate).toHaveText("recorded");
-    await expect(row.locator("dd")).toHaveText(bpsText(txs.caps.after));
+    await expect(row.locator("[data-weight-value]")).toHaveText(bpsText(txs.caps.after));
     const recorded = (await row.boundingBox())!.height;
 
     rpc.set("weekend");
@@ -705,8 +705,8 @@ for (const vp of [
     await expect(card).toHaveAttribute("data-vault-card", "live");
     await expect(plate).toHaveText("live");
     await expect(plate).toHaveAttribute("data-plate", "live");
-    await expect(row.locator("dd")).toHaveText(bpsText(txs.caps.after));
+    await expect(row.locator("[data-weight-value]")).toHaveText(bpsText(txs.caps.after));
     expect((await row.boundingBox())!.height).toBe(recorded);
-    await expect(page.locator("#mandate [data-cap-note]")).toContainText(`from the ${txs.caps.before / 100}% default`);
+    await expect(page.locator("#mandate [data-record-band]")).toContainText(`went from ${txs.caps.before / 100}% to ${txs.caps.after / 100}% that way`);
   });
 }
