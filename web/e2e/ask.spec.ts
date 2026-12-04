@@ -310,10 +310,14 @@ test.describe("/ask with a test MaatInbox served in deployments.json and the swi
     const first = feed.locator('[data-brief-id="1"]');
     await expect(first.locator("[data-brief-text]")).toHaveText(HOSTILE_SHOWN);
     await expect(first).toContainText("0x0000");
-    await expect(first.locator("[data-reply]")).toHaveText(`Maat's agent replied, in Claude's words:“${REPLY}”journal 2026-11-28.jsonl line 1 · no agent commit`);
+    const reply = first.locator("[data-reply]");
+    await expect(reply).toContainText(`Maat's agent replied, in Claude's words:“${REPLY}”`);
+    await expect(reply.locator("[data-journal-row]")).toHaveText(/^Journal 2026-11-28 line 1 · round \S+ · row 0x[0-9a-f]{4}…[0-9a-f]{4} · no agent commit$/);
+    await expect(reply.locator("[data-seal]")).toHaveText("Not sealed yet: no Decision since this reply.");
     // The row is final and not adopted, so no intent took the brief to the vault.
     await expect(first.locator("[data-verdict]")).toHaveText("Vault's verdict: none, no intent took it to the vault");
-    await expect(feed.locator("a, img")).toHaveCount(0);
+    // The only links are each journaled reply's line on the agent-journal branch, which the site builds itself.
+    await expect(feed.locator("a:not([data-journal-link]), img")).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
     // This chain answers /ask's own reads but not /proof's team trace (executor(), each wallet's code and nonce), so one
     // notice stands in for the counters that split outside from team; e2e/ask-weighing.spec.ts counts on a chain that

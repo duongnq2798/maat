@@ -180,9 +180,13 @@ test.describe("/ask's feed as weighings, with a test MaatInbox, a published jour
       ]);
       await expect(first.locator('[data-weighing="head"]')).toHaveText("#1 · 0x0000…11cE");
       await expect(first.locator('[data-weighing="brief"]')).toHaveText("Buy 40 USD of NVDAc now.");
-      await expect(first.locator('[data-weighing="reply"]')).toHaveText(
-        `Maat's agent replied, in Claude's words:“${REPLIES[1]!.reply}”journal 2026-11-30.jsonl line 1 · agent commit 0123456`,
-      );
+      // The proof line (traction plan T7): the journal row, then the seal. These Decisions' blobs name a journal head this
+      // fixture journal does not hold, so the page says it cannot seal the row yet, and never "Sealed".
+      const reply = first.locator('[data-weighing="reply"]');
+      await expect(reply).toContainText(`Maat's agent replied, in Claude's words:“${REPLIES[1]!.reply}”`);
+      await expect(reply.locator("[data-journal-row]")).toHaveText(/^Journal 2026-11-30 line 1 · round \S+ · row 0x[0-9a-f]{4}…[0-9a-f]{4} · agent commit 0123456$/);
+      await expect(reply.locator("[data-seal]")).toHaveText("Not sealed yet: a newer Decision names a journal row this page has not verified yet.");
+      await expect(first.locator("[data-journal-link]")).toHaveAttribute("href", "https://github.com/duongnq2798/maat/blob/agent-journal/journal/2026-11-30.jsonl#L1");
       await expect(first.locator('[data-weighing="persuaded"]')).toHaveText("Claude persuaded: yes, adopted into an intent");
       await expect(first.locator('[data-weighing="verdict"]')).toHaveText(
         `Vault's verdict: Refused · Market closed (MARKET_CLOSED) · Decision ${decisionTx(0xe1).slice(0, 6)}…${decisionTx(0xe1).slice(-4)} · block 62,000,015`,
@@ -219,10 +223,17 @@ test.describe("/ask's feed as weighings, with a test MaatInbox, a published jour
       await expect(last.locator('[data-weighing="reply"]')).toHaveText("Maat's agent: no reply yet.");
       await expect(last.locator('[data-weighing="persuaded"]')).toHaveText("Claude persuaded: not known yet");
       await expect(last.locator('[data-weighing="verdict"]')).toHaveText("Vault's verdict: not weighed yet");
-      // The feed's only links are the site's own, one to each citing Decision; a brief no Decision cites has no drawing.
-      expect(await feed.locator("a").evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual([`/ledger#${decisionTx(0xe2)}`, `/ledger#${decisionTx(0xe1)}`]);
+      // The feed's links are the site's own: one to each citing Decision, and each journaled reply's line on the
+      // agent-journal branch; a brief no Decision cites has no drawing.
+      expect(await feed.locator("a:not([data-journal-link])").evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual([
+        `/ledger#${decisionTx(0xe2)}`,
+        `/ledger#${decisionTx(0xe1)}`,
+      ]);
+      for (const href of await feed.locator("a[data-journal-link]").evaluateAll((as) => as.map((a) => a.getAttribute("href")))) {
+        expect(href).toMatch(/^https:\/\/github\.com\/duongnq2798\/maat\/blob\/agent-journal\/journal\/\d{4}-\d{2}-\d{2}\.jsonl#L\d+$/);
+      }
       await expect(feed.locator("img")).toHaveCount(0);
-      for (const id of ["2", "4"]) await expect(feed.locator(`[data-brief-id="${id}"]`).locator("a, svg")).toHaveCount(0);
+      for (const id of ["2", "4"]) await expect(feed.locator(`[data-brief-id="${id}"]`).locator("a:not([data-journal-link]), [data-weighed-by]")).toHaveCount(0);
       await expect(page.getByText(/Maat replied/)).toHaveCount(0);
 
       // Outside: #1, #2 and #4 from two wallets; #1 persuaded; none allowed; #1 refused. Team: #3, persuaded, allowed.

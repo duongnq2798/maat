@@ -127,9 +127,15 @@ const FONT_TOLERANCE = 1_000;
  * /ask shares the landing's stylesheet, and the scale's rules add to it while the page itself does not change. CI
  * weighed /ask on feat/night-hall-living at JS 354,138 and CSS 16,962 (+1,132 on its CSS of 15,830 at 6a0e74ec), so
  * 522,908 B in all. Rounded as above: 523,500 is the need plus 0.11%. Its JS ratchet does not move.
+ *
+ * /ask rose a fourth time, under the same ruling A4, for each reply's proof line (traction plan T7): the journal row's
+ * link, round and hash, and the seal, which checks each Decision's blob against its rationaleHash before it says
+ * "Sealed onchain by Decision N" (lib/chain/ledger.ts sealOf, lib/chain/rationale.ts checkedBlob). CI weighed main at
+ * 8eebcea1 at JS 354,173 and 523,447 B in all, and feat/brief-proof-line merged with it at JS 355,278 (+1,105) and
+ * 524,561 B in all (+1,114). Rounded as above: JS 356,000 is the need plus 0.20%, and 525,500 plus 0.18%.
  */
 const RATCHETS = {
-  "/ask": { js: 354_500, total: 523_500 },
+  "/ask": { js: 356_000, total: 525_500 },
   "/ledger": { js: 339_000, total: 520_000 },
   "/proof": { js: 329_000, total: 496_000 },
   "/gap-index": { js: 156_000, total: 598_000 },
