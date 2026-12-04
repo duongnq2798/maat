@@ -7,8 +7,7 @@ import { FACTS } from "../content/facts";
 import { bpsText } from "../content/format";
 import { MAINNET_DECISIONS } from "../content/recorded-decisions";
 import { LOOK_DAYS } from "../content/looks";
-import { FUZZ, RED_TEAM } from "../content/weighbook";
-import { ASK_CTA, FILM_CTA, HERO_DEFINITION } from "../content/hero";
+import { ASK_CTA, HERO_SUB, RECORD_CTA } from "../content/hero";
 import addresses from "../content/generated/base-addresses.json" with { type: "json" };
 import deployments from "../content/generated/deployments.json" with { type: "json" };
 import { REASON_LABEL, REASONS } from "../content/reasons";
@@ -35,16 +34,12 @@ import { recordedScenario } from "./recorded-chain";
  */
 const RECORD_MAX_PHONE = 1350;
 /**
- * The tallest the Weighbook may be on a phone (plan "First glance" of 2026-12-02, PR C): it measured about 664 px at 390
- * with four rows. Since amendment 1 (section 4 L1) row 2 prints the wide sender split at every width, on two lines at
- * 390, and gains its "On the record ↓" link: about 720 px, and the bound keeps about 5% of room, like RECORD_MAX_PHONE.
+ * The tallest everything above the Problem but the record's night band and the looks may be on a phone (the paper hero,
+ * PLAN PR 2, and the film band): 1,663 px at 390 (Chromium on Windows, production build of feat/landing-hero-paper),
+ * and the bound keeps about 5% of room, like RECORD_MAX_PHONE. It was 3,200 px plus the Weighbook's 760 and the
+ * finding's 610 before the paper hero.
  */
-const WEIGHBOOK_MAX_PHONE = 760;
-/**
- * The tallest the hero's finding may be on a phone (Night Hall amendment 1, section 4 L1): its sentence, the pair, the
- * time bar and the caption measure about 579 px at 390, and the bound keeps about 5% of room, like the two above.
- */
-const FINDING_MAX_PHONE = 610;
+const HERO_MAX_PHONE = 1750;
 /**
  * The tallest the looks may be on a phone (Night Hall amendment 1, section 4 L4, chart C1): its heading, key and notes
  * measured about 1,120 px at 390, and each New York day's row about 66 px with its gap, 94 with a mark lane. The journal
@@ -56,9 +51,6 @@ const LOOKS_MAX_PHONE = 1250 + 70 * LOOK_DAYS.length;
 // weekend of e2e/fake-live-rpc.ts. The vault's read is /ledger's loader, whose batched calls go to the fake chain of
 // e2e/fake-rpc.ts where a test routes them; elsewhere the strip's fake answers them with an error, and the landing keeps
 // the Decisions recorded in this build. No test here touches the network.
-
-/** The Weighbook's fork rows' labels, word for word from their files. */
-const FORK_LABELS = [RED_TEAM.label, FUZZ.label];
 
 const VIEWPORTS = [
   { width: 390, height: 844 },
@@ -179,7 +171,7 @@ async function routeVault(page: Page, chain: FakeScenario = scenario) {
   );
 }
 
-const vaultCard = (page: Page) => page.locator("#top [data-vault-card]");
+const vaultCard = (page: Page) => page.locator("[data-proof-engine] [data-vault-card]");
 /** The link of the card's newest row: its transaction on Basescan's Logs tab. */
 const firstRowLink = (page: Page) => vaultCard(page).getByRole("list", { name: "Recent decisions" }).getByRole("listitem").first().getByRole("link");
 const bottom = async (l: Locator) => {
@@ -218,62 +210,61 @@ function forkWordsInFirstScreen(page: Page) {
   });
 }
 
+// PLAN PR 2 (landing-mainnet.spec 221-281): the paper hero says what Maat is in its subline, right under the H1, dares
+// the visitor to /ask, points down to the record, and names no fork at all: the engine card and its tabs left the
+// landing for /proof (the tests below), with the key that glosses its chips.
 for (const vp of VIEWPORTS) {
-  test(`at ${vp.width}x${vp.height} the first screen says what Maat is and names the fork only on the replay tab`, async ({
+  test(`at ${vp.width}x${vp.height} the first screen says what Maat is under the H1, dares to /ask and names no fork`, async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.setViewportSize(vp);
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator("#top [data-vault-plate], #top [data-vault-card], #top [role='tab']")).toHaveCount(0);
+    const h1 = page.getByRole("heading", { level: 1 });
+    const said = page.locator("#top [data-hero-sub]");
+    await expect(said).toHaveText(HERO_SUB);
+    expect(await bottom(said)).toBeLessThanOrEqual(vp.height);
+    expect(await bottom(h1)).toBeLessThanOrEqual((await said.boundingBox())!.y);
+
+    // The dare first, then the record. On a phone the CTA row is the ThumbBar's one button.
+    if (vp.width >= 1280) {
+      const [primary, record] = await page.locator("#top [data-hero-cta]").all();
+      await expect(primary!).toHaveAccessibleName(ASK_CTA.label);
+      await expect(primary!).toHaveAttribute("href", "/ask");
+      await expect(record!).toHaveAccessibleName(RECORD_CTA.label);
+      await expect(record!).toHaveAttribute("href", "#record");
+      for (const cta of [primary!, record!]) expect(await bottom(cta)).toBeLessThanOrEqual(vp.height);
+    } else {
+      await expect(page.locator("[data-thumb-bar]").getByRole("link", { name: ASK_CTA.label })).toHaveAttribute("href", "/ask");
+    }
+    await expect(page.locator("#top + #record + #film")).toHaveCount(1);
+
+    // The fork is named on /proof's replay tab and its Weighbook rows, never on the landing's first screen.
+    expect(await forkWordsInFirstScreen(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
+
+/** The engine card, on /proof since the paper redesign (PLAN section 3). */
+const ENGINE = "[data-proof-engine]";
+
+for (const vp of VIEWPORTS) {
+  test(`at ${vp.width}x${vp.height} /proof's engine card keeps the latest mainnet Decision and names the fork only on its replay tab`, async ({
     page,
   }) => {
     const errors = collectErrors(page);
     await page.setViewportSize(vp);
     await routeLiveRpc(page, "weekend");
-    await page.goto("/");
+    await page.goto("/proof");
     await expect(vaultCard(page)).toHaveAttribute("data-vault-card", "recorded");
-
-    // Spec 2026-11-27 section 1: no plate above the H1 any more; the definition is the first line under it, and the
-    // card keeps the latest mainnet Decision, linked to its transaction on Basescan's Logs tab.
-    await expect(page.locator("#top [data-vault-plate]")).toHaveCount(0);
-    const h1 = page.getByRole("heading", { level: 1 });
-    await expect(page.locator("#top [data-hero-definition]")).toHaveText(HERO_DEFINITION);
-    // Since amendment 1 (ruling A3, section 4 L1) a phone's first screen says what Maat is in the plain line under the
-    // H1, then shows it with the finding; the definition follows the finding. From xl it is under the H1, in the first screen.
-    const said = page.locator(vp.width >= 1280 ? "#top [data-hero-definition]" : "#top [data-hero-plain]");
-    expect(await bottom(said)).toBeLessThanOrEqual(vp.height);
-    expect(await bottom(h1)).toBeLessThanOrEqual((await said.boundingBox())!.y);
     expect(NEWEST.sender).toBe("agent");
     await expect(firstRowLink(page)).toHaveAttribute("href", basescanDecision(NEWEST.transactionHash));
-
-    // Since spec 2026-11-30 (landing "brief the agent first") the primary CTA opens /ask, and the second the film band
-    // (spec 2026-11-27 section 2), which since spec 2026-11-28 section 2 follows the vault's real answers right under
-    // the hero; never a dead link.
-    const [primary, film] = await page.locator("[data-hero-cta]").all();
-    await expect(primary!).toHaveAccessibleName(ASK_CTA.label);
-    await expect(primary!).toHaveAttribute("href", "/ask");
-    await expect(film!).toHaveText(FILM_CTA.label);
-    await expect(film!).toHaveAttribute("href", "#film");
-    await expect(page.locator("#top + #record + #film")).toHaveCount(1);
-
-    // The fork is named only on the replay tab and, since 2026-12-02, on the Weighbook's fork rows, each in its file's
-    // own label (plan "First glance", PR C): never in a live figure's words. Since amendment 1 the first screen holds
-    // the finding, two real Decisions, and the Weighbook heads the hero's second row, so it names no fork at all.
-    const words = await forkWordsInFirstScreen(page);
-    expect(words.filter((w) => !w.tab && !w.plate && !w.forkRow)).toEqual([]);
-    for (const w of words.filter((x) => x.plate)) expect(FORK_LABELS).toContain(w.text);
-    if (vp.width === 1440) {
-      expect(words.filter((w) => w.plate)).toEqual([]);
-      // The engine card follows the Weighbook: its mainnet face is on, the replay one tab away.
-      // Spec 2026-11-27 section 3: the tab says when the replay ran and what it was.
-      await expect(page.locator("#top").getByRole("tab", { name: "Base mainnet" })).toHaveAttribute("aria-selected", "true");
-      await expect(vaultCard(page)).toBeAttached();
-      for (const cta of await page.locator("[data-hero-cta]").all()) expect(await bottom(cta)).toBeLessThanOrEqual(vp.height);
-      // Since amendment 1 the Weighbook heads the hero's second row on the right, and the engine card follows under it;
-      // its first-screen pins live on /proof (e2e/weighbook.spec.ts).
-      const below = (a: string, b: string) =>
-        page.evaluate(([x, y]) => document.querySelector(x)!.getBoundingClientRect().bottom <= document.querySelector(y)!.getBoundingClientRect().top, [a, b] as const);
-      expect(await below("#top [data-weighbook]", "#top [data-hero-card]")).toBe(true);
-    }
-    // Both tabs of the engine card are 44 px targets (spec 2026-11-27, constraints), the fork one under its new name.
-    // The check scrolls each to the middle of the screen, so it runs last, without smooth scrolling.
-    const tabs = page.locator("#top").getByRole("tab");
+    // Spec 2026-11-27 section 3: the tab says when the replay ran and what it was; the mainnet face is on.
+    const tabs = page.locator(ENGINE).getByRole("tab");
     await expect(tabs).toHaveText(["Base mainnet", "Before mainnet (fork test)"]);
+    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+    // Both tabs are 44 px targets (spec 2026-11-27, constraints). The check scrolls each to the middle of the screen,
+    // so it runs last, without smooth scrolling.
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expectTapTargets(await tabs.all());
     expect(errors).toEqual([]);
@@ -281,17 +272,17 @@ for (const vp of VIEWPORTS) {
 }
 
 for (const vp of VIEWPORTS) {
-  test(`at ${vp.width}x${vp.height} the card shows the vault's latest Decision read from Base, with its own time`, async ({ page }) => {
+  test(`at ${vp.width}x${vp.height} /proof's card shows the vault's latest Decision read from Base, with its own time`, async ({ page }) => {
     const errors = collectErrors(page);
     await page.setViewportSize(vp);
     await page.clock.setFixedTime(NOW_MS);
     await routeLiveRpc(page, "weekend");
     await routeVault(page);
-    await page.goto("/");
+    await page.goto("/proof");
 
     await expect(vaultCard(page)).toHaveAttribute("data-vault-card", "live");
     const card = vaultCard(page);
-    // The card's newest Decision says its own time, so it never reads as the live line's "Right now" (spec 2026-11-27
+    // The card's newest Decision says its own time, so it never reads as a live line's "Right now" (spec 2026-11-27
     // section 1), and names its ticker the first time it appears (section 4).
     await expect(firstRowLink(page)).toHaveAttribute("href", basescanDecision(hash32(9)));
     await expect(card.locator("[data-latest-line]")).toHaveText("BUY NVDAc · $50.00");
@@ -300,41 +291,28 @@ for (const vp of VIEWPORTS) {
     await expect(card.locator("[data-latest-when]")).toHaveText(/^\w{3} \d{1,2} \w{3} \d{2}:\d{2} ET · block /);
     await expect(card.locator("[data-latest-when]")).not.toContainText("ago");
     await expect(card.locator("[data-ticker-gloss]")).toHaveText("NVDAc (NVIDIA, a B20 token on Base)");
-    // The card stands alone: the landing quotes no round note recorded in the build (first-glance plan, PR B).
     await expect(page.locator("[data-hero-note]")).toHaveCount(0);
     await expect(card.locator("[data-verdict]:not(svg)")).toContainText(REASON_LABEL[LONGEST]);
-
-    // Since 2026-12-02 the Weighbook's row 2 counts the Decisions this build records, and its lamp adds the one read
-    // after it.
     await expect(card).not.toContainText("read from Base by your browser");
-    await expect(page.locator("#top [data-wb-lamp]")).toHaveText(/^Base · live to block [\d,]+ · \+1 since build$/);
     const rows = card.getByRole("list", { name: "Recent decisions" }).getByRole("listitem");
     await expect(rows).toHaveCount(3);
     await expect(rows.nth(1).getByRole("link")).toHaveAttribute("href", basescanDecision(NEWEST.transactionHash));
     await expect(card.locator("[data-verdict]:not(svg)")).toHaveAttribute("data-reason", LONGEST);
-    await page.screenshot({ path: `test-results/screens/landing-mainnet-live-${vp.width}.png` });
-
-    if (vp.width === 1440) {
-      await expect(page.locator("[data-vault-bar]")).toHaveText(`Last Decision ${AGE} ago.`);
-      // With the longest refusal on the card, both CTAs stay in the first screen, and so does the whole finding; the card
-      // sits in the hero's second row, under the Weighbook (amendment 1, section 4 L1).
-      for (const cta of await page.locator("[data-hero-cta]").all()) expect(await bottom(cta)).toBeLessThanOrEqual(vp.height);
-      expect(await bottom(page.locator("#top [data-hero-finding] figcaption"))).toBeLessThanOrEqual(vp.height);
-    } else {
-      await expect(page.locator("[data-vault-bar]")).toBeHidden();
-    }
+    await page.screenshot({ path: `test-results/screens/proof-engine-live-${vp.width}.png` });
     expect(errors).toEqual([]);
   });
 }
 
 for (const vp of VIEWPORTS) {
-  test(`at ${vp.width}x${vp.height} a compute bill reads as a bill on a neutral verdict plate, never as a trade or as Allowed`, async ({ page }) => {
+  test(`at ${vp.width}x${vp.height} a compute bill reads as a bill on /proof's neutral verdict plate, never as a trade or as Allowed`, async ({
+    page,
+  }) => {
     const errors = collectErrors(page);
     await page.setViewportSize(vp);
     await page.clock.setFixedTime(NOW_MS);
     await routeLiveRpc(page, "weekend");
     await routeVault(page, billScenario);
-    await page.goto("/");
+    await page.goto("/proof");
 
     const card = vaultCard(page);
     await expect(card).toHaveAttribute("data-vault-card", "live");
@@ -353,12 +331,8 @@ for (const vp of VIEWPORTS) {
     const rows = card.getByRole("list", { name: "Recent decisions" }).getByRole("listitem");
     await expect(rows.first()).toHaveAttribute("data-decision", "bill");
     await expect(rows.first()).toContainText(BILL_LINE);
-    await expect(page.locator("#top")).not.toContainText("PAY_EXPENSE");
-    await page.screenshot({ path: `test-results/screens/landing-bill-${vp.width}.png` });
-
-    if (vp.width === 1440) {
-      for (const cta of await page.locator("[data-hero-cta]").all()) expect(await bottom(cta)).toBeLessThanOrEqual(vp.height);
-    }
+    await expect(page.locator(ENGINE)).not.toContainText("PAY_EXPENSE");
+    await page.screenshot({ path: `test-results/screens/proof-bill-${vp.width}.png` });
     expect(errors).toEqual([]);
   });
 }
@@ -376,7 +350,6 @@ function gapAboveFooter(page: Page) {
 for (const vp of VIEWPORTS) {
   test(`at ${vp.width}x${vp.height} no empty band opens above "Watch it say no."`, async ({ page }) => {
     await page.setViewportSize(vp);
-    await routeLiveRpc(page, "weekend");
     await page.goto("/");
     await page.locator("footer h2").scrollIntoViewIfNeeded();
     // Spec 2026-11-27 section 4: the last section ends on the footer's own padding, not on a section's full one too.
@@ -387,37 +360,23 @@ for (const vp of VIEWPORTS) {
 }
 
 for (const vp of VIEWPORTS) {
-  test(`at ${vp.width}x${vp.height} Claude's reason shows once, ${vp.width < 640 ? "in How it works" : "at the foot of the hero"}`, async ({ page }) => {
+  test(`at ${vp.width}x${vp.height} Claude's reason shows once, in How it works`, async ({ page }) => {
     await page.setViewportSize(vp);
-    await routeLiveRpc(page, "weekend");
     await page.goto("/");
-    const inTop = page.locator("#top [data-hero-reason]");
-    const inHow = page.locator("#how [data-hero-reason]");
-    if (vp.width >= 640) {
-      await expect(inTop).toBeVisible();
-      await expect(inHow).toBeHidden();
-      return;
-    }
-    // Cold read of 2026-11-28, gap 6: below sm the card leaves the hero for How it works, so a phone reader reaches the
-    // problem, and then the "why", sooner. Since spec 2026-11-28 ("a calmer first screen", section 2) the vault's real
-    // answers sit between the hero and the film and show the problem by example first. The guard is split in two, each
-    // measured once the fonts are in: everything above the Problem but that block keeps the bound it had before it, and
-    // the block keeps its own, RECORD_MAX_PHONE. Since 2026-12-02 the Weighbook is a block of its own too, with its own
-    // bound, WEIGHBOOK_MAX_PHONE; the three-steps row it replaced was inside the 3,200. Since amendment 1 (section 4 L1)
-    // the hero's finding is one more, with FINDING_MAX_PHONE, and the looks (L4) another, with LOOKS_MAX_PHONE.
-    await expect(inTop).toBeHidden();
-    await expect(inHow).toBeVisible();
+    // Since the paper redesign (PLAN section 3) the hero holds no copy of it: How it works shows it at every width.
+    await expect(page.locator("#top [data-hero-reason]")).toHaveCount(0);
+    await expect(page.locator("#how [data-hero-reason]")).toBeVisible();
+    await expect(page.locator("[data-hero-reason]")).toHaveCount(1);
+    if (vp.width >= 640) return;
+    // A phone reader reaches the problem soon: everything above it but the record's night band and the looks keeps
+    // HERO_MAX_PHONE, and those two keep their own bounds, each measured once the fonts are in.
     await page.evaluate(() => document.fonts.ready);
     const problem = page.getByRole("heading", { level: 2, name: "Tokenized stocks trade 24/7. Their prices don't." });
     const problemTop = await problem.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
     const record = (await page.locator("#record").boundingBox())!.height;
-    const book = (await page.locator("#top [data-weighbook]").boundingBox())!.height;
-    const finding = (await page.locator("#top [data-hero-finding]").boundingBox())!.height;
     const looks = (await page.locator("#looks").boundingBox())!.height;
-    expect(problemTop - record - book - finding - looks).toBeLessThanOrEqual(3200);
+    expect(problemTop - record - looks).toBeLessThanOrEqual(HERO_MAX_PHONE);
     expect(looks).toBeLessThanOrEqual(LOOKS_MAX_PHONE);
-    expect(book).toBeLessThanOrEqual(WEIGHBOOK_MAX_PHONE);
-    expect(finding).toBeLessThanOrEqual(FINDING_MAX_PHONE);
     expect(record).toBeLessThanOrEqual(RECORD_MAX_PHONE);
     const { violations } = await new AxeBuilder({ page }).include("#how [data-hero-reason]").analyze();
     expect(violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target.join(" ")) }))).toEqual([]);
@@ -425,8 +384,8 @@ for (const vp of VIEWPORTS) {
 }
 
 /**
- * Every visible run of text in the first screen with its computed font size, and where it sits: the H1, the live
- * strip's verdict line, a verdict plate of the vault card or the hero's finding sentence, or the strip's block number.
+ * Every visible run of text in the first screen with its computed font size, and where it sits: the H1, a verdict
+ * (the stage's "No.", the live strip's verdict line, a verdict plate), or the strip's block number.
  */
 function firstScreenSizes(page: Page) {
   return page.evaluate(() => {
@@ -440,18 +399,25 @@ function firstScreenSizes(page: Page) {
       range.selectNodeContents(n);
       const r = range.getBoundingClientRect();
       if (r.width === 0 || r.height === 0 || r.bottom <= 0 || r.top >= window.innerHeight || r.right <= 0 || r.left >= window.innerWidth) continue;
-      // Since amendment 1 (section 4 L1) the hero's finding sentence says two of the vault's answers in words ("The
-      // vault said no. ... the vault said yes."), so it counts as a verdict here, as the strip's line and the card's plate do.
-      const where = el.closest("h1")
-        ? "h1"
-        : el.closest("[data-verdict-line], [data-verdict], [data-finding-sentence]")
-          ? "verdict"
-          : el.closest(".readout-figure")
-            ? "block"
-            : "other";
+      const where = el.closest("h1") ? "h1" : el.closest("[data-verdict-line], [data-verdict], .verdict") ? "verdict" : el.closest(".readout-figure") ? "block" : "other";
       runs.push({ px: Number.parseFloat(getComputedStyle(el).fontSize), text, in: where });
     }
     return runs;
+  });
+}
+
+// PLAN PR 2 (landing-mainnet.spec 486-525): the largest text in the landing's first screen after the H1 is still a
+// verdict, now the stage's "No."; the strip's clauses moved with the strip to /now.
+for (const vp of VIEWPORTS) {
+  test(`at ${vp.width}x${vp.height} the largest text in the landing's first screen after the H1 is the stage's verdict`, async ({ page }) => {
+    await page.setViewportSize(vp);
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    const runs = (await firstScreenSizes(page)).filter((r) => r.in !== "h1");
+    const largest = Math.max(...runs.map((r) => r.px));
+    const top = runs.filter((r) => r.px === largest);
+    expect(top.map((r) => r.text)).toEqual(["No."]);
+    expect(top.filter((r) => r.in !== "verdict"), `the ${largest} px text`).toEqual([]);
   });
 }
 
@@ -484,47 +450,28 @@ const READINGS = [
 ] as const;
 
 for (const vp of VIEWPORTS) for (const reading of READINGS) {
-  test(`at ${vp.width}x${vp.height} with ${reading.name}, the largest text in the first screen after the H1 is a verdict, and the strip sets its verdict above and larger than the block number`, async ({
-    page,
-  }) => {
+  test(`at ${vp.width}x${vp.height} with ${reading.name}, /now's strip sets its verdict above and larger than the block number`, async ({ page }) => {
     await page.setViewportSize(vp);
     await page.clock.install({ time: reading.clock * 1000 });
     await routeLiveRpc(page, reading.scenario());
-    await page.goto("/");
-    const strip = page.locator("#top [data-live-strip]");
+    await page.goto("/now");
+    const strip = page.locator("[data-now-weigh] [data-live-strip]");
     await expect(strip).toHaveAttribute("data-live-strip", "live");
-    await expect(strip.locator("[data-verdict-line]")).toHaveAttribute("data-verdict-line", reading.kind);
-    await page.evaluate(() => document.fonts.ready);
-    // Since 2026-12-02 (plan "First glance", PR C) a phone's first screen holds the Weighbook under the CTAs, and the
-    // strip follows it: at 390 px the rule holds for the screen a reader scrolls to that ends with the strip (the vault
-    // card, with its own verdict plate, follows below it).
-    if (vp.width === 390)
-      await strip.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().bottom + window.scrollY - window.innerHeight + 8));
-
-    const runs = (await firstScreenSizes(page)).filter((r) => r.in !== "h1");
-    const largest = Math.max(...runs.map((r) => r.px));
-    const top = runs.filter((r) => r.px === largest);
-    expect(top.length).toBeGreaterThan(0);
-    expect(top.filter((r) => r.in !== "verdict"), `the ${largest} px text`).toEqual([]);
-    // The block number is no longer the largest numeral on the screen.
-    expect(runs.filter((r) => r.in === "block").every((r) => r.px < largest)).toBe(true);
-
     const line = strip.locator("[data-verdict-line]");
+    await expect(line).toHaveAttribute("data-verdict-line", reading.kind);
+    await page.evaluate(() => document.fonts.ready);
     // A mixed line keeps its reasons at the strip's 13 px; its verb, Refused, is set at the verdict size.
     const verdict = reading.kind === "mixed" ? line.locator("[data-verdict-word]") : line;
     const block = strip.locator(".readout-figure");
     const size = (l: Locator) => l.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
-    // At 390 px the vault card is below the first screen, so the strip's verdict is the largest text after the H1; at
-    // 1440 px the card's verdict plate, beside it, is.
-    if (vp.width === 390) expect(await size(verdict)).toBe(largest);
     expect(await size(verdict)).toBeGreaterThan(await size(block));
     expect((await line.boundingBox())!.y).toBeLessThan((await block.boundingBox())!.y);
     const shot = reading.kind === "refuse-all" ? "" : `-${reading.name.replaceAll(" ", "-")}`;
-    await page.screenshot({ path: `test-results/screens/landing-verdict-first${shot}-${vp.width}.png` });
+    await page.screenshot({ path: `test-results/screens/now-verdict-first${shot}-${vp.width}.png` });
   });
 }
 
-test("when Base does not answer, the landing shows the recorded Decisions and reads again on Read again", async ({ page }) => {
+test("when Base does not answer, /proof's card shows the recorded Decisions", async ({ page }) => {
   const errors: { text: string; url: string }[] = [];
   page.on("console", (m) => {
     if (m.type() === "error") errors.push({ text: m.text(), url: m.location().url });
@@ -532,31 +479,17 @@ test("when Base does not answer, the landing shows the recorded Decisions and re
   page.on("pageerror", (e) => errors.push({ text: e.message, url: "" }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(NOW_MS);
-  const rpc = await routeLiveRpc(page, "down");
-  await page.goto("/");
+  await routeLiveRpc(page, "down");
+  await page.goto("/proof");
 
   const card = vaultCard(page);
   await expect(card).toHaveAttribute("data-vault-card", "recorded", { timeout: 20_000 });
   await expect(firstRowLink(page)).toHaveAttribute("href", basescanDecision(NEWEST.transactionHash));
   await expect(card).toContainText("recorded · could not read Base");
-  // Since 2026-12-02 (plan "First glance", PR C) the Weighbook's lamp says so for the whole hero, and holds the one
-  // Read again: the card's footnote went with its count line.
-  const lamp = page.locator("#top [data-wb-lamp]");
-  await expect(lamp).toHaveAttribute("data-wb-lamp", "recorded");
-  await expect(lamp).toContainText("Base unreachable · recorded counts");
   const rows = card.getByRole("list", { name: "Recent decisions" }).getByRole("listitem");
   // The card lists the three newest of them.
   await expect(rows).toHaveCount(Math.min(RECORDED.length, 3));
   for (const [i, r] of RECORDED.slice(0, 3).entries()) await expect(rows.nth(i).getByRole("link")).toHaveAttribute("href", basescanDecision(r.transactionHash));
-  await expect(page.locator("[data-vault-bar]")).toHaveCount(0);
-
-  rpc.set("weekend");
-  await routeVault(page);
-  await lamp.getByRole("button", { name: "Read again" }).click();
-  await expect(card).toHaveAttribute("data-vault-card", "live");
-  await expect(rows).toHaveCount(3);
-  await expect(lamp).toHaveAttribute("data-wb-lamp", "live");
-  await expect(page.getByRole("button", { name: "Read again" })).toHaveCount(0);
 
   // The only errors are the 503s of the hosts that did not answer.
   const originOf = (url: string) => (URL.canParse(url) ? new URL(url).origin : "");
@@ -602,21 +535,30 @@ for (const [width, height] of [
       });
       await page.clock.install({ time: ARRIVAL_AT * 1000 });
       await routeLiveRpc(page, { results: fixtureResults(ARRIVAL_AT - 4), open: false, preview: "MARKET_CLOSED" });
+      let failed = 0;
       if (read === "live") await routeVault(page, recordedScenario());
       else
         await page.route(
           (url) => RPC_HOSTS.includes(url.host),
           async (route) => {
             const body = route.request().method() === "POST" ? (route.request().postDataJSON() as { method?: string } | unknown[] | null) : null;
-            if (Array.isArray(body) || (body as { method?: string } | null)?.method === "eth_getLogs") return route.fulfill({ status: 503, body: "unavailable" });
+            if (Array.isArray(body) || (body as { method?: string } | null)?.method === "eth_getLogs") {
+              failed += 1;
+              return route.fulfill({ status: 503, body: "unavailable" });
+            }
             return route.fallback();
           },
         );
       await page.goto("/");
-      await expect(page.locator("#top [data-live-strip]")).toHaveAttribute("data-live-strip", "live", { timeout: 20_000 });
-      const card = vaultCard(page);
-      await expect(card).toHaveAttribute("data-vault-card", read, { timeout: 60_000 });
-      if (read === "live") await expect(card.locator("[data-latest-kicker]")).toHaveText("LATEST DECISION · 5 h 37 min ago");
+      // Since the paper redesign the landing's first screen reads nothing (PLAN PR 2); the vault's read feeds the
+      // sections under it, the rulebook's cap line among them, which says "live" once it lands.
+      const plate = page.locator("#mandate [data-weight-source]");
+      if (read === "live") await expect(plate).toHaveText("live", { timeout: 60_000 });
+      else {
+        await expect.poll(() => failed, { timeout: 60_000 }).toBeGreaterThan(0);
+        await page.waitForLoadState("networkidle");
+        await expect(plate).toHaveText("recorded");
+      }
       // Every animation that ends has ended, then two frames.
       await page.evaluate(() =>
         Promise.all(
@@ -677,10 +619,11 @@ test("at 1440 px the Menu gives way to the pages, and the problem section links 
 
 // The rulebook's cap line (components/sections/WeightCap.tsx) on a production build: the committed keyless read,
 // "recorded", while Base does not answer; then the live vault's cap once the landing's one read of the vault lands,
-// "live", at the same height, so the plate's words move nothing. The card is far below the first screen, where the
-// CLS tests above cannot see a shift, so its height is held here. The cap is test/fixtures/decision-txs.json's. At 360
-// the line is just too narrow for "recorded" beside the cap but wide enough for "live", so the plate keeps the longer
-// word's width (WeightCap.tsx) or the line would lose a row when the read lands.
+// "live", on a second load (the landing's Read again left with the Weighbook, PLAN PR 2), at the same height, so the
+// plate's words move nothing. The card is far below the first screen, where the CLS tests above cannot see a shift, so
+// its height is held here. The cap is test/fixtures/decision-txs.json's. At 360 the line is just too narrow for
+// "recorded" beside the cap but wide enough for "live", so the plate keeps the longer word's width (WeightCap.tsx) or
+// the line would lose a row when the read lands.
 for (const vp of [
   { width: 360, height: 780 },
   { width: 390, height: 844 },
@@ -693,8 +636,7 @@ for (const vp of [
     await page.clock.setFixedTime(NOW_MS);
     const rpc = await routeLiveRpc(page, "down");
     await page.goto("/");
-    const card = vaultCard(page);
-    await expect(card).toHaveAttribute("data-vault-card", "recorded", { timeout: 20_000 });
+    await page.waitForLoadState("networkidle");
     const row = page.locator("#mandate [data-rules] > li").filter({ has: page.locator("[data-weight-source]") });
     const plate = row.locator("[data-weight-source]");
     await expect(row).toHaveCount(1);
@@ -702,11 +644,12 @@ for (const vp of [
     await expect(row.locator("[data-weight-value]")).toHaveText(bpsText(txs.caps.after));
     const recorded = (await row.boundingBox())!.height;
 
+    // Since the paper redesign the landing has no Read again of its own (its lamp left with the Weighbook, PLAN PR 2):
+    // the same page, loaded again with Base answering.
     rpc.set("weekend");
     await routeVault(page, recordedScenario());
-    await page.locator("#top [data-wb-lamp]").getByRole("button", { name: "Read again" }).click();
-    await expect(card).toHaveAttribute("data-vault-card", "live");
-    await expect(plate).toHaveText("live");
+    await page.reload();
+    await expect(plate).toHaveText("live", { timeout: 60_000 });
     await expect(plate).toHaveAttribute("data-plate", "live");
     await expect(row.locator("[data-weight-value]")).toHaveText(bpsText(txs.caps.after));
     expect((await row.boundingBox())!.height).toBe(recorded);

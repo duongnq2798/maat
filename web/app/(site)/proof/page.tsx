@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Footer } from "@/components/sections/Footer";
 import { Nav } from "@/components/sections/Nav";
+import { ProofEngine } from "@/components/sections/ProofEngine";
 import { Rehearsal, REHEARSAL_DOWN } from "@/components/sections/Rehearsal";
 import { Weighbook } from "@/components/sections/Weighbook";
 import { DECISIONS } from "@/content/weighbook";
@@ -45,6 +46,7 @@ export default function ProofPage() {
             <Weighbook className="wb-page" lamp={<ProofLamp recorded={DECISIONS.total} />} briefs={false} down={REHEARSAL_DOWN} />
           }
           summary={<ProofSummary />}
+          engine={<ProofEngine />}
           rehearsal={<Rehearsal page="proof" />}
         />
       </main>

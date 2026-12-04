@@ -19,7 +19,19 @@ import {
   shipsPublicly,
 } from "@/lib/check-out";
 import { formatHours, PUBLISHED } from "@/content/gap-index";
+import { STAGE, STAGE_POSED, stageWords } from "@/content/hero-stage";
 import { SITE } from "@/lib/site";
+
+/** The landing's first screen as the export writes it (paper redesign, PLAN section 2): the stage posed, the tape, the fine print. */
+const TOP = [
+  '<header id="top" class="hero-paper"><div class="hero frame"><div class="hero-text">',
+  "<h1>The AI agent that knows when not to trade.</h1>",
+  `<p data-fine="" class="hero-fine">${SITE.footerLine}<!-- --> <span class="hero-fine-x">Unaudited, small on purpose.</span></p></div>`,
+  `<figure data-stage="" data-n="${STAGE_POSED.n}" aria-labelledby="stage-cap" class="stage">`,
+  `<p data-verdict="" data-tone="no" class="st-verdict">${STAGE_POSED.word}.</p><p><b>a</b> <!-- -->${stageWords(STAGE_POSED).b}</p></figure></div>`,
+  `<nav data-tape=""><ol class="rt-row">${STAGE.map((d) => `<li class="rt-cell" data-n="${d.n}"></li>`).join("")}</ol></nav>`,
+  "</header>",
+].join("");
 
 const GOOD = [
   '<!DOCTYPE html><html lang="en" class="f"><head>',
@@ -30,14 +42,8 @@ const GOOD = [
   `<meta name="twitter:site" content="${SITE.xHandle}"/>`,
   '<script src="/_next/static/chunks/main.js" async=""></script>',
   "</head><body>",
-  "<h1>The AI agent that knows when not to trade.</h1>",
-  '<div data-live-strip="reading" class="l"><span role="status" aria-live="polite" class="sr-only">Reading Base mainnet…</span>',
-  '<div aria-hidden="true" data-weigh-figure=""><svg viewBox="0 0 30 30" data-verdict="reading" data-tone="inverse" class="balance"></svg></div>',
-  '<div data-weigh-caption="" data-weigh="reading"><span>reading Base…</span></div>',
-  '<p class="m-0">Reading Base mainnet…</p><noscript><p class="m-0">The live line needs JavaScript.</p></noscript></div>',
+  TOP,
   '<a href="#ledger">Open the ledger</a>',
-  '<div role="tabpanel" id="engine-panel-mainnet" aria-labelledby="engine-tab-mainnet"><div data-vault-card="reading" class="c"></div></div>',
-  '<div role="tabpanel" id="engine-panel-fork" aria-labelledby="engine-tab-fork" hidden=""></div>',
   '<section id="try"><div role="status" aria-live="polite" aria-atomic="true" class="s">',
   '<div data-verdict="allowed" data-reason="OK" class="v"></div></div></section>',
   '<section id="ledger"></section>',
@@ -57,14 +63,17 @@ describe("checkExport", () => {
     ["a link without a target", GOOD.replace('href="#ledger"', 'href="#nowhere"'), /#nowhere/],
     ["a third-party script", GOOD.replace("/_next/static/chunks/main.js", "https://cdn.example/x.js"), /third-party script/],
     ["Google Fonts", GOOD.replace("</head>", '<link href="https://fonts.googleapis.com/css2"/></head>'), /Google Fonts/],
-    // The engine card opens on the mainnet vault; the fork run is drawn only once its tab is opened (WOW plan V1).
-    ["no mainnet face", GOOD.replace("<div data-vault-card=", "<div data-other="), /mainnet vault/],
+    // The first screen is the record itself, final in the static HTML (paper redesign, PLAN section 2).
+    ["no hero", GOOD.replace(TOP, ""), /#top is missing/],
     [
-      "a fork replay drawn in the HTML",
-      GOOD.replace('hidden=""></div>', 'hidden=""><div role="status"><div data-verdict="refused"></div></div></div>'),
-      /fork run's tab panel/,
+      "a stage posed on another Decision",
+      GOOD.replace(`data-n="${STAGE_POSED.n}" aria-labelledby`, 'data-n="4" aria-labelledby'),
+      /not posed on Decision/,
     ],
-    ["a fork panel that is not hidden", GOOD.replace('aria-labelledby="engine-tab-fork" hidden=""', 'aria-labelledby="engine-tab-fork"'), /fork run's tab panel/],
+    ["a stage with no verdict", GOOD.replace(`>${STAGE_POSED.word}.</p>`, "></p>"), /verdict/],
+    ["a stage with no sentence", GOOD.replace(stageWords(STAGE_POSED).b, ""), /sentence/],
+    ["a tape short of a Decision", GOOD.replace('<li class="rt-cell" data-n="1"></li>', ""), /tape/],
+    ["fine print without the disclosure", GOOD.replace(SITE.footerLine, "Small on purpose."), /fine print/],
     ["a wrong title", GOOD.replace(SITE.title, "Maat"), /title/],
     ["no simulator section", GOOD.replace('id="try"', 'id="trial"'), /#try is missing/],
     [
@@ -72,19 +81,8 @@ describe("checkExport", () => {
       GOOD.replace('data-verdict="allowed" data-reason="OK"', 'data-verdict="refused" data-reason="OK"'),
       /simulator's default verdict/,
     ],
-    ["no live strip reading state", GOOD.replaceAll("Reading Base mainnet…", ""), /live strip's reading state/],
-    ["no Weighing first frame", GOOD.replace('data-weigh="reading"', 'data-weigh="MARKET_CLOSED"'), /Weighing's first frame/],
-    ["a tipped beam in the first frame", GOOD.replace('data-verdict="reading" data-tone', 'data-verdict="refused" data-tone'), /Weighing's first frame/],
-    [
-      "a baked preview of the vault",
-      GOOD.replace("<span>reading Base…</span>", "<span data-weigh-plate>PREVIEW · eth_call at block 64,040,426 · not a Decision</span>"),
-      /preview of the vault/,
-    ],
-    [
-      "a baked LIVE pill",
-      GOOD.replace("</h1>", '</h1><span class="p"><span aria-hidden="true"></span>LIVE</span>'),
-      /LIVE pill/,
-    ],
+    ["a baked preview of the vault", GOOD.replace("</h1>", "</h1><span>eth_call at block 64,040,426</span>"), /preview of the vault/],
+    ["a baked LIVE pill", GOOD.replace("</h1>", '</h1><span class="p"><span aria-hidden="true"></span>LIVE</span>'), /LIVE pill/],
     [
       "a baked block link",
       GOOD.replace("</h1>", '</h1><a href="https://basescan.org/block/60013066">Base block 60,013,066</a>'),
@@ -127,6 +125,9 @@ const NOW = [
   '<main id="main"><h1 class="m-0 text-ink">Right now on Base</h1>',
   '<div data-now-board="reading" class="b"><span role="status" aria-live="polite" class="sr-only">Reading Base mainnet…</span>',
   '<p class="m-0">Reading Base mainnet…</p></div>',
+  '<section data-now-weigh="" aria-label="A buy right now"><div data-live-strip="reading" class="l">',
+  '<div aria-hidden="true" data-weigh-figure=""><svg viewBox="0 0 30 30" data-verdict="reading" data-tone="inverse" class="balance"></svg></div>',
+  '<div data-weigh-caption="" data-weigh="reading"><span>reading Base…</span></div></div></section>',
   '<section data-market-week="waiting"><ol data-week-days><li>Mon</li></ol></section>',
   '<a href="https://basescan.org/address/0xcA11bde05977b3631167028862bE2a173976CA11">0xcA11bde05977b3631167028862bE2a173976CA11</a>',
   "</main></body></html>",
@@ -159,7 +160,24 @@ describe("checkNowPage", () => {
     ["a week drawn at build time", NOW.replace('data-market-week="waiting"', 'data-market-week="drawn"'), /market week/],
     ["a baked now line", NOW.replace("<li>Mon</li>", '<li>Mon<span data-now-marker=""></span></li>'), /now line/],
     ["a baked session line", NOW.replace("</h1>", '</h1><p data-session-line="closed">NYSE closed</p>'), /session line/],
-    ["a baked Decision tick", NOW.replace("<li>Mon</li>", '<li>Mon<span data-tick="" data-verdict="refused"></span></li>'), /Decision tick/],
+    [
+      "a baked Decision tick",
+      NOW.replace("<li>Mon</li>", '<li>Mon<span data-tick="" data-verdict="refused"></span></li>'),
+      /Decision tick/,
+    ],
+    // The live strip, here since the paper redesign (PLAN section 3): its Weighing paints a level beam until Base answers.
+    ["no live strip", NOW.replace('data-live-strip="reading"', ""), /live strip is not on \/now/],
+    ["no Weighing first frame", NOW.replace('data-weigh="reading"', 'data-weigh="MARKET_CLOSED"'), /Weighing's first frame/],
+    [
+      "a tipped beam in the first frame",
+      NOW.replace('data-verdict="reading" data-tone', 'data-verdict="refused" data-tone'),
+      /Weighing's first frame/,
+    ],
+    [
+      "a baked preview of the vault",
+      NOW.replace("<span>reading Base…</span>", "<span data-weigh-plate>eth_call at block 64,040,426</span>"),
+      /preview of the vault/,
+    ],
     ["a baked agent note", NOW.replace("</main>", '<aside data-agent-note="">Latest note</aside></main>'), /agent note/],
     ["a link without a target", NOW.replace('href="#main"', 'href="#nowhere"'), /#nowhere/],
     ["a third-party script", NOW.replace("/_next/static/chunks/main.js", "https://cdn.example/x.js"), /third-party script/],

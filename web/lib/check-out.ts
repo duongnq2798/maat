@@ -5,6 +5,7 @@ import { DEFAULT_SCENARIO, evaluate, replay } from "../content/simulator";
 import { DATA_COMPONENTS } from "./docs/data-components";
 import { INDEX_NOTE_START, markdownLines, markdownUrl } from "./docs/markdown";
 import { OG_IMAGE_SIZE, ogImageUrl } from "./docs/og";
+import { STAGE, STAGE_POSED, stageWords } from "../content/hero-stage";
 import { SITE } from "./site";
 
 /** Problems with the exported landing page; an empty list means it is ready to ship. */
@@ -22,17 +23,16 @@ export function checkExport(html: string): string[] {
   need(html.includes('<meta name="twitter:card" content="summary_large_image"/>'), "twitter:card is not summary_large_image");
   need(html.includes(`<meta name="twitter:site" content="${SITE.xHandle}"/>`), "twitter:site is not the X handle");
 
-  // Crawlers, link previews and no-JS readers never hydrate. The hero's engine card opens on the mainnet vault, and the
-  // fork run is drawn only once its tab is opened (WOW plan V1): the HTML holds the mainnet face and the fork's empty,
-  // labelled, hidden panel, never a replay nobody asked for.
-  need(
-    /<div role="tabpanel" id="engine-panel-mainnet" aria-labelledby="engine-tab-mainnet"><div data-vault-card=/.test(html),
-    "the hero's engine card does not open on the mainnet vault in the exported HTML",
-  );
-  need(
-    /<div role="tabpanel" id="engine-panel-fork" aria-labelledby="engine-tab-fork" hidden=""><\/div>/.test(html),
-    "the fork run's tab panel is missing, not hidden or not empty in the exported HTML",
-  );
+  // Crawlers, link previews and no-JS readers never hydrate. The first screen (paper redesign, PLAN section 2) is the
+  // record itself: the stage is posed on the finding's refusal, its verdict and refusal sentence are final, the tape
+  // holds every recorded Decision, and the hero's fine print opens with the disclosure (amendment 2, ruling M6).
+  const top = /<header id="top"[\s\S]*?<\/header>/.exec(html)?.[0] ?? "";
+  need(top !== "", "the hero #top is missing");
+  need(top.includes(`data-stage="" data-n="${STAGE_POSED.n}"`), `the stage is not posed on Decision ${STAGE_POSED.n} in the exported HTML`);
+  need(top.includes(`>${STAGE_POSED.word}.</p>`), `the stage's verdict "${STAGE_POSED.word}." is not in the exported HTML`);
+  need(top.includes(stageWords(STAGE_POSED).b), "the stage's sentence is not in the exported HTML");
+  need((top.match(/class="rt-cell"/g) ?? []).length === STAGE.length, `the tape does not hold all ${STAGE.length} recorded Decisions`);
+  need(top.includes(`data-fine="" class="hero-fine">${SITE.footerLine}`), "the hero's fine print does not open with SITE.footerLine");
 
   // The simulator opens on the fork's allowed BUY; no-JS readers see that verdict in its own live region.
   const sim = evaluate(replay(DEFAULT_SCENARIO.etDay, DEFAULT_SCENARIO.tape), DEFAULT_SCENARIO.intent);
@@ -47,17 +47,11 @@ export function checkExport(html: string): string[] {
     `the simulator's default verdict (${simVerdict} · ${sim.reason}) is not in the exported HTML`,
   );
 
-  // The live strip reads Base in the browser: the export holds its reading state and never a chain value, a live pill or a
-  // verdict.
-  need(html.includes("Reading Base mainnet"), "the live strip's reading state is not in the exported HTML");
+  // The live strip and the engine card left the landing (PLAN section 3: checkNowPage and checkProofPage hold their first
+  // frames now), and no reading of Base is ever baked into the page: no live pill, no block, no verdict line.
   need(!html.includes(">LIVE<"), "the exported HTML shows a LIVE pill, so a reading was baked into the page");
   need(!html.includes("basescan.org/block/"), "the exported HTML links a Base block, so a reading was baked into the page");
   need(!html.includes("data-verdict-line"), "the exported HTML holds a verdict line, so a reading was baked into the page");
-  // The Weighing (WOW plan V1) paints a level beam, unlit ticks and "reading Base…" until the vault answers in the browser.
-  need(
-    html.includes('data-weigh="reading"') && /<svg[^>]*\sdata-verdict="reading"[^>]*\sdata-tone="inverse"/.test(html),
-    "the Weighing's first frame (a level beam, unlit ticks, reading Base…) is not in the exported HTML",
-  );
   need(
     !html.includes("data-weigh-verdict") && !html.includes("eth_call at block"),
     "the exported HTML holds a preview of the vault, so a reading was baked into the page",
@@ -139,8 +133,22 @@ export function checkNowPage(html: string): string[] {
   need(html.includes('data-market-week="waiting"'), "the market week's waiting state is not in the exported HTML");
   need(!html.includes("data-now-marker"), "the exported HTML holds the week's now line, so a clock was baked into the page");
   need(!html.includes("data-session-line="), "the exported HTML holds a session line, so a reading was baked into the page");
-  need(!html.includes("data-tick"), "the exported HTML holds a Decision tick, so a read of the vault was baked into the page");
+  // A Decision tick on the week is data-tick=""; the Weighing's Balance draws its nine checks as data-tick="SKIP" until the
+  // vault answers, which is no reading.
+  need(!html.includes('data-tick=""'), "the exported HTML holds a Decision tick, so a read of the vault was baked into the page");
   need(!html.includes("data-agent-note"), "the exported HTML holds the agent note, so a read of the journal was baked into the page");
+
+  // The live strip, here since the paper redesign (PLAN section 3), reads Base in the browser too. The Weighing (WOW plan
+  // V1) paints a level beam, unlit ticks and "reading Base…" until the vault answers, and no preview is baked in.
+  need(html.includes("data-live-strip"), "the live strip is not on /now");
+  need(
+    html.includes('data-weigh="reading"') && /<svg[^>]*\sdata-verdict="reading"[^>]*\sdata-tone="inverse"/.test(html),
+    "the Weighing's first frame (a level beam, unlit ticks, reading Base…) is not in the exported HTML",
+  );
+  need(
+    !html.includes("data-weigh-verdict") && !html.includes("eth_call at block"),
+    "the exported HTML holds a preview of the vault, so a reading was baked into the page",
+  );
 
   for (const [, id] of html.matchAll(/<a[^>]*\shref="#([^"]+)"/g)) {
     need(html.includes(` id="${id}"`), `link #${id} has no target`);
@@ -596,6 +604,17 @@ export function checkProofPage(opts: { html: string; inboxRecorded: boolean; sit
 
   const markup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
   need(markup.includes(PROOF_RULE_MARK), " does not hold the counting rule in its markup");
+  // The engine card, here since the paper redesign (PLAN section 3). Crawlers, link previews and no-JS readers never
+  // hydrate: it opens on the mainnet vault, and the fork run is drawn only once its tab is opened (WOW plan V1), so the
+  // HTML holds the mainnet face and the fork's empty, labelled, hidden panel, never a replay nobody asked for.
+  need(
+    /<div role="tabpanel" id="engine-panel-mainnet" aria-labelledby="engine-tab-mainnet"><div data-vault-card=/.test(markup),
+    "the engine card does not open on the mainnet vault in the exported HTML",
+  );
+  need(
+    /<div role="tabpanel" id="engine-panel-fork" aria-labelledby="engine-tab-fork" hidden=""><\/div>/.test(markup),
+    "the fork run's tab panel is missing, not hidden or not empty in the exported HTML",
+  );
   // A line's text, through the cells a count is drawn in (CountDigits: one span per character).
   const valueOf = (key: string) => new RegExp(`data-testid="proof-${key}"[^>]*>([\\s\\S]*?)</dd>`).exec(markup)?.[1]?.replace(/<[^>]*>/g, "");
   const values = PROOF_BRIEF_LINES.map(valueOf);

@@ -37,7 +37,7 @@ export const QUOTES = {
  * of fork-eval results (design.md B4 State B) needs its own committed label first; none is drawn yet.
  */
 export const FOOTERS = {
-  trade: q(TRADE_FOOTER, "web/lib/card/model.ts"),
+  trade: q(TRADE_FOOTER, "web/lib/site.ts"),
   data: q(GAP_FOOTER, "web/lib/card/gap.ts"),
   stamp: q("Not traction and not an outside brief.", "docs/security/fork-evals/README.md", "not traction and not an outside brief"),
 } as const;

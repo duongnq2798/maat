@@ -18,6 +18,11 @@ export const SITE = {
   disclaimer:
     "Maat is an experiment built for Base Stocks Maxxing. It holds only its own treasury, gives no investment advice, confers no shareholder rights and is not offered to US persons.",
   tagline: "Every trade is weighed.",
+  /**
+   * The short disclosure every trade card carries (lib/card/model.ts FOOTER) and the landing's first screen shows at every
+   * width (amendment 2, ruling M6): the hero's fine print, in bold above SITE.disclaimer in the footer.
+   */
+  footerLine: "Own treasury only. Not offered to US persons.",
 } as const;
 
 /** A file of the repo on GitHub, at main. */

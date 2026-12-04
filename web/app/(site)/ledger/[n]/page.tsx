@@ -11,6 +11,7 @@ import { EvidenceChip } from "@/components/ui/EvidenceChip";
 import { DECISION_PAGES, decisionHeading, decisionOgImage, decisionPage, decisionPath, hashGroups, type DecisionPage } from "@/content/decision-pages";
 import { FACTS } from "@/content/facts";
 import { formatInt, numberWord } from "@/content/format";
+import { FINDING_PAIR, FINDING_SENTENCE } from "@/content/hero-finding";
 import { reasonGloss } from "@/content/hero-reason";
 import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
 import { basescanDecision } from "@/lib/chain/basescan";
@@ -50,6 +51,26 @@ export async function generateMetadata({ params }: { params: Promise<{ n: string
     openGraph: { type: "article", url: path, siteName: SITE.name, title, description, locale: "en_US", images: [image] },
     twitter: { card: "summary_large_image", site: SITE.xHandle, creator: SITE.xHandle, title, description, images: [image] },
   };
+}
+
+/**
+ * The finding the landing's stage replays (content/hero-finding.ts): the same stock, nearly the same amount, refused on
+ * Thanksgiving night and allowed the next morning. Its sentence left the landing's first screen with the paper redesign
+ * (PLAN section 3) for the pair's own pages, each of which links the other. Nothing on any other Decision's page.
+ */
+function Finding({ n }: { n: number }) {
+  const [no, yes] = FINDING_PAIR.map((s) => s.n);
+  if (n !== no && n !== yes) return null;
+  const other = n === no ? yes! : no!;
+  return (
+    <p data-finding="" className="max-w-[720px] border-l-2 border-line-strong pl-4 text-[15px] leading-[1.55] text-ink-body">
+      <span data-finding-sentence="">{FINDING_SENTENCE}</span> {n === no ? "The yes is " : "The no is "}
+      <a href={decisionPath(other)} className="font-medium text-accent underline underline-offset-2">
+        Decision{" "}{other}
+      </a>
+      .
+    </p>
+  );
 }
 
 function Fact({ term, children }: { term: string; children: React.ReactNode }) {
@@ -347,6 +368,7 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
             <p data-story-sentence="" className="lead" style={{ textWrap: "pretty" }}>
               {glue(storySentence(p))}
             </p>
+            <Finding n={p.n} />
             <p data-recorded="" className="max-w-[720px] text-sm text-ink-2">
               Recorded with this build from Base mainnet. This page reads Base only when you replay the Decision. Basescan
               shows the transaction as Base has it.

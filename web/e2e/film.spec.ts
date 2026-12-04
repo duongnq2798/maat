@@ -1,7 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { FILM } from "../content/film";
-import { FILM_CTA } from "../content/hero";
 import { LIVE_RPCS } from "../lib/live/rpc";
 import { routeLiveRpc } from "./fake-live-rpc";
 import { collectErrors, expectTapTargets, JOURNAL_RAW_URL, serveEmptyJournal } from "./helpers";
@@ -32,7 +31,7 @@ function requests(page: Page): string[] {
 /** The site's own origin, then the hosts the landing reads Base and the agent's journal from. */
 const allowedOrigins = (site: string) => [new URL(site).origin, ...LIVE_RPCS, new URL(JOURNAL_RAW_URL).origin];
 
-test("the hero's film CTA opens the band, which loads no byte of the cut before play, and the cut plays from the site", async ({
+test("the footer's film link opens the band, which loads no byte of the cut before play, and the cut plays from the site", async ({
   page,
   baseURL,
 }) => {
@@ -42,9 +41,8 @@ test("the hero's film CTA opens the band, which loads no byte of the cut before 
   await page.goto("/", { waitUntil: "networkidle" });
 
   // A real click: it opens the band, and it is the visitor's gesture that lets the page start the cut below.
-  // Since spec 2026-11-30 (landing "brief the agent first") the film is the hero's second CTA, after "Brief the agent".
-  const cta = page.locator("[data-hero-cta]").nth(1);
-  await expect(cta).toHaveText(FILM_CTA.label);
+  // Since the paper redesign (PLAN section 2) the hero's CTAs are the dare and the record; the footer opens the film.
+  const cta = page.locator("footer").getByRole("link", { name: "Watch the film" });
   await cta.click();
   await expect(page).toHaveURL(/#film$/);
   const video = page.locator("#film video");

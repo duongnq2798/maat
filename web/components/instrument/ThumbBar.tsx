@@ -69,7 +69,7 @@ type Mode = "none" | "shown" | "hidden";
  * no CTA either, and the bar carries one there as on a phone (review of PR #229).
  * Mounted from app/(site)/page.tsx, never from the Hero.
  */
-export function ThumbBar({ href = "/ask", label = "Brief the agent" }: { href?: string; label?: string }) {
+export function ThumbBar({ href = "/ask", label = "Brief the agent", arrow }: { href?: string; label?: string; arrow?: string }) {
   const live = useLiveIfAny();
   const [mode, setMode] = useState<Mode>("none");
 
@@ -103,6 +103,24 @@ export function ThumbBar({ href = "/ask", label = "Brief the agent" }: { href?: 
 
   if (mode === "none") return null;
   const shown = mode === "shown";
+  // A page with no reading of its own (the landing since the paper redesign, PLAN section 2) gets the bar as one wide
+  // button: the hero's first CTA, nothing else.
+  if (live === null) {
+    return (
+      <div
+        data-thumb-bar={mode}
+        inert={!shown}
+        className="thumb-bar fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 xl:hidden"
+      >
+        <div className="wrap py-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">
+          <a href={href} className="hero-btn hero-btn-primary w-full">
+            {label}
+            {arrow ? <span aria-hidden="true">{` ${arrow}`}</span> : null}
+          </a>
+        </div>
+      </div>
+    );
+  }
   // A reading the visitor holds (Pause) is not "right now": the bar says it has no live reading, its lamp unlit.
   const state = live?.hold ? undefined : live?.state;
   const word = thumbWord(state);
@@ -123,6 +141,7 @@ export function ThumbBar({ href = "/ask", label = "Brief the agent" }: { href?: 
         </span>
         <a href={href} className="pill-dark min-h-11 shrink-0 px-4 py-2.5 text-sm">
           {label}
+          {arrow ? <span aria-hidden="true">{` ${arrow}`}</span> : null}
         </a>
       </div>
     </div>

@@ -285,10 +285,12 @@ describe("the Weighbook's words", () => {
     // /proof leaves the foot's brief counts to its own live count; by default the foot names them.
     const proofFoot = render(<Weighbook briefs={false} />).container.querySelector(".wb-foot")!;
     expect(text(proofFoot)).toBe("What this does not prove: unaudited · our own small treasury, on purpose →");
-    // The Weighbook's module imports no client code, so a page that renders it static ships no lamp script; the landing
-    // passes WeighbookLive in the hero, and /proof its ProofLamp.
+    // The Weighbook's module imports no client code, so a page that renders it static ships no lamp script; /proof passes
+    // its ProofLamp. The landing's hero holds no Weighbook since the paper redesign (PLAN section 3).
     expect(readFileSync("components/sections/Weighbook.tsx", "utf8")).not.toMatch(/^import [^;]*(WeighbookLive|VaultDecisions)/m);
-    expect(readFileSync("components/sections/Hero.tsx", "utf8")).toMatch(/lamp=\{<WeighbookLive recorded=\{DECISIONS\.total\} \/>\}/);
-    expect(readFileSync("app/(site)/proof/page.tsx", "utf8")).toMatch(/lamp=\{<ProofLamp recorded=\{DECISIONS\.total\} \/>\} briefs=\{false\}/);
+    expect(readFileSync("components/sections/Hero.tsx", "utf8")).not.toMatch(/<Weighbook\b|import [^;]*Weighbook/);
+    expect(readFileSync("app/(site)/proof/page.tsx", "utf8")).toMatch(
+      /lamp=\{<ProofLamp recorded=\{DECISIONS\.total\} \/>\} briefs=\{false\}/,
+    );
   });
 });

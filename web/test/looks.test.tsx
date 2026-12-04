@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Hero, WEIGHBOOK_DOWN } from "@/components/sections/Hero";
 import { Looks } from "@/components/sections/Looks";
 import { holidayName, localTime, sessionWindow } from "@/content/calendar";
 import { DECISION_PAGES } from "@/content/decision-pages";
@@ -179,12 +178,8 @@ describe("chart C1, looks by day", () => {
   });
 });
 
-describe("the Weighbook's row 1", () => {
-  it("links down to the looks, which the landing holds after the film", () => {
-    expect(WEIGHBOOK_DOWN.rounds).toEqual({ href: "#looks", label: "Looks by day" });
-    const { container } = render(<Hero />);
-    const down = container.querySelector<HTMLAnchorElement>('[data-wb-row="rounds"] a[data-wb-down]')!;
-    expect(down.getAttribute("href")).toBe("#looks");
+describe("where the looks stand", () => {
+  it("follow the film on the landing (the Weighbook that linked down to them left the first screen for /proof, PLAN section 3)", () => {
     const page = readFileSync(join(__dirname, "..", "app/(site)/page.tsx"), "utf8");
     expect(page.indexOf("<Looks />")).toBeGreaterThan(page.indexOf("<Film />"));
   });

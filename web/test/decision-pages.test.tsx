@@ -9,6 +9,7 @@ import { CLAUDE_WORDS, quoted } from "@/components/ui/ClaudeWords";
 import { DECISION_ORDER, decisionNumber } from "@/content/decision-numbers";
 import { DECISION_PAGES, decisionHeading, decisionOgImage, decisionPage, decisionPath, hashGroups } from "@/content/decision-pages";
 import { formatInt } from "@/content/format";
+import { FINDING_PAIR, FINDING_SENTENCE } from "@/content/hero-finding";
 import { glue, storyAnswer, storySentence, storyWhat, storyWho, storyWhy, lookCostLine } from "@/lib/story/sentence";
 import { HERO_REASON_NEXT, HERO_REASON_TX, heroReason } from "@/content/hero-reason";
 import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
@@ -311,6 +312,25 @@ describe("the plain receipt on every /ledger/<n>", () => {
       const { container, unmount } = await view(String(p.n));
       const caption = container.querySelector<HTMLElement>("[data-claude-caption]")!;
       expect(within(caption).getByRole("link", { name: "Check it yourself" })).toHaveAttribute("href", "#check-it-yourself");
+      unmount();
+    }
+  });
+
+  // The finding's sentence left the landing's first screen with the paper redesign (PLAN section 3: "FINDING_SENTENCE
+  // moves to /ledger/3"). It lands on both Decisions of the pair, each linking the other, and on no other page.
+  it("tells the finding on the pair's two pages only, each linking the other", async () => {
+    const [no, yes] = FINDING_PAIR.map((s) => s.n);
+    for (const p of DECISION_PAGES) {
+      const { container, unmount } = await view(String(p.n));
+      const finding = container.querySelector<HTMLElement>("[data-finding]");
+      if (p.n !== no && p.n !== yes) {
+        expect(finding, `Decision ${p.n}`).toBeNull();
+      } else {
+        expect(finding!.querySelector("[data-finding-sentence]")!.textContent).toBe(FINDING_SENTENCE);
+        const other = p.n === no ? yes : no;
+        // "Decision" and its number are bound with a no-break space, so a narrow column never splits them.
+        expect(within(finding!).getByRole("link", { name: `Decision ${other}` })).toHaveAttribute("href", decisionPath(other!));
+      }
       unmount();
     }
   });

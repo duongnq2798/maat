@@ -2,7 +2,9 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import Page from "@/app/(site)/page";
+import { ProofEngine } from "@/components/sections/ProofEngine";
 import { recordedRows } from "@/components/sections/vault-rows";
+import { ASK_CTA } from "@/content/hero";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { REASON_GROUPS, REASON_LABEL, REASON_MEANING, REASONS, type RefusalCode } from "@/content/reasons";
 import { SITE } from "@/lib/site";
@@ -25,12 +27,10 @@ describe("landing page", () => {
     const c = setup();
     const ids = new Set([...c.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute("href")!.slice(1)));
     // The nav lists pages, not the landing's sections, so the in-page links are the skip link, the home link and the
-    // hero's and the sections' own links. Its first CTA and the footer's "Watch the film" open the film band (spec
-    // 2026-11-27 section 2); its audience line's "agent builders" opens the builders' section (cold read of 2026-11-28,
-    // gap 1). The hero's three steps, which opened How it works, gave way to the Weighbook on 2026-12-02, whose links
-    // open pages, and since amendment 1 (section 4 L1) its row 2 opens the wall of marks, its row 1 the looks (L4) and
-    // its rows 3 and 4 the rehearsal (L8).
-    expect([...ids].sort()).toEqual(["agents", "film", "looks", "main", "reasons", "record", "rehearsal", "top", "try"]);
+    // hero's and the sections' own links. The footer's "Watch the film" opens the film band (spec 2026-11-27 section 2).
+    // Since the paper redesign (PLAN sections 2 and 3) the hero's second CTA opens the record under it, and the audience
+    // line and the Weighbook, whose rows opened the looks and the rehearsal, left the first screen.
+    expect([...ids].sort()).toEqual(["film", "main", "reasons", "record", "top", "try"]);
     for (const id of ids) expect(c.querySelector(`#${id}`), `#${id}`).not.toBeNull();
   });
 
@@ -85,42 +85,48 @@ describe("landing page", () => {
   });
 
   // Spec 2026-11-27 section 3: every number of the fork test or the simulator carries a badge, "fork · 5-7 Nov" or
-  // "simulated", in the Problem charts and the simulator too; the hero's mainnet face carries none.
-  it("badges every fork or simulated number: the Problem's premiums and multiplier, the replay and the simulator", { timeout: 15_000 }, async () => {
-    const c = setup();
-    // WOW plan V1: the replay renders when its tab is chosen.
-    fireEvent.click(screen.getByRole("tab", { name: "Before mainnet (fork test)" }));
-    // The panel's chunk loads on the click: a first import in the test runner can take over a second.
-    await screen.findByRole("group", { name: "Choose a moment" }, { timeout: 8000 });
-    const badges = (root: Element, kind: "fork" | "simulated") =>
-      [...root.querySelectorAll<HTMLElement>(`[data-badge="${kind}"]`)].map((b) => b.textContent);
-    const problem = c.querySelector('section[aria-labelledby="problem-title"]')!;
-    const replay = c.querySelector("#engine-panel-fork")!;
-    const sim = c.querySelector("#try")!;
-    const [week, premium, multiplier] = [...problem.querySelectorAll("article")];
-    expect(badges(premium!, "fork")).toEqual(["fork · 5-7 Nov"]);
-    expect(badges(multiplier!, "fork")).toEqual(["fork · 5-7 Nov"]);
-    // The week chart draws the contract's calendar, not a fork reading: no badge.
-    expect(week!.querySelector("[data-badge]")).toBeNull();
-    expect(badges(replay, "fork")).toEqual(["fork · 5-7 Nov · block 53,551,627"]);
-    expect(c.querySelector("#engine-panel-mainnet [data-badge]")).toBeNull();
-    expect(badges(sim, "simulated")).toEqual(["simulated", "simulated"]);
-    const fixed = [...sim.querySelectorAll("li[data-fixed]")];
-    expect(fixed.length).toBeGreaterThan(0);
-    for (const row of fixed) expect(badges(row, "fork")).toEqual(["fork · 5-7 Nov"]);
-    // The notes under the simulator that give the fork test's block, feed age, premiums and starting balance carry its
-    // badge too; the note on what the simulator simulates carries none.
-    const notes = [...sim.querySelectorAll<HTMLElement>("p[data-try-note]")];
-    expect(notes.map((n) => [n.dataset.tryNote, badges(n, "fork")])).toEqual([
-      ["Simulated", []],
-      ["Fixed at fork values", ["fork · 5-7 Nov"]],
-      ["Starting point", ["fork · 5-7 Nov"]],
-    ]);
-    // Every badge sits on a number of the fork test or the simulator: none elsewhere on the page.
-    const elsewhere = [...c.querySelectorAll("[data-badge]")].filter((b) => !problem.contains(b) && !sim.contains(b) && !replay.contains(b));
-    expect(elsewhere).toEqual([]);
-    for (const b of c.querySelectorAll("[data-badge]")) expect(b).toHaveAttribute("title");
-  });
+  // "simulated", in the Problem charts and the simulator too. The engine card, whose fork replay carries its own badge
+  // and whose mainnet face carries none, moved to /proof with the paper redesign (PLAN section 3): it is weighed there.
+  it(
+    "badges every fork or simulated number: the Problem's premiums and multiplier, the replay and the simulator",
+    { timeout: 15_000 },
+    async () => {
+      const engine = render(<ProofEngine />).container;
+      // WOW plan V1: the replay renders when its tab is chosen.
+      fireEvent.click(within(engine).getByRole("tab", { name: "Before mainnet (fork test)" }));
+      // The panel's chunk loads on the click: a first import in the test runner can take over a second.
+      await within(engine).findByRole("group", { name: "Choose a moment" }, { timeout: 8000 });
+      const badges = (root: Element, kind: "fork" | "simulated") =>
+        [...root.querySelectorAll<HTMLElement>(`[data-badge="${kind}"]`)].map((b) => b.textContent);
+      expect(badges(engine.querySelector("#engine-panel-fork")!, "fork")).toEqual(["fork · 5-7 Nov · block 53,551,627"]);
+      expect(engine.querySelector("#engine-panel-mainnet [data-badge]")).toBeNull();
+      const c = setup();
+      expect(c.querySelector("[data-hero-card], [role='tab']")).toBeNull();
+      const problem = c.querySelector('section[aria-labelledby="problem-title"]')!;
+      const sim = c.querySelector("#try")!;
+      const [week, premium, multiplier] = [...problem.querySelectorAll("article")];
+      expect(badges(premium!, "fork")).toEqual(["fork · 5-7 Nov"]);
+      expect(badges(multiplier!, "fork")).toEqual(["fork · 5-7 Nov"]);
+      // The week chart draws the contract's calendar, not a fork reading: no badge.
+      expect(week!.querySelector("[data-badge]")).toBeNull();
+      expect(badges(sim, "simulated")).toEqual(["simulated", "simulated"]);
+      const fixed = [...sim.querySelectorAll("li[data-fixed]")];
+      expect(fixed.length).toBeGreaterThan(0);
+      for (const row of fixed) expect(badges(row, "fork")).toEqual(["fork · 5-7 Nov"]);
+      // The notes under the simulator that give the fork test's block, feed age, premiums and starting balance carry its
+      // badge too; the note on what the simulator simulates carries none.
+      const notes = [...sim.querySelectorAll<HTMLElement>("p[data-try-note]")];
+      expect(notes.map((n) => [n.dataset.tryNote, badges(n, "fork")])).toEqual([
+        ["Simulated", []],
+        ["Fixed at fork values", ["fork · 5-7 Nov"]],
+        ["Starting point", ["fork · 5-7 Nov"]],
+      ]);
+      // Every badge sits on a number of the fork test or the simulator: none elsewhere on the page.
+      const elsewhere = [...c.querySelectorAll("[data-badge]")].filter((b) => !problem.contains(b) && !sim.contains(b));
+      expect(elsewhere).toEqual([]);
+      for (const b of c.querySelectorAll("[data-badge]")) expect(b).toHaveAttribute("title");
+    },
+  );
 
   // Spec 2026-11-27 section 3: the five groups show by default with their counts and plain labels; "Show all 19" opens
   // the codes; MARKET_CLOSED stays highlighted in both views.
@@ -240,12 +246,12 @@ describe("landing page", () => {
 
   it("closes with the CTA, disclaimer and tagline verbatim", () => {
     setup();
-    // Spec 2026-11-30 (landing "brief the agent first"): /ask leads the hero's CTAs and the footer's.
-    const briefs = screen.getAllByRole("link", { name: "Brief the agent" });
-    expect(briefs.map((a) => [a.closest("header, footer")!.tagName, a.getAttribute("href")])).toEqual([
-      ["HEADER", "/ask"],
-      ["FOOTER", "/ask"],
-    ]);
+    // Spec 2026-11-30 (landing "brief the agent first"): /ask leads the hero's CTAs and the footer's. Since the paper
+    // redesign (PLAN section 2) the hero's says /ask's dare in /ask's own words.
+    const ask = (name: string) =>
+      screen.getAllByRole("link", { name }).map((a) => [a.closest("header, footer")!.tagName, a.getAttribute("href")]);
+    expect(ask(ASK_CTA.label)).toEqual([["HEADER", "/ask"]]);
+    expect(ask("Brief the agent")).toEqual([["FOOTER", "/ask"]]);
     expect(screen.getByRole("link", { name: "Follow @maatonbase" })).toHaveAttribute("href", SITE.xUrl);
     // Spec 2026-11-27 section 2: "Watch it say no." gains the film, in the page on the landing.
     expect(screen.getByRole("link", { name: "Watch the film" })).toHaveAttribute("href", "#film");
@@ -276,19 +282,15 @@ describe("landing page", () => {
     expect(text).not.toContain("event Decision");
   });
 
-  // Cold read of 2026-11-28, gap 6: below sm Claude's reason shows in How it works, from sm at the foot of the hero.
-  it("shows Claude's reason once per breakpoint", () => {
+  // Cold read of 2026-11-28, gap 6, and the paper redesign (PLAN section 3, "HeroReason → #how quote, once on /"): the
+  // hero's copy left the first screen with the engine card, so How it works shows Claude's reason at every width.
+  it("shows Claude's reason once, in How it works, at every width", () => {
     const c = setup();
     const figures = [...c.querySelectorAll("figure[data-hero-reason]")];
-    expect(figures).toHaveLength(2);
-    const inTop = c.querySelector("#top figure[data-hero-reason]")!;
-    const inHow = c.querySelector("#how figure[data-hero-reason]")!;
-    expect(inTop.getAttribute("class")!.split(" ")).toContain("max-sm:hidden");
-    expect(inHow.getAttribute("class")!.split(" ")).toContain("sm:hidden");
-    // The same words: only the round line's place differs, after the attribution on a phone (review of PR #120).
-    const pieces = (fig: Element) => [...fig.querySelectorAll("figcaption > *, blockquote, figcaption + div > *")].map((e) => e.textContent).sort();
-    expect(pieces(inHow)).toEqual(pieces(inTop));
-    expect(inHow.textContent!.length).toBe(inTop.textContent!.length);
+    expect(figures).toHaveLength(1);
+    expect(figures[0]!.closest("#how")).not.toBeNull();
+    expect(figures[0]!.getAttribute("class")!.split(" ")).not.toEqual(expect.arrayContaining(["sm:hidden"]));
+    expect(c.querySelector("#top figure[data-hero-reason]")).toBeNull();
   });
 
   it("uses no raster images", () => {

@@ -80,7 +80,7 @@ describe("the live strip in its Readout (spec 2026-11-23 sections 3.5 and 6.1; s
     expect(block).toHaveTextContent("LIVE");
     expect(block).toHaveTextContent("10:00 ET");
     expect(block).toHaveTextContent("All 13 tokenized stocks");
-    expect(screen.getByRole("link", { name: "All 13 tokenized stocks" })).toHaveAttribute("href", "/now");
+    expect(screen.getByRole("link", { name: "All 13 tokenized stocks" })).toHaveAttribute("href", "#now-board");
     expect(s.querySelectorAll("[aria-live]")).toHaveLength(1);
     expect(s.querySelectorAll('[role="status"]')).toHaveLength(1);
   });

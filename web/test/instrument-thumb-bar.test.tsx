@@ -7,7 +7,7 @@ import Page from "@/app/(site)/page";
 import { ThumbBar, thumbLamp, thumbShown, thumbWord } from "@/components/instrument/ThumbBar";
 import { LiveSnapshotProvider } from "@/components/live/LiveSnapshotProvider";
 import { LiveStrip } from "@/components/live/LiveStrip";
-import { THUMB_TRY, TRY_LINK } from "@/content/hero";
+import { ASK_CTA, THUMB_TRY, TRY_LINK } from "@/content/hero";
 import { classify } from "@/lib/live/freshness";
 import type { LiveReader } from "@/lib/live/rpc";
 import { type Answer, advance, fakeReader, FRI, installLiveClocks, readingAt, SAT } from "./helpers/fake-reader";
@@ -182,9 +182,32 @@ describe("the ThumbBar (spec 2026-11-23 sections 6.2 and 11 item 12)", () => {
     expect(link.textContent).toBe("Try the simulator");
   });
 
-  it("is mounted by the landing with its own /ask link while the owner's switch has /ask open, else the simulator's", () => {
-    // The landing passes no props while /ask is open, so the defaults above hold.
-    expect(readFileSync("app/(site)/page.tsx", "utf8")).toContain("<ThumbBar {...(ASK_OPEN ? {} : THUMB_TRY)} />");
+  it("is mounted by the landing with the hero's first CTA while the owner's switch has /ask open, else the simulator's", () => {
+    // Since the paper redesign (PLAN section 2) the bar says the hero's dare, "Try to talk it into a bad trade →".
+    expect(readFileSync("app/(site)/page.tsx", "utf8")).toContain(
+      "<ThumbBar {...(ASK_OPEN ? { label: ASK_CTA.label, arrow: ASK_CTA.arrow } : THUMB_TRY)} />",
+    );
+  });
+
+  it("is one wide button with no lamp on a page with no reading of its own, as the landing since the paper redesign", async () => {
+    vi.stubGlobal("IntersectionObserver", FakeIO);
+    const view = render(
+      <>
+        <a data-hero-cta="" href="/ask">
+          Try
+        </a>
+        <ThumbBar label={ASK_CTA.label} arrow={ASK_CTA.arrow} />
+        <footer />
+      </>,
+    );
+    const io = FakeIO.all[0]!;
+    io.report(view.container.querySelector("[data-hero-cta]")!, false, -10);
+    const bar = view.container.querySelector("[data-thumb-bar]")!;
+    expect(bar).toHaveAttribute("data-thumb-bar", "shown");
+    expect(bar.querySelector("[data-thumb-verdict], [data-lamp]")).toBeNull();
+    const links = [...bar.querySelectorAll("a")];
+    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([[`${ASK_CTA.label} →`, "/ask"]]);
+    expect(links[0]!.className.split(" ")).toEqual(expect.arrayContaining(["hero-btn", "hero-btn-primary", "w-full"]));
   });
 
   it("shows while the CTAs are below the screen, as in a phone's first screen since amendment 1, and hides when one comes into view", async () => {
@@ -287,8 +310,8 @@ describe("the ThumbBar (spec 2026-11-23 sections 6.2 and 11 item 12)", () => {
     expect(html).not.toContain("data-thumb-bar");
     expect(html).not.toContain("REFUSE");
     expect(html).not.toMatch(/data-lamp="(pass|refuse)"/);
-    expect(html.match(/data-live-strip=/g)).toHaveLength(1);
-    expect(html).toContain('data-live-strip="reading"');
+    // The live strip reads Base on /now since the paper redesign (PLAN section 3), not on the landing.
+    expect(html).not.toContain("data-live-strip");
   });
 
   it("slides over --t-flip, and appears without sliding under reduced motion", () => {

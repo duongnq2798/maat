@@ -37,7 +37,7 @@ describe("the hall behind the wall of marks (spec 2026-12-03 section 2.3; amendm
   it("has left the hero: no hall part behind #top, whose grid is its content alone", () => {
     render(<Hero />);
     expect(document.querySelector("#top [data-hall-art], #top [data-hall-glow]")).toBeNull();
-    expect(classes(document.querySelector("#top > .wrap")!)).not.toContain("isolate");
+    expect(classes(document.querySelector("#top > .hero")!)).not.toContain("isolate");
   });
 
   it("spans from the band's top edge to 10 px under the wall", () => {
@@ -132,7 +132,8 @@ describe("the hall behind the wall of marks (spec 2026-12-03 section 2.3; amendm
     render(<Hero />);
     const h1 = screen.getByRole("heading", { level: 1 });
     expect(h1).toHaveTextContent("The AI agent that knows when not to trade.");
-    const span = h1.querySelector("span")!;
+    // Its last two set lines (the paper hero sets the H1 in four, PLAN section 2).
+    const span = h1.querySelector(".text-accent")!;
     expect(classes(span)).toEqual(["text-accent"]);
     expect(span).toHaveTextContent("when not to trade.");
   });

@@ -29,7 +29,7 @@ export const BAND_TEXT: Readonly<Record<Exclude<CardKind, "mainnet">, string>> =
 };
 
 /** The short footer the post voice requires on any image that shows a stock token or a trade. Every card carries it. */
-export const FOOTER = "Own treasury only. Not offered to US persons.";
+export const FOOTER = SITE.footerLine;
 /** The sign-off every card carries. */
 export const SIGN_OFF = SITE.tagline;
 

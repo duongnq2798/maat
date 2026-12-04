@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { checkProofPage } from "@/lib/check-out";
 
+/** The engine card's two tab panels as the export writes them: the mainnet face reading, the fork run not drawn. */
+const ENGINE = [
+  '<div role="tabpanel" id="engine-panel-mainnet" aria-labelledby="engine-tab-mainnet"><div data-vault-card="reading" class="c"></div></div>',
+  '<div role="tabpanel" id="engine-panel-fork" aria-labelledby="engine-tab-fork" hidden=""></div>',
+].join("");
+
 describe("checkProofPage", () => {
   const page = (body: string, head = "") =>
     [
@@ -11,6 +17,8 @@ describe("checkProofPage", () => {
       head,
       '<script src="/_next/static/chunks/proof.js" async=""></script>',
       `</head><body><a href="#main">Skip</a><main id="main"><h1 class="h2">Proof</h1>${body}`,
+      // The engine card, here since the paper redesign (PLAN section 3): the mainnet face drawn, the fork panel empty.
+      ENGINE,
       "<h2>The counting rule</h2><p><strong>Lines kept apart.</strong> No line is ever added to another.</p>",
       "</main></body></html>",
     ].join("");
@@ -25,6 +33,14 @@ describe("checkProofPage", () => {
   it("passes the not-recorded page before the inbox is recorded, and the reading page after", () => {
     expect(check(NOT_RECORDED, false)).toEqual([]);
     expect(check(READING, true)).toEqual([]);
+  });
+
+  it("holds the engine card's first frame: the mainnet face, and the fork run drawn only once its tab is opened", () => {
+    expect(check(READING.replace("<div data-vault-card=", "<div data-other="), true).join(" ")).toMatch(/mainnet vault/);
+    const drawn = READING.replace('hidden=""></div>', 'hidden=""><div role="status"><div data-verdict="refused"></div></div></div>');
+    expect(check(drawn, true).join(" ")).toMatch(/fork run's tab panel/);
+    const shown = READING.replace('aria-labelledby="engine-tab-fork" hidden=""', 'aria-labelledby="engine-tab-fork"');
+    expect(check(shown, true).join(" ")).toMatch(/fork run's tab panel/);
   });
 
   it("fails when the static state does not match the deployments table", () => {
