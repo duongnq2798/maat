@@ -103,6 +103,13 @@ function HeroKey({ className }: { className: string }) {
  * the finding's sentence, both marks and both verdicts, and the ThumbBar carries "Brief the agent" until the CTAs come
  * into view (components/instrument/ThumbBar.tsx). The DOM follows the phone's order, so a screen reader and the Tab key
  * meet the parts in the same order at every width; from xl each row's grid places them (ROW).
+ *
+ * Since 2026-12-04 (owner's report of a white gap at 1860 px) the second row's two columns end together from xl: the
+ * left holds the live strip, its text links and the quote of Claude's reason, stacked so the quote reads at the
+ * column's full width; the right holds the Weighbook. The engine card is the hero's last row, the width of both columns
+ * (its latest Decision and verdict on the left, the recent list or the nine checks beside them), so a card that grows
+ * as the live read lands never opens a band beside it. e2e/hero-columns.spec.ts holds the two columns' bottoms within
+ * 24 px at 1280, 1440 and 1920 px.
  */
 export function Hero() {
   return (
@@ -176,10 +183,10 @@ export function Hero() {
               </a>
             </div>
           </div>
-          <div className="mt-10 flex min-w-0 flex-col gap-4 xl:col-start-2 xl:row-start-3 xl:mt-8">
+          <div className="mt-10 flex min-w-0 flex-col gap-4 xl:col-span-2 xl:col-start-1 xl:row-start-3 xl:mt-12">
             <HeroCard evidence={HERO_EVIDENCE} />
           </div>
-          <HeroReason className="mt-5 max-sm:hidden xl:col-span-1 xl:col-start-1 xl:row-span-2 xl:row-start-2 xl:mt-8" />
+          <HeroReason className="mt-5 max-sm:hidden xl:col-span-1 xl:col-start-1 xl:row-start-2 xl:mt-6 xl:grid-cols-1" />
         </div>
       </div>
     </header>

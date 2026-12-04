@@ -293,6 +293,9 @@ describe("the landing's view of the mainnet vault", () => {
 
     const c = card(container);
     expect(c.querySelector("[data-latest-line]")).toHaveTextContent(line);
+    // Balanced, so the line's two rows share its words: in the half-width column of the hero's last row (from xl) it
+    // would otherwise leave "address" alone on its second row. Balance moves words, never adds a row (CLS 0).
+    expect(c.querySelector("[data-latest-line]")!.className.split(" ")).toContain("[text-wrap:balance]");
     const verdict = c.querySelector<HTMLElement>("[data-verdict]:not(svg)")!;
     expect(verdict).toHaveAttribute("data-verdict", "bill");
     expect(verdict).toHaveTextContent("Paid");
