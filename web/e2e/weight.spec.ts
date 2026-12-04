@@ -180,9 +180,15 @@ const FONT_TOLERANCE = 1_000;
  * weigh /proof at 353,510 and 356,225 B without fonts (+2,715: HTML +2,437, CSS +258, JS +20), so it needs
  * 496,206 + 2,715 = 498,921 B. Under ruling A4 its total is rounded as above: 499,500 is the need plus 0.12%. /ask
  * (525,745 B) and /ledger (526,163 B) stay under their totals; no JS ratchet moves.
+ *
+ * /ask rose a fifth time, under the same ruling A4, for each brief's mark and its card (traction plan T8, PR #238
+ * feat/brief-sigil-card). The mark and the card load in their own chunk once the feed has a brief, so what /ask links
+ * gains is the feed's lazy imports and the webpack runtime's map of that chunk. CI weighed main at 4e0c52db at JS 355,304
+ * and 525,856 B in all, and feat/brief-sigil-card merged with main at 65a02104 at JS 355,655 (+351) and 526,206 B in
+ * all, with the same CSS (18,743 B). Rounded as above: 527,000 is the need plus 0.15%. Its JS ratchet does not move.
  */
 const RATCHETS = {
-  "/ask": { js: 356_000, total: 526_000 },
+  "/ask": { js: 356_000, total: 527_000 },
   "/ledger": { js: 339_000, total: 526_500 },
   "/proof": { js: 329_000, total: 499_500 },
   "/gap-index": { js: 156_000, total: 598_000 },
