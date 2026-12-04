@@ -664,12 +664,20 @@ const RULES = String.raw`
 `;
 
 /**
- * The rules as the page ships them: no comments, no whitespace around a brace, a semicolon or a comma, none after a
- * colon (a selector's pseudo-class never has one after its colon), and no semicolon before a closing brace.
+ * Packs a stylesheet as the page ships it: no comments, no whitespace around a brace, a semicolon or a comma, none
+ * after a colon (a selector's pseudo-class never has one after its colon), and no semicolon before a closing brace. It
+ * opens on a statement of the shared stylesheet's own layer order, so rules in the components layer sit under the
+ * utilities. The landing's paper sections (./section-css.ts) ship their rules the same way.
  */
-export const HERO_CSS = `@layer theme,base,components,utilities;${RULES.replace(/\/\*[\s\S]*?\*\//g, "")
-  .replace(/\s+/g, " ")
-  .replace(/\s*([{};,])\s*/g, "$1")
-  .replace(/:\s+/g, ":")
-  .replace(/;\}/g, "}")
-  .trim()}`;
+export function packCss(rules: string): string {
+  return `@layer theme,base,components,utilities;${rules
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\s+/g, " ")
+    .replace(/\s*([{};,])\s*/g, "$1")
+    .replace(/:\s+/g, ":")
+    .replace(/;\}/g, "}")
+    .trim()}`;
+}
+
+/** The hero's rules as the page ships them (packCss). */
+export const HERO_CSS = packCss(RULES);

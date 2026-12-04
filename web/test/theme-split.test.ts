@@ -75,17 +75,10 @@ describe("the theme split (spec 2026-12-03 amendment 1, section 1)", () => {
     expect(src("components/sections/FilmPoster.tsx")).not.toContain("data-played");
   });
 
-  it("keeps the band's own night forms: lit verdict words on the wall's tiles, never Base Blue", () => {
-    const wall = src("components/sections/SigilWall.tsx");
-    expect(wall).toContain('refused: "text-refuse-lit"');
-    expect(wall).toContain('allowed: "text-pass-lit"');
-    expect(wall).not.toMatch(/text-accent\b/);
-  });
-
-  it("gives the band hard edges: a 1 px night-line rule top and bottom, no gradient, fade or shadow into paper", () => {
-    const wall = src("components/sections/SigilWall.tsx");
-    const band = /<section\s+id="record"[\s\S]*?className="([^"]*)"/.exec(wall)![1]!;
-    expect(band.split(" ")).toEqual(expect.arrayContaining(["border-y", "border-night-line", "overflow-hidden"]));
-    expect(band).not.toMatch(/gradient|shadow|mask|blur/);
+  it("draws the record under the hero on paper, in Base Blue and ember, with no night token (amendment 2, ruling M1)", () => {
+    const record = src("components/sections/Record.tsx") + src("components/sections/section-css.ts");
+    expect(record).not.toMatch(/data-world=|tone="night"|color-night|lcd|pass-lit|refuse-lit/);
+    expect(record).toContain("var(--color-accent)");
+    expect(record).toContain("var(--color-refuse)");
   });
 });

@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import Page from "@/app/(site)/page";
 import { AnnouncementBar } from "@/components/sections/AnnouncementBar";
 import { Hero } from "@/components/sections/Hero";
 import { Nav } from "@/components/sections/Nav";
-import { STACK, TreasuryLoop } from "@/components/sections/TreasuryLoop";
 import { ASK_OPEN } from "@/content/ask-open";
 import { ASK_CTA, HERO_AUDIENCE, HERO_DEFINITION, HERO_SUB } from "@/content/hero";
 import { SITE } from "@/lib/site";
@@ -231,15 +231,32 @@ describe("hero", () => {
 });
 
 describe("built on", () => {
-  // Since the landing's second pass (redesign "One balance", Q8) the stack closes the treasury loop's section instead of
-  // a band of its own: a list named "Built on", whose visible label a screen reader does not count as a name.
-  it("names the stack in text only, as a list at the foot of the treasury loop", () => {
-    render(<TreasuryLoop />);
-    const section = screen.getByRole("region", { name: "Buying is live. Its first bill is paid." });
-    const list = within(section).getByRole("list", { name: "Built on" });
-    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual([...STACK]);
-    expect(STACK).toEqual(["Base", "B20 stocks", "Chainlink", "Aerodrome", "Aave V4", "Coinbase CDP", "Claude"]);
-    expect(list.querySelectorAll("img, svg")).toHaveLength(0);
-    expect(screen.queryByRole("region", { name: "Built with" })).toBeNull();
+  // The stack closed the landing's treasury loop until the paper redesign (PLAN section 3, PR 4): the loop's heading
+  // folded into 01 #record, and the stack's home is /docs, where "How each integration was exercised" on the Base
+  // addresses page already names each one with the code that calls it and the test that exercised it. The loop's steps
+  // and its lending line are /docs/concepts/treasury-loop's.
+  const STACK = ["Base", "B20 stocks", "Chainlink", "Aerodrome", "Aave V4", "Coinbase CDP", "Claude"] as const;
+  /** How each name of the stack heads its row of that table. */
+  const ROW: Readonly<Record<(typeof STACK)[number], RegExp>> = {
+    Base: /^title: Base addresses$/m,
+    "B20 stocks": /^\| \[B20\]\([^)]+\) stocks \|/m,
+    Chainlink: /^\| \[Chainlink equity feeds\]/m,
+    Aerodrome: /^\| \[Aerodrome Slipstream\]/m,
+    "Aave V4": /^\| \[Aave V4\]/m,
+    "Coinbase CDP": /^\| \[CDP Server Wallet\]/m,
+    Claude: /^\| Claude API \|/m,
+  };
+
+  it("names every part of the stack on /docs, each with its code and test, and no longer on /", () => {
+    const docs = readFileSync("content/docs/reference/base-addresses.mdx", "utf8").split("\r\n").join("\n");
+    const table = docs.slice(docs.indexOf("\n## How each integration was exercised\n"));
+    expect(table.length).toBeLessThan(docs.length);
+    for (const name of STACK) expect(name === "Base" ? docs : table, name).toMatch(ROW[name]);
+    // Lending is built and fork-tested, and the agent's credit actions are off by default, as the loop's line said.
+    expect(readFileSync("content/docs/concepts/treasury-loop.mdx", "utf8")).toContain("Credit actions are off by default.");
+    expect(readFileSync("../agent/src/policy.ts", "utf8")).toContain("creditActions: false");
+    render(<Page />);
+    expect(screen.queryByRole("list", { name: "Built on" })).toBeNull();
+    expect(document.querySelector("section[aria-labelledby=loop-title]")).toBeNull();
   });
 });
