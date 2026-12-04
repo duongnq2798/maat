@@ -86,7 +86,8 @@ describe("the generator's packages", () => {
     // Hall of 2026-12-03, for the night world, the wall of marks and its review fixes; 377,000 since the evidence key of
     // the story plan (P0-6), under the Night Hall amendment's ruling A4; down to 375,500 (JS 175,500) with amendment 1's
     // paper landing, which scopes the night to one band; 379,500 for the hero's finding (amendment 1, A3), under A4;
-    // 384,000 for the band's living scale (PR 2b), under A4 (e2e/weight.spec.ts says why); never for banners.
-    expect(spec).toContain("const BUDGET = { total: 384_000, js: 175_500, css: 18_000 } as const;");
+    // 384,000 for the band's living scale (PR 2b), under A4; 385,500 for How the vault weighs one trade (N5), under A4
+    // (e2e/weight.spec.ts says why); never for banners.
+    expect(spec).toContain("const BUDGET = { total: 385_500, js: 175_500, css: 18_000 } as const;");
   });
 });

@@ -1,12 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { PremiumChart } from "@/components/charts/PremiumChart";
 import { WeekChart } from "@/components/charts/WeekChart";
-import { HowItWorks } from "@/components/sections/HowItWorks";
 import { Problem, splitMultiplierText } from "@/components/sections/Problem";
 import { CodePanel } from "@/components/ui/CodePanel";
 import { FACTS } from "@/content/facts";
-import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { PUBLISHED } from "@/content/gap-index";
 
 const width = (el: Element | null | undefined) => Number(el?.getAttribute("width"));
@@ -105,48 +103,5 @@ describe("CodePanel", () => {
     );
     expect(screen.getByText("solidity 0.8.28")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Decision event in Solidity" })).toHaveAttribute("tabindex", "0");
-  });
-});
-
-describe("HowItWorks", () => {
-  it("walks the four steps and decodes the first refusal of Maat's agent on Base mainnet", () => {
-    const { container } = render(<HowItWorks />);
-    expect(container.querySelector("section#how")).not.toBeNull();
-    // The mechanism line, word for word (docs/brand/lexicon.md).
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Claude proposes\. The vault decides\.$/);
-    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
-      "Claude proposes",
-      "Preview as executor",
-      "The vault weighs it",
-      "Recorded either way",
-    ]);
-    expect(screen.getByText(/^Every 15 minutes in session/)).toBeInTheDocument();
-    expect(screen.getByText(/^Nine checks in order/)).toBeInTheDocument();
-    const decoded = screen.getByText("DECODED · THU 26 NOV 21:14 ET · BASE MAINNET · SENT BY MAAT'S AGENT").parentElement!;
-    const pairs = [...decoded.querySelectorAll("dt")].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
-    // The Decision log of tx 0xca9e…bed6 (content/recorded-decisions.ts), no placeholder: its rationaleHash shortened, in full in a title.
-    const agent = MAINNET_DECISIONS.value.find((l) => l.sender === "agent")!;
-    const rationaleHash = `0x${agent.data.slice(2 + 4 * 64)}`;
-    expect(pairs).toEqual([
-      ["action", "BUY"],
-      ["token", "GOOGLc"],
-      ["amount", "4.680721 USDC"],
-      ["allowed", "false"],
-      ["reason", "MARKET_CLOSED // Market closed"],
-      ["rationaleHash", "0xb8552684…a6c1"],
-    ]);
-    expect(rationaleHash).toBe("0xb855268417f4edb7b305281f7d7afb5bd7dc5506878a9e36476cf0ca78e0a6c1");
-    expect(within(decoded).getByText("0xb8552684…a6c1")).toHaveAttribute("title", rationaleHash);
-    // The value stays the decoded code; its plain label follows as a muted comment.
-    expect(within(decoded).getByText("// Market closed")).toHaveClass("text-ink-2");
-    // Its Basescan link opens the Logs tab, and says why the transaction page reads Success.
-    expect(within(decoded).getByRole("link", { name: /See it on Basescan/ })).toHaveAttribute(
-      "href",
-      `https://basescan.org/tx/${agent.transactionHash}#eventlog`,
-    );
-    expect(decoded).toHaveTextContent(
-      "Basescan says 'Success' even though the answer was no: the vault wrote its refusal down on purpose instead of cancelling the transaction (allowed=false, reason 6 = MARKET_CLOSED).",
-    );
-    expect(within(decoded).getByText(/Base Builder Code \(ERC-8021\)/)).toBeInTheDocument();
   });
 });

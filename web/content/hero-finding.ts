@@ -45,6 +45,9 @@ function pick(): readonly [DecisionPage, DecisionPage] {
 }
 
 const [NO, YES] = pick();
+
+/** The pair's own pages, refused first: How it works weighs the same two (amendment 1, section 4 L5). */
+export const FINDING_PAGES: readonly [DecisionPage, DecisionPage] = [NO, YES];
 const noAt = localTime(NO.log.blockTime);
 const yesAt = localTime(YES.log.blockTime);
 const HOLIDAY = holidayName(noAt.etDay);
@@ -53,6 +56,11 @@ const OPEN = sessionWindow(yesAt.etDay);
 if (HOLIDAY === undefined || noAt.minuteOfDay < 18 * 60) throw new Error("content/hero-finding.ts: the refusal is not on a holiday night");
 if (yesAt.etDay !== noAt.etDay + 1 || yesAt.minuteOfDay >= 12 * 60 || OPEN === undefined || yesAt.minuteOfDay < OPEN.openMin)
   throw new Error("content/hero-finding.ts: the allowed Decision is not the next morning's, in session");
+
+/** The holiday the refusal fell on, as the calendar names it ("Thanksgiving"). */
+export const FINDING_HOLIDAY: string = HOLIDAY;
+/** Each Decision's minute on a 12-hour New York clock, refused first: "9:14 pm", "10:15 am". */
+export const FINDING_CLOCKS: readonly [string, string] = [clock12(noAt.minuteOfDay), clock12(yesAt.minuteOfDay)];
 
 /** The verdict in the site's grammar, cut where the label colours it: "Refused", "Market closed", "(MARKET_CLOSED)". */
 function verdictParts(s: RecordedSigil) {

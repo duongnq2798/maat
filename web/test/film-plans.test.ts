@@ -332,7 +332,9 @@ describe("the shared replay capture and its segments", () => {
     expect(page("web/components/sections/Mandate.tsx")).toContain("data-cap-note");
     expect(page("web/components/sections/WeightCap.tsx")).toContain("data-weight-source");
     expect(page("web/components/sections/HowItWorks.tsx")).toContain('id="how-title"');
-    expect(page("web/components/sections/HowItWorks.tsx")).toContain('title="Claude proposes. The vault decides."');
+    // Since amendment 1 (section 4 L5) the section asks "How the vault weighs one trade."; its lead keeps the film's line.
+    expect(page("web/content/how-it-weighs.ts")).toContain('"Claude proposes. The vault decides. ');
+    expect(page("web/components/sections/HowItWorks.tsx")).toContain("<ol ");
     expect(page("web/app/(site)/ledger/[n]/page.tsx")).toContain("data-claude-reason");
     expect(page("web/app/(site)/proof/ProofCounts.tsx")).toContain("data-testid={`proof-${l.key}`}");
     expect(page("web/app/(site)/proof/count.ts")).toMatch(/key: "outside-wallets"/);
