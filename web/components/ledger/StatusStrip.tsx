@@ -10,6 +10,7 @@ import type { RpcErrorCode } from "@/lib/chain/rpc-error";
 import { SNAPSHOT_REORG_WINDOW, SNAPSHOT_URL } from "@/lib/chain/snapshot";
 import { shortAddress } from "@/lib/chain/tokens";
 import { repoFileUrl } from "@/lib/site";
+import { filler } from "./filler";
 import { etClock, hostOf } from "./format";
 import { Shim } from "./Shim";
 
@@ -48,7 +49,8 @@ export interface LedgerFacts {
  * Why the read of Base did not finish, on the one RPC error card of /ask, /proof and /ledger (components/ui/RpcErrorCard):
  * the title, what the page shows instead, what to do for the failure's code, the code and its docs link, the upstream
  * message in the machine's voice, Retry, and the vault's events on Basescan. As the strip's place's `sizer` it carries
- * no data attribute, announces nothing and takes no focus.
+ * no data attribute, announces nothing and takes no focus, and its words are filler of the same width (filler.ts) with
+ * no link to follow: the static HTML lays it out before any read of Base, so its words must not say one failed.
  */
 export function ErrorStrip({
   message,
@@ -69,13 +71,16 @@ export function ErrorStrip({
   focusRef?: (el: HTMLElement | null) => void;
   sizer?: boolean;
 }) {
+  const note = `This page reads Base from your browser, and this read did not finish.${
+    recordedBlock === null ? "" : ` Below are the Decisions this build recorded, up to block ${formatInt(recordedBlock)}, each marked as recorded.`
+  }`;
+  const events = "See the vault's events on Basescan";
   return (
     <RpcErrorCard
       {...(sizer ? {} : { "data-ledger-error": "" })}
       title="Base could not be read."
-      note={`This page reads Base from your browser, and this read did not finish.${
-        recordedBlock === null ? "" : ` Below are the Decisions this build recorded, up to block ${formatInt(recordedBlock)}, each marked as recorded.`
-      }`}
+      note={sizer ? filler(note) : note}
+      say={sizer ? filler : undefined}
       message={message}
       code={code}
       onRetry={onRetry}
@@ -83,8 +88,9 @@ export function ErrorStrip({
       focusRef={sizer ? undefined : focusRef}
       links={
         vault ? (
-          <a href={`${basescanAddress(vault)}#events`} className="tap">
-            See the vault&apos;s events on Basescan<span aria-hidden="true"> ↗</span>
+          <a href={sizer ? undefined : `${basescanAddress(vault)}#events`} className="tap">
+            {sizer ? filler(events) : events}
+            <span aria-hidden="true"> ↗</span>
           </a>
         ) : null
       }

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import LedgerPage from "@/app/(site)/ledger/page";
 import { filler } from "@/components/ledger/filler";
 import { RECORDED_ROWS } from "@/components/ledger/recorded";
+import { BASE_CODES, PLACE_WORDS } from "@/components/ledger/StatusStrip";
 import type { LedgerState } from "@/components/ledger/useLedger";
 import { formatInt } from "@/content/format";
 import snapshot from "@/content/generated/decisions-snapshot.json";
@@ -11,6 +12,7 @@ import { REASON_LABEL, REASONS } from "@/content/reasons";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { decodeVaultLogs } from "@/lib/chain/events";
 import { decisionIntent, formatUsd6 } from "@/lib/chain/ledger";
+import { RPC_ERROR_HINT } from "@/lib/chain/rpc-error";
 import { parseSnapshot } from "@/lib/chain/snapshot";
 import { basescanRefusalNote } from "@/lib/live/basescan";
 
@@ -73,6 +75,25 @@ describe("/ledger's static HTML claims nothing the record does not hold", () => 
     // The place is still held: the invisible copy is laid out, and the card's placeholder sits over it.
     expect(slot.querySelector('[aria-hidden="true"][inert]')).not.toBeNull();
     expect(slot.querySelector("[data-latest-placeholder]")).not.toBeNull();
+  });
+
+  it("holds the RPC error card's place with neutral filler: no failed read of Base, no code, no hint", () => {
+    const page = staticLedger();
+    // A read of Base that did not finish, said where no read has failed yet: the page as a crawler reads it.
+    const text = page.textContent ?? "";
+    for (const words of ["could not be read", "did not finish", PLACE_WORDS, ...BASE_CODES, ...BASE_CODES.map((c) => RPC_ERROR_HINT[c])]) {
+      expect(text, words).not.toContain(words);
+    }
+    const place = page.querySelector<HTMLElement>("[data-strip-place]")!;
+    const sizer = place.children[0] as HTMLElement;
+    const said = sizer.textContent ?? "";
+    for (const word of ["Base", "Retry", "means", "Basescan", "RPC", "Decisions", "block", "browser"]) expect(said, word).not.toContain(word);
+    expect(said).not.toMatch(/[0-9$]/);
+    // The place is still held: one invisible card per code, each without a link to follow, and the strip shown over them.
+    expect(sizer).toHaveAttribute("inert");
+    expect([...sizer.querySelectorAll("[data-sizer-code]")].map((e) => e.getAttribute("data-sizer-code"))).toEqual([...BASE_CODES]);
+    expect(sizer.querySelector("a[href]")).toBeNull();
+    expect(place.querySelector("[data-ledger-strip]")).not.toBeNull();
   });
 
   it("shows the committed snapshot's counts in the Summary tiles, marked as the snapshot's, never 'not read yet'", () => {
