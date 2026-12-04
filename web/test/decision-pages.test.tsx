@@ -188,6 +188,49 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
     }
   });
 
+  // Story plan of 2026-12-03, P0-9: the decoded event moved here from the landing's How it works.
+  it("decode the Decision event under 'Check it yourself': Decision 3's fields, its whole rationale hash, its fingerprint and Builder Code", async () => {
+    const p = DECISION_PAGES.find((d) => !d.row.allowed && d.claude !== null)!;
+    expect(p.n).toBe(3);
+    const { container } = await view(String(p.n));
+    const section = screen.getByRole("heading", { level: 2, name: "Check it yourself" }).parentElement!;
+    expect(screen.getByRole("heading", { level: 2, name: "Check it yourself" })).toHaveAttribute("id", "check-it-yourself");
+    const decoded = section.querySelector("[data-decoded]")!;
+    expect(decoded.firstElementChild!.textContent).toBe(`DECODED · ${p.row.timeLabel.toUpperCase()} ET · BASE MAINNET · LOG ${p.log.logIndex}`);
+    const pairs = [...decoded.querySelectorAll("dt")].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
+    // The Decision log's data, one word each: action, amount, allowed, reason, rationaleHash (content/recorded-decisions.ts).
+    const rationaleHash = `0x${p.log.data.slice(2 + 4 * 64)}`;
+    expect(rationaleHash).toBe("0xb855268417f4edb7b305281f7d7afb5bd7dc5506878a9e36476cf0ca78e0a6c1");
+    expect(pairs).toEqual([
+      ["action", "BUY"],
+      ["token", "GOOGLc"],
+      ["amount", "4.680721 USDC"],
+      ["allowed", "false"],
+      ["reason", "MARKET_CLOSED // Market closed"],
+      ["rationaleHash", `0x ${hashGroups(rationaleHash).join(" ")}${rationaleHash}`],
+    ]);
+    // The value stays the decoded code; its plain label follows as a muted comment.
+    expect(within(decoded as HTMLElement).getByText("// Market closed")).toHaveClass("text-ink-2");
+    expect(section.querySelector("[data-check-fingerprint]")).toHaveTextContent("rationaleHash is the keccak256 of the note attached to the transaction");
+    const call = decodeExecuteInput(RECORDED_CALLDATA[p.log.transactionHash]!.input)!;
+    expect(call.blobHash).toBe(rationaleHash);
+    expect(section.querySelector("[data-check-builder]")).toHaveTextContent(`a Base Builder Code (ERC-8021), ${call.codes!.join(", ")},`);
+    expect(within(section).getByRole("region", { name: "Decision event in Solidity" })).toHaveAttribute("tabindex", "0");
+    // Its Basescan link and the 'Success' note stay with the Decision's facts, once each.
+    expect(container.querySelectorAll(`a[href="${basescanDecision(p.log.transactionHash)}"]`)).toHaveLength(1);
+  });
+
+  it("say the fingerprint line only where the note's keccak256 is the logged hash, and the Builder Code only where the calldata ends with one", async () => {
+    for (const p of DECISION_PAGES) {
+      const call = decodeExecuteInput(RECORDED_CALLDATA[p.log.transactionHash]!.input);
+      const { container, unmount } = await view(String(p.n));
+      expect(container.querySelector("[data-check-fingerprint]") !== null, `Decision ${p.n}`).toBe(call?.blobHash === p.row.rationaleHash);
+      expect(container.querySelector("[data-check-builder]") !== null, `Decision ${p.n}`).toBe(call?.codes != null);
+      expect(container.querySelector("[data-decoded]")).toHaveTextContent(`action${p.row.action}`);
+      unmount();
+    }
+  });
+
   it("link the Decisions before and after, and stop at both ends", async () => {
     const first = await view("1");
     const nav = () => screen.getByRole("navigation", { name: "Recorded Decisions" });

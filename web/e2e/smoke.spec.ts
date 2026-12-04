@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { routeLiveRpc } from "./fake-live-rpc";
 import { collectErrors, contentRight, lineCount, measureFit, rightEdge } from "./helpers";
+import { HOW_TRADES } from "../content/how-it-weighs";
 
 // The live strip under the H1 reads Base mainnet from the browser. Both RPC hosts answer from the recorded weekend
 // reading of e2e/fake-live-rpc.ts, so no test here touches the network; e2e/live.spec.ts tests the strip itself.
@@ -329,8 +330,8 @@ test("the landing has no serious or critical axe violations", async ({ page }) =
 
 // On a phone every label must wrap inside its own box: the default page holds all nineteen refusal labels in the
 // Refusals groups, the three problem cards and their badges, the hero and simulator verdicts and the decoded event. The page never scrolls
-// sideways, the simulator's verdict tag stays flush right, and the decoded reason's "//" stays on the line of the label
-// after it. The problem cards and the hero verdict have their own tests at this width above.
+// sideways, the simulator's verdict tag stays flush right, and the decoded reason's "//" (on Decision 3's page since
+// story P0-9) stays on the line of the label after it. The problem cards and the hero verdict have their own tests at this width above.
 test("at 375 px the landing does not scroll sideways, and the simulator verdict and the decoded note stay whole", async ({
   page,
 }) => {
@@ -369,6 +370,9 @@ test("at 375 px the landing does not scroll sideways, and the simulator verdict 
   await expect(box).toHaveAttribute("data-reason", "MARKET_CLOSED");
   await expectFlushRight();
 
-  // The decoded event: "// Market closed" moves to the next line whole, so the marker never ends the line above.
-  expect(await lineCount(page.locator("#how dd span", { hasText: "// Market closed" }))).toBe(1);
+  // The decoded event lives on the refused Decision's own page since story P0-9: its "// Market closed" moves to the
+  // next line whole, so the marker never ends the line above.
+  await page.goto(`/ledger/${HOW_TRADES[0].n}`);
+  await page.evaluate(() => document.fonts.ready);
+  expect(await lineCount(page.locator("[data-decoded] dd span", { hasText: "// Market closed" }))).toBe(1);
 });

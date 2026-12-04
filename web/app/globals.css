@@ -1306,6 +1306,142 @@
   }
 }
 
+/* How the vault weighs one trade (Night Hall amendment 1, section 4 L5; chart C6b). Two radios pick the worked trade
+   and CSS alone shows its panel, so the toggle needs no script. A check-bar segment's lit layer shows while --hw-lit
+   reaches its place (--i); its base value lights every segment, the final frame, and one WAAPI call on the bar runs it
+   from 0 (lib/motion/check-bar.ts). [data-armed] holds a bar that is still below the screen dark until it is seen. */
+@property --hw-lit {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 9;
+}
+/* Outside the layers, so a panel's own display utility (flex) never wins over the switch. */
+[data-hw]:has([data-hw-pick="1"]:checked) [data-hw-panel="0"],
+[data-hw]:not(:has([data-hw-pick="1"]:checked)) [data-hw-panel="1"] {
+  display: none;
+}
+@layer components {
+  .hw-opt {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 999px;
+    background: var(--color-bg);
+    color: var(--color-ink-body);
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .hw-opt:hover {
+    border-color: var(--color-ink-3);
+  }
+  .hw-opt:has(:checked) {
+    border-color: var(--color-ink);
+    background: var(--color-ink);
+    color: var(--color-bg);
+  }
+  .hw-opt:has(:focus-visible) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  [data-hw][data-armed] {
+    --hw-lit: 0;
+  }
+  .hw-bar,
+  .hw-checks {
+    display: grid;
+    gap: 4px;
+  }
+  .hw-bar {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+  .hw-seg {
+    position: relative;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--color-line);
+  }
+  .hw-seg::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    opacity: clamp(0, calc(var(--hw-lit) - var(--i) + 1), 1);
+  }
+  .hw-seg[data-c="pass"]::after {
+    background: var(--color-accent);
+  }
+  .hw-seg[data-c="fail"]::after {
+    background: var(--color-refuse);
+  }
+  .hw-seg[data-c="skip"] {
+    border: 1.5px dashed var(--color-line-strong);
+    background: none;
+  }
+  .hw-checks {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .hw-checks > li {
+    display: grid;
+    grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0 8px;
+    padding: 7px 0;
+    border-top: 1px solid var(--color-line-soft);
+    color: var(--color-ink-body);
+  }
+  .hw-st {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--color-accent);
+  }
+  .hw-checks > li[data-c="fail"],
+  .hw-checks > li[data-c="fail"] .hw-st {
+    color: var(--color-refuse);
+    font-weight: 500;
+  }
+  .hw-checks > li[data-c="skip"],
+  .hw-checks > li[data-c="skip"] .hw-st {
+    color: var(--color-ink-2);
+  }
+  @media (min-width: 48rem) {
+    .hw-checks {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0 24px;
+    }
+    .hw-checks > li {
+      grid-template-columns: 1.25rem minmax(0, 1fr);
+    }
+    .hw-st {
+      grid-column: 2;
+    }
+  }
+  /* From xl each check stands under its own segment, so the list is the bar's labels. */
+  @media (min-width: 80rem) {
+    .hw-checks {
+      grid-template-columns: none;
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+      gap: 0 4px;
+    }
+    .hw-checks > li {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 4px 8px 0 0;
+      border-top: 0;
+      font-size: 14px;
+    }
+  }
+}
+
 /* Night Hall (spec 2026-12-03 section 2.2): since amendment 1 (section 1), the landing is white paper with one band.
    On `/` exactly one element carries [data-world="night"]: SigilWall's <section id="record">. Inside it the light
    tokens point at night ones, so every token class and the global a, .eyebrow, .lead, .card, .navlink, .wb-* and
