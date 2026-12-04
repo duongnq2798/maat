@@ -294,7 +294,7 @@ test.describe("/ask's feed as weighings, with a test MaatInbox, a published jour
       await expect(marks).toHaveCount(4);
       for (const svg of await marks.all()) await expect(svg).toHaveAttribute("aria-hidden", "true");
       for (const b of BRIEFS) {
-        const want = sigilParts(sigilShape({ seed: decisionSeed(b.txHash, 0), kind: "brief", size: 56 }), "paper").find((p) => p.part === "runes")!;
+        const want = sigilParts(sigilShape({ seed: decisionSeed(b.txHash!, 0), kind: "brief", size: 56 }), "paper").find((p) => p.part === "runes")!;
         await expect(feed.locator(`[data-brief-id="${b.id}"] [data-brief-mark] [data-part="runes"]`)).toHaveAttribute("d", String(want.attrs.d));
       }
 
