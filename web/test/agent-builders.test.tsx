@@ -10,11 +10,13 @@ import { SITE } from "@/lib/site";
 
 describe("the For agent builders section", () => {
   // Spec 2026-11-27, landing "explain in 10 seconds", section 3: the builder section moves up from the end of the page
-  // to right after How it works, before the simulator.
-  it("follows How it works in the landing's main, before the simulator", () => {
+  // to right after How it works, before the simulator. Since amendment 1 (section 4 L8) the rehearsal's sieve stands
+  // between How it works and this section.
+  it("follows How it works and the rehearsal in the landing's main, before the simulator", () => {
     const main = render(<Page />).container.querySelector("main")!;
     const agents = main.querySelector(":scope > #agents")!;
-    expect(agents.previousElementSibling?.id).toBe("how");
+    expect(agents.previousElementSibling?.id).toBe("rehearsal");
+    expect(agents.previousElementSibling?.previousElementSibling?.id).toBe("how");
     expect(agents.nextElementSibling?.id).toBe("try");
   });
 

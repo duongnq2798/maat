@@ -96,8 +96,18 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
  * so the payload holds no element per tick) and CSS +679 (the chart's rules). CI weighed feat/looks-by-day at 390,169 B
  * (HTML 55,700, JS 175,455, CSS 18,228), rounded up to the next 500 B with 500 B more: 391,000 is the measured need plus
  * 0.21%. The CSS budget rises by the same rule capped at 2%: 18,500 is the need plus 1.49%. The JS budget does not move.
+ *
+ * The rehearsal's sieve (amendment 1, section 4 L8, PR N9 feat/rehearsal-sieve: chart C6, its sentence, the two tiles,
+ * the fuzz line and the footline, one component on the landing and on /proof) raised it to 394,500 under ruling A4 (the
+ * measured need plus at most 2%, under the 400,000 B ceiling). On a local build against a local build of main's web tree
+ * at 3cef6fc9 (same machine, same modules) the landing gains 3,261 B: HTML +3,002 (the section, server-rendered and once
+ * more in its RSC payload; the dots are one string, so the payload holds no element per dot), CSS +258 (the sieve's
+ * rules) and JS +1. Main should weigh about 390,317 B on CI (feat/looks-by-day's 390,169 with the night hall bands'
+ * CSS +148), so the landing should weigh 393,578 B, rounded up to the next 500 B with 500 B more: 394,500 is the
+ * measured need plus 0.23%. The CSS budget rises by the same rule capped at 2%: 18,634 B is the need, and 19,000 the
+ * need plus 1.96%. The JS budget does not move.
  */
-const BUDGET = { total: 391_000, js: 175_500, css: 18_500 } as const;
+const BUDGET = { total: 394_500, js: 175_500, css: 19_000 } as const;
 /** The two Geist woff2 files the landing preloads, gzipped, measured at P-1 (main at 66bd0d0 gives 140,786). */
 const FONT_BASELINE = 140_786;
 const FONT_TOLERANCE = 1_000;
@@ -164,11 +174,17 @@ const FONT_TOLERANCE = 1_000;
  * /ask needs 525,413 + 74 = 525,487 B, /ledger 525,257 + 648 = 525,905 B and /proof 496,132 + 74 = 496,206 B. Under
  * ruling A4, each total that rises is rounded as above: /ask 526,000 (the need plus 0.10%), /ledger 526,500 (plus
  * 0.11%) and /proof 497,000 (plus 0.16%). No JS ratchet moves.
+ *
+ * The rehearsal's sieve (amendment 1, PR N9) stands on /proof too, above the counts (story plan P1-6), and adds its
+ * rules to the shared stylesheet (+258 B). Local production builds of main at 3cef6fc9 and of feat/rehearsal-sieve
+ * weigh /proof at 353,510 and 356,225 B without fonts (+2,715: HTML +2,437, CSS +258, JS +20), so it needs
+ * 496,206 + 2,715 = 498,921 B. Under ruling A4 its total is rounded as above: 499,500 is the need plus 0.12%. /ask
+ * (525,745 B) and /ledger (526,163 B) stay under their totals; no JS ratchet moves.
  */
 const RATCHETS = {
   "/ask": { js: 356_000, total: 526_000 },
   "/ledger": { js: 339_000, total: 526_500 },
-  "/proof": { js: 329_000, total: 497_000 },
+  "/proof": { js: 329_000, total: 499_500 },
   "/gap-index": { js: 156_000, total: 598_000 },
 } as const;
 

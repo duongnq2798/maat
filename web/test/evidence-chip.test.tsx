@@ -41,6 +41,8 @@ describe("the evidence key (story plan P0-6): one source of truth for which surf
       "hero-mainnet": "real",
       "hero-fork": "rehearsal",
       try: "simulation",
+      "rehearsal-replay": "rehearsal",
+      "rehearsal-fuzz": "rehearsal",
       proof: "real",
       "ledger-decision": "real",
     });
@@ -70,6 +72,7 @@ describe("the evidence key (story plan P0-6): one source of truth for which surf
       "components/sections/Hero.tsx",
       "components/sections/HeroFinding.tsx",
       "components/sections/TryIt.tsx",
+      "components/sections/Rehearsal.tsx",
       "app/(site)/proof/ProofApp.tsx",
       "app/(site)/ledger/[n]/page.tsx",
     ].map((f) => readFileSync(join(__dirname, "..", f), "utf8"));
