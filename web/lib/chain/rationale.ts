@@ -295,3 +295,13 @@ export function decodeExecuteInput(input: Hex): ExecuteCall | null {
     codes,
   };
 }
+
+/**
+ * The maat:v1 blob of a direct `execute` call, only once its keccak256 equals the Decision's onchain rationaleHash: the
+ * check that lets a page say the Decision commits to the blob's text and to its journal head `j`. Null for a call with
+ * no valid v1 blob, or a blob that hashes to anything else.
+ */
+export function checkedBlob(call: ExecuteCall | null, rationaleHash: Hex): { text: string; fields: BlobV1 } | null {
+  if (call === null || call.blob.status !== "v1" || call.blobHash === null) return null;
+  return call.blobHash.toLowerCase() === rationaleHash.toLowerCase() ? { text: call.blob.text, fields: call.blob.fields } : null;
+}

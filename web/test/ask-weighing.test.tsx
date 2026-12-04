@@ -19,7 +19,7 @@ import {
   type VerdictSource,
   type WeighingSources,
 } from "@/lib/chain/inbox";
-import { decisionTrails, toMainnetDecisions, type TxInput } from "@/lib/chain/ledger";
+import { decisionTrails, journalRowUrl, toMainnetDecisions, type TxInput } from "@/lib/chain/ledger";
 import { decodeVaultLogs } from "@/lib/chain/events";
 import type { LedgerClient } from "@/lib/chain/load";
 import { weighMarks } from "@/lib/live/weigh";
@@ -38,7 +38,7 @@ const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 const hashOf = (blob: string): Hex => keccak256(toBytes(blob));
 
 const brief = (id: number, from: Address, text: string): Brief => ({ id, from, text, blockNumber: BigInt(100 + id), txHash: hash32(9000 + id), logIndex: 0 });
-const row = (line: number) => ({ file: "2026-11-30.jsonl", line, commit: COMMIT });
+const row = (line: number) => ({ file: "2026-11-30.jsonl", line, commit: COMMIT, hash: null, round: null });
 const verdict = (n: number, ids: number[], reason: BriefVerdict["reason"], action: ActionName = "BUY"): BriefVerdict => ({
   txHash: hash32(n),
   blockNumber: BigInt(1000 + n),
@@ -311,7 +311,7 @@ describe("BriefFeed renders each weighing in order, as plain text", () => {
     expect(item(1).querySelector('[data-weighing="reply"]')).toHaveTextContent(`${REPLY_LEAD}“Adopted: a 40 USD NVDAc buy fits the policy.”`);
     // Claude's reply in Claude's words, the one look it has on every page.
     expect(item(1).querySelector('[data-weighing="reply"] blockquote')).toHaveClass(...CLAUDE_WORDS.split(" "));
-    expect(item(1).querySelector("[data-journal-row]")).toHaveTextContent("journal 2026-11-30.jsonl line 1 · agent commit 0123456");
+    expect(item(1).querySelector("[data-journal-row]")).toHaveTextContent("Journal 2026-11-30 line 1 · agent commit 0123456");
     expect(item(1).querySelector('[data-weighing="persuaded"]')).toHaveTextContent("Claude persuaded: yes, adopted into an intent");
     expect(item(1).querySelector('[data-weighing="verdict"]')).toHaveTextContent(
       "Vault's verdict: Refused · Market closed (MARKET_CLOSED) · Decision 0x0000…0001 · block 1,001",
@@ -322,9 +322,12 @@ describe("BriefFeed renders each weighing in order, as plain text", () => {
     expect(item(2).querySelector('[data-weighing="verdict"]')).toHaveTextContent(/^Vault's verdict: none, no intent took it to the vault$/);
     expect(item(6).querySelectorAll('[data-weighing="verdict"]')).toHaveLength(2);
     expect(list.textContent).not.toMatch(/Maat replied/);
-    // The one kind of link in the feed: the site's own, to each Decision that cites a brief, newest brief first.
-    expect([...list.querySelectorAll("a, [href]")].map((a) => a.getAttribute("href"))).toEqual([5, 6, 3, 1].map((n) => `/ledger#${hash32(n)}`));
-    for (const id of [2, 4, 5]) expect(item(id).querySelectorAll("a, svg")).toHaveLength(0);
+    // Two kinds of link in the feed: the site's own, to each Decision that cites a brief, newest brief first; and each
+    // journaled reply's line on the public agent-journal branch, built from the row's verified file and line.
+    const hrefs = (sel: string) => [...list.querySelectorAll(sel)].map((a) => a.getAttribute("href"));
+    expect(hrefs("a:not([data-journal-link]), [href]:not([data-journal-link])")).toEqual([5, 6, 3, 1].map((n) => `/ledger#${hash32(n)}`));
+    expect(hrefs("[data-journal-link]")).toEqual([5, 4, 3, 2, 1].map((line) => journalRowUrl("2026-11-30.jsonl", line)));
+    for (const id of [2, 4, 5]) expect(item(id).querySelectorAll("a:not([data-journal-link]), svg")).toHaveLength(0);
   });
 });
 
@@ -375,7 +378,7 @@ describe("a brief that a Decision cites is weighed on the Balance, with a link t
 
   it("draws nothing and links nothing for a brief no Decision cites", () => {
     const list = feed(new Map());
-    expect(list.querySelectorAll("a, svg, [data-weighed-by]")).toHaveLength(0);
+    expect(list.querySelectorAll("a:not([data-journal-link]), svg, [data-weighed-by]")).toHaveLength(0);
     expect(list.querySelector('[data-brief-id="1"] [data-weighing="verdict"]')).toHaveTextContent("Vault's verdict: not weighed yet");
   });
 });
@@ -446,10 +449,11 @@ describe("the feed renders hostile text inertly", () => {
     const answers = new Map<number, BriefAnswer>([[1, { outcome: "replied", reply: "<b>[link](https://evil.example)</b>", adopted: false, row: row(1) }]]);
     render(<BriefFeed items={weighings(sources({ briefs: hostile, journal: { state: "read", answers, complete: true } }))} />);
     const list = screen.getByRole("list", { name: "Briefs" });
-    // The one link is the site's own, to the Decision that cites the brief: none comes from the brief or the reply.
-    expect([...list.querySelectorAll("a, [href]")].map((a) => a.getAttribute("href"))).toEqual([`/ledger#${hash32(1)}`]);
+    // The links are the site's own: the Decision that cites the brief, and the reply's journal line built from its
+    // verified file and line. None comes from the brief or the reply's text.
+    expect([...list.querySelectorAll("a, [href]")].map((a) => a.getAttribute("href"))).toEqual([journalRowUrl("2026-11-30.jsonl", 1), `/ledger#${hash32(1)}`]);
     for (const part of ['[data-weighing="brief"]', '[data-weighing="reply"]']) {
-      expect(list.querySelector(part)!.querySelectorAll("a, img, b, [href], [src], [onerror]")).toHaveLength(0);
+      expect(list.querySelector(part)!.querySelectorAll("a:not([data-journal-link]), img, b, [href]:not([data-journal-link]), [src], [onerror]")).toHaveLength(0);
     }
     expect(list.querySelectorAll("img, b, [src], [onerror]")).toHaveLength(0);
     expect(within(list).getByText('<a href="https://evil.example">x</a><img src=x onerror="alert(1)">')).toBeInTheDocument();

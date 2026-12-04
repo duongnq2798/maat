@@ -461,10 +461,13 @@ export function docsLocalhostUrls(mdx: Iterable<string>): Set<string> {
  * so it was raised to that plus about 10%. The CI build of the branch that makes the agent read its Claude key from
  * agent/.env measured 850,415, so it was raised to 935,000. The CI build of the branch that adds the Static analysis
  * page, whose per-finding verdict tables are meant to be found by search, measured 951,985 at a405b2f against 920,790
- * on main before it, so it is now that plus about 10%. A bigger index is a choice to make here, not an accident: every
- * reader downloads it before their first result, often on a phone.
+ * on main before it, so it is now that plus about 10%. Main at 7ca02049 measured 1,046,565, 435 B under it; the branch
+ * that adds `npm run verify:brief` (traction plan T7), whose reference page needs its two headings, measured 1,047,100
+ * on CI with its entry cut to one line, so under the owner's rule (a gate may rise by the measured need plus at most
+ * 2%, with this comment) it is now 1,048,000, the need plus 0.09%. A bigger index is a choice to make here, not an
+ * accident: every reader downloads it before their first result, often on a phone.
  */
-export const SEARCH_INDEX_GZIP_BUDGET = 1_047_000;
+export const SEARCH_INDEX_GZIP_BUDGET = 1_048_000;
 
 /**
  * Problems with the exported search index (out/api/search.json): over its gzipped budget, empty, or with a result

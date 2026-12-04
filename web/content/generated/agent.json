@@ -215,6 +215,10 @@
       "command": "node --import tsx scripts/verify-decision.ts"
     },
     {
+      "name": "verify:brief",
+      "command": "node --import tsx scripts/verify-brief.ts"
+    },
+    {
       "name": "eval:briefs",
       "command": "node --env-file-if-exists=.env --import tsx scripts/eval-briefs.ts"
     },
@@ -238,6 +242,7 @@
     "probe-fork.ts",
     "restart-loop.ts",
     "smoke-claude.ts",
+    "verify-brief.ts",
     "verify-decision.ts"
   ]
 }

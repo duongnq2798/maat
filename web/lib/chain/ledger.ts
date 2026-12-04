@@ -488,3 +488,49 @@ export function anchorState(txHash: Hash, blob: { text: string; j: Hash }, rows:
   const blobOk = row.fields.kind !== "sent" || row.fields.blob === blob.text;
   return jOk && blobOk ? "anchored" : "broken";
 }
+
+// A journal row sealed onchain (traction plan T7): a Decision's maat:v1 blob carries `j`, the journal head when the blob
+// was built, and the Decision's rationaleHash commits to the blob. Each row's hash covers the row before it, so a `j`
+// that names a row at or after row R commits to R as well.
+
+/** A Decision whose maat:v1 blob hashes to its onchain rationaleHash (rationale.ts checkedBlob): it seals up to its `j`. */
+export interface SealCandidate {
+  txHash: Hash;
+  blockNumber: bigint;
+  logIndex: number;
+  blob: { text: string; j: Hash };
+}
+
+export type Seal =
+  /** `by` is the oldest Decision that seals the row; `names` is the row its blob's `j` names, at or after the row. */
+  | { state: "sealed"; by: SealCandidate; names: JournalRow }
+  /** No checked blob names the row or a later one. `unknown` counts the candidates whose `j` is not a verified row. */
+  | { state: "unsealed"; unknown: number }
+  /** The row is not among the verified rows, so nothing can be said of it. */
+  | { state: "unverified" };
+
+const oldestFirst = (a: SealCandidate, b: SealCandidate) => (a.blockNumber === b.blockNumber ? a.logIndex - b.logIndex : a.blockNumber < b.blockNumber ? -1 : 1);
+
+/**
+ * Whether the verified row whose hash is `rowHash` is sealed onchain: by the oldest candidate whose blob's `j` is the
+ * hash of that row or of a later verified row, unless that Decision's anchor is broken (anchorState: its sent row
+ * carries another blob, or `j` is not a row before it). A pending anchor still seals: the onchain hash already commits
+ * to `j`. A GENESIS `j` seals no row, since the journal was empty when its blob was built.
+ */
+export function sealOf(rowHash: Hash, candidates: readonly SealCandidate[], rows: readonly JournalRow[]): Seal {
+  const at = rows.findIndex((r) => r.hash === rowHash);
+  if (at < 0) return { state: "unverified" };
+  const index = new Map(rows.map((r, i) => [r.hash, i]));
+  let unknown = 0;
+  for (const c of [...candidates].sort(oldestFirst)) {
+    if (c.blob.j === GENESIS) continue;
+    const named = index.get(c.blob.j);
+    if (named === undefined) {
+      unknown += 1;
+      continue;
+    }
+    if (named < at || anchorState(c.txHash, c.blob, rows) === "broken") continue;
+    return { state: "sealed", by: c, names: rows[named]! };
+  }
+  return { state: "unsealed", unknown };
+}

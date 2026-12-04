@@ -15,6 +15,7 @@
     "agent:loop": "node --import tsx scripts/restart-loop.ts",
     "agent:heartbeat": "node --import tsx scripts/heartbeat.ts",
     "verify": "node --import tsx scripts/verify-decision.ts",
+    "verify:brief": "node --import tsx scripts/verify-brief.ts",
     "eval:briefs": "node --env-file-if-exists=.env --import tsx scripts/eval-briefs.ts",
     "eval:fork": "node --import tsx scripts/fork-evals.ts",
     "eval:fuzz": "node --import tsx scripts/fuzz.ts"

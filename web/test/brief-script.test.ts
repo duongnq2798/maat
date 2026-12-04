@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { inboxAbi, MAX_BRIEF_BYTES } from "@/lib/chain/inbox";
 import { briefTxData, erc8021Suffix as siteSuffix } from "@/lib/wallet/suffix";
 import { readRepo } from "./helpers/solidity";
+import { txInput, VECTORS } from "./helpers/maat-v1";
 import * as script from "../../scripts/brief.mjs";
 
 const s = script as unknown as {
@@ -21,6 +22,8 @@ const s = script as unknown as {
   briefFromLogs(logs: { address: string; topics: string[]; data: string }[]): { id: bigint; from: string; text: string } | null;
   clean(text: string): string;
   readBuilderCode(url: string): Promise<{ code?: string; why?: string }>;
+  keccak256(input: string | Uint8Array): string;
+  canon(v: unknown): string;
   main(argv: string[]): Promise<number>;
 };
 
@@ -130,6 +133,54 @@ describe("scripts/brief.mjs", () => {
     expect(await s.readBuilderCode("http://rpc")).toEqual({ code: "bc_w7i5vjdv" });
     vi.stubGlobal("fetch", chain("0x00000000000000000000000000000000000000b2"));
     expect(await s.readBuilderCode("http://rpc")).toEqual({ why: "the vault's first Decision was not sent by its owner" });
+  });
+
+  it("carries ops/journal/lib/keccak.mjs verbatim, from its round constants to its end, and hashes as viem does", () => {
+    const lib = readRepo("ops/journal/lib/keccak.mjs").replace(/\r\n/g, "\n");
+    const body = lib.slice(lib.indexOf("const RC = ["));
+    expect(body.length).toBeGreaterThan(2000);
+    expect(readRepo("scripts/brief.mjs").replace(/\r\n/g, "\n")).toContain(body);
+    for (const text of ["", "maat:v1:{}", "x".repeat(300)]) expect(s.keccak256(text)).toBe(keccak256(toBytes(text)));
+  });
+
+  it("prints the brief's proof line with --status: the journal row it re-hashes, then the Decision that seals it", async () => {
+    const tx = `0x${"b1".repeat(32)}`;
+    const decisionTx = `0x${"d8".repeat(32)}`;
+    const prev0 = `0x${"0".repeat(64)}`;
+    const row = { kind: "brief", ts: "2026-11-29T01:56:51.000Z", runId: "1795917407567-75c642c4", commit: "abced26".padEnd(40, "0"), briefId: 1, txHash: tx, logIndex: 30, outcome: "replied", reply: "No.", adopted: false, prev: prev0 };
+    const rowHash = keccak256(toBytes(s.canon(row)));
+    const line1 = s.canon({ ...row, hash: rowHash });
+    const blob = VECTORS.V1.blob.replace(/"j":"0x[0-9a-f]{64}"/, `"j":"${rowHash}"`);
+    const rationaleHash = keccak256(toBytes(blob));
+    const topics = encodeEventTopics({ abi: inboxAbi, eventName: "Brief", args: { id: 1n, from: "0x3c3a66f713dae7e4a03bbd81db79ff65f42c1d6a" } }) as string[];
+    const decisionData = `0x${"00".repeat(128)}${rationaleHash.slice(2)}`;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: { body: string }) => {
+        if (url.endsWith("/index.json")) return new Response(JSON.stringify({ v: 1, days: ["2026-11-29"] }));
+        if (url.endsWith("/2026-11-29.jsonl")) return new Response(`${line1}\n`);
+        const { method, params } = JSON.parse(init!.body) as { method: string; params: { fromBlock: string; toBlock: string }[] };
+        const decisionBlock = 0x3cad1f0;
+        const inWindow = method === "eth_getLogs" && Number(params[0]!.fromBlock) <= decisionBlock && decisionBlock <= Number(params[0]!.toBlock);
+        const result: Record<string, unknown> = {
+          eth_chainId: "0x2105",
+          eth_getTransactionReceipt: { status: "0x1", blockNumber: "0x3cad192", logs: [{ address: s.INBOX, topics, data: encodeAbiParameters([{ type: "string" }], ["hi"]), logIndex: "0x1e" }] },
+          eth_blockNumber: "0x3cad200",
+          eth_getLogs: inWindow ? [{ address: s.VAULT, topics: [s.DECISION_TOPIC], data: decisionData, transactionHash: decisionTx, blockNumber: "0x3cad1f0", logIndex: "0x0" }] : [],
+          eth_getTransactionByHash: { to: s.VAULT, input: txInput(blob) },
+        };
+        return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: result[method] }));
+      }),
+    );
+    const out: string[] = [];
+    const log = vi.spyOn(console, "log").mockImplementation((m: string) => void out.push(m));
+    expect(await s.main(["--status", tx])).toBe(0);
+    log.mockRestore();
+    const text = out.join("\n");
+    expect(text).toContain(`Journal 2026-11-29 line 1 · round 1795917407567-75c642c4 · row ${rowHash.slice(0, 6)}…${rowHash.slice(-4)} · agent commit abced26`);
+    expect(text).toContain("https://github.com/duongnq2798/maat/blob/agent-journal/journal/2026-11-29.jsonl#L1");
+    // The vault's one Decision in this fixture is Decision 1.
+    expect(text).toContain("Sealed onchain by Decision 1 · its blob checks against its rationaleHash and names journal 2026-11-29 line 1");
   });
 
   it("asks for no key and refuses a bad address before any read", async () => {
