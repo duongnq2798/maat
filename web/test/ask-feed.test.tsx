@@ -49,7 +49,7 @@ describe("BriefFeed renders every brief as inert plain text", () => {
     expect(items).toHaveLength(briefs.length);
 
     // Nothing but the feed's own text boxes: no link, image, script, bold, heading or code element from a brief.
-    expect(list.querySelectorAll("a, img, script, b, strong, em, h1, h2, h3, code, iframe, svg")).toHaveLength(0);
+    expect(list.querySelectorAll('a, img, script, b, strong, em, h1, h2, h3, code, iframe, svg:not([data-sigil-kind="brief"])')).toHaveLength(0);
     expect(list.querySelectorAll("[href], [src], [onerror]")).toHaveLength(0);
     expect(within(list).queryAllByRole("link")).toEqual([]);
     expect(list.innerHTML).toContain("&lt;img src=x onerror=\"alert(1)\"&gt;&lt;script&gt;");

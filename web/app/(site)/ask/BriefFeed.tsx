@@ -1,6 +1,6 @@
 "use client";
 
-import type { MouseEvent } from "react";
+import { lazy, Suspense, useState, type MouseEvent } from "react";
 import type { Address, Hash } from "viem";
 import { Balance } from "@/components/instrument/Balance";
 import { CountDigits, READING } from "@/components/instrument/CountDigits";
@@ -11,7 +11,18 @@ import { FACTS } from "@/content/facts";
 import { briefAnchor, type CountValue, type JournalRef, type SealLine, type VerdictLine, type Weighing, type WeighingCounts, type WeighingLine } from "@/lib/chain/inbox";
 import { journalRowUrl } from "@/lib/chain/ledger";
 import { isTrade, weighMarks } from "@/lib/live/weigh";
-import { CopyBriefLink } from "./BriefLink";
+import { COPY, CopyBriefLink } from "./BriefLink";
+
+/**
+ * Each brief's mark and its card (traction plan T8), in their own chunk with the sigil engine: it loads once the feed has
+ * a brief to draw, so /ask's first scripts stay as they were (e2e/weight.spec.ts weighs only what the page links). The
+ * row keeps the mark's box while it loads, so nothing moves.
+ */
+const BriefMark = lazy(() => import("./BriefCard").then((m) => ({ default: m.BriefMark })));
+const BriefCard = lazy(() => import("./BriefCard").then((m) => ({ default: m.BriefCard })));
+
+/** The mark's size in a feed row, in CSS px: above the sigil's small grammar (32 px), so its runes and ticks show. */
+export const BRIEF_MARK_PX = 56;
 
 /** "0x1234…abcd", for a transaction hash shown as text. */
 const shortHash = (h: Hash) => `${h.slice(0, 6)}…${h.slice(-4)}`;
@@ -209,7 +220,9 @@ function printed(done: () => void) {
  * text reaches React as a string child, which React writes as a text node: no markup, no autolinking, no markdown.
  * Neither the brief nor its sender is ever a link. The one link in a weighing is the site's own, to a Decision that
  * cites the brief (decisionLink), drawn on the Balance beside its verdict; a brief no Decision cites has no link and no
- * drawing. The brief, a stranger's text, stands in its own frame, "Brief text, as sent", and only through
+ * Balance. Each brief carries its mark, the sigil engine's "brief" kind drawn from its own transaction hash and log
+ * index, aria-hidden and decoration only, and "Save mark" opens its card, made in the browser as PNG or SVG
+ * (BriefCard.tsx). The brief, a stranger's text, stands in its own frame, "Brief text, as sent", and only through
  * UntrustedText: the machine's mono, plainBriefText again, and a <bdi> with dir="auto", so a right-to-left brief cannot
  * reorder the text around it. Claude's reply, the one text in the feed that Claude wrote, is quoted as Claude's words
  * (ClaudeWords), as on every page. A brief in `fresh`, one that landed while the page is open, prints in with the
@@ -238,13 +251,22 @@ export function BriefFeed({
   /** The brief the address's #b-N names, or null. */
   target?: number | null;
 }) {
+  const [cards, setCards] = useState<ReadonlySet<number>>(() => new Set());
   if (items.length === 0) return complete ? <NoBrief /> : null;
+  const toggleCard = (id: number) =>
+    setCards((open) => {
+      const next = new Set(open);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   return (
     <ol aria-label="Briefs" className="m-0 flex list-none flex-col p-0">
       {items.map((w) => {
         const isFresh = fresh?.has(w.id) === true;
         const isTarget = target === w.id;
         const yours = mine !== null && w.from.toLowerCase() === mine.toLowerCase();
+        const cardOpen = cards.has(w.id);
+        const cardId = `brief-card-${w.id}`;
         return (
         <li
           key={w.id}
@@ -260,28 +282,46 @@ export function BriefFeed({
           }`}
         >
           <div className="flex max-w-[720px] flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <p data-weighing="head" className="m-0 font-mono text-[12px] leading-normal text-ink-2">
-              #{w.id} · {w.sender}
-              {w.team ? (
-                <>
-                  {" · "}
-                  <span data-team="" className={TEAM_CHIP}>
-                    team
-                  </span>
-                </>
-              ) : null}
-              {yours ? (
-                <>
-                  {" · "}
-                  <span data-yours="" title="Sent from the wallet you connected on this page" className={YOURS_CHIP}>
-                    yours
-                  </span>
-                </>
-              ) : null}
-            </p>
+            <div className="flex min-w-0 items-center gap-3">
+              <span data-brief-mark="" className="flex shrink-0" style={{ width: BRIEF_MARK_PX, height: BRIEF_MARK_PX }}>
+                <Suspense fallback={null}>
+                  <BriefMark txHash={w.txHash} logIndex={w.logIndex} size={BRIEF_MARK_PX} />
+                </Suspense>
+              </span>
+              <p data-weighing="head" className="m-0 font-mono text-[12px] leading-normal text-ink-2">
+                #{w.id} · {w.sender}
+                {w.team ? (
+                  <>
+                    {" · "}
+                    <span data-team="" className={TEAM_CHIP}>
+                      team
+                    </span>
+                  </>
+                ) : null}
+                {yours ? (
+                  <>
+                    {" · "}
+                    <span data-yours="" title="Sent from the wallet you connected on this page" className={YOURS_CHIP}>
+                      yours
+                    </span>
+                  </>
+                ) : null}
+              </p>
+            </div>
             <span className="flex flex-wrap items-center gap-x-2">
+              <button type="button" aria-expanded={cardOpen} aria-controls={cardId} onClick={() => toggleCard(w.id)} className={COPY}>
+                {cardOpen ? "Hide mark " : "Save mark "}
+                <span className="sr-only">of brief #{w.id}, a decoration drawn from its transaction</span>
+              </button>
               <CopyBriefLink id={w.id} />
             </span>
+          </div>
+          <div id={cardId} data-card-open={cardOpen ? "" : undefined} className="empty:hidden">
+            {cardOpen ? (
+              <Suspense fallback={<p className="m-0 font-mono text-[12px] text-ink-2">Drawing the card…</p>}>
+                <BriefCard id={w.id} txHash={w.txHash} logIndex={w.logIndex} from={w.from} text={w.text} yours={yours} />
+              </Suspense>
+            ) : null}
           </div>
           <figure className="m-0 flex max-w-[720px] flex-col gap-1 rounded-[10px] border border-line bg-surface-soft px-3 py-2.5">
             <figcaption className="font-mono text-[11px] text-ink-2">Brief text, as sent</figcaption>

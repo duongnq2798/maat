@@ -194,6 +194,13 @@ const FONT_TOLERANCE = 1_000;
  * about +1,380 B in all, so the need is about 500,300 B. Rounded as above: 501,000 is that need plus 0.14%. Its JS
  * ratchet does not move.
  *
+ * /ask rose a fifth time, under the same ruling A4, for each brief's mark and its card (traction plan T8, PR #238
+ * feat/brief-sigil-card). The mark and the card load in their own chunk once the feed has a brief, so what /ask links
+ * gains is the feed's lazy imports and the webpack runtime's map of that chunk. CI weighed main at 4e0c52db at JS 355,304
+ * and 525,856 B in all, and feat/brief-sigil-card merged with main at 65a02104 at JS 355,655 (+351) and 526,206 B in
+ * all, with the same CSS (18,743 B). Rounded as above: 527,000 is the need plus 0.15%. Its JS ratchet does not move.
+ * /proof's plain summary's one CSS rule (about +90 B, above) still leaves /ask under it.
+ *
  * /ask and /ledger rose again, under the same ruling A4, for the ringed mark (the Night Hall, section 8, PR 5
  * feat/night-hall-brand): the nav's mark gains its feather ring, one path in the HTML and again in the RSC payload of
  * every page, with no new script and no new CSS. CI weighed the first push at /ask 526,077 B (HTML 11,212) and /ledger
@@ -201,6 +208,8 @@ const FONT_TOLERANCE = 1_000;
  * on the same build's HTML, so the need is /ask 526,055 B and /ledger 526,504 B. Rounded as above: 527,000 is /ask's
  * need plus 0.18%, and 527,500 /ledger's plus 0.19%. No JS ratchet moves. The landing (394,505 B on that push, so about
  * 394,465 B with the shorter ring) and /proof (500,442 B, so about 500,404 B) stay under their totals.
+ * Merged after #238, /ask carries the briefs' marks and the ring together: 526,206 B plus about 110 B of ring,
+ * still under its 527,000.
  */
 const RATCHETS = {
   "/ask": { js: 356_000, total: 527_000 },

@@ -3,16 +3,19 @@ import { ACTIONS, type ActionName } from "../../content/decisions";
 import type { ReasonAt } from "../../content/reasons";
 import { RECORDED_SIGILS, recordedSigilSvg } from "./record";
 import { decisionSeed } from "./seed";
+import { PALETTE } from "../../brand/mark";
+import { briefParts, briefShape } from "./brief";
 import { sigilShape, type SigilKind } from "./shape";
-import { sigilSvg, type SigilTone } from "./svg";
+import { partsSvg, sigilSvg, type SigilTone } from "./svg";
 
 const USAGE = [
   "usage: npm run sigil -- <n>",
   "       npm run sigil -- --hash <0x…> [--log-index <i>] --kind <allowed|refused|bill> --action <ACTION> [--check <1-9> | --after <0|7|9>]",
+  "       npm run sigil -- --hash <0x…> [--log-index <i>] --kind brief   (a brief's mark: its Brief log's hash and index)",
   "       either form takes [--tone night|paper] [--size <px>] (default night, 120)",
 ].join("\n");
 
-const KINDS: readonly SigilKind[] = ["allowed", "refused", "bill"];
+const KINDS: readonly SigilKind[] = ["allowed", "refused", "bill", "brief"];
 
 /** The CLI's logic: argv after the script name → one SVG string. Throws with a message on anything it cannot draw. */
 export function sigilFromArgs(argv: readonly string[]): string {
@@ -45,8 +48,8 @@ export function sigilFromArgs(argv: readonly string[]): string {
 
   const kind = values.kind as SigilKind;
   if (!KINDS.includes(kind)) throw new Error(`--kind must be one of ${KINDS.join(", ")}\n${USAGE}`);
-  const action = values.action as ActionName;
-  if (!(ACTIONS as readonly string[]).includes(action)) throw new Error(`--action must be one of ${ACTIONS.join(", ")}\n${USAGE}`);
+  const action = values.action as ActionName | undefined;
+  if (kind !== "brief" && !(ACTIONS as readonly string[]).includes(action ?? "")) throw new Error(`--action must be one of ${ACTIONS.join(", ")}\n${USAGE}`);
   let at: ReasonAt | undefined;
   if (values.check !== undefined) at = { check: Number(values.check) };
   else if (values.after !== undefined) at = { after: Number(values.after) };
@@ -55,5 +58,6 @@ export function sigilFromArgs(argv: readonly string[]): string {
   if (!Number.isInteger(logIndex) || logIndex < 0) throw new Error(`--log-index must be a whole number, 0 or more
 ${USAGE}`);
   const seed = decisionSeed(values.hash, logIndex);
-  return sigilSvg(sigilShape({ seed, kind, action, ...(at ? { at } : {}), size }), tone, size);
+  if (kind === "brief") return partsSvg("brief", briefParts(briefShape(seed, size), tone, PALETTE), size);
+  return sigilSvg(sigilShape({ seed, kind, action: action!, ...(at ? { at } : {}), size }), tone, size);
 }
