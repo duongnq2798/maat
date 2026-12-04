@@ -2250,3 +2250,14 @@
     }
   }
 }
+
+/* The rulebook's lines (components/sections/Mandate.tsx) run down two columns from lg, --rb-rows to a column. */
+@media (min-width: 64rem) {
+  .rb-rules {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(var(--rb-rows), auto);
+    column-gap: 48px;
+  }
+}

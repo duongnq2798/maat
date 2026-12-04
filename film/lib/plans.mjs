@@ -75,7 +75,7 @@ const decision8 = (id, scroll) => decisionPage(8, id, scroll);
 const decision3 = (id, seconds) =>
   decisionPage(3, id, { to: '[data-decision-page="3"] #decision-facts', top: 40, tall: { top: 200 }, from: 0.2, until: Math.round((seconds - 0.2) * 10) / 10 });
 
-/** The vault's mandate on the landing: the rows, the weight cap last, read live. */
+/** The vault's rulebook on the landing: the rule lines, the weight cap's read live under its line. */
 const MANDATE = Object.freeze({
   id: "mandate-cap",
   kind: "page",
@@ -84,7 +84,7 @@ const MANDATE = Object.freeze({
   needs: '#mandate [data-weight-source]:text("live")',
   frame: { tall: { scrollTo: "#mandate .card", top: 16 }, wide: { scrollTo: "#mandate .card", top: 16 } },
   viewport: { wide: { width: 896, height: 504 } },
-  reads: "#mandate dl > div:has([data-weight-source]) dd",
+  reads: "#mandate [data-weight-value]",
   arm: "keep",
   // In 9:16 the cap note stops just above the caption panel, so the section after the Mandate never comes into view.
   scroll: { to: "#mandate [data-cap-note]", top: 240, tall: { top: 620 }, from: 0.3, until: 11.7 },

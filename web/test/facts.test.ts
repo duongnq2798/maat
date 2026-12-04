@@ -131,6 +131,7 @@ describe("parity with the contracts and the fork run (spec §5.4)", () => {
     // policy.ts splits what is not held in USDC equally across the basket, rounding down to whole bps.
     const basket = fieldValues(config, "maxWeightBps").length;
     expect(Math.floor((10_000 - param("cashReserveBps")) / basket) / 100).toBeCloseTo(FACTS.targetWeightPct.value, 1);
+    expect(param("cashReserveBps")).toBe(FACTS.cashReserveBps.value);
     expect(param("driftBps") / 100).toBe(FACTS.rebalanceDriftPct.value);
     const minutes = /IN_SESSION_MS\s*=\s*(\d+)\s*\*\s*60_000/.exec(readRepo("agent/src/loop/scheduler.ts"))?.[1];
     expect(Number(minutes)).toBe(FACTS.loopMinutes.value);

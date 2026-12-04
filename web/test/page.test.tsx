@@ -198,18 +198,16 @@ describe("landing page", () => {
     );
   });
 
-  it("shows the mandate sheet and its public timelock", () => {
+  it("shows the rulebook on one card, with its public timelock", () => {
     const c = setup();
     const section = c.querySelector("#mandate") as HTMLElement;
-    expect(section.querySelectorAll("dl > div")).toHaveLength(12);
-    expect(within(section).getByText("timelock 24h")).toBeInTheDocument();
-    // The sheet is the mandate the owner deployed on Base mainnet: the default of contracts/script/MaatConfig.sol, and the
-    // chip is that vault's mandateHash(), shortened (test/mandate.test.ts holds it to the committed snapshot). Its weight
-    // row is the stocks' cap on the live vault, recorded until the page reads Base (test/mandate.test.ts).
+    // The rule lines, the chart and the band are content/rulebook.ts's, each from its source (test/rulebook.test.tsx).
+    // The chip is the vault's mandateHash(), shortened, from its last MandateApplied in the committed snapshot.
+    expect(within(section).getByRole("heading", { level: 2, name: "The rulebook fits on one card." })).toBeInTheDocument();
+    expect(section.querySelectorAll("[data-rules] > li").length).toBeGreaterThan(0);
     expect(within(section).getByText("mandateHash 0x77a277…661b")).toBeInTheDocument();
     expect(within(section).getByText("Base mainnet")).toBeInTheDocument();
-    expect(within(section).queryByText(/default · /)).toBeNull();
-    expect(within(section).getByText(/waits 24 hours/)).toBeInTheDocument();
+    expect(within(section).getByText("Any rule change waits 24 hours in public, even for the owner.")).toBeInTheDocument();
   });
 
   it("explains the treasury loop with fact-backed numbers and where each step stands", () => {

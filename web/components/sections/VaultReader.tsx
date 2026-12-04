@@ -17,7 +17,7 @@ interface Whole {
  * The landing's read of the vault, with /ledger's own loader. A read counts once it is whole: every block from the
  * deploy to the head scanned, and the block times read. A later refresh that misses a chunk keeps the last whole read
  * rather than show a shorter history. The same read's treasury gives the stocks' weight cap (tokenConfig), for the
- * Mandate card. Renders nothing; it reports its view through `onView`.
+ * rulebook's cap line. Renders nothing; it reports its view through `onView`.
  */
 export default function VaultReader({ deps, onView }: { deps?: LedgerDeps; onView: (view: VaultView) => void }) {
   const ledger = useLedger(deps);

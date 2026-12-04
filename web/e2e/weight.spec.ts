@@ -106,8 +106,21 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
  * CSS +148), so the landing should weigh 393,578 B, rounded up to the next 500 B with 500 B more: 394,500 is the
  * measured need plus 0.23%. The CSS budget rises by the same rule capped at 2%: 18,634 B is the need, and 19,000 the
  * need plus 1.96%. The JS budget does not move.
+ *
+ * The plain rulebook (amendment 1, section 4 L12, PR N10 feat/plain-rulebook: the rule lines with their names, the
+ * lending fold, chart C5 and what "on the public record" means, which replace the twelve-row sheet) raised it to 397,500
+ * under ruling A4 (the measured need plus at most 2%, under the 400,000 B ceiling). CI weighed main's tree at 39fb6e36
+ * (PR #240) at 394,100 B (HTML 59,116, JS 175,455, CSS 18,743). On a local build against a local build of that tree
+ * (same machine, same modules) the landing gains 2,627 B: HTML +2,537 (the lines, the chart and the band,
+ * server-rendered and once more in their RSC payload), CSS +163 (the chart's marks and the two-column list) and JS -73.
+ * So it should weigh about 396,727 B on CI, rounded up to the next 500 B with 500 B more: 397,500 is the measured need
+ * plus 0.19%. CI weighed it, merged with main at 20d47205, at 396,813 B (HTML 61,670, JS 175,429, CSS 18,928): 397,500
+ * is that need plus 0.17%. The JS and CSS budgets do not move. Its links are plain anchors: next/link would add 3.3 KB of JS.
+ * The review's fixes (about +65 B of HTML, +20 B of JS) and main at 6a389b2a merged in, CI weighed it at 396,956 B. Then
+ * the chart's marks moved from the shared stylesheet into inline styles (about -100 B of CSS, +200 B of HTML, so about
+ * +100 B net), which leaves the landing under 397,500.
  */
-const BUDGET = { total: 394_500, js: 175_500, css: 19_000 } as const;
+const BUDGET = { total: 397_500, js: 175_500, css: 19_000 } as const;
 /** The two Geist woff2 files the landing preloads, gzipped, measured at P-1 (main at 66bd0d0 gives 140,786). */
 const FONT_BASELINE = 140_786;
 const FONT_TOLERANCE = 1_000;
@@ -210,6 +223,16 @@ const FONT_TOLERANCE = 1_000;
  * 394,465 B with the shorter ring) and /proof (500,442 B, so about 500,404 B) stay under their totals.
  * Merged after #238, /ask carries the briefs' marks and the ring together: 526,206 B plus about 110 B of ring,
  * still under its 527,000.
+ *
+ * The plain rulebook (amendment 1, PR N10) adds the rules of chart C5's marks and of its two-column list to the shared
+ * stylesheet: CI weighed feat/plain-rulebook (merged with main at 20d47205) at CSS 18,928, and /ask at 526,075 B, 75 B
+ * over its total, which no other change on the branch touches. Under ruling A4 its total is rounded as above: 527,000 is
+ * the need plus 0.18%. With the briefs' marks (above) /ask should weigh about 526,391 B (526,206 + the rulebook's
+ * 185 B of CSS), still under 527,000. /ledger (526,489 B), /proof (500,361 B) and /gap-index (591,931 B) stay
+ * under their totals; no JS ratchet moves. Merged with main at 6a389b2a, CI weighed /ledger at 526,506 B, 6 B over
+ * its total, so the chart's marks left the shared stylesheet for inline styles on the landing (about -100 B of CSS on
+ * every page); no total moves for it. With the ringed mark (above) as well, /ask should weigh about
+ * 526,400 B and /ledger about 526,500 B, under 527,000 and 527,500.
  */
 const RATCHETS = {
   "/ask": { js: 356_000, total: 527_000 },
