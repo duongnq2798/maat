@@ -5,20 +5,21 @@ import type { ReasonAt } from "@/content/reasons";
  * A sigil's geometry (spec 2026-12-03 section 3.3, normative): pure data that the React component, the satori cards,
  * the CLI and the docs figure all draw, so every surface draws the same lines. Every part is a fact (verdict, action,
  * the check that failed) or a pure function of the seed's bytes 0-20; bytes 21-31 are never read.
- *
- * "brief" (traction plan T8) is a brief's mark, not a Decision's: seeded by decisionSeed(txHash, logIndex) of its Brief
- * log, with a ring of dots, never solid as a recorded Decision's nor dashed as a simulation's, a lozenge for a heart,
- * since a brief is a message to the agent and never a vault action, and no verdict colour. It is decoration: nothing
- * is minted, and it proves nothing about the brief.
  */
-export type SigilKind = "allowed" | "refused" | "bill" | "simulated-allowed" | "simulated-refused" | "brief";
+export type DecisionKind = "allowed" | "refused" | "bill" | "simulated-allowed" | "simulated-refused";
+
+/**
+ * Every kind of mark the site draws: a Decision's, or "brief" (traction plan T8), a brief's own mark, drawn by
+ * lib/sigil/brief.ts from the same seed rule and the same ticks and runes. A brief's parts live there, apart from the
+ * Decisions' grammar, so the pages that draw only Decisions carry none of its code.
+ */
+export type SigilKind = DecisionKind | "brief";
 
 export interface SigilInput {
   /** 32 bytes: decisionSeed(hash, logIndex) or scenarioSeed(text) (lib/sigil/seed.ts). */
   seed: Uint8Array;
-  kind: SigilKind;
-  /** The Decision's action. Required for every kind but "brief", which draws no action. */
-  action?: ActionName;
+  kind: DecisionKind;
+  action: ActionName;
   /** Where a refusal failed (content/reasons.ts REASON_AT). Required for refused kinds, ignored otherwise. */
   at?: ReasonAt;
   /** The drawn size in CSS px. At SIGIL.reducedMaxPx or less, ticks and runes are dropped. */
@@ -32,18 +33,13 @@ export interface SigilLine {
   y2: number;
 }
 
-export type SigilHeart =
-  | { kind: "disc"; r: number }
-  | { kind: "ring"; r: number }
-  | { kind: "block"; size: number; radius: number }
-  /** A brief's heart: a filled square on its point, r from the centre to each corner. */
-  | { kind: "lozenge"; r: number };
+export type SigilHeart = { kind: "disc"; r: number } | { kind: "ring"; r: number } | { kind: "block"; size: number; radius: number };
 
 export interface SigilShape {
-  kind: SigilKind;
+  kind: DecisionKind;
   reduced: boolean;
   /** `path` is the broken ring's arc when there is a gap; a closed ring is a circle and has no path. */
-  ring: { r: number; width: number; dashed: boolean; dotted: boolean; gapCentre: number | null; path: string | null };
+  ring: { r: number; width: number; dashed: boolean; gapCentre: number | null; path: string | null };
   ticks: SigilLine[];
   runes: SigilLine[];
   cracks: SigilLine[];
@@ -64,10 +60,7 @@ export const SIGIL = {
    */
   reducedGapDeg: 40,
   crackTo: 46.5,
-  stroke: { ring: 1.5, tick: 1.25, rune: 1.5, crack: 1.5, reducedRing: 6, briefRing: 2 },
-  /** A brief's ring of dots: 48 round dots at full size, 4 in each feather sector, and 16 on the small ring. */
-  briefDots: 48,
-  reducedBriefDots: 16,
+  stroke: { ring: 1.5, tick: 1.25, rune: 1.5, crack: 1.5, reducedRing: 6 },
   reducedMaxPx: 32,
 } as const;
 
@@ -101,8 +94,8 @@ export function gapAngle(at: ReasonAt): number {
   }
 }
 
-const refusedKind = (k: SigilKind) => k === "refused" || k === "simulated-refused";
-const simulatedKind = (k: SigilKind) => k === "simulated-allowed" || k === "simulated-refused";
+const refusedKind = (k: DecisionKind) => k === "refused" || k === "simulated-refused";
+const simulatedKind = (k: DecisionKind) => k === "simulated-allowed" || k === "simulated-refused";
 
 /** Nibble i: the high nibble of byte ⌊i/2⌋ for even i, the low nibble for odd i. */
 function nibble(seed: Uint8Array, i: number): number {
@@ -110,7 +103,7 @@ function nibble(seed: Uint8Array, i: number): number {
   return i % 2 === 0 ? b >> 4 : b & 0x0f;
 }
 
-function ticksOf(seed: Uint8Array, gap: number | null): SigilLine[] {
+export function ticksOf(seed: Uint8Array, gap: number | null): SigilLine[] {
   const out: SigilLine[] = [];
   for (let i = 0; i < 12; i++) {
     const a = i * 30;
@@ -121,7 +114,7 @@ function ticksOf(seed: Uint8Array, gap: number | null): SigilLine[] {
   return out;
 }
 
-function runesOf(seed: Uint8Array): SigilLine[] {
+export function runesOf(seed: Uint8Array): SigilLine[] {
   const out: SigilLine[] = [];
   for (let k = 0; k < 5; k++) {
     const [b0, b1, b2] = [seed[6 + 3 * k]!, seed[7 + 3 * k]!, seed[8 + 3 * k]!];
@@ -135,9 +128,7 @@ function runesOf(seed: Uint8Array): SigilLine[] {
   return out;
 }
 
-function heartOf(kind: SigilKind, action: ActionName | undefined): SigilHeart {
-  if (kind === "brief") return { kind: "lozenge", r: 6 };
-  if (action === undefined) throw new Error(`sigil: a ${kind} sigil needs its Decision's action`);
+function heartOf(action: ActionName): SigilHeart {
   if (action === "BUY") return { kind: "disc", r: 5 };
   if (action === "SELL") return { kind: "ring", r: 5 };
   if (action === "PAY_EXPENSE") return { kind: "block", size: 5, radius: 1 };
@@ -148,8 +139,6 @@ export function sigilShape(input: SigilInput): SigilShape {
   const { seed, kind, action, size } = input;
   if (seed.length !== 32) throw new Error("sigil: the seed must be 32 bytes");
   const reduced = size <= SIGIL.reducedMaxPx;
-  const heart = heartOf(kind, action);
-  const dotted = kind === "brief";
   let gapCentre: number | null = null;
   if (refusedKind(kind)) {
     if (!input.at) throw new Error(`sigil: a ${kind} sigil needs the position its check failed at`);
@@ -168,17 +157,10 @@ export function sigilShape(input: SigilInput): SigilShape {
   return {
     kind,
     reduced,
-    ring: {
-      r: R,
-      width: reduced ? SIGIL.stroke.reducedRing : dotted ? SIGIL.stroke.briefRing : SIGIL.stroke.ring,
-      dashed: simulatedKind(kind),
-      dotted,
-      gapCentre,
-      path,
-    },
+    ring: { r: R, width: reduced ? SIGIL.stroke.reducedRing : SIGIL.stroke.ring, dashed: simulatedKind(kind), gapCentre, path },
     ticks: reduced ? [] : ticksOf(seed, gapCentre),
     runes: reduced ? [] : runesOf(seed),
     cracks,
-    heart,
+    heart: heartOf(action),
   };
 }

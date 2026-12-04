@@ -1,21 +1,44 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { createElement, useMemo, useState } from "react";
 import type { Address, Hash } from "viem";
-import { Sigil } from "@/components/ui/Sigil";
+import { briefParts, briefShape } from "@/lib/sigil/brief";
 import { briefCardFile, briefCardSvg, BRIEF_CARD } from "@/lib/sigil/card";
 import { decisionSeed } from "@/lib/sigil/seed";
-import { sigilShape } from "@/lib/sigil/shape";
+import { SIGIL } from "@/lib/sigil/shape";
+
+/** SVG attribute names in markup form → React's, as components/ui/Sigil.tsx maps them. */
+const REACT_NAME: Record<string, string> = { "stroke-width": "strokeWidth", "stroke-dasharray": "strokeDasharray" };
 
 /**
- * A brief's mark (traction plan T8): the sigil engine's "brief" kind, seeded by decisionSeed(txHash, logIndex) of its
- * Brief log, drawn on paper. aria-hidden, as every sigil: the row's head names the brief in words, and the mark is
+ * A brief's mark (traction plan T8): the sigil engine's "brief" kind (lib/sigil/brief.ts), seeded by
+ * decisionSeed(txHash, logIndex) of its Brief log, drawn on paper. aria-hidden, as every sigil: the row's head names the brief in words, and the mark is
  * decoration. This module loads in its own chunk once the feed has a brief (BriefFeed.tsx), so /ask's first scripts
  * stay as they were.
  */
 export function BriefMark({ txHash, logIndex, size }: { txHash: Hash; logIndex: number; size: number }) {
-  const shape = useMemo(() => sigilShape({ seed: decisionSeed(txHash, logIndex), kind: "brief", size }), [txHash, logIndex, size]);
-  return <Sigil shape={shape} tone="paper" size={size} className="block" />;
+  const parts = useMemo(() => briefParts(briefShape(decisionSeed(txHash, logIndex), size), "paper"), [txHash, logIndex, size]);
+  return (
+    <svg
+      viewBox={`0 0 ${SIGIL.box} ${SIGIL.box}`}
+      width={size}
+      height={size}
+      fill="none"
+      strokeLinecap="round"
+      aria-hidden="true"
+      focusable="false"
+      data-sigil-kind="brief"
+      className="block"
+    >
+      {parts.map((p) =>
+        createElement(p.tag, {
+          key: p.part,
+          "data-part": p.part,
+          ...Object.fromEntries(Object.entries(p.attrs).map(([k, v]) => [REACT_NAME[k] ?? k, v])),
+        }),
+      )}
+    </svg>
+  );
 }
 
 /** Hands the reader a file the page made: an <a download> on a blob URL, clicked once, then let go. */
@@ -101,7 +124,7 @@ export function BriefCard({ id, txHash, logIndex, from, text, yours }: { id: num
           ? "This browser could not draw the PNG. Save the SVG instead."
           : "";
   return (
-    <div data-brief-card={id} className="flex max-w-[720px] flex-col gap-3 rounded-[14px] border border-line bg-white p-3 sm:p-4">
+    <div data-brief-card={id} className="flex max-w-[720px] flex-col gap-3 rounded-[14px] border border-line bg-white p-4">
       <p className="m-0 text-[14px] leading-normal text-ink-body">
         {yours ? "Save your brief's mark" : "Save this brief's mark"} (PNG or SVG). Drawn from {yours ? "your" : "its"} transaction hash. It is
         decoration, not proof.
@@ -112,10 +135,10 @@ export function BriefCard({ id, txHash, logIndex, from, text, yours }: { id: num
         width={BRIEF_CARD.width}
         height={BRIEF_CARD.height}
         alt={`The card for brief #${id}: its mark, its text as sent, its sender and its transaction`}
-        className="block h-auto w-full rounded-[8px] border border-line"
+        className="block h-auto w-full rounded-[10px] border border-line"
       />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <button type="button" onClick={png} disabled={saved.state === "making"} className="pill-line cursor-pointer disabled:cursor-wait">
+        <button type="button" onClick={png} disabled={saved.state === "making"} className="pill-line cursor-pointer">
           Save PNG
         </button>
         <button type="button" onClick={svgFile} className="pill-line cursor-pointer">

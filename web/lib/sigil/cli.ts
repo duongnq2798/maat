@@ -3,6 +3,7 @@ import { ACTIONS, type ActionName } from "../../content/decisions";
 import type { ReasonAt } from "../../content/reasons";
 import { RECORDED_SIGILS, recordedSigilSvg } from "./record";
 import { decisionSeed } from "./seed";
+import { briefShape, briefSvg } from "./brief";
 import { sigilShape, type SigilKind } from "./shape";
 import { sigilSvg, type SigilTone } from "./svg";
 
@@ -56,5 +57,6 @@ export function sigilFromArgs(argv: readonly string[]): string {
   if (!Number.isInteger(logIndex) || logIndex < 0) throw new Error(`--log-index must be a whole number, 0 or more
 ${USAGE}`);
   const seed = decisionSeed(values.hash, logIndex);
-  return sigilSvg(sigilShape({ seed, kind, ...(kind === "brief" ? {} : { action: action! }), ...(at ? { at } : {}), size }), tone, size);
+  if (kind === "brief") return briefSvg(briefShape(seed, size), tone, size);
+  return sigilSvg(sigilShape({ seed, kind, action: action!, ...(at ? { at } : {}), size }), tone, size);
 }

@@ -4,10 +4,9 @@ import { describe, expect, it } from "vitest";
 import { cardHost } from "@/app/(site)/ask/BriefCard";
 import { BRIEF_MARK_PX, BriefFeed } from "@/app/(site)/ask/BriefFeed";
 import { weighings, type Brief, type WeighingSources } from "@/lib/chain/inbox";
+import { briefShape, briefSvg } from "@/lib/sigil/brief";
 import { briefCardSvg } from "@/lib/sigil/card";
 import { decisionSeed } from "@/lib/sigil/seed";
-import { sigilShape } from "@/lib/sigil/shape";
-import { sigilSvg } from "@/lib/sigil/svg";
 import { hash32 } from "./helpers/fake-ledger";
 
 const ALICE: Address = "0x00000000000000000000000000000000000A11cE";
@@ -31,7 +30,7 @@ describe("each brief's mark in the feed (traction plan T8)", () => {
       const svg = await waitForMark(row);
       expect(svg).toHaveAttribute("aria-hidden", "true");
       expect(svg).toHaveAttribute("data-sigil-kind", "brief");
-      const want = sigilSvg(sigilShape({ seed: decisionSeed(b.txHash, b.logIndex), kind: "brief", size: BRIEF_MARK_PX }), "paper", BRIEF_MARK_PX);
+      const want = briefSvg(briefShape(decisionSeed(b.txHash, b.logIndex), BRIEF_MARK_PX), "paper", BRIEF_MARK_PX);
       const runes = want.match(/data-part="runes" d="([^"]+)"/)![1];
       expect(svg!.querySelector('[data-part="runes"]')).toHaveAttribute("d", runes);
     }

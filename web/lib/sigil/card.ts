@@ -2,9 +2,10 @@ import type { Address, Hash } from "viem";
 import { PALETTE } from "@/brand/mark";
 import { plainBriefText } from "@/lib/chain/inbox";
 import { shortAddress } from "@/lib/chain/tokens";
+import { briefParts, briefShape } from "./brief";
 import { decisionSeed } from "./seed";
-import { SIGIL, sigilShape } from "./shape";
-import { sigilParts } from "./svg";
+import { SIGIL } from "./shape";
+import { attr } from "./svg";
 
 /**
  * A brief's card (traction plan S5 and T8): the brief's mark, its text as sent, its sender, the transaction the mark is
@@ -97,11 +98,6 @@ export function wrapPlain(text: string, width: number, max: number): { lines: st
   return { lines: [...out.slice(0, max - 1), `${last}…`], cut: true };
 }
 
-const attr = (a: Record<string, string | number>) =>
-  Object.entries(a)
-    .map(([k, v]) => ` ${k}="${v}"`)
-    .join("");
-
 const text = (x: number, y: number, body: string, a: Record<string, string | number>) =>
   `<text x="${x}" y="${y}" xml:space="preserve"${attr(a)}>${xmlText(body)}</text>`;
 
@@ -120,8 +116,7 @@ export interface BriefCardInput {
 export function briefCardSvg(b: BriefCardInput): string {
   const C = BRIEF_CARD;
   const mono = (size: number, fill: string, extra: Record<string, string | number> = {}) => ({ "font-family": MONO, "font-size": size, fill, ...extra });
-  const shape = sigilShape({ seed: decisionSeed(b.txHash, b.logIndex), kind: "brief", size: C.mark });
-  const mark = sigilParts(shape, "paper")
+  const mark = briefParts(briefShape(decisionSeed(b.txHash, b.logIndex), C.mark), "paper")
     .map((p) => `<${p.tag} data-part="${p.part}"${attr(p.attrs)}/>`)
     .join("");
   const { tier, lines, cut } = fitBrief(plainBriefText(b.text));
