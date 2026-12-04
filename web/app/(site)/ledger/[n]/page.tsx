@@ -101,7 +101,6 @@ function ReceiptField({ term, children, id }: { term: string; children: React.Re
 function PlainReceipt({ p }: { p: DecisionPage }) {
   const { row, log } = p;
   const when = storyWhen(log.blockTime);
-  const reason = reasonDisplay(row.reason);
   return (
     <section aria-labelledby="decision-facts" data-plain-receipt="" className="flex flex-col gap-4">
       {/* "decision-facts": the films scroll each cut from the headline to here, the verdict and its facts (film/plans). */}
@@ -127,16 +126,10 @@ function PlainReceipt({ p }: { p: DecisionPage }) {
           </span>
         </ReceiptField>
         <ReceiptField id="answer" term="Answer">
-          {p.bill !== null ? (
-            <span className="font-semibold text-accent">{storyAnswer(p)}</span>
-          ) : (
-            <>
-              <span className={`inline-block rounded-lg px-2.5 py-1 text-xs font-semibold ${row.allowed ? "bg-accent-tint text-accent" : "bg-refuse-tint text-refuse"}`}>
-                {storyAnswer(p)}
-              </span>{" "}
-              <code className="font-mono text-[11px] text-ink-2">{reason.code}</code>
-            </>
-          )}
+          {/* One pill on every page, the bill's too, so its blue never reads as a link; the logged code waits below. */}
+          <span data-answer-pill="" className={`inline-block rounded-lg px-2.5 py-1 text-xs font-semibold ${row.allowed ? "bg-accent-tint text-accent" : "bg-refuse-tint text-refuse"}`}>
+            {storyAnswer(p)}
+          </span>
         </ReceiptField>
         <ReceiptField id="why" term="Why">
           {glue(storyWhy(p))}
@@ -370,7 +363,11 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
               <ClaudeWords text={claude.text} data-claude-reason="" />
               <p data-claude-caption="" className="text-xs text-ink-2">
                 Written by {claude.model}, in the note attached to the transaction. Its fingerprint is in the Decision the
-                vault logged: see Check it yourself.{gloss ? ` ${gloss}` : ""}
+                vault logged: see{" "}
+                <a href="#check-it-yourself" className="underline underline-offset-2">
+                  Check it yourself
+                </a>
+                .{gloss ? ` ${gloss}` : ""}
               </p>
             </section>
           ) : null}

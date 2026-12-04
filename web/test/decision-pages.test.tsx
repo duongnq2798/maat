@@ -275,7 +275,12 @@ describe("the plain receipt on every /ledger/<n>", () => {
       const field = (id: string) => receipt.querySelector(`[data-receipt-field="${id}"] dd`)!.textContent;
       expect(field("who")).toBe(storyWho(p));
       expect(field("what")).toBe(`${storyWhat(p)}${p.bill !== null ? lookCostLine() : ""}`);
-      expect(field("answer")).toContain(storyAnswer(p));
+      // The answer in words only, one pill on every page: the bill's too, so it never reads as a link, and no logged code
+      // (MARKET_CLOSED, OK) before Check it yourself.
+      expect(field("answer")).toBe(storyAnswer(p));
+      const pill = receipt.querySelector('[data-receipt-field="answer"] [data-answer-pill]')!;
+      expect(pill.className).toContain(p.row.allowed ? "bg-accent-tint" : "bg-refuse-tint");
+      expect(receipt.querySelector('[data-receipt-field="answer"] code')).toBeNull();
       expect(field("why")).toBe(glue(storyWhy(p)));
       const link = within(receipt).getByRole("link", { name: "Public receipt" });
       expect(link).toHaveAttribute("href", basescanDecision(p.log.transactionHash));
@@ -297,6 +302,15 @@ describe("the plain receipt on every /ledger/<n>", () => {
       }
       expect(check.textContent).toContain(formatInt(Number(p.log.blockNumber)));
       expect(check.textContent).toContain("units in the log");
+      unmount();
+    }
+  });
+
+  it("links the caption under Claude's words to Check it yourself", async () => {
+    for (const p of DECISION_PAGES.filter((d) => d.claude !== null)) {
+      const { container, unmount } = await view(String(p.n));
+      const caption = container.querySelector<HTMLElement>("[data-claude-caption]")!;
+      expect(within(caption).getByRole("link", { name: "Check it yourself" })).toHaveAttribute("href", "#check-it-yourself");
       unmount();
     }
   });
