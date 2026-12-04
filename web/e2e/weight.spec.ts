@@ -143,15 +143,31 @@ const FONT_TOLERANCE = 1_000;
  * 8eebcea1 at JS 354,173 and 523,447 B in all, and feat/brief-proof-line merged with it at JS 355,278 (+1,105) and
  * 524,561 B in all (+1,114). Rounded as above: JS 356,000 is the need plus 0.20%, and 525,500 plus 0.18%.
  *
- * The looks by day (amendment 1, PR N7) add their chart's rules to the stylesheet every page shares, while /ask and
- * /proof themselves do not change. CI weighed feat/looks-by-day merged with main at 022ae174 at CSS 18,302 (+699 on
- * main's 17,603): /ask at 525,411 B in all, which 525,500 already covers (need plus 0.02%), so /ask does not move
- * again; /proof at 496,130 B in all, 130 B over its 496,000, so /proof's total rises once, under ruling A4, rounded
- * as above: 497,000 is the need plus 0.17%. Its JS ratchet does not move.
+ * /ledger's total rose once, under the same ruling A4, for its night hall band (the Night Hall, section 5, PR 4
+ * feat/night-hall-bands): the record's nine marks at full grammar, server-rendered and again in the page's RSC payload,
+ * with the day labels, the lead and the legend, and the timeline's nine 28 px marks in the payload. CI weighed /ledger
+ * at HTML 24,028 and 516,753 B in all on main at 60a3b5f1, and on feat/night-hall-bands at HTML 30,899 (+6,871), JS
+ * 335,130 and CSS 17,078, so 523,893 B in all. Rounded as above: 524,500 is the need plus 0.12%. Its JS ratchet does
+ * not move.
+ *
+ * /ledger's total rose a second time, under the same ruling A4, when feat/night-hall-bands met main with How it weighs
+ * (PR N5, CSS +465), the hero's second row (#235, CSS +77) and the brief proof line (#236, whose seal code in
+ * lib/chain/ledger.ts /ledger also loads: JS +674, CSS +17) on the shared stylesheet, to which the band adds 126 B. CI
+ * weighed /ledger on feat/night-hall-bands merged with main at 022ae174 at HTML 30,939, JS 335,804 and CSS 17,728, so
+ * 525,257 B in all. Rounded as above: 526,000 is the need plus 0.14%. Its JS ratchet does not move. The same build
+ * weighed /ask at 524,841 B, under its 525,500.
+ *
+ * The looks by day (amendment 1, PR N7) add their chart's rules to the stylesheet every page shares, while /ask,
+ * /ledger and /proof themselves do not change. CI weighed feat/looks-by-day merged with main at 022ae174 at CSS 18,302
+ * (+699 on main's 17,603): /ask at 525,413 B, /proof at 496,132 B (over its 496,000). Merged again with main at
+ * 8cb48d6c (the night hall bands), the shared stylesheet is 18,376 B on a production build (+648 on main's 17,728), so
+ * /ask needs 525,413 + 74 = 525,487 B, /ledger 525,257 + 648 = 525,905 B and /proof 496,132 + 74 = 496,206 B. Under
+ * ruling A4, each total that rises is rounded as above: /ask 526,000 (the need plus 0.10%), /ledger 526,500 (plus
+ * 0.11%) and /proof 497,000 (plus 0.16%). No JS ratchet moves.
  */
 const RATCHETS = {
-  "/ask": { js: 356_000, total: 525_500 },
-  "/ledger": { js: 339_000, total: 520_000 },
+  "/ask": { js: 356_000, total: 526_000 },
+  "/ledger": { js: 339_000, total: 526_500 },
   "/proof": { js: 329_000, total: 497_000 },
   "/gap-index": { js: 156_000, total: 598_000 },
 } as const;

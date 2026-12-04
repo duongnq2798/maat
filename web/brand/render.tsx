@@ -8,6 +8,7 @@ import { type CardPage, PAGE_CARDS, type PageCard } from "../content/page-cards"
 import { REASON_LABEL, type RefusalCode, reasonText } from "../content/reasons";
 import { OG_IMAGE_SIZE, type OgCard } from "../lib/docs/og";
 import { SITE } from "../lib/site";
+import { recordedSigilSvg, sigilOf } from "../lib/sigil/record";
 import { MARK, PALETTE } from "./mark";
 
 export interface BrandFile {
@@ -423,12 +424,21 @@ function PageOg({ card }: { card: PageCard }) {
 }
 
 /**
+ * Where a Decision's card draws its mark (the Night Hall, section 8): 220 px in the box x 908-1128 at the top right,
+ * level with the lockup's row, beside the heading and the badge. The badge and the Decision's line keep to the 804 px
+ * column left of it (72 + 804 = 876, 32 px clear of the mark); the rows under the mark's bottom edge use the full width.
+ */
+const DECISION_OG_MARK = { left: 908, top: 56, size: 220 } as const;
+const DECISION_OG_COLUMN = 804;
+
+/**
  * The link preview of a recorded Decision's page, /ledger/<n> (content/decision-pages.ts), in the look of the page cards:
  * the lockup and "Recorded Decision n", the verdict with its reason code, the Decision, Claude's sentence where the
  * calldata carries one (or, for a probe, its note and that it is a fixed-time check, not a Claude proposal; for a compute
  * bill, its note and that the agent's code wrote it, a cost, never income), then its
  * sender label, block and time, and its whole transaction hash in groups of four. Every value is the committed
- * record's, which never changes, and the card says it is recorded. The verdict is said once, by the badge.
+ * record's, which never changes, and the card says it is recorded. The verdict is said once, by the badge. Its mark,
+ * drawn from its transaction hash, stands at the top right (DECISION_OG_MARK).
  */
 function DecisionOg({ page }: { page: DecisionPage }) {
   const { row, log, claude } = page;
@@ -451,10 +461,10 @@ function DecisionOg({ page }: { page: DecisionPage }) {
           <span style={{ fontSize: 31, fontWeight: 500, letterSpacing: "-0.03em", color: PALETTE.ink2 }}>{`Recorded Decision ${page.n}`}</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-          <div style={{ display: "flex" }}>
+          <div style={{ display: "flex", maxWidth: DECISION_OG_COLUMN }}>
             {row.allowed ? <Badge text={page.bill !== null ? "PAID" : "ALLOWED"} /> : <Badge text={`REFUSED · ${REASON_LABEL[row.reason]}`} code={row.reason} fail />}
           </div>
-          <span style={{ fontSize: 60, fontWeight: 600, letterSpacing: "-0.04em", lineHeight: 1.05 }}>{decisionLine(page)}</span>
+          <span style={{ maxWidth: DECISION_OG_COLUMN, fontSize: 60, fontWeight: 600, letterSpacing: "-0.04em", lineHeight: 1.05 }}>{decisionLine(page)}</span>
           {claude ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8, borderLeft: `3px solid ${PALETTE.line}`, paddingLeft: 18 }}>
               <span style={{ fontFamily: "Geist Mono", fontSize: 16, fontWeight: 500, color: PALETTE.ink2 }}>{`Claude's reason, in the calldata · ${claude.model}`}</span>
@@ -481,6 +491,10 @@ function DecisionOg({ page }: { page: DecisionPage }) {
           <span>{`0x ${hashGroups(log.transactionHash).join(" ")}`}</span>
           <span style={{ color: PALETTE.accent }}>Recorded from Base mainnet · check it on Basescan</span>
         </div>
+      </div>
+      {/* The Decision's own mark (the Night Hall, section 8), drawn from its transaction hash in the card's paper tone. */}
+      <div style={{ position: "absolute", left: DECISION_OG_MARK.left, top: DECISION_OG_MARK.top, display: "flex" }}>
+        <img src={dataUri(recordedSigilSvg(sigilOf(page), "paper", DECISION_OG_MARK.size))} width={DECISION_OG_MARK.size} height={DECISION_OG_MARK.size} />
       </div>
     </div>
   );
