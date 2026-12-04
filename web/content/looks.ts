@@ -168,8 +168,9 @@ function ringNote(): string {
   const night = rings[0]!.day;
   const nightAt = LOOK_DAYS.indexOf(night);
   const next = LOOK_DAYS[nightAt + 1];
+  // The night runs from 20:00 ET to the next day's open (amendment 1, section 11, truth N2).
   const onNight = (r: (typeof rings)[number]) =>
-    (r.day === night && r.minute >= 18 * 60) || (next !== undefined && r.day === next && next.session !== null && r.minute < next.session.openMin);
+    (r.day === night && r.minute >= 20 * 60) || (next !== undefined && r.day === next && next.session !== null && r.minute < next.session.openMin);
   if (night.holiday === null || !rings.every(onNight)) return undated;
   const firstAt = nb(clock12(rings[0]!.minute));
   const lastAt = nb(clock12(rings.at(-1)!.minute));
@@ -177,10 +178,23 @@ function ringNote(): string {
 }
 export const LOOKS_RING_NOTE = ringNote();
 
+/**
+ * What the vault said to the Decisions the looks became, from the record: it names the one ember mark in the chart
+ * (a refusal) for a reader who skipped the hero. It never says why a proposal was not sent.
+ */
+function verdict(): string {
+  const said = (allowed: boolean) => CLAUDE_PAGES.filter((p) => p.row.allowed === allowed).map((p) => String(p.n));
+  const [refused, allowed] = [said(false), said(true)];
+  if (refused.length === 0) return "The vault allowed every one.";
+  if (allowed.length === 0) return "The vault refused every one.";
+  return `The vault refused ${andList(refused)} and allowed ${andList(allowed)}.`;
+}
+
 /** The proposal note (L4), with the Decisions it names; it never says why a proposal was not sent. */
 export const LOOKS_PROPOSAL_NOTE = {
   lead: `${n(runs.proposing)} looks proposed ${n(runs.proposals)} trades; ${n(tally.sent.round)} were sent to the vault and became `,
   decisions: LOOK_DECISIONS.map(({ n: k, href }) => ({ n: k, href })),
+  verdict: verdict(),
 } as const;
 if (LOOK_DECISIONS.length !== tally.sent.round) throw new Error("content/looks.ts: the looks' Decisions do not match the journal's sends");
 

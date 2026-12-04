@@ -65,6 +65,6 @@ export function looksChartHtml(): string {
 export function looksTableHtml(): string {
   return LOOK_DAYS.map(
     (d) =>
-      `<tr><th scope="row">${esc(d.label)}${d.edge ? `, ${esc(d.edge)}` : ""}</th><td>${formatInt(d.looks)}</td><td>${formatInt(d.holds)}</td><td>${formatInt(d.rings.length)}</td></tr>`,
+      `<tr><th scope="row">${d.edge ? `<span class="lk-t-d">${esc(d.label)},</span> <span class="lk-t-d">${esc(d.edge)}</span>` : `<span class="lk-t-d">${esc(d.label)}</span>`}</th><td>${formatInt(d.looks)}</td><td>${formatInt(d.holds)}</td><td>${formatInt(d.rings.length)}</td></tr>`,
   ).join("");
 }

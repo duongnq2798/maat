@@ -65,7 +65,7 @@ export function Looks() {
             ))}
           </figcaption>
           <div role="img" aria-labelledby="looks-caption" dangerouslySetInnerHTML={{ __html: looksChartHtml() }} />
-          <div className="flex max-w-[72ch] flex-col gap-3 text-[16px] leading-[1.55] text-ink-body">
+          <div className="flex max-w-[72ch] flex-col gap-3 text-pretty text-[16px] leading-[1.55] text-ink-body">
             {LOOKS_RING_NOTE ? (
               <p data-looks-rings="" className="m-0">
                 <i aria-hidden="true" className="lk-ring lk-k-in" />
@@ -83,7 +83,7 @@ export function Looks() {
                   </a>
                 </span>
               ))}
-              .
+              . {LOOKS_PROPOSAL_NOTE.verdict}
             </p>
             <p data-looks-footnote="" className="m-0 text-[14px] leading-[1.5] text-ink-2">
               {LOOKS_FOOTNOTE} {LOOKS_SOURCE.text}{" "}

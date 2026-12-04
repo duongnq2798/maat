@@ -1630,8 +1630,12 @@
     text-align: right;
   }
   .lk-t :is(th, td) {
-    padding: 8px 12px;
+    padding: 8px;
     border-top: 1px solid var(--color-line-soft);
+  }
+  /* A day's label and its edge each hold together; the row breaks only between them. */
+  .lk-t-d {
+    white-space: nowrap;
   }
   .lk-t :is(th, td):first-child {
     text-align: left;
@@ -1669,6 +1673,9 @@
     }
     .lk-axis {
       margin-inline: calc(6.5rem + 16px) calc(7.5rem + 16px);
+    }
+    .lk-t :is(th, td) {
+      padding-inline: 12px;
     }
   }
 }

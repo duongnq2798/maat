@@ -43,7 +43,8 @@ describe("the looks' words", () => {
       const at = localTime(t);
       const night = localTime(rings[0]!).etDay;
       const open = sessionWindow(night + 1)?.openMin ?? -1;
-      return (at.etDay === night && at.minuteOfDay >= 18 * 60) || (at.etDay === night + 1 && at.minuteOfDay < open);
+      // Amendment 1, section 11 (truth, N2): the night runs from 20:00 ET to the next day's open.
+      return (at.etDay === night && at.minuteOfDay >= 20 * 60) || (at.etDay === night + 1 && at.minuteOfDay < open);
     });
     const holiday = holidayName(localTime(rings[0]!).etDay);
     const count = n(rings.length);
@@ -66,9 +67,24 @@ describe("the looks' words", () => {
     );
     const { container } = render(<Looks />);
     const note = container.querySelector("[data-looks-proposals]")!;
-    expect(text(note)).toMatch(/became Decisions? [\d, ]+(and \d+)?\.$/);
+    expect(text(note)).toMatch(/became Decisions? [\d, ]+(and \d+)?\. The vault /);
+    expect(text(note).endsWith(` ${LOOKS_PROPOSAL_NOTE.verdict}`)).toBe(true);
     expect([...note.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(claude.map((k) => `/ledger/${k}`));
     expect(text(note)).not.toMatch(/because|why|reason/i);
+  });
+
+  it("says which of those Decisions the vault refused and which it allowed, from the record, so the ember mark is named", () => {
+    const claude = DECISION_PAGES.filter((p) => senderKind(p) === "claude");
+    const list = (xs: number[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+    const refused = claude.filter((p) => !p.row.allowed).map((p) => p.n);
+    const allowed = claude.filter((p) => p.row.allowed).map((p) => p.n);
+    const want =
+      refused.length === 0
+        ? "The vault allowed every one."
+        : allowed.length === 0
+          ? "The vault refused every one."
+          : `The vault refused ${list(refused)} and allowed ${list(allowed)}.`;
+    expect(LOOKS_PROPOSAL_NOTE.verdict).toBe(want);
   });
 
   it("puts the owner's Decisions before the journal in the footnote, and keeps the probes and the bill out of the looks", () => {
@@ -150,6 +166,10 @@ describe("chart C1, looks by day", () => {
     const rows = [...fig.querySelectorAll("details table tbody tr")];
     expect(rows).toHaveLength(LOOK_DAYS.length);
     expect(rows.map((r) => Number(text(r.querySelectorAll("td")[0]!).replace(/,/g, "")))).toEqual(LOOK_DAYS.map((d) => d.looks));
+    // The day's label and its edge each stay on one line, so a phone never sets "Thu / 26 / Nov" a word a line.
+    expect(rows.map((r) => [...r.querySelectorAll("th .lk-t-d")].map(text))).toEqual(
+      LOOK_DAYS.map((d) => (d.edge ? [`${d.label},`, d.edge] : [d.label])),
+    );
   });
 
   it("is static: no client code, no motion", () => {
