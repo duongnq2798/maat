@@ -156,13 +156,23 @@ describe("brand assets (spec §6)", () => {
     const nibble = (i: number) => (i % 2 === 0 ? seed[i >> 1]! >> 4 : seed[i >> 1]! & 0x0f);
     const r2 = (v: number) => Math.round(v * 100) / 100;
     const c = MARK.size / 2;
-    let d = "";
+    const want: number[][] = [];
     for (let i = 0; i < 12; i++) {
       const a = (i * 30 * Math.PI) / 180;
-      const at = (r: number) => `${r2(c + r * Math.sin(a))} ${r2(c - r * Math.cos(a))}`;
-      d += `M${at(MARK.ring.from)}L${at(MARK.ring.from - MARK.ring.lengths[nibble(i) % 3]!)}`;
+      const at = (r: number) => [r2(c + r * Math.sin(a)), r2(c - r * Math.cos(a))];
+      want.push([...at(MARK.ring.from), ...at(MARK.ring.from - MARK.ring.lengths[nibble(i) % 3]!)]);
     }
-    expect(MARK.ring.d).toBe(d);
+    // Reads the path's ticks back: each an absolute M and one relative l, h or v. A number may start with its sign or
+    // its point, as in "l-.4.69", so the pattern names a number's own form.
+    const NUM = String.raw`-?(?:\d+(?:\.\d+)?|\.\d+)`;
+    const tick = new RegExp(`M(${NUM}) (${NUM})([lhv])(${NUM})(?: ?(${NUM}))?`, "g");
+    const got = [...MARK.ring.d.matchAll(tick)].map((m) => {
+      const [x, y, dx] = [Number(m[1]), Number(m[2]), Number(m[4])];
+      const [ex, ey] = m[3] === "h" ? [x + dx, y] : m[3] === "v" ? [x, y + dx] : [x + dx, y + Number(m[5])];
+      return [x, y, r2(ex), r2(ey)];
+    });
+    expect(MARK.ring.d.replace(tick, ""), "nothing but the ticks").toBe("");
+    expect(got).toEqual(want);
   });
 
   it("the ring stays clear of the beam and the order block, and inside the tile", () => {

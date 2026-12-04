@@ -193,10 +193,18 @@ const FONT_TOLERANCE = 1_000;
  * 320 px chip gloss, about +90 B, under the /ask, /ledger and landing totals),
  * about +1,380 B in all, so the need is about 500,300 B. Rounded as above: 501,000 is that need plus 0.14%. Its JS
  * ratchet does not move.
+ *
+ * /ask and /ledger rose again, under the same ruling A4, for the ringed mark (the Night Hall, section 8, PR 5
+ * feat/night-hall-brand): the nav's mark gains its feather ring, one path in the HTML and again in the RSC payload of
+ * every page, with no new script and no new CSS. CI weighed the first push at /ask 526,077 B (HTML 11,212) and /ledger
+ * 526,541 B (HTML 31,176), the ring then written in absolute lines; written as relative lines it weighs 22 and 37 B less
+ * on the same build's HTML, so the need is /ask 526,055 B and /ledger 526,504 B. Rounded as above: 527,000 is /ask's
+ * need plus 0.18%, and 527,500 /ledger's plus 0.19%. No JS ratchet moves. The landing (394,505 B on that push, so about
+ * 394,465 B with the shorter ring) and /proof (500,442 B, so about 500,404 B) stay under their totals.
  */
 const RATCHETS = {
-  "/ask": { js: 356_000, total: 526_000 },
-  "/ledger": { js: 339_000, total: 526_500 },
+  "/ask": { js: 356_000, total: 527_000 },
+  "/ledger": { js: 339_000, total: 527_500 },
   "/proof": { js: 329_000, total: 501_000 },
   "/gap-index": { js: 156_000, total: 598_000 },
 } as const;

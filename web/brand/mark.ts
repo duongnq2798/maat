@@ -41,7 +41,9 @@ export const MARK = {
     from: 13.5,
     lengths: [0.8, 1.4, 2],
     width: 0.8,
-    d: "M15 1.5L15 2.9M21.75 3.31L21.35 4M26.69 8.25L26 8.65M28.5 15L26.5 15M26.69 21.75L24.96 20.75M21.75 26.69L21.35 26M15 28.5L15 27.1M8.25 26.69L8.65 26M3.31 21.75L4.52 21.05M1.5 15L2.9 15M3.31 8.25L5.04 9.25M8.25 3.31L8.95 4.52",
+    // Each tick as an absolute move and a relative line: the site's nav draws this path on every page, twice with its
+    // RSC payload, so its shortest form saves bytes on each.
+    d: "M15 1.5v1.4M21.75 3.31l-.4.69M26.69 8.25l-.69.4M28.5 15h-2M26.69 21.75l-1.73-1M21.75 26.69l-.4-.69M15 28.5v-1.4M8.25 26.69l.4-.69M3.31 21.75l1.21-.7M1.5 15h1.4M3.31 8.25l1.73 1M8.25 3.31l.7 1.21",
   },
 } as const;
 
