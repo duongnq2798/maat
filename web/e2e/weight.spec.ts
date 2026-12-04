@@ -204,11 +204,19 @@ const FONT_TOLERANCE = 1_000;
  * about +1,380 B in all, so the need is about 500,300 B. Rounded as above: 501,000 is that need plus 0.14%. Its JS
  * ratchet does not move.
  *
+ * /ask rose a fifth time, under the same ruling A4, for each brief's mark and its card (traction plan T8, PR #238
+ * feat/brief-sigil-card). The mark and the card load in their own chunk once the feed has a brief, so what /ask links
+ * gains is the feed's lazy imports and the webpack runtime's map of that chunk. CI weighed main at 4e0c52db at JS 355,304
+ * and 525,856 B in all, and feat/brief-sigil-card merged with main at 65a02104 at JS 355,655 (+351) and 526,206 B in
+ * all, with the same CSS (18,743 B). Rounded as above: 527,000 is the need plus 0.15%. Its JS ratchet does not move.
+ * /proof's plain summary's one CSS rule (about +90 B, above) still leaves /ask under it.
+ *
  * The plain rulebook (amendment 1, PR N10) adds the rules of chart C5's marks and of its two-column list to the shared
  * stylesheet: CI weighed feat/plain-rulebook (merged with main at 20d47205) at CSS 18,928, and /ask at 526,075 B, 75 B
  * over its total, which no other change on the branch touches. Under ruling A4 its total is rounded as above: 527,000 is
- * the need plus 0.18%. /ledger (526,489 B), /proof (500,361 B) and /gap-index (591,931 B) stay under their totals; no JS
- * ratchet moves.
+ * the need plus 0.18%. With the briefs' marks (above) /ask should weigh about 526,391 B (526,206 + the rulebook's
+ * 185 B of CSS), still under 527,000. /ledger (526,489 B), /proof (500,361 B) and /gap-index (591,931 B) stay
+ * under their totals; no JS ratchet moves.
  */
 const RATCHETS = {
   "/ask": { js: 356_000, total: 527_000 },

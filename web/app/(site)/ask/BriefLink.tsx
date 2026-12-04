@@ -6,8 +6,8 @@ import { briefAnchor } from "@/lib/chain/inbox";
 /** Brief N's permalink on this site, /ask#b-N: the feed's row with that id. Always /ask, whatever the page's query. */
 export const briefUrl = (id: number) => `${window.location.origin}/ask#${briefAnchor(id)}`;
 
-/** The look of the receipt's Copy hash, with its 44 px target (.tap). */
-const COPY = "tap cursor-pointer rounded-md border border-line-strong bg-white px-2 py-0.5 text-xs text-ink hover:border-ink";
+/** The look of the receipt's Copy hash, with its 44 px target (.tap); the feed's Save mark wears it too. */
+export const COPY = "tap cursor-pointer rounded-md border border-line-strong bg-white px-2 py-0.5 text-xs text-ink hover:border-ink";
 
 /**
  * Copies brief N's permalink. The button reads "Copy link" and, to a screen reader, "Copy link to brief #N". A copy is
