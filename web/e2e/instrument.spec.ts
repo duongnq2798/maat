@@ -4,14 +4,7 @@ import { FACTS } from "../content/facts";
 import { ASK_CTA, RECORD_CTA } from "../content/hero";
 import { REFRESH_MS } from "../lib/live/freshness";
 import { LIVE_RPCS } from "../lib/live/rpc";
-import {
-  fixtureResults,
-  routeLiveRpc,
-  SESSION_TS,
-  twapOf,
-  WEEKEND_TS,
-  withFeed,
-} from "./fake-live-rpc";
+import { fixtureResults, routeLiveRpc, SESSION_TS, twapOf, WEEKEND_TS, withFeed } from "./fake-live-rpc";
 import { collectErrors, expectTapTargets, measureFit } from "./helpers";
 
 // The landing's first viewport and the hero instrument end to end (spec 2026-11-23 sections 6.2, 11 and 13), against
@@ -19,8 +12,7 @@ import { collectErrors, expectTapTargets, measureFit } from "./helpers";
 // reading is LIVE. The clock then runs on in real time, unless a test moves it with runFor.
 
 const strip = (page: Page) => page.locator("#top [data-live-strip]");
-const bottom = (l: Locator) =>
-  l.evaluate((el) => el.getBoundingClientRect().bottom);
+const bottom = (l: Locator) => l.evaluate((el) => el.getBoundingClientRect().bottom);
 
 async function liveWeekend(page: Page, width: number, height: number) {
   await page.setViewportSize({ width, height });
@@ -33,21 +25,11 @@ async function liveWeekend(page: Page, width: number, height: number) {
 }
 
 /** Puts `selector` at the top (or the bottom) of the screen at once, past the page's smooth scrolling. */
-const scrollTo = (
-  page: Page,
-  selector: string,
-  block: ScrollLogicalPosition = "start",
-) =>
-  page.evaluate(
-    ({ s, b }) =>
-      document
-        .querySelector(s)!
-        .scrollIntoView({ block: b, behavior: "instant" }),
-    {
-      s: selector,
-      b: block,
-    },
-  );
+const scrollTo = (page: Page, selector: string, block: ScrollLogicalPosition = "start") =>
+  page.evaluate(({ s, b }) => document.querySelector(s)!.scrollIntoView({ block: b, behavior: "instant" }), {
+    s: selector,
+    b: block,
+  });
 
 /** The hero's finding (Night Hall amendment 1, section 4 L1): the parts its first-screen pins hold, by name. */
 const findingParts = (page: Page): [string, Locator][] => {
@@ -85,14 +67,10 @@ test("at 1440x900 the H1, the plain line, both CTAs, the evidence key and the wh
   expect(ctas).toHaveLength(2);
   for (const cta of ctas) parts.push([`CTA ${await cta.textContent()}`, cta]);
   // Soft, so a miss reports every part's bottom edge.
-  for (const [name, l] of parts)
-    expect.soft(await bottom(l), name).toBeLessThanOrEqual(900);
+  for (const [name, l] of parts) expect.soft(await bottom(l), name).toBeLessThanOrEqual(900);
   // The finding is the right column: its left edge is right of the H1's block, and its top beside the H1's.
   const [h1, finding] = await Promise.all(
-    [
-      page.getByRole("heading", { level: 1 }),
-      page.locator("#top [data-hero-finding]"),
-    ].map((l) => l.evaluate((el) => el.getBoundingClientRect().toJSON())),
+    [page.getByRole("heading", { level: 1 }), page.locator("#top [data-hero-finding]")].map((l) => l.evaluate((el) => el.getBoundingClientRect().toJSON())),
   );
   expect(finding.left).toBeGreaterThan(h1.right);
   expect(Math.abs(finding.top - h1.top)).toBeLessThanOrEqual(24);
@@ -119,15 +97,9 @@ for (const vp of PHONES) {
     }
     const bar = page.locator("[data-thumb-bar]");
     await expect(bar).toHaveAttribute("data-thumb-bar", "shown");
-    await expect(
-      bar.getByRole("link", { name: ASK_CTA.label }),
-    ).toHaveAttribute("href", ASK_CTA.href);
+    await expect(bar.getByRole("link", { name: ASK_CTA.label })).toHaveAttribute("href", ASK_CTA.href);
     // Past its slide-up, the bar's top edge is the first screen's floor.
-    await expect
-      .poll(() =>
-        bar.evaluate((el) => Math.round(el.getBoundingClientRect().bottom)),
-      )
-      .toBe(vp.height);
+    await expect.poll(() => bar.evaluate((el) => Math.round(el.getBoundingClientRect().bottom))).toBe(vp.height);
     const floor = await bar.evaluate((el) => el.getBoundingClientRect().top);
     const parts: [string, Locator][] = [
       ["H1", page.getByRole("heading", { level: 1 })],
@@ -141,8 +113,7 @@ for (const vp of PHONES) {
       expect.soft(await bottom(l), name).toBeLessThanOrEqual(floor);
     }
     // The order below xl: the finding, then the definition, the audience, the CTAs, the key, the Weighbook, the strip.
-    const top = (l: Locator) =>
-      l.evaluate((el) => el.getBoundingClientRect().top);
+    const top = (l: Locator) => l.evaluate((el) => el.getBoundingClientRect().top);
     const order = [
       page.locator("#top [data-hero-finding]"),
       page.locator("#top [data-hero-definition]"),
@@ -152,22 +123,12 @@ for (const vp of PHONES) {
       page.locator("#top [data-weighbook]"),
       strip(page),
     ];
-    for (let i = 1; i < order.length; i++)
-      expect(await bottom(order[i - 1]!)).toBeLessThanOrEqual(
-        await top(order[i]!),
-      );
+    for (let i = 1; i < order.length; i++) expect(await bottom(order[i - 1]!)).toBeLessThanOrEqual(await top(order[i]!));
     await expect(page.locator("#top [data-hero-steps]")).toHaveCount(0);
     // Each CTA, and each text link under the strip, is a whole 44 px target that no neighbour's reaches. The check
     // scrolls each to the middle of the screen, so it runs last, without smooth scrolling.
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await expectTapTargets([
-      ...(await ctas.all()),
-      ...(await page
-        .locator('#top a[href="#try"]')
-        .locator("..")
-        .locator("a")
-        .all()),
-    ]);
+    await expectTapTargets([...(await ctas.all()), ...(await page.locator('#top a[href="#try"]').locator("..").locator("a").all())]);
   });
 }
 
@@ -194,9 +155,7 @@ const wordLines = (l: Locator) =>
     return rows.sort((a, b) => a.top - b.top).map((r) => r.words.join(" "));
   });
 
-test("at 360, 390, 768 and 1440 px the H1 never ends on a lone word", async ({
-  page,
-}) => {
+test("at 360, 390, 768 and 1440 px the H1 never ends on a lone word", async ({ page }) => {
   // Review finding #36 of 2026-11-28: "trade." sat alone under the H1 at 768 and 390, and at 360 each step label
   // ended on one word. Balanced wrapping and the steps' no-break spaces fix both.
   await liveWeekend(page, 1440, 900);
@@ -208,45 +167,28 @@ test("at 360, 390, 768 and 1440 px the H1 never ends on a lone word", async ({
     for (const [name, l] of labels) {
       const lines = await wordLines(l);
       // \s takes the no-break space too: "on Base" is two words kept together, not one.
-      expect
-        .soft(
-          lines.at(-1)!.split(/\s+/).length,
-          `${width} px, ${name}: ${JSON.stringify(lines)}`,
-        )
-        .toBeGreaterThan(1);
+      expect.soft(lines.at(-1)!.split(/\s+/).length, `${width} px, ${name}: ${JSON.stringify(lines)}`).toBeGreaterThan(1);
     }
   }
   // At 768 the H1 breaks where its accent begins.
   await page.setViewportSize({ width: 768, height: 900 });
-  expect(await wordLines(page.getByRole("heading", { level: 1 }))).toEqual([
-    "The AI agent that knows",
-    "when not to trade.",
-  ]);
+  expect(await wordLines(page.getByRole("heading", { level: 1 }))).toEqual(["The AI agent that knows", "when not to trade."]);
 });
 
 test("#top keeps one status region until the fork panel opens, then two; the engine's verdict window is the only div in them, and every Balance is outside both", async ({
   page,
 }) => {
   await liveWeekend(page, 1440, 900);
-  const inside = page.locator(
-    '#top [role="status"] svg.balance, #top [aria-label="Mandate checks"] svg.balance',
-  );
+  const inside = page.locator('#top [role="status"] svg.balance, #top [aria-label="Mandate checks"] svg.balance');
   // WOW plan V1: the fork panel renders on click, so on load the strip's live region is the only one, and the Balances
   // are the Weighing's and the card's latest Decision's.
   await expect(page.locator('#top [role="status"]')).toHaveCount(1);
   await expect(page.locator("#top svg.balance")).toHaveCount(2);
-  await expect(page.locator("#top [data-live-strip] svg.balance")).toHaveCount(
-    1,
-  );
-  await expect(page.locator("#top [data-vault-card] svg.balance")).toHaveCount(
-    1,
-  );
+  await expect(page.locator("#top [data-live-strip] svg.balance")).toHaveCount(1);
+  await expect(page.locator("#top [data-vault-card] svg.balance")).toHaveCount(1);
   await expect(inside).toHaveCount(0);
 
-  await page
-    .locator("#top")
-    .getByRole("tab", { name: "Before mainnet (fork test)" })
-    .click();
+  await page.locator("#top").getByRole("tab", { name: "Before mainnet (fork test)" }).click();
   await expect(page.locator('#top [role="status"]')).toHaveCount(2);
   await expect(page.locator('#top [role="status"] > div')).toHaveCount(1);
   await expect(page.locator("#top svg.balance")).toHaveCount(3);
@@ -266,19 +208,12 @@ test("on a phone the ThumbBar carries the first CTA while both are off screen, a
   await scrollTo(page, "#how");
   await expect(bar).toHaveAttribute("data-thumb-bar", "shown");
   await expect(bar).toBeVisible();
-  await expect(bar.locator("[data-lamp]")).toHaveAttribute(
-    "data-lamp",
-    "refuse",
-  );
+  await expect(bar.locator("[data-lamp]")).toHaveAttribute("data-lamp", "refuse");
   // Cold read of 2026-11-28, gap 5: the hero line's verdict words.
-  await expect(bar.locator("[data-thumb-verdict]")).toHaveText(
-    "A buy right now: Refused · Market closed",
-  );
+  await expect(bar.locator("[data-thumb-verdict]")).toHaveText("A buy right now: Refused · Market closed");
   await expect(bar).not.toContainText("Basket");
   // Spec 2026-11-30 (landing "brief the agent first"): the bar links /ask, as the hero's first CTA does.
-  await expect(
-    bar.getByRole("link", { name: "Brief the agent" }),
-  ).toHaveAttribute("href", "/ask");
+  await expect(bar.getByRole("link", { name: "Brief the agent" })).toHaveAttribute("href", "/ask");
   await scrollTo(page, "#try");
   await expect(bar).toHaveAttribute("data-thumb-bar", "hidden");
   await expect(bar).toHaveAttribute("inert", "");
@@ -299,40 +234,25 @@ for (const vp of [
   { width: 768, height: 1024 },
   { width: 1024, height: 768 },
 ] as const) {
-  test(`at ${vp.width}x${vp.height} the first screen holds "Brief the agent" in the ThumbBar while the CTAs are below it`, async ({
-    page,
-  }) => {
+  test(`at ${vp.width}x${vp.height} the first screen holds "Brief the agent" in the ThumbBar while the CTAs are below it`, async ({ page }) => {
     await liveWeekend(page, vp.width, vp.height);
     const first = page.locator("#top [data-hero-cta]").first();
-    expect(
-      await first.evaluate((el) => el.getBoundingClientRect().top),
-    ).toBeGreaterThan(vp.height);
+    expect(await first.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(vp.height);
     const bar = page.locator("[data-thumb-bar]");
     await expect(bar).toHaveAttribute("data-thumb-bar", "shown");
     await expect(bar).toBeVisible();
-    await expect(
-      bar.getByRole("link", { name: ASK_CTA.label }),
-    ).toHaveAttribute("href", ASK_CTA.href);
-    await expect
-      .poll(() =>
-        bar.evaluate((el) => Math.round(el.getBoundingClientRect().bottom)),
-      )
-      .toBe(vp.height);
+    await expect(bar.getByRole("link", { name: ASK_CTA.label })).toHaveAttribute("href", ASK_CTA.href);
+    await expect.poll(() => bar.evaluate((el) => Math.round(el.getBoundingClientRect().bottom))).toBe(vp.height);
   });
 }
 
-test("nothing scrolls sideways at 360 px, with the live Readout and with the ThumbBar up", async ({
-  page,
-}) => {
+test("nothing scrolls sideways at 360 px, with the live Readout and with the ThumbBar up", async ({ page }) => {
   await liveWeekend(page, 360, 800);
   const first = await measureFit(page);
   expect(first.overflow).toBeLessThanOrEqual(0);
   expect(first.clipped).toEqual([]);
   await scrollTo(page, "#how");
-  await expect(page.locator("[data-thumb-bar]")).toHaveAttribute(
-    "data-thumb-bar",
-    "shown",
-  );
+  await expect(page.locator("[data-thumb-bar]")).toHaveAttribute("data-thumb-bar", "shown");
   const scrolled = await measureFit(page);
   expect(scrolled.overflow).toBeLessThanOrEqual(0);
   expect(scrolled.clipped).toEqual([]);
@@ -348,10 +268,7 @@ function twoRefusedOnePasses() {
   let results = fixtureResults(SESSION_TS);
   for (const symbol of basket) {
     const twap = twapOf(results, symbol, twapWindowSec);
-    const answer =
-      symbol === basket[2]
-        ? twap
-        : (twap * 10_000n) / BigInt(10_000 + 2 * maxPremiumBps + 100);
+    const answer = symbol === basket[2] ? twap : (twap * 10_000n) / BigInt(10_000 + 2 * maxPremiumBps + 100);
     results = withFeed(results, symbol, answer, SESSION_TS - 10);
   }
   return { results, open: true };
@@ -372,23 +289,14 @@ for (const width of [360, 320]) {
     await expect(bar).toHaveAttribute("data-thumb-bar", "shown");
     const [a, b] = FACTS.basket.value;
     const verdict = bar.locator("[data-thumb-verdict]");
-    await expect(verdict).toHaveText(
-      `A buy right now: Refused for ${a} and ${b}`,
-    );
+    await expect(verdict).toHaveText(`A buy right now: Refused for ${a} and ${b}`);
     // Past the slide-up, the words sit inside the bar's own box, and the bar ends at the screen's bottom edge.
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const barBox = document
-            .querySelector("[data-thumb-bar]")!
-            .getBoundingClientRect();
-          const words = document
-            .querySelector("[data-thumb-verdict]")!
-            .getBoundingClientRect();
-          return {
-            inside: words.top >= barBox.top && words.bottom <= barBox.bottom,
-            onScreen: Math.round(barBox.bottom) <= window.innerHeight,
-          };
+          const barBox = document.querySelector("[data-thumb-bar]")!.getBoundingClientRect();
+          const words = document.querySelector("[data-thumb-verdict]")!.getBoundingClientRect();
+          return { inside: words.top >= barBox.top && words.bottom <= barBox.bottom, onScreen: Math.round(barBox.bottom) <= window.innerHeight };
         }),
       )
       .toEqual({ inside: true, onScreen: true });
@@ -404,9 +312,7 @@ test("Pause holds the page at one read through two refresh intervals, and one in
   const rpc = await liveWeekend(page, 1440, 900);
   const s = strip(page);
   expect(rpc.calls()).toBe(1);
-  const hold = s
-    .locator("[data-readout-keys]")
-    .getByRole("button", { name: "Pause" });
+  const hold = s.locator("[data-readout-keys]").getByRole("button", { name: "Pause" });
   await hold.click();
   await expect(hold).toHaveAttribute("aria-pressed", "true");
   await expect(s.locator("[data-read-age]")).toHaveText("paused");
@@ -415,9 +321,7 @@ test("Pause holds the page at one read through two refresh intervals, and one in
   // Held, the reading is not called live: PAUSED, and its verdict is the last read's.
   await expect(s).toHaveAttribute("data-live-strip", "paused");
   await expect(s.locator(":scope > p")).toContainText("PAUSED");
-  await expect(s.locator(":scope > p")).toContainText(
-    "At the last read, a buy would be:",
-  );
+  await expect(s.locator(":scope > p")).toContainText("At the last read, a buy would be:");
   await expect(s.getByText("LIVE", { exact: true })).toHaveCount(0);
   await hold.click();
   await expect(s).toHaveAttribute("data-live-strip", "live");
@@ -428,21 +332,16 @@ test("Pause holds the page at one read through two refresh intervals, and one in
   await expect.poll(() => rpc.calls()).toBe(3);
 });
 
-test("/gap-index shows the docked plate unlit, linked to /now, and reads no chain", async ({
-  page,
-}) => {
+test("/gap-index shows the docked plate unlit, linked to /now, and reads no chain", async ({ page }) => {
   const errors = collectErrors(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   const rpc = await routeLiveRpc(page, "weekend");
   const rpcRequests: string[] = [];
   page.on("request", (r) => {
-    if (LIVE_RPCS.some((host) => r.url().startsWith(host)))
-      rpcRequests.push(r.url());
+    if (LIVE_RPCS.some((host) => r.url().startsWith(host))) rpcRequests.push(r.url());
   });
   await page.goto("/gap-index", { waitUntil: "networkidle" });
-  const plate = page
-    .getByRole("navigation", { name: "Main" })
-    .locator("[data-docked-plate]");
+  const plate = page.getByRole("navigation", { name: "Main" }).locator("[data-docked-plate]");
   await expect(plate).toBeVisible();
   await expect(plate).toHaveAttribute("data-docked-plate", "unlit");
   await expect(plate).toHaveAttribute("href", "/now");
@@ -453,20 +352,12 @@ test("/gap-index shows the docked plate unlit, linked to /now, and reads no chai
   expect(errors).toEqual([]);
 });
 
-test("the live hero has no serious or critical axe violations", async ({
-  page,
-}) => {
+test("the live hero has no serious or critical axe violations", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await liveWeekend(page, 1440, 900);
-  const { violations } = await new AxeBuilder({ page })
-    .include("#top")
-    .analyze();
+  const { violations } = await new AxeBuilder({ page }).include("#top").analyze();
   const blocking = violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")
-    .map((v) => ({
-      id: v.id,
-      impact: v.impact,
-      nodes: v.nodes.map((n) => n.target.join(" ")).slice(0, 5),
-    }));
+    .map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target.join(" ")).slice(0, 5) }));
   expect(blocking).toEqual([]);
 });

@@ -10,32 +10,20 @@ import { browserStorage } from "@/lib/chain/cache";
 import type { InboxDeployment } from "@/lib/chain/inbox";
 import { createLedgerClient } from "@/lib/chain/rpc";
 import { rpcFailure, type RpcFailure } from "@/lib/chain/rpc-error";
-import {
-  fetchBriefsSnapshotJson,
-  fetchSnapshotJson,
-} from "@/lib/chain/snapshot";
+import { fetchBriefsSnapshotJson, fetchSnapshotJson } from "@/lib/chain/snapshot";
 import { EvidenceChip } from "@/components/ui/EvidenceChip";
 import { RpcErrorCard } from "@/components/ui/RpcErrorCard";
 import { fetchProofConfig, sameProofConfig, type ProofConfig } from "./config";
 import { countBriefs, formatCount, type ProofLists } from "./count";
 import { readProof, type ProofClient, type ProofRead } from "./load";
 import { ProofCounts } from "./ProofCounts";
-import {
-  ProofLampContext,
-  READING_LAMP,
-  type ProofLampRead,
-} from "./ProofLamp";
+import { ProofLampContext, READING_LAMP, type ProofLampRead } from "./ProofLamp";
 import { RuleText } from "./RuleText";
 import { RULE_SPEC } from "./rule";
 import { DECISION_NOTE, TEAM_SET_NOTE, type TeamTrace } from "./team";
 
 const REPO = "https://github.com/duongnq2798/maat";
-const LISTS: ProofLists = {
-  team: PROOF_TEAM,
-  hidden: HIDDEN_BRIEFS,
-  sends: PROOF_SENDS,
-  stops: PROOF_STOPS,
-};
+const LISTS: ProofLists = { team: PROOF_TEAM, hidden: HIDDEN_BRIEFS, sends: PROOF_SENDS, stops: PROOF_STOPS };
 
 export interface ProofDeps {
   client?: ProofClient;
@@ -62,24 +50,11 @@ function briefsText(from: NonNullable<ProofRead["briefsFrom"]>): string {
   return `The Brief logs to block ${formatCount(Number(from.to))} are from the committed Brief snapshot of block ${formatCount(Number(from.block))}: Base gave that block the same hash, and each log's transaction receipt holds it. The rest were read from Base.`;
 }
 
-function Section({
-  id,
-  title,
-  lead,
-  children,
-}: {
-  id: string;
-  title: string;
-  lead: ReactNode;
-  children: ReactNode;
-}) {
+function Section({ id, title, lead, children }: { id: string; title: string; lead: ReactNode; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-5">
       <div className="flex max-w-[720px] flex-col gap-2">
-        <h2
-          id={id}
-          className="m-0 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink"
-        >
+        <h2 id={id} className="m-0 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink">
           {title}
         </h2>
         <p className="m-0 text-[15px] leading-relaxed text-ink-body">{lead}</p>
@@ -89,10 +64,7 @@ function Section({
   );
 }
 
-type Read =
-  | { state: "reading" }
-  | { state: "read"; proof: ProofRead }
-  | ({ state: "error" } & RpcFailure);
+type Read = { state: "reading" } | { state: "read"; proof: ProofRead } | ({ state: "error" } & RpcFailure);
 
 /**
  * The counts of a recorded inbox, read from its Brief logs and the team trace in the browser; nothing is shown that
@@ -126,21 +98,13 @@ function RecordedCounts({
     setRead({ state: "reading" });
     onLamp(READING_LAMP);
     // The snapshots are fetched while the head is read: the Brief read waits for its own, the trace for the vault's.
-    readProof(client, { inbox, deployments }, lists, controller.signal, {
-      snapshot: fetchSnapshot(),
-      briefs: fetchBriefsSnapshot(),
-      storage,
-    })
+    readProof(client, { inbox, deployments }, lists, controller.signal, { snapshot: fetchSnapshot(), briefs: fetchBriefsSnapshot(), storage })
       .then((proof) => {
         setRead({ state: "read", proof });
         // Every Decision log of the vault to the block the trace read, the ones the Decision lines below count.
         onLamp(
           proof.decisions
-            ? {
-                status: "live",
-                total: proof.decisions.rows.length,
-                head: String(proof.team.block),
-              }
+            ? { status: "live", total: proof.decisions.rows.length, head: String(proof.team.block) }
             : { status: "build", total: null, head: null },
         );
       })
@@ -150,17 +114,7 @@ function RecordedCounts({
         onLamp({ status: "recorded", total: null, head: null });
       });
     return () => controller.abort();
-  }, [
-    client,
-    inbox,
-    deployments,
-    lists,
-    fetchSnapshot,
-    fetchBriefsSnapshot,
-    storage,
-    attempt,
-    onLamp,
-  ]);
+  }, [client, inbox, deployments, lists, fetchSnapshot, fetchBriefsSnapshot, storage, attempt, onLamp]);
 
   // Retry and "Read again" take their own button away: the box of the counts, the same element in every state, takes
   // focus first, so a keyboard is not left on <body> while Base is read again, nor when the read fails again.
@@ -170,26 +124,15 @@ function RecordedCounts({
     setAttempt((n) => n + 1);
   };
   const again = (
-    <button
-      type="button"
-      onClick={retry}
-      className="pill-line cursor-pointer bg-white"
-    >
+    <button type="button" onClick={retry} className="pill-line cursor-pointer bg-white">
       Read again
     </button>
   );
   if (read.state !== "read") {
     return (
-      <div
-        ref={root}
-        tabIndex={-1}
-        data-proof-state={read.state}
-        className="flex flex-col gap-5 outline-none"
-      >
+      <div ref={root} tabIndex={-1} data-proof-state={read.state} className="flex flex-col gap-5 outline-none">
         {read.state === "reading" ? (
-          <p className="m-0 text-[15px] text-ink-2">
-            Reading briefs from Base…
-          </p>
+          <p className="m-0 text-[15px] text-ink-2">Reading briefs from Base…</p>
         ) : (
           <RpcErrorCard
             data-proof-error=""
@@ -201,37 +144,21 @@ function RecordedCounts({
           />
         )}
         {/* A failed read shows "—" on every line, never a "…" that waits for nothing. */}
-        <ProofCounts
-          key="counts"
-          count={null}
-          verified={null}
-          state={read.state === "reading" ? "reading" : "unread"}
-        />
+        <ProofCounts key="counts" count={null} verified={null} state={read.state === "reading" ? "reading" : "unread"} />
       </div>
     );
   }
   const { proof } = read;
   return (
-    <div
-      ref={root}
-      tabIndex={-1}
-      data-proof-state={proof.complete ? "read" : "incomplete"}
-      className="flex flex-col gap-5 outline-none"
-    >
+    <div ref={root} tabIndex={-1} data-proof-state={proof.complete ? "read" : "incomplete"} className="flex flex-col gap-5 outline-none">
       {proof.complete ? (
         <p className="m-0 text-[15px] text-ink-2">
-          Counted to block {formatCount(Number(proof.head))} of Base mainnet,
-          from the Brief logs of MaatInbox{" "}
-          <code className="font-mono text-[0.9em] [overflow-wrap:anywhere]">
-            {inbox.inbox.toLowerCase()}
-          </code>
+          Counted to block {formatCount(Number(proof.head))} of Base mainnet, from the Brief logs of MaatInbox{" "}
+          <code className="font-mono text-[0.9em] [overflow-wrap:anywhere]">{inbox.inbox.toLowerCase()}</code>
           {proof.team.vault ? (
             <>
               {" "}
-              and the Decision logs of MandateVault{" "}
-              <code className="font-mono text-[0.9em] [overflow-wrap:anywhere]">
-                {proof.team.vault}
-              </code>
+              and the Decision logs of MandateVault <code className="font-mono text-[0.9em] [overflow-wrap:anywhere]">{proof.team.vault}</code>
             </>
           ) : null}
           .
@@ -239,9 +166,7 @@ function RecordedCounts({
       ) : (
         <>
           <div className="flex flex-col gap-2 text-[15px] text-refuse">
-            <p className="m-0 flex flex-wrap items-center gap-3">
-              The count is incomplete, so no brief line has a number. {again}
-            </p>
+            <p className="m-0 flex flex-wrap items-center gap-3">The count is incomplete, so no brief line has a number. {again}</p>
             <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
               {proof.problems.map((p) => (
                 <li key={p} className="[overflow-wrap:anywhere]">
@@ -252,34 +177,19 @@ function RecordedCounts({
           </div>
           {/* The Decision lines keep their number, so they keep the block and the vault they were counted from. */}
           {proof.team.vault ? (
-            <p
-              data-proof-decisions-head=""
-              className="m-0 text-[15px] text-ink-2"
-            >
-              The Decision lines are counted to block{" "}
-              {formatCount(Number(proof.team.block))} of Base mainnet, from the
-              Decision logs of MandateVault{" "}
-              <code className="font-mono text-[0.9em] [overflow-wrap:anywhere]">
-                {proof.team.vault}
-              </code>
-              .
+            <p data-proof-decisions-head="" className="m-0 text-[15px] text-ink-2">
+              The Decision lines are counted to block {formatCount(Number(proof.team.block))} of Base mainnet, from the Decision
+              logs of MandateVault <code className="font-mono text-[0.9em] [overflow-wrap:anywhere]">{proof.team.vault}</code>.
             </p>
           ) : null}
         </>
       )}
       {proof.briefsFrom ? (
-        <p
-          data-proof-briefs-snapshot=""
-          className="m-0 max-w-[720px] text-[13px] leading-normal text-ink-2"
-        >
+        <p data-proof-briefs-snapshot="" className="m-0 max-w-[720px] text-[13px] leading-normal text-ink-2">
           {briefsText(proof.briefsFrom)}
         </p>
       ) : null}
-      {proof.team.seed ? (
-        <p className="m-0 max-w-[720px] text-[13px] leading-normal text-ink-2">
-          {seedText(proof.team.seed)}
-        </p>
-      ) : null}
+      {proof.team.seed ? <p className="m-0 max-w-[720px] text-[13px] leading-normal text-ink-2">{seedText(proof.team.seed)}</p> : null}
       {proof.verifiedError ? (
         <RpcErrorCard
           data-proof-verified-error=""
@@ -307,20 +217,13 @@ function NotRecorded({ lists }: { lists: ProofLists }) {
   return (
     <div data-proof-state="not-recorded" className="flex flex-col gap-5">
       <div className="card flex flex-col gap-2 p-5 sm:p-6">
-        <p className="m-0 text-[17px] font-semibold text-ink">
-          Counting starts when the inbox is recorded.
-        </p>
+        <p className="m-0 text-[17px] font-semibold text-ink">Counting starts when the inbox is recorded.</p>
         <p className="m-0 text-[15px] leading-relaxed text-ink-body">
-          MaatInbox is not deployed on Base yet, or its address is not recorded
-          in deployments/README.md. Until it is, there is no brief to count, and
-          every brief line below says not deployed.
+          MaatInbox is not deployed on Base yet, or its address is not recorded in deployments/README.md. Until it is, there
+          is no brief to count, and every brief line below says not deployed.
         </p>
       </div>
-      <ProofCounts
-        count={countBriefs([], lists)}
-        verified={new Map()}
-        state="not-deployed"
-      />
+      <ProofCounts count={countBriefs([], lists)} verified={new Map()} state="not-deployed" />
     </div>
   );
 }
@@ -371,37 +274,22 @@ export function ProofApp({
 }) {
   const [config, setConfig] = useState(initial);
   // createLedgerClient builds a viem PublicClient, which has request as well.
-  const [client] = useState<ProofClient>(
-    () => deps.client ?? (createLedgerClient() as ProofClient),
-  );
-  const [fetchConfig] = useState(
-    () => deps.fetchConfig ?? (() => fetchProofConfig()),
-  );
-  const [fetchSnapshot] = useState(
-    () => deps.fetchSnapshot ?? (() => fetchSnapshotJson()),
-  );
-  const [fetchBriefsSnapshot] = useState(
-    () => deps.fetchBriefsSnapshot ?? (() => fetchBriefsSnapshotJson()),
-  );
-  const [storage] = useState(() =>
-    deps.storage === undefined ? browserStorage() : deps.storage,
-  );
+  const [client] = useState<ProofClient>(() => deps.client ?? (createLedgerClient() as ProofClient));
+  const [fetchConfig] = useState(() => deps.fetchConfig ?? (() => fetchProofConfig()));
+  const [fetchSnapshot] = useState(() => deps.fetchSnapshot ?? (() => fetchSnapshotJson()));
+  const [fetchBriefsSnapshot] = useState(() => deps.fetchBriefsSnapshot ?? (() => fetchBriefsSnapshotJson()));
+  const [storage] = useState(() => (deps.storage === undefined ? browserStorage() : deps.storage));
   const lists = deps.lists ?? LISTS;
   // Row 2's lamp in the Weighbook under the H1, from the count's own read of the vault. With no inbox recorded nothing is
   // read, and the lamp says the counts are this build's.
   const [lamp, setLamp] = useState<ProofLampRead>(READING_LAMP);
-  const shownLamp: ProofLampRead = config.inbox
-    ? lamp
-    : { status: "build", total: null, head: null };
+  const shownLamp: ProofLampRead = config.inbox ? lamp : { status: "build", total: null, head: null };
 
   useEffect(() => {
     let live = true;
     // The same table as the build's keeps the running read: a new object would restart it for nothing.
     fetchConfig()
-      .then(
-        (c) =>
-          live && setConfig((prev) => (sameProofConfig(prev, c) ? prev : c)),
-      )
+      .then((c) => live && setConfig((prev) => (sameProofConfig(prev, c) ? prev : c)))
       .catch(() => {});
     return () => {
       live = false;
@@ -424,11 +312,9 @@ export function ProofApp({
         {/* The lead keeps its measure in a box of its own: test/page-og.test.ts quotes the paragraph by its exact class. */}
         <div className="max-w-[820px]">
           <p className="lead">
-            How many wallets outside the team have briefed Maat&apos;s agent,
-            counted from the MaatInbox contract&apos;s public logs by a rule
-            published before /ask {askOpen ? "opened" : "opens"}. A script in
-            the repository rebuilds every number from Base logs, with no
-            dependency.
+            How many wallets outside the team have briefed Maat&apos;s agent, counted from the MaatInbox contract&apos;s public
+            logs by a rule published before /ask {askOpen ? "opened" : "opens"}. A script in the repository rebuilds every number from Base logs, with
+            no dependency.
           </p>
         </div>
       </div>
@@ -445,17 +331,11 @@ export function ProofApp({
         lead="Each line is kept apart and never added to another. The team's own briefs are on their own line, and a brief the owner hid from the /ask feed still counts."
       >
         {config.inbox === null || askOpen ? null : (
-          <p
-            data-proof-closed=""
-            className="m-0 max-w-[720px] text-[15px] font-medium leading-relaxed text-ink"
-          >
+          <p data-proof-closed="" className="m-0 max-w-[720px] text-[15px] font-medium leading-relaxed text-ink">
             {COUNTS_START_NOTE}
           </p>
         )}
-        <div
-          data-proof-notes
-          className="flex max-w-[720px] flex-col gap-2 text-[13px] leading-normal text-ink-2"
-        >
+        <div data-proof-notes className="flex max-w-[720px] flex-col gap-2 text-[13px] leading-normal text-ink-2">
           <p className="m-0">{TEAM_SET_NOTE}</p>
           <p className="m-0">{DECISION_NOTE}</p>
         </div>
@@ -493,18 +373,12 @@ export function ProofApp({
           <code>node scripts/recount.mjs</code>
         </pre>
         <p className="m-0 max-w-[720px] text-[15px] leading-relaxed text-ink-body">
-          It runs on Node.js 24.{" "}
-          <code className="font-mono text-[0.9em]">--rpc &lt;url&gt;</code>{" "}
-          reads another RPC, and{" "}
-          <code className="font-mono text-[0.9em]">--to-block &lt;n&gt;</code>{" "}
-          stops at the block this page says it counted to. It reads every vault
-          log from the vault&apos;s deploy block, while this page may take the
-          older ones from the committed snapshot, or from this browser&apos;s
-          ledger cache, once Base confirms each one;{" "}
-          <code className="font-mono text-[0.9em]">--snapshot</code> makes the
-          script take them from the snapshot the same way, and say so.{" "}
-          <code className="font-mono text-[0.9em]">--csv</code> prints only the
-          lines, as CSV.
+          It runs on Node.js 24. <code className="font-mono text-[0.9em]">--rpc &lt;url&gt;</code> reads another RPC, and{" "}
+          <code className="font-mono text-[0.9em]">--to-block &lt;n&gt;</code> stops at the block this page says it counted to.
+          It reads every vault log from the vault&apos;s deploy block, while this page may take the older ones from the
+          committed snapshot, or from this browser&apos;s ledger cache, once Base confirms each one;{" "}
+          <code className="font-mono text-[0.9em]">--snapshot</code> makes the script take them from the snapshot the same
+          way, and say so. <code className="font-mono text-[0.9em]">--csv</code> prints only the lines, as CSV.
         </p>
       </Section>
 
@@ -514,14 +388,10 @@ export function ProofApp({
         lead={
           <>
             Section 5 of the{" "}
-            <a
-              href={`${REPO}/blob/main/${RULE_SPEC}#5-the-proof-counting-rule`}
-              className="underline underline-offset-2"
-            >
+            <a href={`${REPO}/blob/main/${RULE_SPEC}#5-the-proof-counting-rule`} className="underline underline-offset-2">
               MaatInbox design spec
             </a>
-            , word for word. Its § numbers point into that spec, and its §4 into
-            the rationale blob spec it names.
+            , word for word. Its § numbers point into that spec, and its §4 into the rationale blob spec it names.
           </>
         }
       >

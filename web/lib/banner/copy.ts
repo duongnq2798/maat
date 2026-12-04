@@ -17,30 +17,17 @@ export interface Quote {
   phrase?: string;
 }
 
-const q = (text: string, source: string, phrase?: string): Quote =>
-  phrase === undefined ? { text, source } : { text, source, phrase };
+const q = (text: string, source: string, phrase?: string): Quote => (phrase === undefined ? { text, source } : { text, source, phrase });
 
 /** The model lines a banner quotes. docs/brand/lexicon.md retires "The model may advise. The contract decides.". */
 export const QUOTES = {
-  positioning: q(
-    "The AI agent that knows when not to trade.",
-    "docs/brand/lexicon.md",
-  ),
+  positioning: q("The AI agent that knows when not to trade.", "docs/brand/lexicon.md"),
   mechanism: q("Claude proposes. The vault decides.", "docs/brand/lexicon.md"),
   noSession: q("No session, no trade.", "web/components/sections/Problem.tsx"),
-  prices: q(
-    "Tokenized stocks trade 24/7. Their prices don't.",
-    "web/components/sections/Problem.tsx",
-  ),
+  prices: q("Tokenized stocks trade 24/7. Their prices don't.", "web/components/sections/Problem.tsx"),
   /** The fork-evals README's own sentence on what the stamp proves. */
-  stamped: q(
-    "Base now records that this exact file existed by the stamped time.",
-    "docs/security/fork-evals/README.md",
-  ),
-  everyAnswer: q(
-    "Every answer is public. Especially no.",
-    "docs/superpowers/specs/2026-11-07-maat-web-design.md",
-  ),
+  stamped: q("Base now records that this exact file existed by the stamped time.", "docs/security/fork-evals/README.md"),
+  everyAnswer: q("Every answer is public. Especially no.", "docs/superpowers/specs/2026-11-07-maat-web-design.md"),
   invitation: q(ASK_INVITATION, "web/content/ask-card.ts"),
 } as const;
 
@@ -52,11 +39,7 @@ export const QUOTES = {
 export const FOOTERS = {
   trade: q(TRADE_FOOTER, "web/lib/site.ts"),
   data: q(GAP_FOOTER, "web/lib/card/gap.ts"),
-  stamp: q(
-    "Not traction and not an outside brief.",
-    "docs/security/fork-evals/README.md",
-    "not traction and not an outside brief",
-  ),
+  stamp: q("Not traction and not an outside brief.", "docs/security/fork-evals/README.md", "not traction and not an outside brief"),
 } as const;
 export type FooterKind = keyof typeof FOOTERS;
 
@@ -73,9 +56,7 @@ export const FOOTER_PATHS = { ask: "/ask", proof: "/proof" } as const;
  * Names that hold a digit but are words, not values: a banner may print them. Each is checked against its source:
  * the README's table row is "sha256", which a chip writes as the standard spells it.
  */
-export const NAMES: readonly Quote[] = [
-  q("SHA-256", "docs/security/fork-evals/README.md"),
-];
+export const NAMES: readonly Quote[] = [q("SHA-256", "docs/security/fork-evals/README.md")];
 
 /** The headlines: one claim per post. Templates hold no digit; `{block}` is filled from the model. */
 export const HEADLINES = {
@@ -93,11 +74,7 @@ export const HEADLINES = {
 
 /** The promise under a headline that is not a quote. verify-by-hand.mdx calls verify.mjs "one file of Node.js built-ins". */
 export const PROMISES = {
-  verify: q(
-    "One file of Node.js built-ins re-checks a Decision from Base.",
-    "web/content/docs/guides/verify-by-hand.mdx",
-    "one file of Node.js built-ins",
-  ),
+  verify: q("One file of Node.js built-ins re-checks a Decision from Base.", "web/content/docs/guides/verify-by-hand.mdx", "one file of Node.js built-ins"),
 } as const;
 
 /** The caps labels and fixed words of the parts. No digit in any of them. */
@@ -156,12 +133,7 @@ export const LABEL = {
  */
 export const CHIPS = {
   whatMaatIs: ["MANDATEVAULT", "DECISION LOG", "REASON CODE", "VERIFY.MJS"],
-  verify: [
-    "ONE FILE",
-    "NODE BUILT-INS ONLY",
-    "NO KEY, NO WALLET",
-    "EXIT {exit}",
-  ],
+  verify: ["ONE FILE", "NODE BUILT-INS ONLY", "NO KEY, NO WALLET", "EXIT {exit}"],
   stamp: ["PREREG.JSON", "SHA-256", "EAS TIMESTAMP", "CHECK-TIMESTAMP PASS"],
   ask: ["BRIEF TX", "PUBLIC REPLY", "JOURNAL ROW", "/PROOF RULE"],
   /** The rule first: chips 3-4 are the first to drop, and the rule is what a count must name (voice.md). */
@@ -172,8 +144,6 @@ export const CHIPS = {
 export const TEMPLATES: readonly string[] = [
   ...Object.values(HEADLINES).filter((h) => h !== QUOTES.positioning.text),
   ...Object.values(LABEL).filter((l) => l !== LABEL.sha256),
-  ...Object.values(CHIPS)
-    .flat()
-    .filter((c) => c !== "SHA-256"),
+  ...Object.values(CHIPS).flat().filter((c) => c !== "SHA-256"),
   DOMAIN,
 ];

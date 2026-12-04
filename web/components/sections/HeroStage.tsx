@@ -24,22 +24,8 @@ function Order({ d }: { d: StageDecision }) {
   const short = chipWidth(d.chipShort, 24);
   return (
     <g className="st-order" data-stage-order="" data-tone={d.tone}>
-      <rect
-        className="st-box st-long"
-        x={f1(560 - long / 2)}
-        y="276"
-        width={f1(long)}
-        height="34"
-        rx="4"
-      />
-      <rect
-        className="st-box st-short"
-        x={f1(560 - short / 2)}
-        y="270"
-        width={f1(short)}
-        height="44"
-        rx="5"
-      />
+      <rect className="st-box st-long" x={f1(560 - long / 2)} y="276" width={f1(long)} height="34" rx="4" />
+      <rect className="st-box st-short" x={f1(560 - short / 2)} y="270" width={f1(short)} height="44" rx="5" />
       <text className="st-t st-long" x="560" y="298.5" textAnchor="middle">
         {d.chip}
       </text>
@@ -62,15 +48,8 @@ function Scene({ d }: { d: StageDecision }) {
   const [ax, ay] = lampAt(0);
   const [bx, by] = lampAt(d.lamps.length - 1);
   return (
-    <svg
-      className="st-scale"
-      viewBox={`0 0 ${SCENE.w} ${SCENE.h}`}
-      focusable="false"
-    >
-      <path
-        className="st-arc"
-        d={`M${f1(ax)} ${f1(ay)}A${LR} ${LR} 0 0 1 ${f1(bx)} ${f1(by)}`}
-      />
+    <svg className="st-scale" viewBox={`0 0 ${SCENE.w} ${SCENE.h}`} focusable="false">
+      <path className="st-arc" d={`M${f1(ax)} ${f1(ay)}A${LR} ${LR} 0 0 1 ${f1(bx)} ${f1(by)}`} />
       <g data-stage-lamps="" data-tone={d.tone}>
         {[...d.lamps].map((t, i) => {
           const [x, y] = lampAt(i);
@@ -90,29 +69,15 @@ function Scene({ d }: { d: StageDecision }) {
       <path className="st-ink" d={`M320 ${CY + 64}V190M320 203V342`} />
       <path className="st-fill" d="M292 342h56l12 13h-80z" />
       <path className="st-ground" d="M8 355H632" />
-      <g
-        className="st-beam"
-        data-stage-beam=""
-        style={{ transform: `rotate(${tilt.toFixed(4)}rad)` }}
-      >
-        <path
-          className="st-bar"
-          d="M80 193.2L320 190.5L560 193.2V198.8L320 201.5L80 198.8Z"
-        />
+      <g className="st-beam" data-stage-beam="" style={{ transform: `rotate(${tilt.toFixed(4)}rad)` }}>
+        <path className="st-bar" d="M80 193.2L320 190.5L560 193.2V198.8L320 201.5L80 198.8Z" />
         <circle className="st-fill" cx="80" cy="196" r="5.5" />
         <circle className="st-fill" cx="560" cy="196" r="5.5" />
       </g>
       <circle className="st-fill st-knuckle" cx="320" cy="196" r="8" />
-      <g
-        className="st-pan"
-        data-stage-pan="0"
-        style={{ transform: panTransform(tilt, 0) }}
-      >
+      <g className="st-pan" data-stage-pan="0" style={{ transform: panTransform(tilt, 0) }}>
         <path className="st-chain" d="M80 196L24 312M80 196L136 312" />
-        <g
-          className="st-feather"
-          transform="translate(76 309) rotate(-14) scale(1.12)"
-        >
+        <g className="st-feather" transform="translate(76 309) rotate(-14) scale(1.12)">
           <path className="st-fill" d="M0 0C-10-22-9-48 0-74C9-48 10-22 0 0Z" />
           <path
             className="st-rib"
@@ -121,11 +86,7 @@ function Scene({ d }: { d: StageDecision }) {
         </g>
         <path className="st-fill" d="M16 312Q80 350 144 312Z" />
       </g>
-      <g
-        className="st-pan"
-        data-stage-pan="1"
-        style={{ transform: panTransform(tilt, 1) }}
-      >
+      <g className="st-pan" data-stage-pan="1" style={{ transform: panTransform(tilt, 1) }}>
         <path className="st-chain" d="M560 196L504 312M560 196L616 312" />
         <Order d={d} />
         <path className="st-fill" d="M496 312Q560 350 624 312Z" />
@@ -139,25 +100,15 @@ function Day({ d }: { d: StageDecision }) {
   const day = dayLine(d);
   // A day with no session draws its band at the pin with no width, so the band can grow out of it on the next weighing.
   const band =
-    day.band === null
-      ? `translateX(${pct(day.pin)}) scaleX(0)`
-      : `translateX(${pct(day.band.from)}) scaleX(${day.band.width.toFixed(4)})`;
+    day.band === null ? `translateX(${pct(day.pin)}) scaleX(0)` : `translateX(${pct(day.band.from)}) scaleX(${day.band.width.toFixed(4)})`;
   return (
     <div data-day="" className="st-day" aria-hidden="true">
       <p data-day-label="" className="st-day-k">
         {day.label}
       </p>
       <div className="st-day-bar">
-        <i
-          data-day-band=""
-          className="st-day-band"
-          style={{ transform: band }}
-        />
-        <span
-          data-day-pin=""
-          className="st-day-track"
-          style={{ transform: `translateX(${pct(day.pin)})` }}
-        >
+        <i data-day-band="" className="st-day-band" style={{ transform: band }} />
+        <span data-day-pin="" className="st-day-track" style={{ transform: `translateX(${pct(day.pin)})` }}>
           <i className="st-pin" data-tone={d.tone} />
           <b className="st-pin-t">{day.time}</b>
         </span>
@@ -177,21 +128,10 @@ function Day({ d }: { d: StageDecision }) {
  * PR 3 adds never moves the layout. The pair line is hidden on a desktop screen 820 px tall or less, so a 1280 x 800
  * screen keeps the tape in view.
  */
-export function HeroStage({
-  d = STAGE_POSED,
-  className,
-}: {
-  d?: StageDecision;
-  className?: string;
-}) {
+export function HeroStage({ d = STAGE_POSED, className }: { d?: StageDecision; className?: string }) {
   const words = stageWords(d);
   return (
-    <figure
-      data-stage=""
-      data-n={d.n}
-      aria-labelledby="stage-cap"
-      className={`stage ${className ?? ""}`}
-    >
+    <figure data-stage="" data-n={d.n} aria-labelledby="stage-cap" className={`stage ${className ?? ""}`}>
       <div className="st-top">
         <span data-stage-chip="" className="st-chip">
           <EvidenceChip surface="hero-stage" />

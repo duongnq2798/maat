@@ -56,11 +56,7 @@ export default function Page() {
       </main>
       <Footer onLanding />
       {/* The bar links /ask in the hero's first CTA's words, unless the owner's switch keeps /ask closed: then the simulator. */}
-      <ThumbBar
-        {...(ASK_OPEN
-          ? { label: ASK_CTA.label, arrow: ASK_CTA.arrow }
-          : THUMB_TRY)}
-      />
+      <ThumbBar {...(ASK_OPEN ? { label: ASK_CTA.label, arrow: ASK_CTA.arrow } : THUMB_TRY)} />
     </VaultDecisionsProvider>
   );
 }

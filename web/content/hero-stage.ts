@@ -1,20 +1,11 @@
 import { companyName } from "./b20-nav";
 import { billLine } from "./bill";
 import { holidayName, localTime, sessionWindow } from "./calendar";
-import {
-  DECISION_PAGES,
-  type DecisionPage,
-  decisionLine,
-  decisionPath,
-} from "./decision-pages";
+import { DECISION_PAGES, type DecisionPage, decisionLine, decisionPath } from "./decision-pages";
 import { CHECK_LABELS } from "./engine";
 import { clock12, etWhen, FINDING_PAIR } from "./hero-finding";
 import { REASON_AT, REASON_LABEL, type RefusalCode } from "./reasons";
-import {
-  type RecordedSigil,
-  RECORDED_SIGILS,
-  SENDER_PHRASE,
-} from "@/lib/sigil/record";
+import { type RecordedSigil, RECORDED_SIGILS, SENDER_PHRASE } from "@/lib/sigil/record";
 import { marketPhrase, ticksOf } from "@/lib/sigil/scale";
 
 /**
@@ -65,16 +56,8 @@ export interface StageDecision {
   holiday: string | undefined;
 }
 
-const TONE: Readonly<Record<RecordedSigil["kind"], StageTone>> = {
-  refused: "no",
-  allowed: "yes",
-  bill: "bill",
-};
-const WORD: Readonly<Record<StageTone, StageDecision["word"]>> = {
-  no: "No",
-  yes: "Yes",
-  bill: "Paid",
-};
+const TONE: Readonly<Record<RecordedSigil["kind"], StageTone>> = { refused: "no", allowed: "yes", bill: "bill" };
+const WORD: Readonly<Record<StageTone, StageDecision["word"]>> = { no: "No", yes: "Yes", bill: "Paid" };
 const VERB: Readonly<Record<string, string>> = { BUY: "Buy", SELL: "Sell" };
 
 /** What a Decision did, in plain words, as the record's other surfaces write it. */
@@ -82,14 +65,10 @@ function whatOf(p: DecisionPage): string {
   const label = p.row.amountLabel;
   if (p.bill !== null) return decisionLine(p);
   const verb = VERB[p.row.action];
-  if (verb === undefined)
-    throw new Error(
-      `content/hero-stage.ts: Decision ${p.n} is a ${p.row.action}, which the stage cannot word`,
-    );
+  if (verb === undefined) throw new Error(`content/hero-stage.ts: Decision ${p.n} is a ${p.row.action}, which the stage cannot word`);
   const company = companyName(p.row.symbol);
   // An amount in the stock's own units already names it: "Sell 0.0039 AAPLc (Apple)".
-  if (label.endsWith(` ${p.row.symbol}`))
-    return `${verb} ${label}${company ? ` (${company})` : ""}`;
+  if (label.endsWith(` ${p.row.symbol}`)) return `${verb} ${label}${company ? ` (${company})` : ""}`;
   return `${verb} ${label} of ${company ?? p.row.symbol}${company ? ` (${p.row.symbol})` : ""}`;
 }
 
@@ -100,14 +79,10 @@ function whatOf(p: DecisionPage): string {
  */
 function whoOf(p: DecisionPage, s: RecordedSigil): string {
   const who =
-    s.sender === "probe"
-      ? `a ${p.row.amountLabel} test trade the owner scheduled, not a Claude proposal`
-      : SENDER_PHRASE[s.sender];
+    s.sender === "probe" ? `a ${p.row.amountLabel} test trade the owner scheduled, not a Claude proposal` : SENDER_PHRASE[s.sender];
   // Only Claude's own proposals may read as Claude's.
   if ((s.sender === "claude") !== /^proposed by Claude$/.test(who)) {
-    throw new Error(
-      `content/hero-stage.ts: Decision ${p.n}, sent by ${s.sender}, would read "${who}"`,
-    );
+    throw new Error(`content/hero-stage.ts: Decision ${p.n}, sent by ${s.sender}, would read "${who}"`);
   }
   return who;
 }
@@ -136,10 +111,7 @@ function rowOf(p: DecisionPage): StageDecision {
     tone,
     word: WORD[tone],
     chip,
-    chipShort:
-      sigil.kind === "bill"
-        ? `Bill ${p.row.amountLabel}`
-        : chip.replace(/^BUY /, ""),
+    chipShort: sigil.kind === "bill" ? `Bill ${p.row.amountLabel}` : chip.replace(/^BUY /, ""),
     when: etWhen(Number(p.log.blockTime)),
     who: whoOf(p, sigil),
     what: whatOf(p),
@@ -149,8 +121,7 @@ function rowOf(p: DecisionPage): StageDecision {
     session: win ? [win.openMin, win.closeMin] : null,
     reason: p.row.reason,
     billTo: bill === null ? null : bill.split(" · ")[2]!,
-    market:
-      sigil.kind === "bill" ? "" : marketPhrase(etDay, minuteOfDay, clock12),
+    market: sigil.kind === "bill" ? "" : marketPhrase(etDay, minuteOfDay, clock12),
     holiday: holidayName(etDay),
   };
 }
@@ -161,16 +132,12 @@ export const STAGE: readonly StageDecision[] = DECISION_PAGES.map(rowOf);
 /** The Decision of number `n`. */
 export function stageDecision(n: number): StageDecision {
   const d = STAGE.find((x) => x.n === n);
-  if (d === undefined)
-    throw new Error(`content/hero-stage.ts: the record holds no Decision ${n}`);
+  if (d === undefined) throw new Error(`content/hero-stage.ts: the record holds no Decision ${n}`);
   return d;
 }
 
 /** The pair the hero replays, refused first (content/hero-finding.ts picks it from the record): [3, 4]. */
-export const STAGE_PAIR: readonly [number, number] = [
-  FINDING_PAIR[0].n,
-  FINDING_PAIR[1].n,
-];
+export const STAGE_PAIR: readonly [number, number] = [FINDING_PAIR[0].n, FINDING_PAIR[1].n];
 /** The Decision the first paint is posed on: the pair's refusal. */
 export const STAGE_POSED: StageDecision = stageDecision(STAGE_PAIR[0]);
 
@@ -190,10 +157,7 @@ export interface StageWords {
  */
 export function stageWords(d: StageDecision): StageWords {
   if (d.kind === "bill") {
-    if (d.billTo === null)
-      throw new Error(
-        `content/hero-stage.ts: Decision ${d.n} is a bill with no payee line`,
-      );
+    if (d.billTo === null) throw new Error(`content/hero-stage.ts: Decision ${d.n} is a bill with no payee line`);
     const amount = d.chip.replace(/^Compute bill /, "");
     return {
       a: `Compute bill paid: ${amount}, ${d.billTo}.`,
@@ -202,32 +166,18 @@ export function stageWords(d: StageDecision): StageWords {
     };
   }
   if (d.kind === "allowed") {
-    if (d.lamps !== "P".repeat(CHECKS))
-      throw new Error(
-        `content/hero-stage.ts: Decision ${d.n} is allowed with lamps ${d.lamps}`,
-      );
-    return {
-      a: `All ${CHECKS} checks passed: ${d.market}.`,
-      b: `${d.what}.`,
-      s: `Checks 1–${CHECKS} passed`,
-    };
+    if (d.lamps !== "P".repeat(CHECKS)) throw new Error(`content/hero-stage.ts: Decision ${d.n} is allowed with lamps ${d.lamps}`);
+    return { a: `All ${CHECKS} checks passed: ${d.market}.`, b: `${d.what}.`, s: `Checks 1–${CHECKS} passed` };
   }
   const label = REASON_LABEL[d.reason as RefusalCode];
-  if (label === undefined)
-    throw new Error(
-      `content/hero-stage.ts: Decision ${d.n}'s reason ${d.reason} has no label`,
-    );
+  if (label === undefined) throw new Error(`content/hero-stage.ts: Decision ${d.n}'s reason ${d.reason} has no label`);
   const at = REASON_AT[d.reason as RefusalCode];
   const stop = "check" in at ? at.check : at.after;
   const s =
     "check" in at
       ? `Stopped at check ${stop} of ${CHECKS}${stop < CHECKS ? ` · checks ${stop + 1}–${CHECKS} never ran` : ""}`
       : `Stopped after check ${stop} of ${CHECKS} · checks ${stop + 1}–${CHECKS} never ran`;
-  return {
-    a: `${label}: ${d.market}.`,
-    b: "No trade happened, and no dollars (USDC) left the vault.",
-    s,
-  };
+  return { a: `${label}: ${d.market}.`, b: "No trade happened, and no dollars (USDC) left the vault.", s };
 }
 
 /** The day line under the caption: that New York day's session as a band on 24 hours, and the Decision's minute as a pin. */
@@ -251,50 +201,31 @@ export function dayLine(d: StageDecision): DayLine {
         : `NYSE open ${clock12(d.session[0])}–${clock12(d.session[1])}${d.session[1] < 960 ? ", early close" : ""}`;
   return {
     label,
-    band:
-      d.session === null
-        ? null
-        : {
-            from: d.session[0] / 1440,
-            width: (d.session[1] - d.session[0]) / 1440,
-          },
+    band: d.session === null ? null : { from: d.session[0] / 1440, width: (d.session[1] - d.session[0]) / 1440 },
     pin: d.minute / 1440,
     time: clock12(d.minute),
   };
 }
 
 /** "№ 3 · Thu 26 Nov, 9:14 pm New York · proposed by Claude": the caption's mono line, a link to the Decision's page. */
-export const stageLine = (d: StageDecision) =>
-  `№ ${d.n} · ${d.when} New York · ${d.who}`;
+export const stageLine = (d: StageDecision) => `№ ${d.n} · ${d.when} New York · ${d.who}`;
 
 /**
  * A tape button's accessible name, the whole label a hover shows (PLAN section 2, the tape): the number, the time, what
  * it did, the verdict and who sent it, so the button names everything its mark and word stand for.
  */
-export const tapeName = (d: StageDecision) =>
-  `Decision ${d.n}, ${d.when} New York. ${d.what}. ${d.verdict}, ${d.who}.`;
+export const tapeName = (d: StageDecision) => `Decision ${d.n}, ${d.when} New York. ${d.what}. ${d.verdict}, ${d.who}.`;
 
 /**
  * The scene's geometry (PLAN section 2, the stage), in the SVG's own units (a 640 x 372 box): the pivot, the beam's
  * half length, the crown's centre, the lamps' arc and the stamp. The motion island (PR 3) moves these same parts.
  */
-export const SCENE = {
-  w: 640,
-  h: 372,
-  px: 320,
-  py: 196,
-  b: 240,
-  cx: 320,
-  cy: 102,
-  lampR: 88,
-  stamp: 150,
-} as const;
+export const SCENE = { w: 640, h: 372, px: 320, py: 196, b: 240, cx: 320, cy: 102, lampR: 88, stamp: 150 } as const;
 /** How far the beam tips back for a refusal, in radians: the order thrown up, the feather down. */
 export const REFUSED_TILT = -0.1;
 
 /** The beam's tilt for a Decision at rest: tipped back for a refusal, level for an allowed trade or a bill. */
-export const restTilt = (d: StageDecision) =>
-  d.kind === "refused" ? REFUSED_TILT : 0;
+export const restTilt = (d: StageDecision) => (d.kind === "refused" ? REFUSED_TILT : 0);
 
 /** A pan hangs plumb from its hook: translate it with the beam's end, so it stays level while the beam tips. */
 export function panTransform(tilt: number, side: 0 | 1): string {
@@ -307,12 +238,8 @@ export function panTransform(tilt: number, side: 0 | 1): string {
 /** Lamp i's centre on the arc concentric with the stamp, 15.5 degrees apart, centred on the crown's top. */
 export function lampAt(i: number): [number, number] {
   const a = ((-90 + (i - (CHECKS - 1) / 2) * 15.5) * Math.PI) / 180;
-  return [
-    SCENE.cx + SCENE.lampR * Math.cos(a),
-    SCENE.cy + SCENE.lampR * Math.sin(a),
-  ];
+  return [SCENE.cx + SCENE.lampR * Math.cos(a), SCENE.cy + SCENE.lampR * Math.sin(a)];
 }
 
 /** The order chip's width for `label` in a mono face of `fs` px: 0.62 em a character and 13 px each side. */
-export const chipWidth = (label: string, fs: number) =>
-  label.length * fs * 0.62 + 26;
+export const chipWidth = (label: string, fs: number) => label.length * fs * 0.62 + 26;

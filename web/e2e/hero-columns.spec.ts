@@ -23,21 +23,13 @@ function readHero(page: Page) {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return false;
       const cs = getComputedStyle(el);
-      return (
-        cs.visibility !== "hidden" &&
-        cs.display !== "none" &&
-        Number(cs.opacity) > 0
-      );
+      return cs.visibility !== "hidden" && cs.display !== "none" && Number(cs.opacity) > 0;
     };
     const boxed = (el: Element) => {
       const cs = getComputedStyle(el);
-      const bg =
-        cs.backgroundColor !== "rgba(0, 0, 0, 0)" &&
-        cs.backgroundColor !== "transparent";
+      const bg = cs.backgroundColor !== "rgba(0, 0, 0, 0)" && cs.backgroundColor !== "transparent";
       const border = ["top", "right", "bottom", "left"].some(
-        (s) =>
-          parseFloat(cs.getPropertyValue(`border-${s}-width`)) > 0 &&
-          cs.getPropertyValue(`border-${s}-style`) !== "none",
+        (s) => parseFloat(cs.getPropertyValue(`border-${s}-width`)) > 0 && cs.getPropertyValue(`border-${s}-style`) !== "none",
       );
       return bg || border;
     };
@@ -46,10 +38,7 @@ function readHero(page: Page) {
         .filter((el) => {
           if (!visible(el)) return false;
           if (el.tagName.toLowerCase() === "svg") return true;
-          return (
-            el.closest("svg") === null &&
-            (el.children.length === 0 || boxed(el))
-          );
+          return el.closest("svg") === null && (el.children.length === 0 || boxed(el));
         })
         .map((el) => el.getBoundingClientRect());
     const band = (boxes: DOMRect[], from: number, until: number) => {
@@ -63,10 +52,7 @@ function readHero(page: Page) {
         if (top - reach > widest.px) widest = { px: top - reach, from: reach };
         reach = Math.max(reach, bottom);
       }
-      return {
-        px: Math.round(widest.px),
-        from: Math.round(widest.from + window.scrollY),
-      };
+      return { px: Math.round(widest.px), from: Math.round(widest.from + window.scrollY) };
     };
     const text = drawn(document.querySelector("#top .hero-text")!);
     const stage = drawn(document.querySelector("#top [data-stage]")!);
@@ -95,9 +81,7 @@ function readHero(page: Page) {
 }
 
 for (const width of WIDTHS) {
-  test(`at ${width} px the hero's two columns end together, the tape runs under both, and no band of it is empty`, async ({
-    page,
-  }) => {
+  test(`at ${width} px the hero's two columns end together, the tape runs under both, and no band of it is empty`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);

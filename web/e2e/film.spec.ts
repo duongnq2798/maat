@@ -3,12 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { FILM } from "../content/film";
 import { LIVE_RPCS } from "../lib/live/rpc";
 import { routeLiveRpc } from "./fake-live-rpc";
-import {
-  collectErrors,
-  expectTapTargets,
-  JOURNAL_RAW_URL,
-  serveEmptyJournal,
-} from "./helpers";
+import { collectErrors, expectTapTargets, JOURNAL_RAW_URL, serveEmptyJournal } from "./helpers";
 
 // The film band, #film, under the hero after "On the record" (spec 2026-11-27, landing "explain in 10 seconds",
 // section 2, amended by spec 2026-11-28 section 2). The site
@@ -34,11 +29,7 @@ function requests(page: Page): string[] {
 }
 
 /** The site's own origin, then the hosts the landing reads Base and the agent's journal from. */
-const allowedOrigins = (site: string) => [
-  new URL(site).origin,
-  ...LIVE_RPCS,
-  new URL(JOURNAL_RAW_URL).origin,
-];
+const allowedOrigins = (site: string) => [new URL(site).origin, ...LIVE_RPCS, new URL(JOURNAL_RAW_URL).origin];
 
 test("the footer's film link opens the band, which loads no byte of the cut before play, and the cut plays from the site", async ({
   page,
@@ -51,9 +42,7 @@ test("the footer's film link opens the band, which loads no byte of the cut befo
 
   // A real click: it opens the band, and it is the visitor's gesture that lets the page start the cut below.
   // Since the paper redesign (PLAN section 2) the hero's CTAs are the dare and the record; the footer opens the film.
-  const cta = page
-    .locator("footer")
-    .getByRole("link", { name: "Watch the film" });
+  const cta = page.locator("footer").getByRole("link", { name: "Watch the film" });
   await cta.click();
   await expect(page).toHaveURL(/#film$/);
   const video = page.locator("#film video");
@@ -64,59 +53,27 @@ test("the footer's film link opens the band, which loads no byte of the cut befo
   const poster = `${baseURL}${FILM.poster}`;
   await expect.poll(() => urls.includes(poster)).toBe(true);
   expect(urls.filter((u) => u.includes(FILM.video))).toEqual([]);
-  expect(
-    await video.evaluate((v: HTMLVideoElement) => ({
-      ready: v.readyState,
-      buffered: v.buffered.length,
-      paused: v.paused,
-    })),
-  ).toEqual({
+  expect(await video.evaluate((v: HTMLVideoElement) => ({ ready: v.readyState, buffered: v.buffered.length, paused: v.paused }))).toEqual({
     ready: 0, // HAVE_NOTHING
     buffered: 0,
     paused: true,
   });
   // Both text tracks are off by default, so their files wait too.
-  expect(
-    urls.filter(
-      (u) => u.includes(FILM.captions) || u.includes(FILM.onScreenText),
-    ),
-  ).toEqual([]);
-  expect(
-    urls
-      .map((u) => new URL(u).origin)
-      .filter((o) => !allowedOrigins(baseURL!).includes(o)),
-  ).toEqual([]);
+  expect(urls.filter((u) => u.includes(FILM.captions) || u.includes(FILM.onScreenText))).toEqual([]);
+  expect(urls.map((u) => new URL(u).origin).filter((o) => !allowedOrigins(baseURL!).includes(o))).toEqual([]);
 
   // Play: the first request for the cut, from the site itself.
-  await video.evaluate((v: HTMLVideoElement) =>
-    v.play().catch(() => undefined),
-  );
-  await expect
-    .poll(() => urls.filter((u) => u.includes(FILM.video)).length)
-    .toBeGreaterThan(0);
-  expect(
-    urls
-      .filter((u) => u.includes(FILM.video))
-      .every((u) => u === `${baseURL}${FILM.video}`),
-  ).toBe(true);
-  expect(
-    urls
-      .map((u) => new URL(u).origin)
-      .filter((o) => !allowedOrigins(baseURL!).includes(o)),
-  ).toEqual([]);
+  await video.evaluate((v: HTMLVideoElement) => v.play().catch(() => undefined));
+  await expect.poll(() => urls.filter((u) => u.includes(FILM.video)).length).toBeGreaterThan(0);
+  expect(urls.filter((u) => u.includes(FILM.video)).every((u) => u === `${baseURL}${FILM.video}`)).toBe(true);
+  expect(urls.map((u) => new URL(u).origin).filter((o) => !allowedOrigins(baseURL!).includes(o))).toEqual([]);
   expect(errors).toEqual([]);
 });
 
-test("the captions track loads the voice-over, and the descriptions track the on-screen text, once turned on", async ({
-  page,
-}) => {
+test("the captions track loads the voice-over, and the descriptions track the on-screen text, once turned on", async ({ page }) => {
   await page.goto("/");
   const video = page.locator("#film video");
-  expect(
-    await video.evaluate((v: HTMLVideoElement) =>
-      [...v.textTracks].map((t) => [t.kind, t.label, t.mode]),
-    ),
-  ).toEqual([
+  expect(await video.evaluate((v: HTMLVideoElement) => [...v.textTracks].map((t) => [t.kind, t.label, t.mode]))).toEqual([
     ["captions", "English", "disabled"],
     ["descriptions", "English, on-screen text", "disabled"],
   ]);
@@ -125,33 +82,14 @@ test("the captions track loads the voice-over, and the descriptions track the on
     v.textTracks[0]!.mode = "hidden";
     v.textTracks[1]!.mode = "hidden";
   });
-  await expect
-    .poll(() =>
-      video.evaluate((v: HTMLVideoElement) => [
-        v.textTracks[0]!.cues?.length ?? 0,
-        v.textTracks[1]!.cues?.length ?? 0,
-      ]),
-    )
-    .toEqual([19, 20]);
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => [v.textTracks[0]!.cues?.length ?? 0, v.textTracks[1]!.cues?.length ?? 0])).toEqual([19, 20]);
 
   // The captions say what the voice says, on the top line of the picture, clear of the captions burned in below.
   const said = await video.evaluate((v: HTMLVideoElement) => {
-    const cue = [...v.textTracks[0]!.cues!].find((c) =>
-      (c as VTTCue).text.startsWith("On a market holiday"),
-    ) as VTTCue;
-    return {
-      start: cue.startTime,
-      end: cue.endTime,
-      text: cue.text,
-      line: cue.line,
-    };
+    const cue = [...v.textTracks[0]!.cues!].find((c) => (c as VTTCue).text.startsWith("On a market holiday")) as VTTCue;
+    return { start: cue.startTime, end: cue.endTime, text: cue.text, line: cue.line };
   });
-  expect(said).toEqual({
-    start: 51.4,
-    end: 55.5,
-    text: "On a market holiday, the vault refuses every trade.",
-    line: 0,
-  });
+  expect(said).toEqual({ start: 51.4, end: 55.5, text: "On a market holiday, the vault refuses every trade.", line: 0 });
 
   const thanksgiving = await video.evaluate((v: HTMLVideoElement) => {
     const cue = v.textTracks[1]!.cues!.getCueById("thanksgiving-tx") as VTTCue;
@@ -185,14 +123,9 @@ for (const vp of VIEWPORTS) {
     const band = page.locator("#film");
     await band.scrollIntoViewIfNeeded();
     const res = await poster;
-    expect([res.status(), res.headers()["content-type"]]).toEqual([
-      200,
-      "image/webp",
-    ]);
+    expect([res.status(), res.headers()["content-type"]]).toEqual([200, "image/webp"]);
 
-    await expect(band.getByRole("heading", { level: 2 })).toHaveText(
-      `${FILM.title} · ${FILM.length}`,
-    );
+    await expect(band.getByRole("heading", { level: 2 })).toHaveText(`${FILM.title} · ${FILM.length}`);
     const video = band.locator("video");
     await expect(video).toBeVisible();
     const box = (await video.boundingBox())!;
@@ -200,52 +133,31 @@ for (const vp of VIEWPORTS) {
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
     await expect(band.locator("[data-film-caption]")).toHaveText(FILM.caption);
-    await expect(band.locator("[data-film-disclosure]")).toHaveText(
-      "Voice and music: AI-generated with ElevenLabs",
-    );
+    await expect(band.locator("[data-film-disclosure]")).toHaveText("Voice and music: AI-generated with ElevenLabs");
     // The caption reads under the player on a phone, and beside it, in the title's column, on a desktop.
     const caption = (await band.locator("[data-film-caption]").boundingBox())!;
-    if (vp.width < 1024)
-      expect(caption.y).toBeGreaterThanOrEqual(box.y + box.height);
+    if (vp.width < 1024) expect(caption.y).toBeGreaterThanOrEqual(box.y + box.height);
     else expect(caption.x + caption.width).toBeLessThanOrEqual(box.x);
     // FILM.youtubeUrl is null until the owner uploads the film, so the band links nothing.
     await expect(band.getByRole("link")).toHaveCount(0);
 
     // The footer's way back to the band.
-    const footerLink = page
-      .locator("footer")
-      .getByRole("link", { name: "Watch the film" });
+    const footerLink = page.locator("footer").getByRole("link", { name: "Watch the film" });
     await expect(footerLink).toHaveAttribute("href", "#film");
     await expectTapTargets([footerLink]);
 
-    const { violations } = await new AxeBuilder({ page })
-      .include("#film")
-      .analyze();
-    expect(
-      violations
-        .filter((v) => v.impact === "serious" || v.impact === "critical")
-        .map((v) => v.id),
-    ).toEqual([]);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth - window.innerWidth,
-      ),
-    ).toBeLessThanOrEqual(0);
+    const { violations } = await new AxeBuilder({ page }).include("#film").analyze();
+    expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     expect(errors).toEqual([]);
   });
 }
 
-test("nothing scrolls sideways at 360 px with the band in view", async ({
-  page,
-}) => {
+test("nothing scrolls sideways at 360 px with the band in view", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/#film");
   await expect(page.locator("#film video")).toBeInViewport();
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    ),
-  ).toBeLessThanOrEqual(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   const box = (await page.locator("#film video").boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(16);
   expect(box.x + box.width).toBeLessThanOrEqual(360 - 16);
@@ -278,18 +190,9 @@ for (const vp of VIEWPORTS) {
     const placeBelow = (screens: number) =>
       video.evaluate((el, s) => {
         const top = el.getBoundingClientRect().top + window.scrollY;
-        window.scrollTo({
-          top: top - (1 + s) * window.innerHeight,
-          behavior: "instant",
-        });
+        window.scrollTo({ top: top - (1 + s) * window.innerHeight, behavior: "instant" });
       }, screens);
-    const twoFrames = () =>
-      page.evaluate(
-        () =>
-          new Promise((r) =>
-            requestAnimationFrame(() => requestAnimationFrame(r)),
-          ),
-      );
+    const twoFrames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     await placeBelow(1.25);
     await twoFrames();
     await expect(video).not.toHaveAttribute("poster");

@@ -42,13 +42,11 @@ export const HERO_SUB =
   "Claude suggests stock trades. A public rulebook it can't change says yes or no. Every answer stays on Base for anyone to check.";
 
 /** HERO_SUB cut where the hero colours its two verdict words: [before, "yes", " or ", "no", after]. */
-export const HERO_SUB_PARTS: readonly [string, string, string, string, string] =
-  (() => {
-    const m = /^(.*? says )(yes)( or )(no)(\..*)$/.exec(HERO_SUB);
-    if (m === null)
-      throw new Error("content/hero.ts: HERO_SUB no longer says yes or no");
-    return [m[1]!, m[2]!, m[3]!, m[4]!, m[5]!];
-  })();
+export const HERO_SUB_PARTS: readonly [string, string, string, string, string] = (() => {
+  const m = /^(.*? says )(yes)( or )(no)(\..*)$/.exec(HERO_SUB);
+  if (m === null) throw new Error("content/hero.ts: HERO_SUB no longer says yes or no");
+  return [m[1]!, m[2]!, m[3]!, m[4]!, m[5]!];
+})();
 
 /**
  * The hero's CTAs, in order (paper redesign, PLAN section 2): the dare /ask is, in /ask's own words with "it" for "Maat's
@@ -57,18 +55,11 @@ export const HERO_SUB_PARTS: readonly [string, string, string, string, string] =
  * link it, and neither does the hero: the record is its one CTA.
  */
 export const ASK_CTA: HeroCta = {
-  label: ASK_INVITATION.slice(0, ASK_INVITATION.indexOf(".")).replace(
-    "Maat's agent",
-    "it",
-  ),
+  label: ASK_INVITATION.slice(0, ASK_INVITATION.indexOf(".")).replace("Maat's agent", "it"),
   href: "/ask",
   arrow: "→",
 };
-export const RECORD_CTA: HeroCta = {
-  label: "See the record",
-  href: "#record",
-  arrow: "↓",
-};
+export const RECORD_CTA: HeroCta = { label: "See the record", href: "#record", arrow: "↓" };
 
 export function heroCtas(askOpen: boolean = ASK_OPEN): readonly HeroCta[] {
   return askOpen ? [ASK_CTA, RECORD_CTA] : [RECORD_CTA];
@@ -78,24 +69,16 @@ export function heroCtas(askOpen: boolean = ASK_OPEN): readonly HeroCta[] {
  * The simulator (`#try`): a CTA until H3, a text link under the strip until the paper redesign. It runs a simulation of
  * the default mandate in the browser, not the vault, so the link says where it goes.
  */
-export const TRY_LINK: HeroCta = {
-  label: "Try to make it say no in the simulator",
-  href: "#try",
-  arrow: "↓",
-};
+export const TRY_LINK: HeroCta = { label: "Try to make it say no in the simulator", href: "#try", arrow: "↓" };
 
 /**
  * The ThumbBar's link while the owner's switch keeps /ask closed: the simulator, in words short enough for the bar at
  * 320 px that still say it is the simulator, not the vault (review of PR #154).
  */
-export const THUMB_TRY: { label: string; href: string } = {
-  label: "Try the simulator",
-  href: TRY_LINK.href,
-};
+export const THUMB_TRY: { label: string; href: string } = { label: "Try the simulator", href: TRY_LINK.href };
 
 /**
  * The evidence key's lead (Night Hall amendment 1, section 4 L1, item 6), above the chips Real and Rehearsal. Since the
  * paper redesign it heads /proof, beside the engine card whose figures it keys (PLAN section 3).
  */
-export const HERO_KEY_LEAD =
-  "Every number on this page says where it comes from.";
+export const HERO_KEY_LEAD = "Every number on this page says where it comes from.";

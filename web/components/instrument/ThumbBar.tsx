@@ -31,8 +31,7 @@ export function thumbWord(state: LiveState | undefined): string | null {
   const h = state.reading.headline;
   if (h.kind === "pass-all") return MARKET_CHECKS_PASS;
   if (h.kind === "refuse-all") return `${REFUSED} · ${REASON_LABEL[h.reason]}`;
-  if (h.passed.length > 0)
-    return `${REFUSED} for ${andList(h.refused.map((x) => x.symbol))}`;
+  if (h.passed.length > 0) return `${REFUSED} for ${andList(h.refused.map((x) => x.symbol))}`;
   return REFUSED;
 }
 
@@ -70,15 +69,7 @@ type Mode = "none" | "shown" | "hidden";
  * no CTA either, and the bar carries one there as on a phone (review of PR #229).
  * Mounted from app/(site)/page.tsx, never from the Hero.
  */
-export function ThumbBar({
-  href = "/ask",
-  label = "Brief the agent",
-  arrow,
-}: {
-  href?: string;
-  label?: string;
-  arrow?: string;
-}) {
+export function ThumbBar({ href = "/ask", label = "Brief the agent", arrow }: { href?: string; label?: string; arrow?: string }) {
   const live = useLiveIfAny();
   const [mode, setMode] = useState<Mode>("none");
 
@@ -96,10 +87,7 @@ export function ThumbBar({
         else if (e.target === tryIt) view.tryInView = e.isIntersecting;
         else if (e.target === footer) view.footerInView = e.isIntersecting;
       }
-      const shown = thumbShown({
-        ctasAway: [...away.values()].every(Boolean),
-        ...view,
-      });
+      const shown = thumbShown({ ctasAway: [...away.values()].every(Boolean), ...view });
       setMode((m) => (shown ? "shown" : m === "none" ? "none" : "hidden"));
     };
     const ctaIo = new IntersectionObserver(onEntries);
@@ -149,18 +137,9 @@ export function ThumbBar({
           data-thumb-verdict=""
           className="flex min-h-[34px] min-w-0 flex-1 flex-col items-start gap-y-0.5 text-[13px] leading-4 text-label"
         >
-          {word === null ? THUMB_NOT_LIVE : THUMB_LEAD}{" "}
-          <Lamp
-            state={thumbLamp(state)}
-            word={word ?? undefined}
-            size="label"
-            className="min-h-4"
-          />
+          {word === null ? THUMB_NOT_LIVE : THUMB_LEAD} <Lamp state={thumbLamp(state)} word={word ?? undefined} size="label" className="min-h-4" />
         </span>
-        <a
-          href={href}
-          className="pill-dark min-h-11 shrink-0 px-4 py-2.5 text-sm"
-        >
+        <a href={href} className="pill-dark min-h-11 shrink-0 px-4 py-2.5 text-sm">
           {label}
           {arrow ? <span aria-hidden="true">{` ${arrow}`}</span> : null}
         </a>

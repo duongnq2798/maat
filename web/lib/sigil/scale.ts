@@ -1,9 +1,4 @@
-import {
-  isoOfDay,
-  holidayName,
-  localTime,
-  sessionWindow,
-} from "@/content/calendar";
+import { isoOfDay, holidayName, localTime, sessionWindow } from "@/content/calendar";
 import { DECISION_PAGES, decisionLine } from "@/content/decision-pages";
 import { clockLabel } from "@/content/format";
 import { recordWhen } from "@/content/record";
@@ -41,29 +36,18 @@ export interface ScaleRow {
  * the session closes before 16:00. `clock` writes a minute of the day: the band's 24 h "13:00" by default, the hero's
  * "1:00 pm" (content/hero-stage.ts).
  */
-export function marketPhrase(
-  etDay: number,
-  minute: number,
-  clock: (minute: number) => string = clockLabel,
-): string {
+export function marketPhrase(etDay: number, minute: number, clock: (minute: number) => string = clockLabel): string {
   const holiday = holidayName(etDay);
   if (holiday !== undefined) return `NYSE closed for ${holiday}`;
   const s = sessionWindow(etDay);
   if (s === undefined) return "NYSE closed, weekend";
   const { openMin: o, closeMin: c } = s;
   const early = c < 960 ? " early" : "";
-  if (minute < o)
-    return o - minute < 60
-      ? `${o - minute} min before the ${clock(o)} open`
-      : `before the ${clock(o)} open`;
+  if (minute < o) return o - minute < 60 ? `${o - minute} min before the ${clock(o)} open` : `before the ${clock(o)} open`;
   const after = minute - c;
   if (after === 0) return `at the ${clock(c)}${early} close`;
-  if (after > 0)
-    return after < 60
-      ? `${after} min after the ${clock(c)}${early} close`
-      : `after the ${clock(c)}${early} close`;
-  if (c - minute <= 30)
-    return `${c - minute} min before the ${clock(c)}${early} close`;
+  if (after > 0) return after < 60 ? `${after} min after the ${clock(c)}${early} close` : `after the ${clock(c)}${early} close`;
+  if (c - minute <= 30) return `${c - minute} min before the ${clock(c)}${early} close`;
   return "NYSE open";
 }
 
@@ -76,8 +60,7 @@ export function ticksOf(s: RecordedSigil, reason: string): string {
   if (s.kind === "bill") return "S".repeat(9);
   if (s.kind === "allowed") return "P".repeat(9);
   const at = REASON_AT[reason as RefusalCode];
-  const lit =
-    "check" in at ? "P".repeat(at.check - 1) + "F" : "P".repeat(at.after);
+  const lit = "check" in at ? "P".repeat(at.check - 1) + "F" : "P".repeat(at.after);
   return lit.padEnd(9, "S");
 }
 
@@ -101,13 +84,7 @@ export const SCALE_ROWS: readonly ScaleRow[] = DECISION_PAGES.map((p) => {
 });
 
 /** The Decision the still frame poses and the opening weighs: the featured line's default, Claude's Thanksgiving refusal. */
-export const STILL_ROW: ScaleRow = SCALE_ROWS.find(
-  (r) => r.n === FEATURED[0]!.n,
-)!;
+export const STILL_ROW: ScaleRow = SCALE_ROWS.find((r) => r.n === FEATURED[0]!.n)!;
 
 /** The New York day a row's block was made, as an ISO date (for tests). */
-export const rowDay = (n: number) =>
-  isoOfDay(
-    localTime(Number(DECISION_PAGES.find((p) => p.n === n)!.log.blockTime))
-      .etDay,
-  );
+export const rowDay = (n: number) => isoOfDay(localTime(Number(DECISION_PAGES.find((p) => p.n === n)!.log.blockTime)).etDay);

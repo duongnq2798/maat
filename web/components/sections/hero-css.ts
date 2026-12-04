@@ -514,10 +514,7 @@ const RULES = String.raw`
  * The rules as the page ships them: no comments, no whitespace around a brace, a semicolon or a comma, none after a
  * colon (a selector's pseudo-class never has one after its colon), and no semicolon before a closing brace.
  */
-export const HERO_CSS = `@layer theme,base,components,utilities;${RULES.replace(
-  /\/\*[\s\S]*?\*\//g,
-  "",
-)
+export const HERO_CSS = `@layer theme,base,components,utilities;${RULES.replace(/\/\*[\s\S]*?\*\//g, "")
   .replace(/\s+/g, " ")
   .replace(/\s*([{};,])\s*/g, "$1")
   .replace(/:\s+/g, ":")

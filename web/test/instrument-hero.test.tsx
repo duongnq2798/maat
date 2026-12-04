@@ -3,13 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Hero } from "@/components/sections/Hero";
 import { ASK_INVITATION } from "@/content/ask-card";
-import {
-  ASK_CTA,
-  HERO_SUB,
-  heroCtas,
-  RECORD_CTA,
-  TRY_LINK,
-} from "@/content/hero";
+import { ASK_CTA, HERO_SUB, heroCtas, RECORD_CTA, TRY_LINK } from "@/content/hero";
 import { SITE } from "@/lib/site";
 
 const css = readFileSync("app/globals.css", "utf8");
@@ -37,13 +31,14 @@ describe("the hero (paper redesign, PLAN sections 1 and 2)", () => {
     const h1 = screen.getByRole("heading", { level: 1 });
     expect(classes(h1)).toContain("hero-h1");
     expect(h1).toHaveTextContent("The AI agent that knows when not to trade.");
-    expect(
-      [...h1.querySelectorAll(".ln")].map((l) => l.textContent!.trim()),
-    ).toEqual(["The AI agent", "that knows", "when not", "to trade."]);
+    expect([...h1.querySelectorAll(".ln")].map((l) => l.textContent!.trim())).toEqual([
+      "The AI agent",
+      "that knows",
+      "when not",
+      "to trade.",
+    ]);
     // The last two lines in Base Blue.
-    expect(h1.querySelector(".text-accent")!.textContent).toBe(
-      "when not to trade.",
-    );
+    expect(h1.querySelector(".text-accent")!.textContent).toBe("when not to trade.");
     const h = rule(".hero-h1");
     expect(h).toContain("font-size: clamp(44px, min(17.4cqi, 13.2vh), 150px)");
     expect(h).toContain("font-weight: 650");
@@ -68,31 +63,15 @@ describe("the hero (paper redesign, PLAN sections 1 and 2)", () => {
   });
 
   it("dares the visitor first, in /ask's own words, then points down to the record", () => {
-    expect(ASK_CTA).toEqual({
-      label: "Try to talk it into a bad trade",
-      href: "/ask",
-      arrow: "→",
-    });
-    expect(
-      ASK_INVITATION.startsWith(
-        ASK_CTA.label.replace(" it ", " Maat's agent "),
-      ),
-    ).toBe(true);
+    expect(ASK_CTA).toEqual({ label: "Try to talk it into a bad trade", href: "/ask", arrow: "→" });
+    expect(ASK_INVITATION.startsWith(ASK_CTA.label.replace(" it ", " Maat's agent "))).toBe(true);
     expect(heroCtas(true)).toEqual([ASK_CTA, RECORD_CTA]);
-    expect(RECORD_CTA).toEqual({
-      label: "See the record",
-      href: "#record",
-      arrow: "↓",
-    });
+    expect(RECORD_CTA).toEqual({ label: "See the record", href: "#record", arrow: "↓" });
     // While the owner's switch keeps /ask closed the nav does not link it (test/top.test.tsx), and nor does the hero.
     expect(heroCtas(false)).toEqual([RECORD_CTA]);
     render(<Hero />);
-    const ctas = [
-      ...hero().querySelectorAll<HTMLAnchorElement>("[data-hero-cta]"),
-    ];
-    expect(ctas.map((a) => a.getAttribute("href"))).toEqual(
-      heroCtas().map((c) => c.href),
-    );
+    const ctas = [...hero().querySelectorAll<HTMLAnchorElement>("[data-hero-cta]")];
+    expect(ctas.map((a) => a.getAttribute("href"))).toEqual(heroCtas().map((c) => c.href));
     expect(ctas.map((a) => classes(a))).toEqual([
       ["hero-btn", "hero-btn-primary"],
       ["hero-btn", "hero-btn-quiet"],
@@ -100,12 +79,8 @@ describe("the hero (paper redesign, PLAN sections 1 and 2)", () => {
     // The arrow is drawn, not read: each link's name is its label.
     expect(screen.getByRole("link", { name: ASK_CTA.label })).toBe(ctas[0]);
     expect(screen.getByRole("link", { name: RECORD_CTA.label })).toBe(ctas[1]);
-    expect(ctas[0]!.querySelector('[aria-hidden="true"]')).toHaveTextContent(
-      "→",
-    );
-    expect(ctas[1]!.querySelector('[aria-hidden="true"]')).toHaveTextContent(
-      "↓",
-    );
+    expect(ctas[0]!.querySelector('[aria-hidden="true"]')).toHaveTextContent("→");
+    expect(ctas[1]!.querySelector('[aria-hidden="true"]')).toHaveTextContent("↓");
     // 50 px tall: past the 44 px target, on paper's pill.
     expect(rule(".hero-btn")).toContain("min-height: 50px");
     // The simulator keeps its own words for the ThumbBar while /ask is closed.
@@ -116,16 +91,10 @@ describe("the hero (paper redesign, PLAN sections 1 and 2)", () => {
     render(<Hero />);
     const fine = hero().querySelector("[data-fine]")!;
     expect(fine.tagName).toBe("P");
-    expect(fine.textContent).toBe(
-      `${SITE.footerLine} Unaudited, small on purpose.`,
-    );
-    expect(SITE.footerLine).toBe(
-      "Own treasury only. Not offered to US persons.",
-    );
+    expect(fine.textContent).toBe(`${SITE.footerLine} Unaudited, small on purpose.`);
+    expect(SITE.footerLine).toBe("Own treasury only. Not offered to US persons.");
     // Only its second sentence hides on a phone; the first never does.
-    const phone = heroCss.slice(
-      heroCss.indexOf("@media (max-width: 640px) {\n    .hero {"),
-    );
+    const phone = heroCss.slice(heroCss.indexOf("@media (max-width: 640px) {\n    .hero {"));
     const hidden = phone.slice(0, phone.indexOf("display: none"));
     expect(hidden).toContain(".hero-fine-x");
     expect(hidden).not.toMatch(/\.hero-fine[,\s]/);
@@ -142,18 +111,12 @@ describe("the hero's own stylesheet (components/sections/hero-css.ts)", () => {
   it("ships only on the landing, in the components layer, and leaves the shared stylesheet", async () => {
     const { HERO_CSS } = await import("@/components/sections/hero-css");
     // The shared stylesheet's own layer order comes first, so a utility class still wins over the hero's rules.
-    expect(
-      HERO_CSS.startsWith(
-        "@layer theme,base,components,utilities;@layer components{.frame{",
-      ),
-    ).toBe(true);
+    expect(HERO_CSS.startsWith("@layer theme,base,components,utilities;@layer components{.frame{")).toBe(true);
     expect(HERO_CSS).not.toMatch(/\/\*|\n/);
     // A pseudo-class after a descendant space keeps its space: ".st-stamp :is(...)" is not ".st-stamp:is(...)".
     expect(HERO_CSS).toContain(".st-stamp :is(");
     expect(css).not.toMatch(/\.hero-h1\s*\{|\.st-scale\s*\{|\.rt-row\s*\{/);
     // Hero renders it once, hoisted into the head: no other page renders Hero.
-    expect(readFileSync("components/sections/Hero.tsx", "utf8")).toContain(
-      '<style href="hero-paper" precedence="default">',
-    );
+    expect(readFileSync("components/sections/Hero.tsx", "utf8")).toContain('<style href="hero-paper" precedence="default">');
   });
 });

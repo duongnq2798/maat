@@ -51,5 +51,4 @@ export const SURFACE_EVIDENCE = {
 
 export type Surface = keyof typeof SURFACE_EVIDENCE;
 
-export const evidenceOf = (surface: Surface): Evidence =>
-  SURFACE_EVIDENCE[surface];
+export const evidenceOf = (surface: Surface): Evidence => SURFACE_EVIDENCE[surface];

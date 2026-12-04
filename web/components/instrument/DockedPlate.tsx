@@ -8,11 +8,7 @@
  * broken (redesign "One balance", same pass). It is a way to the live readings, so it ends on an arrow, as the site's
  * other links do, in the lamp's room: the /gap-index nav keeps one row at 960 px (e2e/nav.spec.ts).
  */
-export function DockedPlate({
-  className = "inline-flex",
-}: {
-  className?: string;
-}) {
+export function DockedPlate({ className = "inline-flex" }: { className?: string }) {
   return (
     <a
       href="/now"

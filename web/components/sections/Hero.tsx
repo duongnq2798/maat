@@ -5,10 +5,7 @@ import { HeroStage } from "./HeroStage";
 import { RecordTape } from "./RecordTape";
 
 /** The CTAs' looks, in order: the first solid Base Blue, the second outlined. */
-const CTA_LOOK = [
-  "hero-btn hero-btn-primary",
-  "hero-btn hero-btn-quiet",
-] as const;
+const CTA_LOOK = ["hero-btn hero-btn-primary", "hero-btn hero-btn-quiet"] as const;
 
 /** The H1 in its four set lines (L1: its words never change). Each line is one unbroken row, so no width leaves a word alone. */
 const H1_LINES = ["The AI agent", "that knows"] as const;
@@ -66,22 +63,14 @@ export function Hero() {
             </p>
             <div className="hero-ctas">
               {heroCtas().map((cta, i) => (
-                <a
-                  key={cta.href}
-                  data-hero-cta=""
-                  className={CTA_LOOK[i]}
-                  href={cta.href}
-                >
+                <a key={cta.href} data-hero-cta="" className={CTA_LOOK[i]} href={cta.href}>
                   {cta.label}
-                  {cta.arrow ? (
-                    <span aria-hidden="true">{` ${cta.arrow}`}</span>
-                  ) : null}
+                  {cta.arrow ? <span aria-hidden="true">{` ${cta.arrow}`}</span> : null}
                 </a>
               ))}
             </div>
             <p data-fine="" className="hero-fine">
-              {SITE.footerLine}{" "}
-              <span className="hero-fine-x">Unaudited, small on purpose.</span>
+              {SITE.footerLine} <span className="hero-fine-x">Unaudited, small on purpose.</span>
             </p>
           </div>
         </div>

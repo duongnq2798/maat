@@ -13,26 +13,12 @@ import { STAGE, STAGE_POSED, tapeName } from "@/content/hero-stage";
  */
 export function RecordTape({ current = STAGE_POSED.n }: { current?: number }) {
   return (
-    <nav
-      data-tape=""
-      aria-label="Every Decision on Base, in order"
-      className="rt frame"
-    >
+    <nav data-tape="" aria-label="Every Decision on Base, in order" className="rt frame">
       <ol className="rt-row">
         {STAGE.map((d) => (
           <li key={d.n} className="rt-cell" data-n={d.n}>
-            <a
-              href={d.href}
-              className="rt-a"
-              data-tone={d.tone}
-              aria-current={d.n === current ? "true" : undefined}
-            >
-              <RecordedSigilMark
-                sigil={d.sigil}
-                tone="paper"
-                size={44}
-                className="rt-mark"
-              />
+            <a href={d.href} className="rt-a" data-tone={d.tone} aria-current={d.n === current ? "true" : undefined}>
+              <RecordedSigilMark sigil={d.sigil} tone="paper" size={44} className="rt-mark" />
               <span className="rt-w">{d.word}</span>
               <span className="sr-only">{`, ${tapeName(d)}`}</span>
             </a>

@@ -22,9 +22,7 @@ export const HERO_EVIDENCE: Readonly<Record<TabId, ReactNode>> = {
 export function EvidenceKey({ className }: { className?: string }) {
   return (
     <div data-hero-key="" className={`min-w-0 ${className ?? ""}`}>
-      <p className="m-0 text-[14px] leading-[1.4] text-ink-body">
-        {HERO_KEY_LEAD}
-      </p>
+      <p className="m-0 text-[14px] leading-[1.4] text-ink-body">{HERO_KEY_LEAD}</p>
       <ul className="m-0 mt-2 flex list-none flex-wrap gap-2 p-0">
         <li className="flex">
           <EvidenceChip surface="hero-key-real" />
@@ -33,10 +31,7 @@ export function EvidenceKey({ className }: { className?: string }) {
           <EvidenceChip surface="hero-key-rehearsal" />
         </li>
       </ul>
-      <p
-        data-hero-as-of=""
-        className="m-0 mt-2.5 max-w-[46em] font-mono text-[12px] leading-[1.45] text-ink-2 [text-wrap:balance]"
-      >
+      <p data-hero-as-of="" className="m-0 mt-2.5 max-w-[46em] font-mono text-[12px] leading-[1.45] text-ink-2 [text-wrap:balance]">
         {HERO_AS_OF}
       </p>
     </div>
@@ -50,16 +45,9 @@ export function EvidenceKey({ className }: { className?: string }) {
  */
 export function ProofEngine() {
   return (
-    <section
-      aria-labelledby="engine-title"
-      data-proof-engine=""
-      className="flex flex-col gap-5"
-    >
+    <section aria-labelledby="engine-title" data-proof-engine="" className="flex flex-col gap-5">
       <div className="flex max-w-[720px] flex-col gap-2">
-        <h2
-          id="engine-title"
-          className="m-0 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink"
-        >
+        <h2 id="engine-title" className="m-0 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink">
           The vault&apos;s latest Decision
         </h2>
         <EvidenceKey />
