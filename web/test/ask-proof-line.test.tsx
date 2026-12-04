@@ -184,6 +184,16 @@ describe("BriefFeed shows the proof line under the reply", () => {
     expect(line.textContent).not.toMatch(/Not sealed/);
   });
 
+  it("links the row the Decision's blob names, and keeps it and the Decision each on one line", () => {
+    const sealed = feed(read([candidate(DECISION_8, at("2026-11-30.jsonl", 1))])).querySelector('[data-seal="sealed"]')!;
+    const named = sealed.querySelector("a[data-journal-link]")!;
+    expect(named).toHaveAttribute("href", journalRowUrl("2026-11-30.jsonl", 1));
+    expect(named).toHaveAttribute("rel", "noopener noreferrer");
+    expect(named).toHaveTextContent(/^journal 2026-11-30 line 1$/);
+    expect(named).toHaveClass("whitespace-nowrap");
+    expect(sealed.querySelector('a[href="/ledger/8"]')!.parentElement).toHaveClass("whitespace-nowrap");
+  });
+
   it("says Not sealed yet with a dashed mark, and never Sealed", () => {
     const line = feed(read([]));
     const unsealed = line.querySelector('[data-seal="unsealed"]')!;

@@ -56,13 +56,19 @@ function SealText({ seal }: { seal: SealLine }) {
   const link = decisionLink(seal.decision.txHash);
   return (
     <span data-seal="sealed" data-seal-tx={seal.decision.txHash} className="block text-ink">
-      <SealMark sealed />
-      Sealed onchain by{" "}
-      <a href={link.href} className="tap font-medium">
-        {link.text}
-      </a>
+      {/* As the row line: a phone breaks the seal only between words, never inside "Decision 8" or the row it names. */}
+      <span className="whitespace-nowrap">
+        <SealMark sealed />
+        Sealed onchain by{" "}
+        <a href={link.href} className="tap font-medium">
+          {link.text}
+        </a>
+      </span>
       <span className="text-ink-2">
-        {` · its blob checks against its rationaleHash and names journal ${dayOf(seal.names.file)} line ${seal.names.line}`}
+        {" · its blob checks against its rationaleHash and names "}
+        <a href={journalRowUrl(seal.names.file, seal.names.line)} target="_blank" rel="noopener noreferrer" data-journal-link="" className="tap whitespace-nowrap">
+          journal {dayOf(seal.names.file)} line {seal.names.line}
+        </a>
       </span>
     </span>
   );
