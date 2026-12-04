@@ -180,11 +180,12 @@ export function Footer({ canvas, theme, line, path = null, inline = false }: { c
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: inline ? 16 : 20 }}>
+        {/* The Receipts banners keep the mark before the Night Hall (its section 8): the ink tile, without the ring. */}
         {theme.name === "light" ? (
-          <Lockup mark={mark} />
+          <Lockup mark={mark} tile="ink" />
         ) : (
           <div style={{ display: "flex", alignItems: "center", gap: Math.round(mark * 0.33) }}>
-            <img src={dataUri(markSvg("light", SIGNAL.accent))} width={mark} height={mark} />
+            <img src={dataUri(markSvg("light", SIGNAL.accent, "ink"))} width={mark} height={mark} />
             <span style={{ fontSize: Math.round(mark * 0.7), fontWeight: 600, letterSpacing: "-0.03em", color: theme.text }}>maat</span>
           </div>
         )}

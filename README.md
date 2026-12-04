@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="web/brand/out/og.png" alt="Maat. The AI agent that knows when not to trade. A vault decision card shows check 03 Vault policy PASS, check 04 Market session FAIL, and the verdict Refused: Market closed (MARKET_CLOSED)." width="100%">
+<img src="web/brand/out/og.png" alt="Maat: the AI agent that knows when not to trade. Every trade is weighed. Under the headline, on a night band, the mark of every Decision recorded on Base mainnet, each drawn from its own transaction hash." width="100%">
 
 # Maat
 

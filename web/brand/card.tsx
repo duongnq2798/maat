@@ -214,7 +214,8 @@ function Band({ text, height }: { text: string; height: number }) {
 function Header({ m, spec }: { m: CardModel; spec: Spec }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0 }}>
-      <Lockup mark={44} />
+      {/* The post cards keep the mark before the Night Hall (its section 8 keeps the Weighing card byte for byte). */}
+      <Lockup mark={44} tile="ink" />
       <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
         <span style={{ fontFamily: MONO, fontWeight: 500, fontSize: spec.date, color: PALETTE.ink }}>{m.dateLine}</span>
         <span style={{ fontFamily: MONO, fontWeight: 500, fontSize: spec.time, color: PALETTE.ink2 }}>{m.timeLine}</span>
