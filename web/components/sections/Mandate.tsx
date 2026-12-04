@@ -22,6 +22,26 @@ function keepCompounds(text: string) {
   return text.split(/(\S+-\S+)/).map((part, i) => (i % 2 === 1 ? <span key={i} className="whitespace-nowrap">{part}</span> : part));
 }
 
+/**
+ * The chart's marks over its 24 px track, placed by `left`, so they keep their shape at every width: the plan a 2 px
+ * accent tick the bar's height, the limit a 2 px ink wall standing 6 px past the bar on both sides, Apple a hollow ink-2
+ * ring; the key draws the plan as a filled swatch with its tick. Inline rather than in globals.css: that stylesheet is
+ * shared with /ask and /ledger, whose gzip ratchets have no room for marks only the landing draws.
+ */
+const MARK = { position: "absolute", translate: "-50% 0" } as const satisfies CSSProperties;
+const PLAN_MARK: CSSProperties = { ...MARK, top: -1, width: 2, height: 24, background: "var(--color-accent)" };
+const WALL_MARK: CSSProperties = { ...MARK, top: -7, width: 2, height: 36, background: "var(--color-ink)" };
+const RING_MARK: CSSProperties = {
+  ...MARK,
+  top: 4,
+  width: 14,
+  height: 14,
+  border: "2px solid var(--color-ink-2)",
+  borderRadius: "50%",
+  background: "var(--color-bg)",
+};
+const PLAN_KEY: CSSProperties = { width: 14, height: 14, borderRight: "2px solid var(--color-accent)", background: "var(--color-accent-soft)" };
+
 /** A percent of the bar's 0-30% span, as a CSS length from its left edge. */
 const at = (pct: number) => `${(pct / CAP_BAR.max) * 100}%`;
 
@@ -41,9 +61,9 @@ function CapBar() {
           <svg role="img" aria-labelledby="cap-bar-sentence" viewBox="0 0 300 22" preserveAspectRatio="none" className="block h-full w-full">
             <rect x="0" y="0" width={(CAP_BAR.planPct / CAP_BAR.max) * 300} height="22" className="fill-accent-soft" />
           </svg>
-          <i aria-hidden="true" data-cap-mark="plan" className="cb-plan" style={{ left: at(CAP_BAR.planPct) }} />
-          <i aria-hidden="true" data-cap-mark="limit" className="cb-wall" style={{ left: at(CAP_BAR.capPct) }} />
-          <i aria-hidden="true" data-cap-mark="apple" className="cb-ring" style={{ left: at(CAP_BAR.apple.pct) }} />
+          <i aria-hidden="true" data-cap-mark="plan" style={{ ...PLAN_MARK, left: at(CAP_BAR.planPct) }} />
+          <i aria-hidden="true" data-cap-mark="limit" style={{ ...WALL_MARK, left: at(CAP_BAR.capPct) }} />
+          <i aria-hidden="true" data-cap-mark="apple" style={{ ...RING_MARK, left: at(CAP_BAR.apple.pct) }} />
         </div>
         <div aria-hidden="true" className="relative h-4 font-mono text-[12px] leading-4 text-ink-2">
           {CAP_BAR.axis.map((p) => (
@@ -60,7 +80,7 @@ function CapBar() {
       </div>
       <ul data-cap-key="" className="m-0 flex list-none flex-col gap-2 p-0 text-[14px] leading-[1.4] text-ink-body">
         <li className="flex items-center gap-3">
-          <i aria-hidden="true" className="cb-k" />
+          <i aria-hidden="true" className="flex-none" style={PLAN_KEY} />
           {`The agent's plan: ${CAP_BAR.planPct}% per stock`}
         </li>
         <li className="flex items-center gap-3">

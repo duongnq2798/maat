@@ -116,6 +116,9 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
  * So it should weigh about 396,727 B on CI, rounded up to the next 500 B with 500 B more: 397,500 is the measured need
  * plus 0.19%. CI weighed it, merged with main at 20d47205, at 396,813 B (HTML 61,670, JS 175,429, CSS 18,928): 397,500
  * is that need plus 0.17%. The JS and CSS budgets do not move. Its links are plain anchors: next/link would add 3.3 KB of JS.
+ * The review's fixes (about +65 B of HTML, +20 B of JS) and main at 6a389b2a merged in, CI weighed it at 396,956 B. Then
+ * the chart's marks moved from the shared stylesheet into inline styles (about -100 B of CSS, +200 B of HTML, so about
+ * +100 B net), which leaves the landing under 397,500.
  */
 const BUDGET = { total: 397_500, js: 175_500, css: 19_000 } as const;
 /** The two Geist woff2 files the landing preloads, gzipped, measured at P-1 (main at 66bd0d0 gives 140,786). */
@@ -216,7 +219,9 @@ const FONT_TOLERANCE = 1_000;
  * over its total, which no other change on the branch touches. Under ruling A4 its total is rounded as above: 527,000 is
  * the need plus 0.18%. With the briefs' marks (above) /ask should weigh about 526,391 B (526,206 + the rulebook's
  * 185 B of CSS), still under 527,000. /ledger (526,489 B), /proof (500,361 B) and /gap-index (591,931 B) stay
- * under their totals; no JS ratchet moves.
+ * under their totals; no JS ratchet moves. Merged with main at 6a389b2a, CI weighed /ledger at 526,506 B, 6 B over
+ * its total, so the chart's marks left the shared stylesheet for inline styles on the landing (about -100 B of CSS on
+ * every page); no total moves for it.
  */
 const RATCHETS = {
   "/ask": { js: 356_000, total: 527_000 },

@@ -158,7 +158,16 @@ describe("chart C5, the plan against the limit", () => {
   it("keeps the key's marks their own size beside a long label (a narrow phone squeezed Apple's ring to an oval)", () => {
     const marks = [...section().querySelectorAll("[data-cap-key] > li > i")];
     expect(marks).toHaveLength(3);
-    for (const i of marks) expect(i.className).toMatch(/\bflex-none\b|\bcb-k\b/);
+    for (const i of marks) expect(i.className).toMatch(/\bflex-none\b/);
+  });
+
+  it("draws the chart's marks with inline styles, so the stylesheet /ask and /ledger share carries none of them", () => {
+    expect(readFileSync("app/globals.css", "utf8")).not.toMatch(/\.cb-/);
+    const s = section();
+    for (const mark of ["plan", "limit", "apple"]) {
+      const el = s.querySelector<HTMLElement>(`[data-cap-mark="${mark}"]`)!;
+      expect(el.style.position).toBe("absolute");
+    }
   });
 });
 
