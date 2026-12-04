@@ -142,14 +142,15 @@ const FONT_TOLERANCE = 1_000;
  * not move.
  *
  * /ledger's total rose a second time, under the same ruling A4, when feat/night-hall-bands met main with How it weighs
- * (PR N5, CSS +465) and the hero's second row (#235, CSS +77) on the shared stylesheet, to which the band adds 126 B.
- * CI weighed /ledger on feat/night-hall-bands merged with main at 3a231224 at CSS 17,711 and 524,561 B in all (HTML
- * 30,934, JS 335,130). Rounded as above: 525,000 is the need plus 0.08%. Its JS ratchet does not move. (The same
- * merge weighed /ask at 523,693 B before its proof line; with it, /ask stays under 525,500.)
+ * (PR N5, CSS +465), the hero's second row (#235, CSS +77) and the brief proof line (#236, whose seal code in
+ * lib/chain/ledger.ts /ledger also loads: JS +674, CSS +17) on the shared stylesheet, to which the band adds 126 B. CI
+ * weighed /ledger on feat/night-hall-bands merged with main at 022ae174 at HTML 30,939, JS 335,804 and CSS 17,728, so
+ * 525,257 B in all. Rounded as above: 526,000 is the need plus 0.14%. Its JS ratchet does not move. The same build
+ * weighed /ask at 524,841 B, under its 525,500.
  */
 const RATCHETS = {
   "/ask": { js: 356_000, total: 525_500 },
-  "/ledger": { js: 339_000, total: 525_000 },
+  "/ledger": { js: 339_000, total: 526_000 },
   "/proof": { js: 329_000, total: 496_000 },
   "/gap-index": { js: 156_000, total: 598_000 },
 } as const;
