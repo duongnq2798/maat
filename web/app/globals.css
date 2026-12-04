@@ -1416,11 +1416,14 @@
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 0 24px;
     }
+    /* The row's tallest label sets its height; each answer sits at the foot of its cell, so a row's answers share a line. */
     .hw-checks > li {
       grid-template-columns: 1.25rem minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
     }
     .hw-st {
       grid-column: 2;
+      align-self: end;
     }
   }
   /* From xl each check stands under its own segment, so the list is the bar's labels. */
@@ -1438,6 +1441,10 @@
       padding: 4px 8px 0 0;
       border-top: 0;
       font-size: 14px;
+    }
+    .hw-checks > li .hw-st {
+      align-self: auto;
+      margin-top: auto;
     }
   }
 }

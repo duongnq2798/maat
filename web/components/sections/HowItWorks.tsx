@@ -27,7 +27,7 @@ function CheckBar({ trade }: { trade: WeighedTrade }) {
 function Trade({ trade, i }: { trade: WeighedTrade; i: number }) {
   return (
     <div data-hw-panel={i} data-decision={trade.n} className="flex flex-col gap-5">
-      <p data-hw-request="" className="m-0 text-[20px] font-medium leading-[1.3] tracking-[-0.02em] text-ink sm:text-[24px]">
+      <p data-hw-request="" className="m-0 text-balance text-[20px] font-medium leading-[1.3] tracking-[-0.02em] text-ink sm:text-[24px]">
         {trade.request.lead} <span className="font-mono text-[15px] font-normal tracking-normal text-ink-2 sm:text-[17px]">{trade.request.symbol}</span>{" "}
         {trade.request.tail}
       </p>
@@ -113,7 +113,7 @@ export function HowItWorks() {
           ))}
           <HowItWorksMotion />
           {/* The figure's caption is its conclusion, so it comes last, after both trades. */}
-          <figcaption data-hw-closing="" className="text-[17px] leading-[1.5] text-ink-body sm:text-[19px]">
+          <figcaption data-hw-closing="" className="text-pretty text-[17px] leading-[1.5] text-ink-body sm:text-[19px]">
             <strong className="font-semibold text-ink">{HOW_CLOSING.lead}</strong> {HOW_CLOSING.rest}
           </figcaption>
         </figure>

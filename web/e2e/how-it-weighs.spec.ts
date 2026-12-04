@@ -104,6 +104,28 @@ test.describe("at 1440 x 900", () => {
   });
 });
 
+// Where the checks stand side by side (from md), a label that wraps must not push its answer below its neighbours':
+// every answer in one row of the grid sits on the same line, so "yes" and "not reached" read across like a table row.
+for (const width of [768, 1024, 1440] as const) {
+  test(`at ${width} px the answers of the checks in one row share a line`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    const rows = await page.evaluate(() => {
+      const items = [...document.querySelectorAll<HTMLElement>("#how [data-hw-panel='0'] ol > li")];
+      const byRow = new Map<number, number[]>();
+      for (const li of items) {
+        const top = Math.round(li.getBoundingClientRect().top);
+        const st = Math.round(li.querySelector(".hw-st")!.getBoundingClientRect().bottom);
+        byRow.set(top, [...(byRow.get(top) ?? []), st]);
+      }
+      return [...byRow.values()];
+    });
+    expect(rows.length).toBeGreaterThan(0);
+    for (const bottoms of rows) expect(new Set(bottoms).size).toBe(1);
+  });
+}
+
 for (const [width, height] of [
   [320, 700],
   [390, 844],
