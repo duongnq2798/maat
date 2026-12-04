@@ -6,6 +6,7 @@ import { NAV_TOKENS } from "../content/b20-nav";
 import { FACTS } from "../content/facts";
 import { bpsText } from "../content/format";
 import { MAINNET_DECISIONS } from "../content/recorded-decisions";
+import { LOOK_DAYS } from "../content/looks";
 import { FUZZ, RED_TEAM } from "../content/weighbook";
 import { ASK_CTA, FILM_CTA, HERO_DEFINITION } from "../content/hero";
 import addresses from "../content/generated/base-addresses.json" with { type: "json" };
@@ -44,6 +45,12 @@ const WEIGHBOOK_MAX_PHONE = 760;
  * time bar and the caption measure about 579 px at 390, and the bound keeps about 5% of room, like the two above.
  */
 const FINDING_MAX_PHONE = 610;
+/**
+ * The tallest the looks may be on a phone (Night Hall amendment 1, section 4 L4, chart C1): its heading, key and notes
+ * measured about 1,120 px at 390, and each New York day's row about 66 px with its gap, 94 with a mark lane. The journal
+ * gains a row a day, so the bound grows with the rows the chart draws and keeps about 4% of room.
+ */
+const LOOKS_MAX_PHONE = 1250 + 70 * LOOK_DAYS.length;
 
 // The landing's first screen leads with the mainnet vault (plan 2026-11-25 Move 4). The live strip reads the recorded
 // weekend of e2e/fake-live-rpc.ts. The vault's read is /ledger's loader, whose batched calls go to the fake chain of
@@ -397,7 +404,7 @@ for (const vp of VIEWPORTS) {
     // measured once the fonts are in: everything above the Problem but that block keeps the bound it had before it, and
     // the block keeps its own, RECORD_MAX_PHONE. Since 2026-12-02 the Weighbook is a block of its own too, with its own
     // bound, WEIGHBOOK_MAX_PHONE; the three-steps row it replaced was inside the 3,200. Since amendment 1 (section 4 L1)
-    // the hero's finding is one more, with FINDING_MAX_PHONE.
+    // the hero's finding is one more, with FINDING_MAX_PHONE, and the looks (L4) another, with LOOKS_MAX_PHONE.
     await expect(inTop).toBeHidden();
     await expect(inHow).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
@@ -406,7 +413,9 @@ for (const vp of VIEWPORTS) {
     const record = (await page.locator("#record").boundingBox())!.height;
     const book = (await page.locator("#top [data-weighbook]").boundingBox())!.height;
     const finding = (await page.locator("#top [data-hero-finding]").boundingBox())!.height;
-    expect(problemTop - record - book - finding).toBeLessThanOrEqual(3200);
+    const looks = (await page.locator("#looks").boundingBox())!.height;
+    expect(problemTop - record - book - finding - looks).toBeLessThanOrEqual(3200);
+    expect(looks).toBeLessThanOrEqual(LOOKS_MAX_PHONE);
     expect(book).toBeLessThanOrEqual(WEIGHBOOK_MAX_PHONE);
     expect(finding).toBeLessThanOrEqual(FINDING_MAX_PHONE);
     expect(record).toBeLessThanOrEqual(RECORD_MAX_PHONE);

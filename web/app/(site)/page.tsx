@@ -6,6 +6,7 @@ import { Film } from "@/components/sections/Film";
 import { Footer } from "@/components/sections/Footer";
 import { Hero } from "@/components/sections/Hero";
 import { HowItWorks } from "@/components/sections/HowItWorks";
+import { Looks } from "@/components/sections/Looks";
 import { Mandate } from "@/components/sections/Mandate";
 import { Nav } from "@/components/sections/Nav";
 import { SigilWall } from "@/components/sections/SigilWall";
@@ -44,6 +45,7 @@ export default function Page() {
           <Hero />
           <SigilWall />
           <Film />
+          <Looks />
           <Problem />
           <HowItWorks />
           <AgentBuilders />

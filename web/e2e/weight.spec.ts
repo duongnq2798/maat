@@ -87,8 +87,17 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
  * (the toggle, the bar and the checks' grid) and JS +331 (the island that lights the bar). So it should weigh 384,699 B
  * on CI (JS 175,390, CSS 17,425), rounded up to the next 500 B with 500 B more: 385,500 is the measured need plus 0.21%.
  * The JS and CSS budgets do not move.
+ *
+ * The looks by day (amendment 1, section 4 L4, PR N7 feat/looks-by-day: chart C1, one row per New York day with a tick
+ * per look, its rings and the marks of the Decisions its proposals became, its notes and its table view) raised it to
+ * 391,000 under ruling A4 (the measured need plus at most 2%, under the 400,000 B ceiling). On a local build against a
+ * local build of main's web tree at 8eebcea1 (same machine, same modules) the landing gains about 5,100 B: HTML +4,423
+ * (the section, server-rendered and once more in its RSC payload; the chart's rows and the table's are one string each,
+ * so the payload holds no element per tick) and CSS +679 (the chart's rules). CI weighed feat/looks-by-day at 390,169 B
+ * (HTML 55,700, JS 175,455, CSS 18,228), rounded up to the next 500 B with 500 B more: 391,000 is the measured need plus
+ * 0.21%. The CSS budget rises by the same rule capped at 2%: 18,500 is the need plus 1.49%. The JS budget does not move.
  */
-const BUDGET = { total: 385_500, js: 175_500, css: 18_000 } as const;
+const BUDGET = { total: 391_000, js: 175_500, css: 18_500 } as const;
 /** The two Geist woff2 files the landing preloads, gzipped, measured at P-1 (main at 66bd0d0 gives 140,786). */
 const FONT_BASELINE = 140_786;
 const FONT_TOLERANCE = 1_000;
@@ -147,11 +156,19 @@ const FONT_TOLERANCE = 1_000;
  * weighed /ledger on feat/night-hall-bands merged with main at 022ae174 at HTML 30,939, JS 335,804 and CSS 17,728, so
  * 525,257 B in all. Rounded as above: 526,000 is the need plus 0.14%. Its JS ratchet does not move. The same build
  * weighed /ask at 524,841 B, under its 525,500.
+ *
+ * The looks by day (amendment 1, PR N7) add their chart's rules to the stylesheet every page shares, while /ask,
+ * /ledger and /proof themselves do not change. CI weighed feat/looks-by-day merged with main at 022ae174 at CSS 18,302
+ * (+699 on main's 17,603): /ask at 525,413 B, /proof at 496,132 B (over its 496,000). Merged again with main at
+ * 8cb48d6c (the night hall bands), the shared stylesheet is 18,376 B on a production build (+648 on main's 17,728), so
+ * /ask needs 525,413 + 74 = 525,487 B, /ledger 525,257 + 648 = 525,905 B and /proof 496,132 + 74 = 496,206 B. Under
+ * ruling A4, each total that rises is rounded as above: /ask 526,000 (the need plus 0.10%), /ledger 526,500 (plus
+ * 0.11%) and /proof 497,000 (plus 0.16%). No JS ratchet moves.
  */
 const RATCHETS = {
-  "/ask": { js: 356_000, total: 525_500 },
-  "/ledger": { js: 339_000, total: 526_000 },
-  "/proof": { js: 329_000, total: 496_000 },
+  "/ask": { js: 356_000, total: 526_000 },
+  "/ledger": { js: 339_000, total: 526_500 },
+  "/proof": { js: 329_000, total: 497_000 },
   "/gap-index": { js: 156_000, total: 598_000 },
 } as const;
 
