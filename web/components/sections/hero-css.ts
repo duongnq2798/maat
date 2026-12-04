@@ -69,7 +69,7 @@ const RULES = String.raw`
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
-    margin-top: clamp(18px, 2.6vh, 28px);
+    margin-top: clamp(22px, 3.6vh, 36px);
   }
   .hero-btn {
     display: inline-flex;
@@ -111,7 +111,7 @@ const RULES = String.raw`
     border-color: var(--color-ink);
   }
   .hero-fine {
-    margin: 14px 0 0;
+    margin: 18px 0 0;
     font-size: 13px;
     color: var(--color-ink-2);
   }

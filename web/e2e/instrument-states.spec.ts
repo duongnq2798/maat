@@ -16,7 +16,7 @@ import {
   withFeed,
 } from "./fake-live-rpc";
 
-// Every frame the landing's live Readout can show, at six widths, under reduced motion so each frame is final at once
+// Every frame the live Readout can show, on /now since the paper redesign (PLAN PR 2), at six widths, under reduced motion so each frame is final at once
 // (spec 2026-11-23 sections 3.5, 6.2 and 13). Each test writes the Readout's natural height, measured with its
 // min-height lifted, to test-results/readout-heights/<frame>-<width>.txt; STRIP_RESERVE in components/live/LiveStrip.tsx
 // comes from those files. No test here touches the network: e2e/fake-live-rpc.ts answers for Base.
@@ -26,7 +26,7 @@ const HEIGHTS = "test-results/readout-heights";
 const READING = "Reading Base mainnet…";
 const FAILED = "Could not read Base mainnet (both public RPCs failed). Nothing is shown rather than old data.";
 
-const strip = (page: Page) => page.locator("#top [data-live-strip]");
+const strip = (page: Page) => page.locator("[data-now-weigh] [data-live-strip]");
 
 /** Each basket feed fresh at its pool's TWAP, 10 s before the in-session block: every market check passes. */
 function passAll(): CallResult[] {
@@ -149,7 +149,7 @@ for (const frame of FRAMES) {
       await page.setViewportSize({ width, height: 900 });
       await page.clock.install({ time: frame.clock * 1000 });
       const rpc = await routeLiveRpc(page, frame.scenario, { hold: frame.hold });
-      await page.goto("/");
+      await page.goto("/now");
       const s = strip(page);
       await frame.then?.(page, rpc);
       await expect(s).toHaveAttribute("data-live-strip", frame.state);

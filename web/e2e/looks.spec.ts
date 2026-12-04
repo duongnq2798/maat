@@ -70,15 +70,12 @@ for (const [width, height] of [
   });
 }
 
-test("the Weighbook's row 1 leads down to the looks, and the section has no serious axe finding", async ({ page }) => {
+// The Weighbook, whose row 1 led down here, left the landing for /proof with the paper redesign (PLAN PR 2); the looks
+// are reached by their own anchor.
+test("the looks open at their anchor, and the section has no serious axe finding", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await routeLiveRpc(page, "weekend");
-  await page.goto("/");
-  const down = page.locator('[data-wb-row="rounds"] a[data-wb-down]');
-  await expect(down).toHaveAttribute("href", "#looks");
-  await expect(down).toHaveAccessibleName("Looks by day");
-  await down.click();
-  await expect(page).toHaveURL(/#looks$/);
+  await page.goto("/#looks");
   await expect(looks(page).getByRole("heading", { level: 2 })).toBeInViewport();
   const { violations } = await new AxeBuilder({ page }).include("#looks").analyze();
   expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);

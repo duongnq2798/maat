@@ -233,11 +233,19 @@ const FONT_TOLERANCE = 1_000;
  * its total, so the chart's marks left the shared stylesheet for inline styles on the landing (about -100 B of CSS on
  * every page); no total moves for it. With the ringed mark (above) as well, /ask should weigh about
  * 526,400 B and /ledger about 526,500 B, under 527,000 and 527,500.
+ *
+ * /proof's total rose again, under the same ruling A4, for the engine card (paper redesign, PLAN PR 2,
+ * feat/landing-hero-paper): the vault card with its two tabs, the evidence key and the vault's read left the landing's
+ * first screen for /proof, so check:out keeps the engine panels. Weighed on that branch's production build without
+ * fonts, /proof went from 357,818 to 365,444 B (+7,626: HTML +2,027, JS +5,858, CSS -259, the paper hero's rules having
+ * left the shared stylesheet for the landing's own HTML), so with CI's 140,786 B of fonts it needs about 506,230 B.
+ * Rounded as above: 507,000 is that need plus 0.15%. Its JS, 327,510 B, stays under its 329,000. The landing fell by
+ * 8,874 B the same way (its total stays 397,500, PLAN M7), and /ask, /ledger and /gap-index fell by about 100 to 500 B.
  */
 const RATCHETS = {
   "/ask": { js: 356_000, total: 527_000 },
   "/ledger": { js: 339_000, total: 527_500 },
-  "/proof": { js: 329_000, total: 501_000 },
+  "/proof": { js: 329_000, total: 507_000 },
   "/gap-index": { js: 156_000, total: 598_000 },
 } as const;
 

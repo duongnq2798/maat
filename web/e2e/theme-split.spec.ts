@@ -55,9 +55,9 @@ test("the landing is paper from the body out, with exactly one night world: the 
   expect(s.band).toBe(NIGHT);
   expect(s.theme).not.toContain("#080B18");
   // The H1 keeps its words, its accent in Base Blue on paper (section 12).
-  await expect(page.locator("#top h1 span")).toHaveCSS("color", BASE_BLUE);
-  // The hero's light tick ruler shows again.
-  await expect(page.locator("#top > [data-ruler]")).toBeVisible();
+  await expect(page.locator("#top h1 .text-accent")).toHaveCSS("color", BASE_BLUE);
+  // Since the paper redesign (PLAN section 2) the paper itself is the hero's ground: no tick ruler.
+  await expect(page.locator("#top [data-ruler]")).toHaveCount(0);
 });
 
 test("the nav is opaque white on paper, sticky from lg, with no translucency or blur (section 1.4, item 5)", async ({ page }) => {
@@ -96,7 +96,8 @@ test("the band has hard edges: a 1 px night-line rule top and bottom, full-bleed
     const c = getComputedStyle(band);
     const r = band.getBoundingClientRect();
     const wrap = band.querySelector(".wrap")!.getBoundingClientRect();
-    const hero = document.querySelector("#top > .wrap")!.getBoundingClientRect();
+    // The paper hero sits in its own wider frame (PLAN section 2); the film band that follows keeps the page's wrap.
+    const hero = document.querySelector("#film .wrap")!.getBoundingClientRect();
     return {
       top: [c.borderTopWidth, c.borderTopStyle, c.borderTopColor],
       bottom: [c.borderBottomWidth, c.borderBottomStyle, c.borderBottomColor],

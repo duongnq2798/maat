@@ -75,10 +75,11 @@ for (const [path, width, height, cols] of [
   });
 }
 
-test("the Weighbook's rows 3 and 4 lead down to the rehearsal, and the section has no serious axe finding", async ({ page }) => {
+// On /proof since the paper redesign (PLAN PR 2): the Weighbook's home, with the rehearsal it leads down to.
+test("/proof's Weighbook rows 3 and 4 lead down to the rehearsal, and the section has no serious axe finding", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await routeLiveRpc(page, "weekend");
-  await page.goto("/");
+  await page.goto("/proof");
   for (const row of ["red-team", "fuzz"]) {
     const down = page.locator(`[data-wb-row="${row}"] a[data-wb-down]`);
     await expect(down).toHaveAttribute("href", "#rehearsal");

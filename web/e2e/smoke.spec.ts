@@ -4,25 +4,27 @@ import { routeLiveRpc } from "./fake-live-rpc";
 import { collectErrors, contentRight, lineCount, measureFit, rightEdge } from "./helpers";
 import { HOW_TRADES } from "../content/how-it-weighs";
 
-// The live strip under the H1 reads Base mainnet from the browser. Both RPC hosts answer from the recorded weekend
-// reading of e2e/fake-live-rpc.ts, so no test here touches the network; e2e/live.spec.ts tests the strip itself.
+// Pages that read Base mainnet from the browser get both RPC hosts' answers from the recorded weekend reading of
+// e2e/fake-live-rpc.ts, so no test here touches the network; e2e/live.spec.ts tests the live strip itself.
 test.beforeEach(async ({ page }) => {
   await routeLiveRpc(page, "weekend");
 });
 
 /**
- * The hero's engine card opens on the mainnet vault; the scripted fork run, with its moment toggle and its verdict
- * window, is the "Before mainnet (fork test)" tab (spec 2026-11-27 section 3). Since WOW plan V1 the run renders when
- * its tab is chosen, from a chunk of its own, so this waits for its verdict window.
+ * The engine card opens on the mainnet vault; the scripted fork run, with its moment toggle and its verdict window, is
+ * the "Before mainnet (fork test)" tab (spec 2026-11-27 section 3). Since WOW plan V1 the run renders when its tab is
+ * chosen, from a chunk of its own, so this waits for its verdict window. Since the paper redesign (PLAN PR 2) the card
+ * is on /proof.
  */
+const engine = (page: Page) => page.locator("[data-proof-engine]");
 async function openForkReplay(page: Page) {
-  const tab = page.locator("#top").getByRole("tab", { name: "Before mainnet (fork test)" });
+  const tab = engine(page).getByRole("tab", { name: "Before mainnet (fork test)" });
   await tab.click();
   await expect(tab).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#engine-panel-fork").getByRole("status")).toBeVisible();
 }
 
-// 1024: the narrowest width that keeps the hero in two columns, so the engine card shares its row.
+// 1024: the narrowest width that keeps the hero in two columns.
 const WIDTHS = [360, 768, 1024, 1440, 1920] as const;
 
 for (const width of WIDTHS) {
@@ -32,15 +34,22 @@ for (const width of WIDTHS) {
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
 
-    // The first screen: the engine card on its mainnet face.
-    const mainnet = await measureFit(page);
-    expect(mainnet.overflow).toBeLessThanOrEqual(0);
-    expect(mainnet.clipped).toEqual([]);
+    // The landing, its paper hero first.
+    const landing = await measureFit(page);
+    expect(landing.overflow).toBeLessThanOrEqual(0);
+    expect(landing.clipped).toEqual([]);
     await page.screenshot({
       path: `test-results/screens/landing-${width}.png`,
       fullPage: true,
       animations: "disabled",
     });
+
+    // /proof, with the engine card on its mainnet face.
+    await page.goto("/proof");
+    await page.evaluate(() => document.fonts.ready);
+    const mainnet = await measureFit(page);
+    expect(mainnet.overflow).toBeLessThanOrEqual(0);
+    expect(mainnet.clipped).toEqual([]);
 
     // The fork replay's default moment: Saturday, Refused.
     await openForkReplay(page);
@@ -49,17 +58,17 @@ for (const width of WIDTHS) {
     expect(saturday.clipped).toEqual([]);
     // `animations: "disabled"` fast-forwards the intro, so the owner sees all nine rows and the verdict.
     await page.screenshot({
-      path: `test-results/screens/landing-${width}-fork.png`,
+      path: `test-results/screens/proof-${width}-fork.png`,
       fullPage: true,
       animations: "disabled",
     });
 
     // Thursday: the longest mono detail (`$20 ≤ $50 · $100/day`) only renders in this moment.
-    const thu = page.locator("#top").getByRole("button", { name: "Thu 5 Nov · 10:30" });
+    const thu = engine(page).getByRole("button", { name: "Thu 5 Nov · 10:30" });
     await thu.click();
     await expect(thu).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator("#top").getByRole("status").locator("> [data-verdict]")).toHaveAttribute("data-verdict", "allowed");
-    await expect(page.locator("#top").getByText("$20 ≤ $50 · $100/day")).toBeVisible();
+    await expect(engine(page).getByRole("status").locator("> [data-verdict]")).toHaveAttribute("data-verdict", "allowed");
+    await expect(engine(page).getByText("$20 ≤ $50 · $100/day")).toBeVisible();
     // Wait for the intro animations to end; the live dot loops forever, so it is skipped.
     await page.waitForFunction(() =>
       document
@@ -76,10 +85,10 @@ for (const width of WIDTHS) {
 }
 
 test("the moment toggle works by mouse and keyboard", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/proof");
   await openForkReplay(page);
-  const hero = page.locator("#top");
-  // The decision engine's live region, the one that holds the verdict: the live strip above it has a status of its own.
+  const hero = engine(page);
+  // The decision engine's live region, the one that holds the verdict.
   const verdict = hero.getByRole("status").filter({ has: page.locator("[data-verdict]") });
   const thu = hero.getByRole("button", { name: "Thu 5 Nov · 10:30" });
   const sat = hero.getByRole("button", { name: "Sat 7 Nov" });
@@ -101,16 +110,16 @@ test("the moment toggle works by mouse and keyboard", async ({ page }) => {
 // 1280: the default desktop width, where the verdict fits on one row. 375: a phone, where the right column wraps
 // under the verdict word and must still end at the box's right edge.
 for (const width of [1280, 375]) {
-  test(`the hero verdict reads the plain label over its code, right-aligned above the outcome line, at ${width}px`, async ({
+  test(`the engine's verdict reads the plain label over its code, right-aligned above the outcome line, at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
     // Reduced motion shows the verdict at its final size at once, so its lines are measured unscaled.
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
+    await page.goto("/proof");
     await page.evaluate(() => document.fonts.ready);
     await openForkReplay(page);
-    const hero = page.locator("#top");
+    const hero = engine(page);
     const box = hero.locator('[role="status"] > div');
     const tag = hero.locator('[role="status"] [data-reason-tag]');
     // Where the text of each line ends: the tag's label, its code, then the outcome line under the tag. The column that
@@ -285,12 +294,12 @@ for (const [where, at] of [
 
 test("reduced motion shows the final state at once", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/proof");
   await openForkReplay(page);
   const opacities = await page.evaluate(() =>
     [
-      ...document.querySelectorAll<HTMLElement>('#top [aria-label="Mandate checks"] li'),
-      ...document.querySelectorAll<HTMLElement>('#top [role="status"] > div'),
+      ...document.querySelectorAll<HTMLElement>('[data-proof-engine] [aria-label="Mandate checks"] li'),
+      ...document.querySelectorAll<HTMLElement>('[data-proof-engine] [role="status"] > div'),
     ].map((el) => getComputedStyle(el).opacity),
   );
   expect(opacities).toHaveLength(10);
@@ -303,7 +312,7 @@ test("reduced motion shows the final state at once", async ({ page }) => {
 // hero's fork replay adds its refused verdict on ink and its fork badge, and "Show all 19" the nineteen codes.
 //
 // The fork replay is scanned on a fresh load of the page. Since WOW plan V1 its panel mounts from a chunk on click.
-// Once it has mounted, Playwright's Firefox crashes its content process when axe-core runs a rule outside #top in
+// Once it has mounted, Playwright's Firefox crashes its content process when axe-core runs a rule outside the card in
 // that document: before, after or even once the panel is gone again. Chromium and WebKit do not. Measured on
 // 2026-11-30: the mounted panel leaves no timer, observer or DOM change running, and a reload clears it. So the three
 // scans, and what they must find, are unchanged; only the replay gets its own document.
@@ -318,10 +327,11 @@ test("the landing has no serious or critical axe violations", async ({ page }) =
   await page.locator("#reasons").getByRole("button", { name: "Show all 19" }).click();
   await expect(page.locator('#reasons li[data-code="MARKET_CLOSED"]')).toBeVisible();
   const refusals = await new AxeBuilder({ page }).include("#reasons").analyze();
-  await page.reload({ waitUntil: "networkidle" });
+  // The fork replay is on /proof since the paper redesign (PLAN PR 2), a document of its own.
+  await page.goto("/proof", { waitUntil: "networkidle" });
   await page.evaluate(() => document.fonts.ready);
   await openForkReplay(page);
-  const replay = await new AxeBuilder({ page }).include("#top").analyze();
+  const replay = await new AxeBuilder({ page }).include("[data-proof-engine]").analyze();
   const blocking = [...violations, ...replay.violations, ...refusals.violations]
     .filter((v) => v.impact === "serious" || v.impact === "critical")
     .map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target.join(" ")).slice(0, 5) }));
