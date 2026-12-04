@@ -143,14 +143,16 @@ const FONT_TOLERANCE = 1_000;
  * 8eebcea1 at JS 354,173 and 523,447 B in all, and feat/brief-proof-line merged with it at JS 355,278 (+1,105) and
  * 524,561 B in all (+1,114). Rounded as above: JS 356,000 is the need plus 0.20%, and 525,500 plus 0.18%.
  *
- * The looks by day (amendment 1, PR N7) add their chart's rules to the stylesheet /ask shares, while /ask itself does
- * not change: CI weighed feat/looks-by-day at CSS 18,228 (+679 on 17,549), and its review fixes add 20 B more, so
- * 524,561 + 699 = 525,260 B in all. 525,500 already covers it, with 0.05% to spare, so the total does not move again.
+ * The looks by day (amendment 1, PR N7) add their chart's rules to the stylesheet every page shares, while /ask and
+ * /proof themselves do not change. CI weighed feat/looks-by-day merged with main at 022ae174 at CSS 18,302 (+699 on
+ * main's 17,603): /ask at 525,411 B in all, which 525,500 already covers (need plus 0.02%), so /ask does not move
+ * again; /proof at 496,130 B in all, 130 B over its 496,000, so /proof's total rises once, under ruling A4, rounded
+ * as above: 497,000 is the need plus 0.17%. Its JS ratchet does not move.
  */
 const RATCHETS = {
   "/ask": { js: 356_000, total: 525_500 },
   "/ledger": { js: 339_000, total: 520_000 },
-  "/proof": { js: 329_000, total: 496_000 },
+  "/proof": { js: 329_000, total: 497_000 },
   "/gap-index": { js: 156_000, total: 598_000 },
 } as const;
 
