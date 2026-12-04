@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Hash, Hex } from "viem";
 import { formatInt } from "@/content/format";
 import type { RefusalCode } from "@/content/reasons";
@@ -159,7 +159,13 @@ function PendingRow() {
     <div aria-hidden="true" data-pending-row="" className="grid gap-x-6 gap-y-2 border-b border-line-soft px-5 py-4 md:grid-cols-[150px_minmax(0,1fr)_auto]">
       <ShimLine lineClass="text-[13px]" width="8rem" />
       <span className="flex min-w-0 flex-col gap-2">
-        <ShimLine lineClass="text-base" width="70%" />
+        {/* The intent's line, with the 28 x 28 place of a recorded Decision's mark before it (Row). */}
+        <span className="flex items-center gap-x-3">
+          <span data-row-mark-slot="" className="size-7 shrink-0" />
+          <span className="min-w-0 flex-1">
+            <ShimLine lineClass="text-base" width="70%" />
+          </span>
+        </span>
         <ShimLine lineClass="text-sm" width="40%" />
       </span>
       <ShimLine lineClass="text-[12px]" width="5rem" />
@@ -175,8 +181,10 @@ const logIndexOf = (d: MainnetDecision) => Number(d.key.slice(d.key.lastIndexOf(
  * the target of a link to it (/ledger#0x…), and only it can open the replay on load: a transaction that logged two
  * Decisions draws two rows, and two ids or two dialogs for one link would be one too many.
  */
-function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key: string) => void; recorded: boolean; first: boolean; replayOnLoad: boolean }) {
-  const { d, trail, txState, isNew, fresh, onPrinted, recorded, first, replayOnLoad } = props;
+function Row(
+  props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key: string) => void; recorded: boolean; first: boolean; replayOnLoad: boolean; mark: ReactNode },
+) {
+  const { d, trail, txState, isNew, fresh, onPrinted, recorded, first, replayOnLoad, mark } = props;
   const reason = reasonDisplay(d.reason);
   return (
     <TapeRow
@@ -197,6 +205,12 @@ function Row(props: RowProps & { isNew: boolean; fresh: boolean; onPrinted: (key
       </div>
       <div className="flex min-w-0 flex-col gap-2">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {/* A recorded Decision's mark (the Night Hall, section 5), drawn from its transaction hash; words follow it. */}
+          {mark ? (
+            <span data-row-mark="" className="flex size-7 shrink-0">
+              {mark}
+            </span>
+          ) : null}
           <span className="text-base font-medium text-ink">{decisionIntent(d)}</span>
           <span
             className={`inline-block rounded-lg px-2.5 py-1 text-xs font-semibold ${
@@ -253,6 +267,7 @@ export function DecisionTimeline({
   confirming = null,
   recorded = null,
   pending = 0,
+  marks = {},
 }: {
   decisions: readonly MainnetDecision[];
   rationales: ReadonlyMap<Hex, string>;
@@ -276,6 +291,8 @@ export function DecisionTimeline({
   recorded?: number | null;
   /** Before Base is read, how many placeholder rows hold the list's place; 0 once there are Decisions to show. */
   pending?: number;
+  /** Each recorded Decision's 28 px mark by its key, lowercased (components/ledger/HallBand.tsx timelineMarks). */
+  marks?: Readonly<Record<string, ReactNode>>;
 }) {
   const [verdict, setVerdict] = useState<Verdict>("all");
   const [shown, setShown] = useState(PAGE);
@@ -421,6 +438,7 @@ export function DecisionTimeline({
                   recorded={recorded !== null}
                   first={first}
                   replayOnLoad={first && replayHash === tx}
+                  mark={marks[d.key.toLowerCase()]}
                 />
               );
             })}

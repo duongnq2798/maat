@@ -4,17 +4,25 @@ import { describe, expect, it } from "vitest";
 import { GET, generateStaticParams } from "@/app/og/ledger/[n]/route";
 import { decisionOgSvg, pngSize } from "@/brand/render";
 import { DECISION_PAGES, decisionLine, hashGroups } from "@/content/decision-pages";
+import { recordedSigilSvg, RECORDED_SIGILS } from "@/lib/sigil/record";
 
 // The link preview of each recorded Decision's page: drawn when the site is built from the committed record, in the
 // page cards' look, and every value it shows is one that cannot go stale, the record of a past Decision.
 
+type Box = { left: number; top: number; right: number; bottom: number };
+
 const card = async (n: number) => {
-  const texts: { text: string; left: number; top: number; right: number; bottom: number }[] = [];
+  const texts: ({ text: string } & Box)[] = [];
+  const images: ({ src: string } & Box)[] = [];
   const svg = await decisionOgSvg(DECISION_PAGES[n - 1]!, (node: SatoriNode) => {
-    if (node.textContent) texts.push({ text: node.textContent, left: node.left, top: node.top, right: node.left + node.width, bottom: node.top + node.height });
+    const box = { left: node.left, top: node.top, right: node.left + node.width, bottom: node.top + node.height };
+    if (node.textContent) texts.push({ text: node.textContent, ...box });
+    if (node.type === "img") images.push({ src: String(node.props.src), ...box });
   });
-  return { svg, texts, drawn: texts.map((t) => t.text).join(" ") };
+  return { svg, texts, images, drawn: texts.map((t) => t.text).join(" ") };
 };
+
+const svgOf = (src: string) => Buffer.from(src.replace(/^data:image\/svg\+xml;base64,/, ""), "base64").toString("utf8");
 
 describe("a recorded Decision's card", () => {
   it("is drawn for every page, at /og/ledger/<n>.png", () => {
@@ -58,6 +66,26 @@ describe("a recorded Decision's card", () => {
         expect(t.right, t.text).toBeLessThanOrEqual(1200 - 72);
         expect(t.top, t.text).toBeGreaterThanOrEqual(56);
         expect(t.bottom, t.text).toBeLessThanOrEqual(630 - 56);
+      }
+    }, 30_000);
+  }
+
+  // The Night Hall, section 8: the Decision's mark at 220 px, in the box x 908-1128 at the top right, beside the heading
+  // and the badge; the text beside it keeps to an 804 px column, and nothing runs under it.
+  for (const p of DECISION_PAGES) {
+    it(`draws Decision ${p.n}'s own mark at the top right, at 220 px, with no text under it`, async () => {
+      const { texts, images } = await card(p.n);
+      const marks = images.filter((i) => svgOf(i.src).includes("data-sigil-kind"));
+      expect(marks).toHaveLength(1);
+      const mark = marks[0]!;
+      expect(mark).toMatchObject({ left: 908, right: 1128 });
+      expect(mark.bottom - mark.top).toBe(220);
+      expect(mark.top).toBe(56);
+      // The mark this Decision's hash draws, in the paper tone of the card's white ground, at the full grammar.
+      expect(svgOf(mark.src)).toBe(recordedSigilSvg(RECORDED_SIGILS[p.n - 1]!, "paper", 220));
+      for (const t of texts) {
+        const beside = t.top < mark.bottom && t.bottom > mark.top;
+        if (beside) expect(t.right, t.text).toBeLessThanOrEqual(72 + 804);
       }
     }, 30_000);
   }
