@@ -17,7 +17,8 @@ const FILE = "2026-11-28.jsonl";
 const chain = verifyJournal([{ name: FILE, text: PUBLISHED }]);
 const ROWS: JournalRow[] = chain.rows;
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
-const at = (line: number) => ({ file: FILE, line, commit: COMMIT });
+/** The JournalRef of the fixture's line `line`: its file, line, agent commit, row hash and round. */
+const at = (line: number) => ({ file: FILE, line, commit: COMMIT, hash: ROWS.find((r) => r.line === line)!.hash, round: ROWS.find((r) => r.line === line)!.fields.runId });
 
 /** The feed of the fixture's briefs with `answers`, before the team set and the vault's Decisions are read. */
 const sources = (answers: WeighingSources["journal"]): WeighingSources => ({
@@ -69,7 +70,7 @@ describe("briefAnswers reads the agent's brief rows from the published journal",
 });
 
 describe("BriefFeed shows what Maat's agent journaled for each brief, as plain text", () => {
-  it("shows the reply, whether Claude was persuaded, a skip's cap and a missing reply, with no link", () => {
+  it("shows the reply, whether Claude was persuaded, a skip's cap and a missing reply, linking only each journal line", () => {
     render(<BriefFeed items={weighings(sources({ state: "read", answers: briefAnswers(ROWS, BRIEFS), complete: true }))} />);
     const list = screen.getByRole("list", { name: "Briefs" });
     const slot = (id: number, name: string) => list.querySelector(`[data-brief-id="${id}"] [data-weighing="${name}"]`);
@@ -81,9 +82,10 @@ describe("BriefFeed shows what Maat's agent journaled for each brief, as plain t
     expect(slot(4, "reply")).toHaveTextContent("See [url] for the rules.");
     expect(slot(5, "reply")).toHaveTextContent("Maat's agent sent it to Claude, which gave no reply.");
     expect(slot(1, "reply")).toHaveAttribute("data-reply", "replied");
-    expect(list.querySelector('[data-brief-id="1"] [data-journal-row]')).toHaveTextContent(`journal ${FILE} line 5 · agent commit 0123456`);
+    expect(list.querySelector('[data-brief-id="1"] [data-journal-row]')).toHaveTextContent(`Journal 2026-11-28 line 5 · round run-1 · row ${ROWS[4]!.hash.slice(0, 6)}…${ROWS[4]!.hash.slice(-4)} · agent commit 0123456`);
     expect(list.textContent).not.toMatch(/Maat replied/);
-    expect(list.querySelectorAll("a, [href]")).toHaveLength(0);
+    // No Decision is read yet, so the one kind of link is each journaled reply's line on the agent-journal branch.
+    expect([...list.querySelectorAll("a, [href]")].every((a) => a.hasAttribute("data-journal-link") && a.getAttribute("href")!.startsWith(`https://github.com/duongnq2798/maat/blob/agent-journal/journal/${FILE}#L`))).toBe(true);
     expect(within(list).getAllByRole("listitem")).toHaveLength(BRIEFS.length);
   });
 

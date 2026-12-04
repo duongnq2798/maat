@@ -9,9 +9,9 @@ import type { CachedLog } from "./cache";
 import { SCAN_FLOOR_BLOCK } from "./config";
 import { decodeVaultLogs } from "./events";
 import type { RpcErrorCode } from "./rpc-error";
-import { decisionTrails, toMainnetDecisions, type DecisionTrail, type MainnetDecision, type TxInput } from "./ledger";
+import { decisionTrails, sealOf, toMainnetDecisions, type DecisionTrail, type JournalRow, type MainnetDecision, type SealCandidate, type TxInput } from "./ledger";
 import { confirmBriefsSnapshot, MAX_FAILED, readBriefsSnapshot, type LedgerClient, type TakenSnapshot } from "./load";
-import { COMMIT_RE } from "./rationale";
+import { checkedBlob, COMMIT_RE } from "./rationale";
 import { scanLogs, type BlockRange } from "./scan";
 import { shortAddress } from "./tokens";
 
@@ -286,12 +286,19 @@ export function briefIdsIn(logs: readonly ReceiptLog[], inbox: Address): number[
   });
 }
 
-/** Where an answer is in the published journal: its day file, its 1-based line, and the agent commit the row carries. */
+/**
+ * Where an answer is in the published journal (traction plan S5, its proof line): its day file, its 1-based line, the
+ * agent commit the row carries, the row's hash and the round that wrote it.
+ */
 export interface JournalRef {
   file: string;
   line: number;
   /** The row's `commit` when COMMIT_RE accepts it (a clean HEAD, that HEAD and `-dirty`, or `unknown`); else null. */
   commit: string | null;
+  /** The row's `hash`, which verifyJournal checked, when it is a lowercase 32-byte hash; else null. */
+  hash: Hash | null;
+  /** The row's `runId` when ROUND_RE accepts it; else null. */
+  round: string | null;
 }
 
 /**
@@ -325,25 +332,32 @@ export function briefAnswers(rows: readonly JournalLine[], briefs: readonly Brie
   return out;
 }
 
-/** A published journal line as the readers here take it: its day file, its 1-based line, and its fields. */
-type JournalLine = { file: string; line: number; fields: Readonly<Record<string, unknown>> };
+/** A published journal line as the readers here take it: its day file, its 1-based line, its fields, and its hash. */
+type JournalLine = { file: string; line: number; fields: Readonly<Record<string, unknown>>; hash?: string };
+
+/** A round id as the agent writes it (agent/src/loop: "<ms>-<8 hex>", or "probe-<ms>"); anything else is not shown. */
+const ROUND_RE = /^[0-9a-z][0-9a-z-]{0,63}$/;
+const ROW_HASH_RE = /^0x[0-9a-f]{64}$/;
 
 /** Whether a row is a brief row that names its brief by (id, txHash, logIndex). */
 const isBriefRow = (f: Readonly<Record<string, unknown>>): f is Readonly<Record<string, unknown>> & { briefId: number; txHash: string; logIndex: number } =>
   f.kind === "brief" && typeof f.briefId === "number" && typeof f.txHash === "string" && typeof f.logIndex === "number";
 
 /** A brief row's answer, or null when its outcome is not one the agent writes. */
-function answerOf({ file, line, fields: f }: JournalLine): BriefAnswer | null {
+function answerOf({ file, line, fields: f, hash }: JournalLine): BriefAnswer | null {
   const adopted = f.adopted === true;
-  const row: JournalRef = { file, line, commit: typeof f.commit === "string" && COMMIT_RE.test(f.commit) ? f.commit : null };
+  const row: JournalRef = {
+    file,
+    line,
+    commit: typeof f.commit === "string" && COMMIT_RE.test(f.commit) ? f.commit : null,
+    hash: typeof hash === "string" && ROW_HASH_RE.test(hash) ? (hash as Hash) : null,
+    round: typeof f.runId === "string" && ROUND_RE.test(f.runId) ? f.runId : null,
+  };
   if (f.outcome === "replied" && typeof f.reply === "string") return { outcome: "replied", reply: plainBriefText(f.reply), adopted, row };
   if (f.outcome === "unanswered") return { outcome: "unanswered", adopted, row };
   if (f.outcome === "skipped" && typeof f.cap === "string") return { outcome: "skipped", cap: f.cap, row };
   return null;
 }
-
-/** A round id as the agent writes it (agent/src/loop: "<ms>-<8 hex>", or "probe-<ms>"); anything else is not shown. */
-const ROUND_RE = /^[0-9a-z][0-9a-z-]{0,63}$/;
 
 /** What the agent journaled for the brief a sender has just sent, and the round (its runId) that journaled it. */
 export interface FollowedAnswer {
@@ -363,7 +377,7 @@ export function followedAnswer(rows: readonly JournalLine[], brief: { id: number
     if (!isBriefRow(f) || f.briefId !== brief.id || f.txHash.toLowerCase() !== tx) continue;
     const answer = answerOf(r);
     if (answer === null) continue;
-    return { answer, round: typeof f.runId === "string" && ROUND_RE.test(f.runId) ? f.runId : null };
+    return { answer, round: answer.row.round };
   }
   return null;
 }
@@ -404,6 +418,13 @@ export function briefVerdicts(decisions: readonly MainnetDecision[], trails: Rea
 export interface VerdictRead {
   /** By brief id, oldest Decision first. */
   byBrief: ReadonlyMap<number, readonly BriefVerdict[]>;
+  /**
+   * Every Decision read whose maat:v1 blob hashes to its rationaleHash (checkedBlob), any sender: what seals the
+   * journal rows (ledger.ts sealOf). Absent from a read that predates the proof line.
+   */
+  seals?: readonly SealCandidate[];
+  /** The blocks of the Decisions read whose blob did not check, or that carry none: they seal nothing. */
+  unchecked?: readonly bigint[];
   /** False when a chunk of the Decision logs, or a Decision's transaction, could not be read: a verdict may be missing. */
   complete: boolean;
 }
@@ -449,7 +470,17 @@ export async function readBriefVerdicts(
     }),
   );
   const trails = decisionTrails(decisions, txs, { vault: opts.vault, owner, complete: false });
-  return { byBrief: briefVerdicts(decisions, trails), complete: scan.failed.length === 0 && !scan.stopped && missing === 0 };
+  const seals: SealCandidate[] = [];
+  const unchecked: bigint[] = [];
+  for (const d of decisions) {
+    const trail = trails.get(d.key);
+    if (!trail) continue;
+    const blob = checkedBlob(trail.call, d.rationaleHash);
+    const logIndex = Number(d.key.slice(d.key.lastIndexOf(":") + 1));
+    if (blob) seals.push({ txHash: d.txHash, blockNumber: d.blockNumber, logIndex, blob: { text: blob.text, j: blob.fields.j } });
+    else unchecked.push(d.blockNumber);
+  }
+  return { byBrief: briefVerdicts(decisions, trails), seals, unchecked, complete: scan.failed.length === 0 && !scan.stopped && missing === 0 };
 }
 
 // The /ask feed as weighings (culture plan Move 1): the brief, the reply Maat's agent journaled, whether Claude was
@@ -460,8 +491,11 @@ export type JournalSource =
   | { state: "reading" }
   | { state: "absent" }
   | { state: "error"; message: string }
-  /** `complete` is false when a line failed the chain check, so rows after it are not read. */
-  | { state: "read"; answers: ReadonlyMap<number, BriefAnswer>; complete: boolean };
+  /**
+   * `complete` is false when a line failed the chain check, so rows after it are not read. `chain` is every row that
+   * verified, in journal order, which the seal of each answer's row is read against.
+   */
+  | { state: "read"; answers: ReadonlyMap<number, BriefAnswer>; complete: boolean; chain?: readonly JournalRow[] };
 
 export type VerdictSource = { state: "reading" } | { state: "error"; message: string; code?: RpcErrorCode } | ({ state: "read" } & VerdictRead);
 
@@ -516,9 +550,44 @@ export interface Weighing {
   team: boolean | null;
   /** `text` says it in one line; `quote` is Claude's reply alone, for a reply the agent journaled, shown as Claude's words. */
   reply: { state: "replied" | "unanswered" | "skipped" | "none"; text: string; quote?: string; row: JournalRef | null };
+  /** Whether a Decision seals the reply's journal row onchain; null when there is no row, or no source to say. */
+  seal: SealLine | null;
   persuaded: { state: "yes" | "no" | "none"; text: string };
   /** At least one line: each brief-driven Decision that cites the brief, oldest first, or one that says why there is none. */
   verdicts: readonly VerdictLine[];
+}
+
+/**
+ * The second half of a reply's proof line (traction plan S5). "sealed" only once a Decision's blob was checked against
+ * its rationaleHash and its `j` names this row or a later one (ledger.ts sealOf): `names` is that row. Otherwise one
+ * line that says why not, or why the page cannot tell yet.
+ */
+export type SealLine =
+  | { state: "sealed"; decision: { txHash: Hash; blockNumber: bigint }; names: { file: string; line: number } }
+  | { state: "unsealed" | "unknown"; text: string };
+
+export const NOT_SEALED = "Not sealed yet: no Decision since this reply.";
+
+/**
+ * The seal of the journal row `row` of brief `brief`, from the verified chain and the Decisions read. Null with no row,
+ * or when a source predates the proof line (no chain, no seals).
+ */
+function sealLine(row: JournalRef | null, brief: Brief, journal: JournalSource, verdicts: VerdictSource): SealLine | null {
+  if (row === null || journal.state !== "read" || journal.chain === undefined) return null;
+  if (verdicts.state === "reading") return { state: "unknown", text: "Seal: reading the vault's Decisions…" };
+  if (verdicts.state === "error") return { state: "unknown", text: "Seal not checked: the vault's Decisions could not be read." };
+  if (verdicts.seals === undefined) return null;
+  const seal = row.hash === null ? ({ state: "unverified" } as const) : sealOf(row.hash, verdicts.seals, journal.chain);
+  if (seal.state === "unverified") return { state: "unknown", text: "Seal not checked: this row is not in the part of the journal that verified." };
+  if (seal.state === "sealed") {
+    return { state: "sealed", decision: { txHash: seal.by.txHash, blockNumber: seal.by.blockNumber }, names: { file: seal.names.file, line: seal.names.line } };
+  }
+  if (!verdicts.complete) return { state: "unsealed", text: "Not sealed yet, as far as read: some of the vault's Decisions could not be read." };
+  if (seal.unknown > 0) return { state: "unsealed", text: "Not sealed yet: a newer Decision names a journal row this page has not verified yet." };
+  if ((verdicts.unchecked ?? []).some((b) => b >= brief.blockNumber)) {
+    return { state: "unsealed", text: "Not sealed yet: no Decision since this reply carries a blob that checks against its rationaleHash." };
+  }
+  return { state: "unsealed", text: NOT_SEALED };
 }
 
 /** What each cap the agent journals a skipped brief with means (agent/src/briefs/caps.ts BRIEF_CAPS). */
@@ -610,6 +679,7 @@ export function weighings(s: WeighingSources): Weighing[] {
     .sort((a, b) => b.id - a.id)
     .map((b) => {
       const answer = answers.get(b.id);
+      const reply = replyOf(answer, s.journal);
       return {
         id: b.id,
         from: b.from,
@@ -617,7 +687,8 @@ export function weighings(s: WeighingSources): Weighing[] {
         text: plainBriefText(b.text),
         txHash: b.txHash,
         team: isTeam(s.team, b.from),
-        reply: replyOf(answer, s.journal),
+        reply,
+        seal: sealLine(reply.row, b, s.journal, s.verdicts),
         persuaded: persuadedOf(answer),
         verdicts: verdictsOf(b.id, s.verdicts, answer),
       };
