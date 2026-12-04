@@ -15,6 +15,7 @@ import forkEvals from "@/content/generated/fork-evals.json";
 import fuzz from "@/content/generated/fuzz.json";
 import { FINDING_PAIR } from "@/content/hero-finding";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
+import { SUMMARY_REAL, SUMMARY_REHEARSAL } from "@/content/proof-summary";
 import { FUZZ, RED_TEAM } from "@/content/weighbook";
 
 /** The text a reader gets, with every no-break space as a space. */
@@ -42,6 +43,8 @@ describe("the evidence key (story plan P0-6): one source of truth for which surf
       "hero-fork": "rehearsal",
       try: "simulation",
       proof: "real",
+      "proof-summary-real": "real",
+      "proof-summary-rehearsal": "rehearsal",
       "ledger-decision": "real",
     });
     for (const s of Object.keys(SURFACE_EVIDENCE) as Surface[]) expect(evidenceOf(s)).toBe(SURFACE_EVIDENCE[s]);
@@ -54,6 +57,9 @@ describe("the evidence key (story plan P0-6): one source of truth for which surf
       expect(label).toMatch(/not a live Decision$/);
     }
     expect([RED_TEAM.label, FUZZ.label]).toEqual([forkEvals.label, fuzz.label]);
+    // /proof's summary: its rehearsal line is the fork evals' headline, its real line the vault's mainnet Decisions.
+    expect(SUMMARY_REHEARSAL.label).toBe(forkEvals.label);
+    expect(SUMMARY_REAL.total).toBe(MAINNET_DECISIONS.value.length);
     // Every /ledger/n page is a Decision this build recorded from Base mainnet, never a fork row.
     expect(DECISION_PAGES.map((p) => p.log.transactionHash)).toEqual(
       expect.arrayContaining(MAINNET_DECISIONS.value.map((l) => l.transactionHash)),
@@ -71,6 +77,7 @@ describe("the evidence key (story plan P0-6): one source of truth for which surf
       "components/sections/HeroFinding.tsx",
       "components/sections/TryIt.tsx",
       "app/(site)/proof/ProofApp.tsx",
+      "app/(site)/proof/ProofSummary.tsx",
       "app/(site)/ledger/[n]/page.tsx",
     ].map((f) => readFileSync(join(__dirname, "..", f), "utf8"));
     const all = files.join("\n");
@@ -187,7 +194,7 @@ describe("where the chips stand", () => {
     expect(kinds(container)).toEqual(["simulation"]);
   });
 
-  it("/proof says Real beside its Base mainnet eyebrow, and Rehearsal on the Weighbook's fork rows", () => {
+  it("/proof says Real beside its Base mainnet eyebrow, Rehearsal on the Weighbook's fork rows, and both in its summary", () => {
     render(<ProofPage />);
     const header = screen.getByRole("heading", { level: 1, name: "Proof" }).closest("header")!;
     expect(kinds(header)).toEqual(["real"]);
@@ -196,6 +203,15 @@ describe("where the chips stand", () => {
     expect(chip.previousElementSibling).toHaveTextContent(/^Base mainnet$/);
     const book = document.querySelector("[data-weighbook]")!;
     expect(kinds(book)).toEqual(["rehearsal", "rehearsal"]);
+    // The summary: each chip with its gloss, on top of its line; the rehearsal's fork label stays in its foot, word for word.
+    const summary = document.querySelector("[data-proof-summary]")!;
+    expect(kinds(summary)).toEqual(["real", "rehearsal"]);
+    const line = (id: string) => summary.querySelector<HTMLElement>(`[data-proof-summary-line="${id}"]`)!;
+    expect(text(chips(line("real"))[0]!)).toBe("Real · on Base, real money");
+    expect(text(chips(line("rehearsal"))[0]!)).toBe("Rehearsal · a copy of Base, no real money");
+    for (const id of ["real", "rehearsal"]) expect(line(id).firstElementChild).toBe(chips(line(id))[0]);
+    expect(text(line("rehearsal").lastElementChild!)).toContain(forkEvals.label);
+    expect(kinds(line("not-proven"))).toEqual([]);
   });
 
   it.each(DECISION_PAGES.map((p) => p.n))("/ledger/%i says Real beside its eyebrow", async (n) => {

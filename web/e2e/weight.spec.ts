@@ -164,11 +164,18 @@ const FONT_TOLERANCE = 1_000;
  * /ask needs 525,413 + 74 = 525,487 B, /ledger 525,257 + 648 = 525,905 B and /proof 496,132 + 74 = 496,206 B. Under
  * ruling A4, each total that rises is rounded as above: /ask 526,000 (the need plus 0.10%), /ledger 526,500 (plus
  * 0.11%) and /proof 497,000 (plus 0.16%). No JS ratchet moves.
+ *
+ * /proof's total rose again, under the same ruling A4, for its plain summary (story plan of 2026-12-03, P1-6,
+ * feat/proof-plain-summary): three server-rendered cards between the lead and the counts, in the page's HTML and again
+ * in its RSC payload, with no new CSS and no new script. CI weighed /proof on main's tree (897cc2e4, merged as 65a02104)
+ * at 496,262 B; two local production builds, that tree and this branch, weighed it at HTML 13,572 and 14,765 (+1,193)
+ * and JS 321,563 and 321,583 (+20), so the need is 496,262 + 1,213 = 497,475 B. Rounded as above: 498,000 is the need
+ * plus 0.11%. Its JS ratchet does not move.
  */
 const RATCHETS = {
   "/ask": { js: 356_000, total: 526_000 },
   "/ledger": { js: 339_000, total: 526_500 },
-  "/proof": { js: 329_000, total: 497_000 },
+  "/proof": { js: 329_000, total: 498_000 },
   "/gap-index": { js: 156_000, total: 598_000 },
 } as const;
 
