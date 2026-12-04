@@ -79,12 +79,18 @@ function ProofLine({ row, seal }: { row: JournalRef; seal: SealLine | null }) {
   return (
     <span data-proof-line="" className="flex flex-col gap-1 font-mono text-[11px] leading-normal text-ink-2 [overflow-wrap:anywhere]">
       <span data-journal-row="" data-row-hash={hash ?? undefined} className="block">
-        <a href={journalRowUrl(row.file, row.line)} target="_blank" rel="noopener noreferrer" data-journal-link="" className="tap font-medium">
+        <a href={journalRowUrl(row.file, row.line)} target="_blank" rel="noopener noreferrer" data-journal-link="" className="tap whitespace-nowrap font-medium">
           Journal {dayOf(row.file)} line {row.line}
         </a>
-        {row.round === null ? "" : ` · round ${row.round}`}
-        {hash === null ? "" : ` · row ${hash.slice(0, 6)}…${hash.slice(-4)}`}
-        {` · ${commitLabel(row.commit)}`}
+        {/* Each part keeps to one line, so a narrow screen breaks the line only between parts, never inside an id. */}
+        {[row.round === null ? null : `round ${row.round}`, hash === null ? null : `row ${hash.slice(0, 6)}…${hash.slice(-4)}`, commitLabel(row.commit)].map((part) =>
+          part === null ? null : (
+            <span key={part}>
+              {" · "}
+              <span className="whitespace-nowrap">{part}</span>
+            </span>
+          ),
+        )}
       </span>
       {seal ? <SealText seal={seal} /> : null}
     </span>
