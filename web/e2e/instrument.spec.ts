@@ -133,9 +133,12 @@ test("at 360, 390, 768 and 1440 px the H1 is its four set lines and never ends o
 });
 
 // The page reads Base after hydration for the sections under the hero (VaultDecisionsProvider), but the hero reads nothing:
-// once the page has loaded and read, #top says word for word what the static HTML says.
-test("#top holds no live region, and after the page has read Base it says what its static HTML says", async ({ page }) => {
+// once the page has loaded and read, #top says word for word what the static HTML says. Since the replay (PLAN PR 3) the
+// stage rewrites its caption as it weighs the pair, so this holds the still frame, under reduced motion, where nothing
+// replays; e2e/hero-scale.spec.ts holds the replay's words to the record. A live region appears only on a pick.
+test("#top holds no live region, and after the page has read Base its still frame says what its static HTML says", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/", { waitUntil: "networkidle" });
   await expect(page.locator('#top [role="status"], #top [aria-live]')).toHaveCount(0);
   await expect(page.locator("#top [data-live-strip], #top [data-vault-card], #top [data-weighbook]")).toHaveCount(0);
