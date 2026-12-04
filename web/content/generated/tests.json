@@ -1189,6 +1189,23 @@
     "computes basis points and handles a zero whole": 27,
     "min and max over bigints": 31
   },
+  "agent/test/verifyBrief.test.ts": {
+    "verifyDays re-hashes the published journal": 61,
+    "keeps every row with its file, line and hash, chained across day files": 62,
+    "stops at a line whose hash does not cover it, and reads nothing after it": 67,
+    "briefProof: the seal of the brief's journal row": 75,
+    "is sealed by the oldest Decision whose checked blob names the brief's row or a later one": 76,
+    "is not sealed by a Decision whose j is a row before the brief's, or GENESIS": 83,
+    "is never sealed by a blob that does not hash to the Decision's rationaleHash, nor by a call to another contract": 88,
+    "passes over a Decision older than the brief, and says so when a newer one names a row it has not verified": 99,
+    "is not sealed by a Decision whose own sent row carries another blob": 105,
+    "finds no row for a brief the journal does not answer, under its id, transaction and log index": 114,
+    "proofLines words it as /ask does": 119,
+    "names the row, its round, hash and agent commit, links the line, then the Decision that seals it": 120,
+    "main": 134,
+    "reads the brief, every Decision log from the vault's deploy block and the published journal, and exits 0 once sealed": 177,
+    "exits 2 while no Decision seals the row, and 3 on a bad hash": 192
+  },
   "agent/test/verifyDecision.test.ts": {
     "the calldata fixture": 81,
     "is the §5.6 calldata: execute ‖ V1 ‖ the fake_code suffix, 693 bytes": 82,
