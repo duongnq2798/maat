@@ -34,7 +34,7 @@ The drawing is 120 by 120 units, centred at (60, 60). Angles are in degrees and 
 | Heart | the action | `BUY` a filled disc of radius 5, `SELL` a ring of radius 5, `PAY_EXPENSE` a 5 by 5 block with corners of radius 1, any other action a filled disc of radius 3. |
 | Gap | the check that failed | A refused ring has a gap of 24 degrees, centred where the refusal sits on the path ([the nine checks](/docs/concepts/nine-checks)): check k at k · 30 degrees, after 0 at 0 degrees, after 7 at 225 degrees, after 9 at 300 degrees. A short crack runs out from r = 44 to r = 46.5 at each end, and the tick at the gap's centre is left out. |
 
-At 32 px and under, a mark keeps only its ring, drawn thicker, its heart and, when it is refused, its gap and cracks. There the gap widens to 40 degrees, centred at the same angle, with the cracks at its new ends: the thick ring's round ends would otherwise close most of a 24 degree gap, and the break must stay visible at the smallest size.
+At 32 px and under, a mark keeps only its ring, drawn thicker, its heart and, when it is refused, its gap and cracks. There the gap widens to 40 degrees, centred at the same angle, with the cracks at its new ends. The ring there is 6 units wide and its round ends take 3 units from each side of the gap, so a 24 degree gap would leave a break of 2.5 px at 24 px; 40 degrees leave 4.9 px.
 
 Colours carry the verdict: blue for allowed, ember for refused, a quiet grey for a compute bill. The words always say it too: every mark on the site links to its Decision's page, named in full, for example "Refused · Market closed (MARKET_CLOSED)".
 

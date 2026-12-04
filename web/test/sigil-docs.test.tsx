@@ -45,6 +45,14 @@ describe("docs: How a sigil is drawn (spec 3.5)", () => {
     expect(mdx).toContain(`A refused ring has a gap of ${SIGIL.gapDeg} degrees`);
     expect(mdx).toContain(`At ${SIGIL.reducedMaxPx} px and under`);
     expect(mdx).toContain(`the gap widens to ${SIGIL.reducedGapDeg} degrees`);
+    // The reason, in px at 24 px: the gap's arc length at r 44 less one reduced stroke (a round cap of half a stroke at
+    // each end). 24 degrees leaves 2.5 px, 40 degrees 4.9 px. The caps take a third of a 24 degree gap, not "most".
+    const px = (deg: number) => ((((SIGIL.ringR * deg * Math.PI) / 180 - SIGIL.stroke.reducedRing) * 24) / SIGIL.box).toFixed(1);
+    expect(mdx).toContain(`${SIGIL.stroke.reducedRing} units wide`);
+    expect(mdx).toContain(`${SIGIL.stroke.reducedRing / 2} units from each side`);
+    expect(mdx).toContain(`a ${SIGIL.gapDeg} degree gap would leave a break of ${px(SIGIL.gapDeg)} px at 24 px`);
+    expect(mdx).toContain(`${SIGIL.reducedGapDeg} degrees leave ${px(SIGIL.reducedGapDeg)} px`);
+    expect(mdx).not.toMatch(/close most of/);
   });
 
   it("states the near-equal rune rule and the block heart as spec 3.3 does", () => {

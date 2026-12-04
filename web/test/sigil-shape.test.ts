@@ -118,7 +118,7 @@ describe("sigil shape (spec 3.3)", () => {
     expect(sigilShape(base({ size: 33 })).reduced).toBe(false);
   });
 
-  // Night Hall amendment 1 section 2.2 (N6): the thick reduced ring's round caps eat most of a 24 degree gap.
+  // Night Hall amendment 1 section 2.2 (N6): the thick reduced ring's round caps take 6 of a 24 degree gap's 18.4 units.
   const gapEnds = (s: SigilShape) => {
     const m = /^M([\d.-]+) ([\d.-]+)A44 44 0 1 1 ([\d.-]+) ([\d.-]+)$/.exec(s.ring.path ?? "");
     expect(m, "a broken ring's arc").not.toBeNull();
