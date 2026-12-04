@@ -2,9 +2,11 @@ import { Fragment } from "react";
 import { RecordedSigilMark } from "@/components/ui/Sigil";
 import { EvidenceChip } from "@/components/ui/EvidenceChip";
 import { FINDING_CAPTION } from "@/content/hero-finding";
+import { SIGIL } from "@/lib/sigil/shape";
 import {
   chipWidth,
   dayLine,
+  dayTransforms,
   lampAt,
   panTransform,
   restTilt,
@@ -17,7 +19,6 @@ import {
 
 const { cx: CX, cy: CY, lampR: LR, stamp: S } = SCENE;
 const f1 = (n: number) => n.toFixed(1);
-const pct = (n: number) => `${(n * 100).toFixed(3)}%`;
 
 /** The order in the right pan: the ledger's line in a mono chip, and its short form for a phone (CSS shows one). */
 function Order({ d }: { d: StageDecision }) {
@@ -62,6 +63,7 @@ function Scene({ d }: { d: StageDecision }) {
           );
         })}
       </g>
+      <circle className="st-blank" data-stage-blank="" cx={CX} cy={CY} r={f1((S * SIGIL.ringR) / SIGIL.box)} />
       <g className="st-stamp" data-stage-stamp="">
         <g transform={`translate(${CX - S / 2} ${CY - S / 2})`}>
           <RecordedSigilMark sigil={d.sigil} tone="paper" size={S} />
@@ -99,17 +101,15 @@ function Scene({ d }: { d: StageDecision }) {
 /** The day line: that New York day's 24 hours, the NYSE session as a Base Blue band, and the Decision's minute as a pin. */
 function Day({ d }: { d: StageDecision }) {
   const day = dayLine(d);
-  // A day with no session draws its band at the pin with no width, so the band can grow out of it on the next weighing.
-  const band =
-    day.band === null ? `translateX(${pct(day.pin)}) scaleX(0)` : `translateX(${pct(day.band.from)}) scaleX(${day.band.width.toFixed(4)})`;
+  const t = dayTransforms(d);
   return (
     <div data-day="" className="st-day" aria-hidden="true">
       <p data-day-label="" className="st-day-k">
         {day.label}
       </p>
       <div className="st-day-bar">
-        <i data-day-band="" className="st-day-band" style={{ transform: band }} />
-        <span data-day-pin="" className="st-day-track" style={{ transform: `translateX(${pct(day.pin)})` }}>
+        <i data-day-band="" className="st-day-band" style={{ transform: t.band }} />
+        <span data-day-pin="" className="st-day-track" style={{ transform: t.pin }}>
           <i className="st-pin" data-tone={d.tone} />
           <b className="st-pin-t">{day.time}</b>
         </span>
@@ -125,18 +125,23 @@ function Day({ d }: { d: StageDecision }) {
  * posed on the finding's refusal (Decision 3, Thanksgiving night): the static HTML, a no-JS reader and reduced motion
  * all see this frame, and it is every visitor's first paint. The H1 and every word here are final at first paint.
  *
- * The caption's rows keep their height whatever Decision they hold (min-heights in app/globals.css), so the replay that
- * PR 3 adds never moves the layout. The pair line is hidden on a desktop screen 820 px tall or less, so a 1280 x 800
+ * The caption's rows keep their height whatever Decision they hold (min-heights in ./hero-css.ts), so the replay
+ * (./HeroStageMotion.tsx, lib/motion/hero-scale.ts) never moves the layout. It moves only transform and opacity, and
+ * writes the words of content/hero-stage.ts STAGE_MOTION, which come from the same functions as this frame's. The pair line is hidden on a desktop screen 820 px tall or less, so a 1280 x 800
  * screen keeps the tape in view.
  */
 export function HeroStage({ d = STAGE_POSED, className }: { d?: StageDecision; className?: string }) {
   const words = stageWords(d);
   return (
-    <figure data-stage="" data-n={d.n} aria-labelledby="stage-cap" className={`stage ${className ?? ""}`}>
+    <figure data-stage="" data-n={d.n} data-weigh={d.tone} aria-labelledby="stage-cap" className={`stage ${className ?? ""}`}>
       <div className="st-top">
         <span data-stage-chip="" className="st-chip">
           <EvidenceChip surface="hero-stage" />
         </span>
+        {/* WCAG 2.2.2: the replay's own Pause key. Hidden until the motion runs, and under reduced motion. */}
+        <button type="button" data-stage-pause="" className="st-pause" hidden>
+          Pause
+        </button>
       </div>
       <div data-scale="" className="st-scene" aria-hidden="true">
         <i className="st-wash" data-tone={d.tone} />
@@ -154,7 +159,7 @@ export function HeroStage({ d = STAGE_POSED, className }: { d?: StageDecision; c
           </p>
           <div className="st-why">
             <p>
-              <b>{words.a}</b> {words.b}
+              <b data-stage-a="">{words.a}</b> <span data-stage-b="">{words.b}</span>
             </p>
             <p data-stage-status="" className="st-s">
               {/* Each clause is one unbreakable run, so a narrow column breaks the line at its dot, never inside "5–9". */}

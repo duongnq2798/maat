@@ -1,7 +1,9 @@
 import { HERO_SUB_PARTS, heroCtas } from "@/content/hero";
 import { SITE } from "@/lib/site";
 import { HERO_CSS } from "./hero-css";
+import { STAGE_MOTION, STAGE_PAIR } from "@/content/hero-stage";
 import { HeroStage } from "./HeroStage";
+import { HeroStageMotion } from "./HeroStageMotion";
 import { RecordTape } from "./RecordTape";
 
 /** The CTAs' looks, in order: the first solid Base Blue, the second outlined. */
@@ -16,7 +18,7 @@ const H1_ACCENT = ["when not", "to trade."] as const;
  * paper post card brought to life. On the left, the H1 (its words unchanged, L1), the subline (HERO_SUB, the plain line
  * without its prefix), both CTAs and the fine print, whose first sentence is SITE.footerLine, on the first screen at every
  * width. On the right, the stage (HeroStage): Maat's scale weighing the record, posed on Decision 3. Under both, the tape
- * of every recorded Decision (RecordTape).
+ * of every recorded Decision (RecordTape). The one island, HeroStageMotion, replays the pair and weighs a pick.
  *
  * One focal point: the definition, the audience, the evidence key, the finding's niches and time bar, the Weighbook,
  * the live strip and the engine card left the first screen (PLAN section 3). The engine card and the key now head /proof,
@@ -77,6 +79,7 @@ export function Hero() {
         <HeroStage />
       </div>
       <RecordTape />
+      <HeroStageMotion rows={STAGE_MOTION} pair={STAGE_PAIR} />
     </header>
   );
 }

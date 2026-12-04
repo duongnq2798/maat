@@ -127,6 +127,23 @@ const RULES = String.raw`
     align-items: center;
     min-height: 32px;
   }
+  .st-pause {
+    margin-left: auto;
+    min-height: 32px;
+    padding: 0 14px;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 999px;
+    background: none;
+    font-size: 13px;
+    font-weight: 520;
+    color: var(--color-ink-2);
+    cursor: pointer;
+    transition: color 280ms, border-color 280ms;
+  }
+  .st-pause:hover {
+    border-color: var(--color-ink);
+    color: var(--color-ink);
+  }
   .st-chip .ev {
     padding: 0 10px;
     border-color: var(--color-line-strong);
@@ -143,13 +160,15 @@ const RULES = String.raw`
     position: absolute;
     inset: -4% 0 0;
     pointer-events: none;
+    transition: opacity 640ms cubic-bezier(0.16, 1, 0.3, 1);
     background: radial-gradient(ellipse 52% 58% at 50% 38%, rgb(194 65 12 / 0.075), transparent 72%);
   }
   .st-wash[data-tone="yes"] {
     background: radial-gradient(ellipse 52% 58% at 50% 38%, rgb(0 0 255 / 0.06), transparent 72%);
   }
-  .st-wash[data-tone="bill"] {
-    background: none;
+  .st-wash[data-tone="bill"],
+  .stage[data-weigh="reading"] .st-wash {
+    opacity: 0;
   }
   .st-scale {
     position: relative;
@@ -198,6 +217,12 @@ const RULES = String.raw`
   .st-beam {
     transform-origin: 320px 196px;
   }
+  .st-pan[data-stage-pan="0"] {
+    transform-origin: 80px 196px;
+  }
+  .st-pan[data-stage-pan="1"] {
+    transform-origin: 560px 196px;
+  }
   .st-box {
     fill: var(--color-bg);
     stroke: currentColor;
@@ -218,7 +243,9 @@ const RULES = String.raw`
   .st-lamp {
     color: var(--color-ink);
   }
-  .st-lamp[data-t="F"],
+  .st-lamp[data-t="F"] {
+    color: var(--color-refuse);
+  }
   [data-tone="yes"] > .st-lamp[data-t="P"] {
     color: inherit;
   }
@@ -233,12 +260,21 @@ const RULES = String.raw`
   }
   .st-dot {
     fill: currentColor;
+    transform-box: fill-box;
+    transform-origin: center;
   }
   .st-lamp[data-t="S"] .st-dot {
     fill: none;
   }
   .st-stamp {
     transform-origin: 320px 102px;
+  }
+  .st-blank {
+    fill: none;
+    stroke: var(--color-line-strong);
+    stroke-width: 1.5;
+    stroke-dasharray: 2 5;
+    opacity: 0;
   }
   .st-stamp :is([data-part="ring"], [data-part="runes"], [data-part="cracks"]) {
     stroke-width: 2.2;
@@ -329,6 +365,7 @@ const RULES = String.raw`
     position: absolute;
     inset: 0;
     transform-origin: 0 50%;
+    transition: transform 720ms cubic-bezier(0.16, 1, 0.3, 1);
   }
   .st-day-band {
     background: var(--color-accent);
@@ -362,6 +399,10 @@ const RULES = String.raw`
     font-size: 14px;
     line-height: 1.45;
     color: var(--color-ink-body);
+    transition: opacity 280ms;
+  }
+  .stage[data-aside] .st-pair {
+    opacity: 0.4;
   }
 
   .rt {
@@ -377,21 +418,31 @@ const RULES = String.raw`
     border-block: 1px solid var(--color-line);
     border-image: linear-gradient(var(--color-line), var(--color-line)) 1 0 / 1px 0 / 0 100vw;
   }
+  .rt-cell {
+    position: relative;
+  }
   .rt-a {
     position: relative;
     display: flex;
     align-items: center;
     gap: 10px;
+    box-sizing: border-box;
+    width: 100%;
     height: 72px;
     padding: 0 12px;
+    border: 0;
     border-left: 1px solid var(--color-line);
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
     transition: background-color 280ms;
   }
   .rt-cell:last-child .rt-a {
     border-right: 1px solid var(--color-line);
   }
   .rt-a:hover,
-  .rt-a[aria-current] {
+  .rt-a[aria-pressed="true"] {
     background: var(--color-surface-soft);
   }
   .rt-a::after {
@@ -406,7 +457,7 @@ const RULES = String.raw`
     transform-origin: 0 50%;
     transition: scale 480ms var(--ease-instrument);
   }
-  .rt-a[aria-current]::after {
+  .rt-a[aria-pressed="true"]::after {
     scale: 1;
   }
   .rt-mark {
@@ -418,6 +469,61 @@ const RULES = String.raw`
     line-height: 1.1;
     letter-spacing: -0.035em;
   }
+  .rt-tip {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    z-index: 20;
+    width: max-content;
+    max-width: 300px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--color-ink);
+    font-size: 13px;
+    line-height: 1.4;
+    color: #fff;
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    translate: 0 4px;
+    transition: opacity 160ms, translate 160ms cubic-bezier(0.16, 1, 0.3, 1), visibility 160ms;
+  }
+  .rt-cell:nth-child(n + 6) .rt-tip {
+    right: 0;
+    left: auto;
+  }
+  .rt-a:focus-visible + .rt-tip {
+    visibility: visible;
+    opacity: 1;
+    translate: none;
+  }
+  @media (hover: hover) {
+    .rt-a:hover + .rt-tip {
+      visibility: visible;
+      opacity: 1;
+      translate: none;
+    }
+  }
+  .rt-tip-k {
+    display: block;
+    margin-bottom: 3px;
+    font: 11px/16px var(--font-mono);
+    color: #b9becb;
+  }
+  .rt-tip-c {
+    font: 11px var(--font-mono);
+    color: #b9becb;
+  }
+  .rt-tip .rt-tip-v {
+    font-weight: 580;
+    color: #c9ced8;
+  }
+  .rt-tip .rt-tip-v[data-tone="no"] {
+    color: #ff9a6b;
+  }
+  .rt-tip .rt-tip-v[data-tone="yes"] {
+    color: #a9b8ff;
+  }
 
   @media (min-width: 961px) and (max-width: 1180px) {
     .rt-a {
@@ -427,6 +533,23 @@ const RULES = String.raw`
     .rt-mark {
       width: 36px;
       height: 36px;
+    }
+  }
+  /* The caption's sentences keep the height of the longest Decision's at each column width, so the replay never moves
+     the day line under them (CLS 0, e2e/hero-scale.spec.ts): a refusal's reason runs to four lines below 1120 px. */
+  @media (min-width: 961px) and (max-width: 1119px) {
+    .st-why {
+      min-height: 8.4em;
+    }
+  }
+  @media (min-width: 1120px) and (max-width: 1219px) {
+    .st-why {
+      min-height: 7.4em;
+    }
+  }
+  @media (min-width: 1220px) and (max-width: 1319px) {
+    .st-why {
+      min-height: 7em;
     }
   }
   @media (min-width: 961px) and (max-height: 820px) {
@@ -461,6 +584,9 @@ const RULES = String.raw`
     .rt-cell {
       flex: 0 0 112px;
       scroll-snap-align: start;
+    }
+    .rt-tip {
+      display: none;
     }
   }
   @media (max-width: 640px) {

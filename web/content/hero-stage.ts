@@ -7,6 +7,7 @@ import { clock12, etWhen, FINDING_PAIR } from "./hero-finding";
 import { REASON_AT, REASON_LABEL, type RefusalCode } from "./reasons";
 import { type RecordedSigil, RECORDED_SIGILS, SENDER_PHRASE } from "@/lib/sigil/record";
 import { marketPhrase, ticksOf } from "@/lib/sigil/scale";
+import { REFUSED_TILT, SCENE } from "@/lib/motion/stage-geometry";
 
 /**
  * The hero's stage (paper redesign, PLAN sections 1 and 2; amendment 2): Maat's scale drawn in ink, weighing the record.
@@ -216,24 +217,11 @@ export const stageLine = (d: StageDecision) => `№ ${d.n} · ${d.when} New York
  */
 export const tapeName = (d: StageDecision) => `Decision ${d.n}, ${d.when} New York. ${d.what}. ${d.verdict}, ${d.who}.`;
 
-/**
- * The scene's geometry (PLAN section 2, the stage), in the SVG's own units (a 640 x 372 box): the pivot, the beam's
- * half length, the crown's centre, the lamps' arc and the stamp. The motion island (PR 3) moves these same parts.
- */
-export const SCENE = { w: 640, h: 372, px: 320, py: 196, b: 240, cx: 320, cy: 102, lampR: 88, stamp: 150 } as const;
-/** How far the beam tips back for a refusal, in radians: the order thrown up, the feather down. */
-export const REFUSED_TILT = -0.1;
+/** The scene's geometry lives in lib/motion/stage-geometry.ts, which the motion island shares without the record. */
+export { chipWidth, panTransform, REFUSED_TILT, SCENE } from "@/lib/motion/stage-geometry";
 
 /** The beam's tilt for a Decision at rest: tipped back for a refusal, level for an allowed trade or a bill. */
 export const restTilt = (d: StageDecision) => (d.kind === "refused" ? REFUSED_TILT : 0);
-
-/** A pan hangs plumb from its hook: translate it with the beam's end, so it stays level while the beam tips. */
-export function panTransform(tilt: number, side: 0 | 1): string {
-  const sd = side ? 1 : -1;
-  const dx = sd * SCENE.b * (Math.cos(tilt) - 1);
-  const dy = sd * SCENE.b * Math.sin(tilt);
-  return `translate(${dx.toFixed(2)}px,${dy.toFixed(2)}px)`;
-}
 
 /** Lamp i's centre on the arc concentric with the stamp, 15.5 degrees apart, centred on the crown's top. */
 export function lampAt(i: number): [number, number] {
@@ -241,5 +229,70 @@ export function lampAt(i: number): [number, number] {
   return [SCENE.cx + SCENE.lampR * Math.cos(a), SCENE.cy + SCENE.lampR * Math.sin(a)];
 }
 
-/** The order chip's width for `label` in a mono face of `fs` px: 0.62 em a character and 13 px each side. */
-export const chipWidth = (label: string, fs: number) => label.length * fs * 0.62 + 26;
+const pct = (n: number) => `${(n * 100).toFixed(3)}%`;
+
+/**
+ * The day line's two moving parts as inline transforms: the session band (from its start, scaled to its length) and the
+ * pin's track (moved to the Decision's minute). A day with no session draws its band at the pin with no width, so the
+ * band can grow out of it on the next weighing.
+ */
+export function dayTransforms(d: StageDecision): { band: string; pin: string } {
+  const day = dayLine(d);
+  return {
+    band: day.band === null ? `translateX(${pct(day.pin)}) scaleX(0)` : `translateX(${pct(day.band.from)}) scaleX(${day.band.width.toFixed(4)})`,
+    pin: `translateX(${pct(day.pin)})`,
+  };
+}
+
+/**
+ * One Decision as the motion island (lib/motion/hero-scale.ts) writes it onto the stage the server drew: every word and
+ * transform already computed here, from the same functions the posed frame uses, so the island carries none of the
+ * record and can never word a Decision differently from the server.
+ */
+export interface StageMotionRow {
+  n: number;
+  tone: StageTone;
+  word: StageDecision["word"];
+  /** The order chip's label, long and short. */
+  chip: string;
+  short: string;
+  lamps: string;
+  /** The caption's mono line and the page it links. */
+  line: string;
+  href: string;
+  /** The caption's two sentences and its status line. */
+  a: string;
+  b: string;
+  s: string;
+  /** The day line: its label, the band's and the pin's transforms, and the time under the pin. */
+  label: string;
+  band: string;
+  pin: string;
+  time: string;
+}
+
+function motionRow(d: StageDecision): StageMotionRow {
+  const w = stageWords(d);
+  const day = dayLine(d);
+  const t = dayTransforms(d);
+  return {
+    n: d.n,
+    tone: d.tone,
+    word: d.word,
+    chip: d.chip,
+    short: d.chipShort,
+    lamps: d.lamps,
+    line: stageLine(d),
+    href: d.href,
+    a: w.a,
+    b: w.b,
+    s: w.s,
+    label: day.label,
+    band: t.band,
+    pin: t.pin,
+    time: day.time,
+  };
+}
+
+/** Every recorded Decision as the motion island weighs it, n = 1 first. */
+export const STAGE_MOTION: readonly StageMotionRow[] = STAGE.map(motionRow);

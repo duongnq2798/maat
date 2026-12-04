@@ -118,7 +118,7 @@ describe("the hero's stage, posed on the finding's refusal (paper redesign, PLAN
     expect([...s.querySelectorAll("[data-stage-order] text")].map(text)).toEqual(["BUY GOOGLc $4.68", "GOOGLc $4.68"]);
   });
 
-  it("is server-rendered, with no script and no motion of its own: the static HTML is its final first frame", () => {
+  it("is server-rendered with no script of its own: the static HTML is its final first frame, and only the island moves it", () => {
     for (const f of ["components/sections/HeroStage.tsx", "components/sections/RecordTape.tsx", "components/sections/Hero.tsx"]) {
       const src = readFileSync(f, "utf8");
       expect(src).not.toMatch(/^["']use client["']/m);
@@ -128,25 +128,38 @@ describe("the hero's stage, posed on the finding's refusal (paper redesign, PLAN
     const rules = css.slice(css.indexOf(".stage {"));
     expect(rules.length).toBeGreaterThan(0);
     expect(rules).not.toMatch(/animation|@keyframes/);
+    // The replay (PLAN PR 3) is one client island beside the stage, which loads its motion in a chunk of its own.
+    const island = readFileSync("components/sections/HeroStageMotion.tsx", "utf8");
+    expect(island).toMatch(/^"use client";/);
+    expect(island).toMatch(/import\("@\/lib\/motion\/hero-scale"\)/);
+    expect(readFileSync("components/sections/Hero.tsx", "utf8")).toMatch(/<HeroStageMotion rows=\{STAGE_MOTION\} pair=\{STAGE_PAIR\} \/>/);
   });
 });
 
 describe("the tape under the hero", () => {
-  it("holds every recorded Decision in order, each a link to its page named in full, the posed one current", () => {
+  it("holds every recorded Decision in order, each a button named in full that weighs it, the posed one pressed", () => {
     const { container } = render(<Hero />);
-    const tape = container.querySelector("nav[data-tape]")!;
-    expect(tape.getAttribute("aria-label")).toBe("Every Decision on Base, in order");
-    const links = [...tape.querySelectorAll<HTMLAnchorElement>("li > a")];
-    expect(links).toHaveLength(DECISION_PAGES.length);
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(DECISION_PAGES.map((p) => `/ledger/${p.n}`));
-    expect(links.filter((a) => a.getAttribute("aria-current") === "true").map((a) => a.closest("li")!.getAttribute("data-n"))).toEqual([
-      "3",
-    ]);
+    // PLAN PR 3: the cells weigh their Decision on the scale, so they are toggle buttons in a group, not links in a nav.
+    // Each Decision's page stays one click away from the stage's caption link and from the record below.
+    const tape = container.querySelector("[data-tape]")!;
+    expect(tape.tagName).toBe("DIV");
+    expect(tape.getAttribute("role")).toBe("group");
+    expect(tape.getAttribute("aria-label")).toBe("Every Decision on Base, in order: pick one to weigh it");
+    const buttons = [...tape.querySelectorAll<HTMLButtonElement>("li > button[data-weigh]")];
+    expect(buttons).toHaveLength(DECISION_PAGES.length);
+    expect(buttons.map((b) => b.getAttribute("data-weigh"))).toEqual(DECISION_PAGES.map((p) => String(p.n)));
+    expect(buttons.every((b) => b.type === "button")).toBe(true);
+    expect(buttons.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.weigh)).toEqual(["3"]);
+    expect(buttons.filter((b) => b.getAttribute("aria-pressed") === "false")).toHaveLength(DECISION_PAGES.length - 1);
     // Its visible word comes first in its name (WCAG 2.5.3), and the name says everything the mark stands for.
-    for (const [i, a] of links.entries()) {
+    for (const [i, b] of buttons.entries()) {
       const d = STAGE[i]!;
-      expect(text(a)).toBe(`${d.word}, ${tapeName(d)}`.replace(/ /g, " "));
-      expect(a.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+      expect(text(b)).toBe(`${d.word}, ${tapeName(d)}`.replace(/ /g, " "));
+      expect(b.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+      // The tooltip beside it says the same, for the eye only: the number and time, what, the verdict, who sent it.
+      const tip = b.nextElementSibling!;
+      expect(tip).toHaveAttribute("aria-hidden", "true");
+      expect(text(tip)).toBe(`№ ${d.n} · ${d.when} New York${d.what}${d.verdict}${d.who}`.replace(/ /g, " "));
     }
     expect(tapeName(STAGE[2]!).replace(/ /g, " ")).toBe(
       "Decision 3, Thu 26 Nov, 9:14 pm New York. Buy $4.68 of Alphabet (GOOGLc). Refused · Market closed (MARKET_CLOSED), proposed by Claude.",
