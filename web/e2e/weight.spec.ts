@@ -114,7 +114,8 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
  * (same machine, same modules) the landing gains 2,627 B: HTML +2,537 (the lines, the chart and the band,
  * server-rendered and once more in their RSC payload), CSS +163 (the chart's marks and the two-column list) and JS -73.
  * So it should weigh about 396,727 B on CI, rounded up to the next 500 B with 500 B more: 397,500 is the measured need
- * plus 0.19%. The JS and CSS budgets do not move. Its links are plain anchors: next/link would add 3.3 KB of JS.
+ * plus 0.19%. CI weighed it, merged with main at 20d47205, at 396,813 B (HTML 61,670, JS 175,429, CSS 18,928): 397,500
+ * is that need plus 0.17%. The JS and CSS budgets do not move. Its links are plain anchors: next/link would add 3.3 KB of JS.
  */
 const BUDGET = { total: 397_500, js: 175_500, css: 19_000 } as const;
 /** The two Geist woff2 files the landing preloads, gzipped, measured at P-1 (main at 66bd0d0 gives 140,786). */
@@ -202,9 +203,15 @@ const FONT_TOLERANCE = 1_000;
  * 320 px chip gloss, about +90 B, under the /ask, /ledger and landing totals),
  * about +1,380 B in all, so the need is about 500,300 B. Rounded as above: 501,000 is that need plus 0.14%. Its JS
  * ratchet does not move.
+ *
+ * The plain rulebook (amendment 1, PR N10) adds the rules of chart C5's marks and of its two-column list to the shared
+ * stylesheet: CI weighed feat/plain-rulebook (merged with main at 20d47205) at CSS 18,928, and /ask at 526,075 B, 75 B
+ * over its total, which no other change on the branch touches. Under ruling A4 its total is rounded as above: 527,000 is
+ * the need plus 0.18%. /ledger (526,489 B), /proof (500,361 B) and /gap-index (591,931 B) stay under their totals; no JS
+ * ratchet moves.
  */
 const RATCHETS = {
-  "/ask": { js: 356_000, total: 526_000 },
+  "/ask": { js: 356_000, total: 527_000 },
   "/ledger": { js: 339_000, total: 526_500 },
   "/proof": { js: 329_000, total: 501_000 },
   "/gap-index": { js: 156_000, total: 598_000 },
