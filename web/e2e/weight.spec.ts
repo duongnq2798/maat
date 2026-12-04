@@ -214,6 +214,16 @@ const FONT_TOLERANCE = 1_000;
  * all, with the same CSS (18,743 B). Rounded as above: 527,000 is the need plus 0.15%. Its JS ratchet does not move.
  * /proof's plain summary's one CSS rule (about +90 B, above) still leaves /ask under it.
  *
+ * /ask and /ledger rose again, under the same ruling A4, for the ringed mark (the Night Hall, section 8, PR 5
+ * feat/night-hall-brand): the nav's mark gains its feather ring, one path in the HTML and again in the RSC payload of
+ * every page, with no new script and no new CSS. CI weighed the first push at /ask 526,077 B (HTML 11,212) and /ledger
+ * 526,541 B (HTML 31,176), the ring then written in absolute lines; written as relative lines it weighs 22 and 37 B less
+ * on the same build's HTML, so the need is /ask 526,055 B and /ledger 526,504 B. Rounded as above: 527,000 is /ask's
+ * need plus 0.18%, and 527,500 /ledger's plus 0.19%. No JS ratchet moves. The landing (394,505 B on that push, so about
+ * 394,465 B with the shorter ring) and /proof (500,442 B, so about 500,404 B) stay under their totals.
+ * Merged after #238, /ask carries the briefs' marks and the ring together: 526,206 B plus about 110 B of ring,
+ * still under its 527,000.
+ *
  * The plain rulebook (amendment 1, PR N10) adds the rules of chart C5's marks and of its two-column list to the shared
  * stylesheet: CI weighed feat/plain-rulebook (merged with main at 20d47205) at CSS 18,928, and /ask at 526,075 B, 75 B
  * over its total, which no other change on the branch touches. Under ruling A4 its total is rounded as above: 527,000 is
@@ -221,11 +231,12 @@ const FONT_TOLERANCE = 1_000;
  * 185 B of CSS), still under 527,000. /ledger (526,489 B), /proof (500,361 B) and /gap-index (591,931 B) stay
  * under their totals; no JS ratchet moves. Merged with main at 6a389b2a, CI weighed /ledger at 526,506 B, 6 B over
  * its total, so the chart's marks left the shared stylesheet for inline styles on the landing (about -100 B of CSS on
- * every page); no total moves for it.
+ * every page); no total moves for it. With the ringed mark (above) as well, /ask should weigh about
+ * 526,400 B and /ledger about 526,500 B, under 527,000 and 527,500.
  */
 const RATCHETS = {
   "/ask": { js: 356_000, total: 527_000 },
-  "/ledger": { js: 339_000, total: 526_500 },
+  "/ledger": { js: 339_000, total: 527_500 },
   "/proof": { js: 329_000, total: 501_000 },
   "/gap-index": { js: 156_000, total: 598_000 },
 } as const;

@@ -866,7 +866,12 @@ Playwright) is green.
 - **Open:**
   - The CI figure for `main` after PR #214 has to be read before N3 measures against it.
   - If og.png's night look should change once the landing opens on paper, that is the owner's call in PR 5. This
-    amendment keeps it night.
+    amendment keeps it night. **Ruled in PR 5 (#243), under the owner's delegation of design calls (3 Dec):** og.png
+    and the X banner read as the landing now reads, white paper over the record's night band. The paper carries the
+    lockup, the tagline and the H1, its last words in `#0000FF`; the night band carries the hall grid, the record's
+    eyebrow and lead and every recorded Decision's mark in the night tone, so Base Blue still never stands on night.
+    Why: a night-only preview would promise a dark site a visitor no longer finds. Cost if wrong: one `npm run brand`
+    and the og.png sha pins.
 - **Reading the prototypes:**
   - A's frames show the living wall to reuse (`A-cover-paper/frames/1440-first.png`, the `*-sec-looks`,
     `*-sec-clock` and `*-sec-weekend` crops).

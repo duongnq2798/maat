@@ -161,8 +161,8 @@ The short version, for a single line:
 The long version is the first section of the docs' [What is Maat](../../web/content/docs/get-started/what-is-maat.mdx).
 The short version is the line under the README's H3 and on the film's end card.
 
-The myth is told in words only: no illustration, no papyrus, no hieroglyphs, no gold, no drawn gods, and never "divine".
-The mark and the Balance carry the scale; nothing else is drawn for it.
+The myth is told in words, and never "divine". The scale, the hall's light lines (arch, floor line, grid), the feather
+ring and the sigils are drawn. Nothing else is: no papyrus, hieroglyphs, gold or gods.
 
 ## Retired variants
 

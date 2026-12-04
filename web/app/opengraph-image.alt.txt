@@ -1,1 +1,1 @@
-Maat: the AI agent that knows when not to trade. The market session check fails, and the vault refuses: Market closed (MARKET_CLOSED).
+Maat: the AI agent that knows when not to trade. Every trade is weighed. Under the headline, on a night band, the mark of every Decision recorded on Base mainnet, each drawn from its own transaction hash.

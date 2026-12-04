@@ -249,15 +249,15 @@ Open a `data/briefs-refresh-<YYYY-MM-DD>` PR the same day an outside brief lands
 
 | File | Use |
 |---|---|
-| `brand/src/mark.svg`, `mark-light.svg`, `lockup.svg` | vector logo (dark tile, outlined tile, mark + wordmark) |
-| `brand/out/og.png` | 1200×630 link preview (also `app/opengraph-image.png`) |
+| `brand/src/mark.svg`, `mark-light.svg`, `lockup.svg` | vector logo (night tile with the feather ring, outlined tile, mark + wordmark) |
+| `brand/out/og.png` | 1200×630 link preview (also `app/opengraph-image.png`): the paper landing's lockup, tagline and H1 over a night band with the mark of every recorded Decision |
 | `/og/ask.png` (not committed) | `/ask`'s own 1200×630 link preview: the mark and the line in `content/ask-card.ts`. `app/og/ask.png/route.ts` draws it with `renderAskOg` in `brand/render.tsx` when the site is built |
 | `brand/out/x-avatar.png`, `x-banner.png` | X profile photo and header |
 | `brand/out/favicon-32.png`, `icon-512.png`, `apple-icon-180.png` | icons (also copied into `app/`) |
 
 The words live in `docs/brand/lexicon.md`, at the repository root: the approved lines, the names and the two lines on where the name comes from. `test/lexicon.test.ts` holds it to its lines and fails on a retired variant anywhere in the public copy.
 
-The geometry lives in `brand/mark.ts`. Change it there and run `npm run brand`. A test fails if the committed SVGs no longer match. The OG image, its alt text and the X banner also show the Market closed label from `REASON_LABEL` in `content/reasons.ts`: after changing it, run `npm run brand` and commit the PNGs and `app/opengraph-image.alt.txt`.
+The geometry lives in `brand/mark.ts`, the feather ring included (redrawn by `test/brand.test.ts` from Decision 2, the vault's first Yes). Change it there and run `npm run brand`. A test fails if the committed SVGs no longer match. The OG image and the X banner also draw every recorded Decision's mark and the band's lead from `DECISION_PAGES`: when the record grows, run `npm run brand`, commit the PNGs, the plugin icon (`skills/maat-market-guard/.claude-plugin/icon.png` is a copy of `brand/out/icon-512.png`) and the new og.png sha256 in `test/page-og.test.ts` and `test/ask-og.test.ts`, which also pin the record's size the PNGs were drawn from.
 
 ## Weighing card
 
