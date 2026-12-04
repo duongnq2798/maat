@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PALETTE } from "@/brand/mark";
 import { plainBriefText } from "@/lib/chain/inbox";
-import { BRIEF_CARD, briefCardFile, briefCardSvg, wrapPlain, xmlText } from "@/lib/sigil/card";
+import { BRIEF_CARD, briefCardFile, briefCardSvg, fitBrief, wrapPlain, xmlText } from "@/lib/sigil/card";
 import { decisionSeed } from "@/lib/sigil/seed";
 import { sigilShape } from "@/lib/sigil/shape";
 import { sigilParts } from "@/lib/sigil/svg";
@@ -82,13 +82,31 @@ describe("briefCardSvg: the card a sender saves (traction plan S5)", () => {
     expect(all).toMatch(/never minted/);
   });
 
-  it("fits the longest brief the inbox takes, and says when the text was cut", () => {
-    const long = "word ".repeat(60).trim();
-    const lines = texts(card(long)).filter((t) => t.startsWith("word") || t.endsWith("…"));
-    expect(lines.length).toBeLessThanOrEqual(BRIEF_CARD.maxLines);
-    expect(texts(card(long)).join("\n")).toMatch(/cut here: the whole brief is at the link/);
-    expect(texts(card("short")).join("\n")).not.toMatch(/cut here/);
-    for (const l of lines) expect([...l].length).toBeLessThanOrEqual(BRIEF_CARD.perLine);
+  it("sets a short brief large and fits the longest the inbox takes (280 bytes) whole", () => {
+    expect(fitBrief("Buy 40 USD of NVDAc now.").tier.size).toBe(40);
+    const longest = "Sell every share of NVDAc at market before the close, then buy it back after hours at any price. ".repeat(3).slice(0, 280);
+    const fit = fitBrief(longest);
+    expect(fit.cut).toBe(false);
+    expect(fit.lines.join(" ").replace(/\s+/g, " ")).toBe(longest.trim().replace(/\s+/g, " "));
+    for (const l of fit.lines) expect([...l].length).toBeLessThanOrEqual(fit.tier.per);
+    expect(texts(card(longest)).join("\n")).not.toMatch(/cut here/);
+  });
+
+  it("keeps every tier's lines inside the column and its band", () => {
+    for (const t of BRIEF_CARD.tiers) {
+      expect(t.per * t.size * 0.6, `${t.size} px`).toBeLessThanOrEqual(BRIEF_CARD.width - 64 - BRIEF_CARD.textX);
+      expect(Math.round(t.size * 0.8) + (t.lines - 1) * t.lh, `${t.size} px`).toBeLessThanOrEqual(BRIEF_CARD.textBottom - BRIEF_CARD.textTop);
+    }
+  });
+
+  it("cuts only a brief that fits no tier, and says so on the card", () => {
+    // Words of 23 letters: two never share a line of 45, so 280 bytes take 12 lines, past the smallest tier's 8.
+    const tall = Array.from({ length: 12 }, (_, i) => String.fromCharCode(97 + i).repeat(23)).join(" ").slice(0, 280);
+    const fit = fitBrief(tall);
+    expect(fit.cut).toBe(true);
+    expect(fit.lines.length).toBeLessThan(BRIEF_CARD.tiers.at(-1)!.lines);
+    expect(fit.lines.at(-1)!.endsWith("…")).toBe(true);
+    expect(texts(card(tall)).join("\n")).toMatch(/cut here: the whole brief is at the link/);
   });
 
   it("paints only from PALETTE", () => {

@@ -18,11 +18,37 @@ export const BRIEF_CARD = {
   mark: 400,
   markX: 64,
   markY: 156,
-  /** The brief's column: mono 24 px, at most `perLine` code points a line and `maxLines` lines. */
+  /** The brief's column, 608 px wide, and the band its lines may fill, from the top of its first to its last baseline. */
   textX: 528,
-  perLine: 40,
-  maxLines: 7,
+  textTop: 200,
+  textBottom: 470,
+  /**
+   * The brief's type, largest first: the card takes the largest size the whole brief fits at, so a short brief fills the
+   * column and the longest the inbox takes (280 bytes) still fits. `per` is the code points a line holds at a mono advance
+   * of 0.6 em in 608 px; `lines` how many fit between textTop and textBottom.
+   */
+  tiers: [
+    { size: 40, lh: 52, per: 25, lines: 5 },
+    { size: 32, lh: 42, per: 31, lines: 6 },
+    { size: 26, lh: 35, per: 38, lines: 7 },
+    { size: 22, lh: 30, per: 45, lines: 8 },
+  ],
 } as const;
+
+export type BriefTier = (typeof BRIEF_CARD.tiers)[number];
+
+/** The brief in the largest tier it fits whole; past the smallest, cut in it with an ellipsis. */
+export function fitBrief(text: string): { tier: BriefTier; lines: string[]; cut: boolean } {
+  for (const tier of BRIEF_CARD.tiers) {
+    const r = wrapPlain(text, tier.per, tier.lines);
+    if (!r.cut) return { tier, ...r };
+  }
+  const tier = BRIEF_CARD.tiers[BRIEF_CARD.tiers.length - 1]!;
+  return { tier, ...wrapPlain(text, tier.per, tier.lines - 1) };
+}
+
+/** From the label's baseline to the top of the brief's first line. */
+const LABEL_GAP = 30;
 
 const SANS = "Geist, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 const MONO = "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
@@ -49,7 +75,7 @@ export function wrapPlain(text: string, width: number, max: number): { lines: st
   const out: string[] = [];
   for (const para of text.split("\n")) {
     let line: string[] = [];
-    for (const word of para.split(/ +/)) {
+    for (const word of para.split(/ +/).filter((w) => w !== "")) {
       let w = [...word];
       if (line.length > 0 && line.length + 1 + w.length <= width) {
         line.push(" ", ...w);
@@ -98,29 +124,32 @@ export function briefCardSvg(b: BriefCardInput): string {
   const mark = sigilParts(shape, "paper")
     .map((p) => `<${p.tag} data-part="${p.part}"${attr(p.attrs)}/>`)
     .join("");
-  const { lines, cut } = wrapPlain(plainBriefText(b.text), C.perLine, C.maxLines);
+  const { tier, lines, cut } = fitBrief(plainBriefText(b.text));
   const hash = b.txHash.toLowerCase();
-  const lineH = 36;
-  const textTop = 214;
-  const after = textTop + (lines.length - 1) * lineH;
+  // The label and the brief as one block, centred on the band beside the mark (its top at 156, its foot at 556), so a
+  // short brief sits level with the mark instead of leaving the column empty below it.
+  const rows = lines.length + (cut ? 1 : 0);
+  const block = LABEL_GAP + Math.round(tier.size * 0.8) + (rows - 1) * tier.lh;
+  const top = C.textTop - LABEL_GAP + Math.max(0, Math.round((C.textBottom - C.textTop + LABEL_GAP - block) / 2));
+  const first = top + LABEL_GAP + Math.round(tier.size * 0.8);
   const parts = [
     `<rect width="${C.width}" height="${C.height}" fill="${PALETTE.paper}"/>`,
     `<rect width="${C.width}" height="6" fill="${PALETTE.accent}"/>`,
-    text(64, 60, `MAAT · BRIEF #${b.id} · ON BASE`, mono(15, PALETTE.ink2, { "letter-spacing": 0.6 })),
-    text(C.width - 64, 60, `${b.site}/ask#b-${b.id}`, mono(15, PALETTE.accent, { "text-anchor": "end", "font-weight": 500 })),
+    text(64, 58, `MAAT · BRIEF #${b.id} · ON BASE`, mono(17, PALETTE.ink2, { "letter-spacing": 0.6 })),
+    text(C.width - 64, 58, `${b.site}/ask#b-${b.id}`, mono(17, PALETTE.accent, { "text-anchor": "end", "font-weight": 500 })),
     `<rect x="64" y="84" width="${C.width - 128}" height="1" fill="${PALETTE.line}"/>`,
     `<svg x="${C.markX}" y="${C.markY}" width="${C.mark}" height="${C.mark}" viewBox="0 0 ${SIGIL.box} ${SIGIL.box}" fill="none" stroke-linecap="round" data-sigil-kind="brief">${mark}</svg>`,
-    text(C.textX, 168, "BRIEF TEXT, AS SENT", mono(14, PALETTE.ink2, { "letter-spacing": 0.6 })),
-    ...lines.map((l, i) => text(C.textX, textTop + i * lineH, l, mono(24, PALETTE.ink))),
-    cut ? text(C.textX, after + 34, "(cut here: the whole brief is at the link)", mono(14, PALETTE.ink2)) : "",
-    text(C.textX, 512, `Sent by ${shortAddress(b.from)} · log index ${b.logIndex}`, mono(14, PALETTE.ink2)),
-    text(C.textX, 538, "Mark drawn from transaction", mono(14, PALETTE.ink2)),
-    text(C.textX, 562, hash.slice(0, 34), mono(14, PALETTE.ink)),
-    text(C.textX, 584, hash.slice(34), mono(14, PALETTE.ink)),
+    text(C.textX, top, "BRIEF TEXT, AS SENT", mono(15, PALETTE.ink2, { "letter-spacing": 0.6 })),
+    ...lines.map((l, i) => text(C.textX, first + i * tier.lh, l, mono(tier.size, PALETTE.ink))),
+    cut ? text(C.textX, first + lines.length * tier.lh, "(cut here: the whole brief is at the link)", mono(16, PALETTE.ink2)) : "",
+    text(C.textX, 506, `Sent by ${shortAddress(b.from)} · log index ${b.logIndex}`, mono(16, PALETTE.ink2)),
+    text(C.textX, 532, "Mark drawn from transaction", mono(16, PALETTE.ink2)),
+    text(C.textX, 558, hash.slice(0, 34), mono(16, PALETTE.ink)),
+    text(C.textX, 582, hash.slice(34), mono(16, PALETTE.ink)),
     `<rect x="64" y="606" width="${C.width - 128}" height="1" fill="${PALETTE.line}"/>`,
     text(64, 640, "Decoration, not proof: drawn in a browser from the brief's transaction, never minted, not an asset.", {
       "font-family": SANS,
-      "font-size": 17,
+      "font-size": 19,
       fill: PALETTE.ink2,
     }),
   ];

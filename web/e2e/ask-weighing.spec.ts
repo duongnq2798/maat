@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { getAddress, keccak256, toBytes, type Address, type Hash, type Hex } from "viem";
@@ -5,6 +6,9 @@ import deployments from "../content/generated/deployments.json" with { type: "js
 import { PROOF_SENDS } from "../content/proof-sends";
 import { REASONS } from "../content/reasons";
 import { canon, GENESIS } from "../lib/chain/rationale";
+import { decisionSeed } from "../lib/sigil/seed";
+import { sigilShape } from "../lib/sigil/shape";
+import { sigilParts } from "../lib/sigil/svg";
 import { answerBody, decisionLog, newRpcLog, plainSends, type FakeBrief, type ProofChain } from "../test/helpers/fake-proof-chain";
 import { AGENT_TEST_CODE, txInput, VECTORS } from "../test/helpers/maat-v1";
 import { RPC_HOSTS } from "./fake-rpc";
@@ -276,6 +280,56 @@ test.describe("/ask's feed as weighings, with a test MaatInbox, a published jour
     await page.goto("/");
     await expect(page.locator('meta[property="og:image"]')).not.toHaveAttribute("content", /\/og\/ask\.png$/);
   });
+
+  for (const width of [1440, 390]) {
+    test(`draws each brief's mark and saves its card as PNG and SVG, made in the browser, at ${width} px (traction plan T8)`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.setViewportSize({ width, height: 900 });
+      await installChain(page, chain());
+      await page.goto("/ask");
+      const feed = page.getByRole("list", { name: "Briefs" });
+      await expect(feed.locator("[data-brief-id]")).toHaveCount(4, { timeout: 15_000 });
+      // One mark a row, from the engine's brief kind, hidden from assistive technology, drawn from the row's own Brief log.
+      const marks = feed.locator('[data-brief-mark] svg[data-sigil-kind="brief"]');
+      await expect(marks).toHaveCount(4);
+      for (const svg of await marks.all()) await expect(svg).toHaveAttribute("aria-hidden", "true");
+      for (const b of BRIEFS) {
+        const want = sigilParts(sigilShape({ seed: decisionSeed(b.txHash, 0), kind: "brief", size: 56 }), "paper").find((p) => p.part === "runes")!;
+        await expect(feed.locator(`[data-brief-id="${b.id}"] [data-brief-mark] [data-part="runes"]`)).toHaveAttribute("d", String(want.attrs.d));
+      }
+
+      const row = feed.locator('[data-brief-id="1"]');
+      const save = row.locator('button[aria-controls="brief-card-1"]');
+      await expect(save).toHaveAccessibleName("Save mark of brief #1, a decoration drawn from its transaction");
+      await save.click();
+      await expect(save).toHaveAttribute("aria-expanded", "true");
+      await expect(save).toHaveAccessibleName("Hide mark of brief #1, a decoration drawn from its transaction");
+      const card = row.locator('[data-brief-card="1"]');
+      await expect(card).toContainText("Save this brief's mark (PNG or SVG). Drawn from its transaction hash. It is decoration, not proof.");
+      const preview = card.getByRole("img", { name: /^The card for brief #1/ });
+      await expect(preview).toBeVisible();
+      expect(await preview.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1200);
+
+      const [png] = await Promise.all([page.waitForEvent("download"), card.getByRole("button", { name: "Save PNG" }).click()]);
+      expect(png.suggestedFilename()).toBe("maat-brief-1-mark.png");
+      expect(pngSize(await readFile((await png.path())!))).toEqual({ png: "PNG", width: 2400, height: 1350 });
+      await expect(card.locator("[data-card-saved]")).toHaveText("Saved maat-brief-1-mark.png.");
+
+      const [svgFile] = await Promise.all([page.waitForEvent("download"), card.getByRole("button", { name: "Save SVG" }).click()]);
+      expect(svgFile.suggestedFilename()).toBe("maat-brief-1-mark.svg");
+      const svg = await readFile((await svgFile.path())!, "utf8");
+      expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="1200" height="675"/);
+      expect(svg).toContain("Buy 40 USD of NVDAc now.");
+      expect(svg).toContain("Decoration, not proof");
+
+      const { violations } = await new AxeBuilder({ page }).include('[data-brief-id="1"]').analyze();
+      expect(violations.map((v) => v.id)).toEqual([]);
+      expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+      await card.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/screens/ask-brief-card-${width}.png` });
+      expect(errors).toEqual([]);
+    });
+  }
 });
 
 test.describe("/ask's feed while the agent's journal is not published", () => {
