@@ -87,7 +87,7 @@ export function cardHost(): string {
   return window.location.host;
 }
 
-type Saved ={ state: "idle" } | { state: "making" } | { state: "saved"; name: string } | { state: "failed" };
+type Saved = { state: "idle" } | { state: "making" } | { state: "saved"; name: string } | { state: "failed" };
 
 /**
  * "Save your brief's mark" (traction plan S5): a preview of the card (lib/sigil/card.ts), made in this browser from the
@@ -119,7 +119,7 @@ export function BriefCard({ id, txHash, logIndex, from, text, yours }: { id: num
     saved.state === "making"
       ? "Drawing the PNG…"
       : saved.state === "saved"
-        ? `Saved ${saved.name}.`
+        ? `Handed ${saved.name} to your browser's downloads.`
         : saved.state === "failed"
           ? "This browser could not draw the PNG. Save the SVG instead."
           : "";

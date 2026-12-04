@@ -313,7 +313,7 @@ test.describe("/ask's feed as weighings, with a test MaatInbox, a published jour
       const [png] = await Promise.all([page.waitForEvent("download"), card.getByRole("button", { name: "Save PNG" }).click()]);
       expect(png.suggestedFilename()).toBe("maat-brief-1-mark.png");
       expect(pngSize(await readFile((await png.path())!))).toEqual({ png: "PNG", width: 2400, height: 1350 });
-      await expect(card.locator("[data-card-saved]")).toHaveText("Saved maat-brief-1-mark.png.");
+      await expect(card.locator("[data-card-saved]")).toHaveText("Handed maat-brief-1-mark.png to your browser's downloads.");
 
       const [svgFile] = await Promise.all([page.waitForEvent("download"), card.getByRole("button", { name: "Save SVG" }).click()]);
       expect(svgFile.suggestedFilename()).toBe("maat-brief-1-mark.svg");

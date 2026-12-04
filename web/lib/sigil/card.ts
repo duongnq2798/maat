@@ -23,8 +23,8 @@ export const BRIEF_CARD = {
   textBottom: 470,
   /**
    * The brief's type, largest first: the card takes the largest size the whole brief fits at, so a short brief fills the
-   * column and the longest the inbox takes (280 bytes) still fits. `per` is the code points a line holds at a mono advance
-   * of 0.6 em in 608 px; `lines` how many fit between textTop and textBottom.
+   * column and the longest the inbox takes (280 bytes) still fits. `per` is the columns a line holds at a mono advance
+   * of 0.6 em in 608 px (a wide character takes two, columns()); `lines` how many fit between textTop and textBottom.
    */
   tiers: [
     { size: 40, lh: 52, per: 25, lines: 5 },
@@ -67,33 +67,52 @@ export function xmlText(text: string): string {
 }
 
 /**
- * `text` in lines of at most `width` code points: the sender's own line breaks kept, lines broken between words, a word
- * longer than a line broken inside it. Past `max` lines, the last one ends in "…" and `cut` is true.
+ * Code points a mono face draws two columns wide: CJK, Hangul, kana, fullwidth forms and emoji. Counted as one, a brief
+ * in any of them would run off the card's column.
+ */
+const WIDE =
+  /[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏ꥠ-꥿가-힣豈-﫿︰-﹏＀-｠￠-￦\u{1F000}-\u{1FAFF}\u{20000}-\u{3FFFD}]|\p{Extended_Pictographic}/u;
+
+/** The columns a code point takes in a mono line: two for a wide one, one for any other. */
+const colOf = (ch: string) => (WIDE.test(ch) ? 2 : 1);
+
+/** The columns `text` takes in a mono line. */
+export const columns = (text: string) => [...text].reduce((n, ch) => n + colOf(ch), 0);
+
+/**
+ * `text` in lines of at most `width` columns (columns(): a wide character takes two): the sender's own line breaks
+ * kept, lines broken between words, a word longer than a line broken inside it, never inside a code point. Past `max`
+ * lines, the last one ends in "…" and `cut` is true.
  */
 export function wrapPlain(text: string, width: number, max: number): { lines: string[]; cut: boolean } {
   const out: string[] = [];
   for (const para of text.split("\n")) {
-    let line: string[] = [];
+    let line = "";
     for (const word of para.split(/ +/).filter((w) => w !== "")) {
-      let w = [...word];
-      if (line.length > 0 && line.length + 1 + w.length <= width) {
-        line.push(" ", ...w);
+      if (line !== "" && columns(line) + 1 + columns(word) <= width) {
+        line += ` ${word}`;
         continue;
       }
-      if (line.length > 0) out.push(line.join(""));
-      line = [];
-      while (w.length > width) {
-        out.push(w.slice(0, width).join(""));
-        w = w.slice(width);
+      if (line !== "") out.push(line);
+      line = "";
+      for (const ch of word) {
+        if (line !== "" && columns(line) + colOf(ch) > width) {
+          out.push(line);
+          line = "";
+        }
+        line += ch;
       }
-      line = w;
     }
-    out.push(line.join(""));
+    out.push(line);
   }
   while (out.length > 0 && out[out.length - 1] === "") out.pop();
   if (out.length <= max) return { lines: out, cut: false };
-  const last = [...out[max - 1]!].slice(0, width - 1).join("").trimEnd();
-  return { lines: [...out.slice(0, max - 1), `${last}…`], cut: true };
+  let last = "";
+  for (const ch of out[max - 1]!) {
+    if (columns(last) + colOf(ch) > width - 1) break;
+    last += ch;
+  }
+  return { lines: [...out.slice(0, max - 1), `${last.trimEnd()}…`], cut: true };
 }
 
 const text = (x: number, y: number, body: string, a: Record<string, string | number>) =>

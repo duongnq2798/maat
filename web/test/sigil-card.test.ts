@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PALETTE } from "@/brand/mark";
 import { plainBriefText } from "@/lib/chain/inbox";
-import { BRIEF_CARD, briefCardFile, briefCardSvg, fitBrief, wrapPlain, xmlText } from "@/lib/sigil/card";
+import { BRIEF_CARD, briefCardFile, briefCardSvg, columns, fitBrief, wrapPlain, xmlText } from "@/lib/sigil/card";
 import { decisionSeed } from "@/lib/sigil/seed";
 import { briefParts, briefShape } from "@/lib/sigil/brief";
 
@@ -23,7 +23,22 @@ describe("wrapPlain", () => {
 
   it("counts code points, so an emoji or an astral letter is never split", () => {
     const e = U(0x1f600);
-    expect(wrapPlain(`${e}${e}${e}`, 2, 9).lines).toEqual([`${e}${e}`, e]);
+    expect(wrapPlain(`${e}${e}${e}`, 4, 9).lines).toEqual([`${e}${e}`, e]);
+    const g = U(0x10348);
+    expect(wrapPlain(`${g}${g}${g}`, 2, 9).lines).toEqual([`${g}${g}`, g]);
+  });
+
+  it("gives a wide character (CJK, Hangul, fullwidth, emoji) two columns, as a mono face draws it", () => {
+    expect(columns("ab")).toBe(2);
+    expect(columns("中文")).toBe(4);
+    expect(columns("가")).toBe(2);
+    expect(columns("Ａ")).toBe(2);
+    expect(columns(U(0x1f600))).toBe(2);
+    expect(wrapPlain("中文字", 4, 9).lines).toEqual(["中文", "字"]);
+    expect(wrapPlain("ab 中文", 5, 9).lines).toEqual(["ab", "中文"]);
+    const r = wrapPlain("中".repeat(9), 4, 2);
+    expect(r.cut).toBe(true);
+    for (const l of r.lines) expect(columns(l)).toBeLessThanOrEqual(4);
   });
 
   it("cuts at the last line with an ellipsis and says it did", () => {
@@ -88,6 +103,16 @@ describe("briefCardSvg: the card a sender saves (traction plan S5)", () => {
     expect(fit.lines.join(" ").replace(/\s+/g, " ")).toBe(longest.trim().replace(/\s+/g, " "));
     for (const l of fit.lines) expect([...l].length).toBeLessThanOrEqual(fit.tier.per);
     expect(texts(card(longest)).join("\n")).not.toMatch(/cut here/);
+  });
+
+  it("keeps a brief in wide characters inside the column: the longest in CJK or emoji fits, a line never past its tier", () => {
+    for (const ch of ["中", U(0x1f600)]) {
+      const longest = ch.repeat(Math.floor(280 / new TextEncoder().encode(ch).length));
+      const fit = fitBrief(longest);
+      expect(fit.cut, ch).toBe(false);
+      expect(fit.lines.join(""), ch).toBe(longest);
+      for (const l of fit.lines) expect(columns(l), ch).toBeLessThanOrEqual(fit.tier.per);
+    }
   });
 
   it("keeps every tier's lines inside the column and its band", () => {

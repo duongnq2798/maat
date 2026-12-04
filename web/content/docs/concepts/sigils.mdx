@@ -56,4 +56,4 @@ npm run sigil -- --hash 0x… --log-index 57 --kind refused --action BUY --check
 
 The first command draws recorded Decision 3. The second draws any mark from its inputs, read off the Decision log on Basescan: the transaction hash, the log's index, the verdict, the action and, for a refusal, where its reason sits on the path ([refusal codes](/docs/concepts/refusal-codes)). The same inputs for every recorded Decision, with each drawing, are at [`/data/sigils.json`](/data/sigils.json). A brief's mark takes `--kind brief` and no action.
 
-Sigils are drawings of Decisions, not assets: nothing is minted and no transaction is sent to draw one.
+Sigils are drawings of Decisions and briefs, not assets: nothing is minted and no transaction is sent to draw one.
