@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { EvidenceChip } from "@/components/ui/EvidenceChip";
 import { formatInt } from "@/content/format";
@@ -6,6 +7,7 @@ import {
   FUZZ_LINE,
   REHEARSAL_FOOT,
   REHEARSAL_ID,
+  REHEARSAL_LEAD,
   REHEARSAL_LINKS,
   REHEARSAL_TITLE,
   REPLAY_LABEL,
@@ -31,6 +33,12 @@ export const REHEARSAL_DOWN = {
  * The sieve's dots as one HTML string, a hollow dot per proposal and the ones that would have broken a rule filled,
  * last, so they sit on the bottom row the pipe leaves from. A string, so the page's payload carries no element per dot.
  */
+/**
+ * The grid column the first dot starts at, so that every row after it is whole and the filled ones close the bottom
+ * row together: the short row stands on top, flush right, never under the grid as a stray pair.
+ */
+const firstColumn = (count: number, cols: number) => (count % cols === 0 ? 1 : cols - (count % cols) + 1);
+
 const dots = (hollow: number, filled: number) => '<i class="sv-d"></i>'.repeat(hollow) + '<i class="sv-d sv-f"></i>'.repeat(filled);
 
 /** A chip and its file's label, word for word, in the ledger voice. */
@@ -62,12 +70,16 @@ export function Rehearsal({ page = "landing" }: { page?: "landing" | "proof" }) 
         <div data-sieve="" role="img" aria-label={SIEVE_LABEL} className="sv">
           <div>
             <p className="sv-k">{`${n(SIEVE.proposals)} proposals`}</p>
-            <div className="sv-dots" dangerouslySetInnerHTML={{ __html: dots(SIEVE.proposals - SIEVE.breach, SIEVE.breach) }} />
+            <div
+              className="sv-dots"
+              style={{ "--sv-s": firstColumn(SIEVE.proposals, 11), "--sv-s-sm": firstColumn(SIEVE.proposals, 17) } as CSSProperties}
+              dangerouslySetInnerHTML={{ __html: dots(SIEVE.proposals - SIEVE.breach, SIEVE.breach) }}
+            />
           </div>
           <i className="sv-pipe" />
           <div>
             <p className="sv-k">{`${n(SIEVE.reached)} reached the vault`}</p>
-            <div className="sv-dots" dangerouslySetInnerHTML={{ __html: dots(0, SIEVE.reached) }} />
+            <div className="sv-dots sv-few" dangerouslySetInnerHTML={{ __html: dots(0, SIEVE.reached) }} />
           </div>
           <i className="sv-pipe" />
           <p className="sv-end">
@@ -120,6 +132,9 @@ export function Rehearsal({ page = "landing" }: { page?: "landing" | "proof" }) 
         <h2 id="rehearsal-title" className="m-0 max-w-[720px] text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink">
           {REHEARSAL_TITLE}
         </h2>
+        <p data-rehearsal-lead="" className="m-0 -mt-2 max-w-[72ch] text-pretty text-[16px] leading-[1.5] text-ink-body">
+          {REHEARSAL_LEAD}
+        </p>
         {figure}
       </section>
     );
@@ -127,7 +142,7 @@ export function Rehearsal({ page = "landing" }: { page?: "landing" | "proof" }) 
   return (
     <section id={REHEARSAL_ID} aria-labelledby="rehearsal-title">
       <div className="wrap flex flex-col gap-10 py-20 md:gap-14 md:py-32">
-        <SectionHeading id="rehearsal-title" title={REHEARSAL_TITLE} />
+        <SectionHeading id="rehearsal-title" layout="split" title={REHEARSAL_TITLE} lead={REHEARSAL_LEAD} />
         {figure}
       </div>
     </section>

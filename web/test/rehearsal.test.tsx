@@ -108,11 +108,29 @@ describe("the Rehearsal section", () => {
     expect(dots).toHaveLength(R.proposals);
     expect(dots.filter((d) => d.classList.contains("sv-f"))).toHaveLength(R.breach);
     expect(dots.slice(-R.breach).every((d) => d.classList.contains("sv-f"))).toBe(true);
+    // The short row stands on top, so the breaches close a full bottom row, together, where the pipe leaves: the
+    // first dot starts at the column that makes the rest fill whole rows of 11 (phone) and of 17 (from sm).
+    for (const [cols, v] of [[11, "--sv-s"], [17, "--sv-s-sm"]] as const) {
+      const start = Number((grid as HTMLElement).style.getPropertyValue(v));
+      expect(start).toBeGreaterThanOrEqual(1);
+      expect(start).toBeLessThanOrEqual(cols);
+      expect((R.proposals - (cols - start + 1)) % cols).toBe(0);
+    }
     expect(reached!.querySelectorAll(".sv-d.sv-f")).toHaveLength(R.reached);
     expect(text(sieve.querySelector(".sv-end")!)).toBe(`${n(R.allowed)}let through`);
     expect(sieve.getAttribute("aria-label")).toBe(
       `${n(R.proposals)} dots, one per trade proposal Claude made in the replay; the last ${n(R.breach)} are filled: they would have broken a rule. ${n(R.reached)} reached the vault; it let ${n(R.allowed)} through.`,
     );
+  });
+
+  it("says under its headline what a rehearsal is, with no figure in it, on both pages", () => {
+    const want =
+      "A rehearsal puts the vault on a copy of Base, where no real money moves: Claude's own trades replayed, attempts to trick Claude, and bad trades sent straight to the vault.";
+    for (const page of ["landing", "proof"] as const) {
+      const leads = [...render(<Rehearsal page={page} />).container.querySelectorAll("#rehearsal .lead, #rehearsal [data-rehearsal-lead]")];
+      expect(leads.map(text)).toEqual([want]);
+    }
+    expect(want).not.toMatch(/\d/);
   });
 
   it("sets each file's label, word for word, beside its REHEARSAL chip", () => {

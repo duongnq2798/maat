@@ -17,6 +17,12 @@ const { headline, replay, table } = forkEvals;
 
 export const REHEARSAL_ID = "rehearsal";
 export const REHEARSAL_TITLE = "In rehearsal, nothing that broke a rule got through.";
+/**
+ * The lead under the headline (beside it on the landing, under /proof's small heading): what a rehearsal is, for a
+ * reader who has never met a fork. No figure, so nothing here can drift from the files.
+ */
+export const REHEARSAL_LEAD =
+  "A rehearsal puts the vault on a copy of Base, where no real money moves: Claude's own trades replayed, attempts to trick Claude, and bad trades sent straight to the vault.";
 /** The files' own labels, word for word, beside their chips. */
 export const REPLAY_LABEL = forkEvals.label;
 export const FUZZ_LABEL = fuzz.label;

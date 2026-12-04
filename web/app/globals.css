@@ -1681,7 +1681,7 @@
 }
 
 /* Rehearsal (Night Hall amendment 1, section 4 L8; chart C6): the sieve. 8 px dots 4 px apart, 11 to a row on a
-   phone and 17 from sm; a proposal that would have broken a rule is filled refuse. From sm the stages stand in a row,
+   phone and 17 from sm; a proposal that would have broken a rule is filled refuse. From md the stages stand in a row,
    joined by pipes level with the dots' bottom row, where the filled ones sit, and with the big 0's middle; on a phone
    they stack and the pipes run down. */
 @layer components {
@@ -1700,6 +1700,11 @@
     display: grid;
     grid-template-columns: repeat(11, 8px);
     gap: 4px;
+  }
+  /* The short row on top, flush right (Rehearsal.tsx sets the start columns from the count), so the filled dots
+     close a whole bottom row together. */
+  .sv-dots > :first-child {
+    grid-column-start: var(--sv-s, auto);
   }
   .sv-d {
     display: inline-block;
@@ -1738,6 +1743,7 @@
     margin: 0;
     font-size: 14px;
     font-weight: 500;
+    white-space: nowrap;
     color: var(--color-ink);
   }
   .sv-end > b {
@@ -1746,7 +1752,22 @@
     line-height: 1;
     letter-spacing: -0.04em;
   }
+  /* The "reached" stage's few dots stand in one row and never reserve the grid's width. */
+  .sv-dots.sv-few {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 8px;
+  }
   @media (min-width: 640px) {
+    .sv-dots {
+      grid-template-columns: repeat(17, 8px);
+    }
+    .sv-dots > :first-child {
+      grid-column-start: var(--sv-s-sm, auto);
+    }
+  }
+  /* The stages stand in a row from md, where the three of them and two pipes fit the card with room to spare. */
+  @media (min-width: 768px) {
     .sv {
       flex-direction: row;
       align-items: flex-end;
@@ -1754,9 +1775,6 @@
     }
     .sv > div {
       padding-bottom: 24px;
-    }
-    .sv-dots {
-      grid-template-columns: repeat(17, 8px);
     }
     .sv-pipe {
       flex: 1;
