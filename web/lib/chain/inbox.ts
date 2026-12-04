@@ -546,6 +546,8 @@ export interface Weighing {
   /** The brief through plainBriefText. */
   text: string;
   txHash: Hash;
+  /** The Brief log's index in its transaction: with txHash, the seed of the brief's mark (lib/sigil/seed.ts). */
+  logIndex: number;
   /** Whether the sender is in /proof's team set; null while that set is not read, or its trace is incomplete. */
   team: boolean | null;
   /** `text` says it in one line; `quote` is Claude's reply alone, for a reply the agent journaled, shown as Claude's words. */
@@ -686,6 +688,7 @@ export function weighings(s: WeighingSources): Weighing[] {
         sender: shortAddress(b.from),
         text: plainBriefText(b.text),
         txHash: b.txHash,
+        logIndex: b.logIndex,
         team: isTeam(s.team, b.from),
         reply,
         seal: sealLine(reply.row, b, s.journal, s.verdicts),

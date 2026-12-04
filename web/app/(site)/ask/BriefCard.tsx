@@ -1,0 +1,116 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import type { Address, Hash } from "viem";
+import { Sigil } from "@/components/ui/Sigil";
+import { briefCardFile, briefCardSvg, BRIEF_CARD } from "@/lib/sigil/card";
+import { decisionSeed } from "@/lib/sigil/seed";
+import { sigilShape } from "@/lib/sigil/shape";
+
+/**
+ * A brief's mark (traction plan T8): the sigil engine's "brief" kind, seeded by decisionSeed(txHash, logIndex) of its
+ * Brief log, drawn on paper. aria-hidden, as every sigil: the row's head names the brief in words, and the mark is
+ * decoration. This module loads in its own chunk once the feed has a brief (BriefFeed.tsx), so /ask's first scripts
+ * stay as they were.
+ */
+export function BriefMark({ txHash, logIndex, size }: { txHash: Hash; logIndex: number; size: number }) {
+  const shape = useMemo(() => sigilShape({ seed: decisionSeed(txHash, logIndex), kind: "brief", size }), [txHash, logIndex, size]);
+  return <Sigil shape={shape} tone="paper" size={size} className="block" />;
+}
+
+/** Hands the reader a file the page made: an <a download> on a blob URL, clicked once, then let go. */
+function saveFile(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.rel = "noopener";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** The card's SVG drawn at twice its size on a canvas, as PNG. Nothing leaves the browser. */
+async function pngOf(svg: string): Promise<Blob> {
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = BRIEF_CARD.width * 2;
+    canvas.height = BRIEF_CARD.height * 2;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("no canvas");
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return await new Promise<Blob>((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error("no png"))), "image/png"));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+type Saved = { state: "idle" } | { state: "making" } | { state: "saved"; name: string } | { state: "failed" };
+
+/**
+ * "Save your brief's mark" (traction plan S5): a preview of the card (lib/sigil/card.ts), made in this browser from the
+ * brief's transaction hash and its text as sent, and two buttons that hand it over as PNG or SVG. The brief reaches the
+ * card only as escaped text nodes, and the preview is an <img>, which runs nothing. The card is never minted, and both
+ * the lead line and the card say it is decoration, not proof.
+ */
+export function BriefCard({ id, txHash, logIndex, from, text, yours }: { id: number; txHash: Hash; logIndex: number; from: Address; text: string; yours: boolean }) {
+  const svg = useMemo(() => briefCardSvg({ id, txHash, logIndex, from, text, site: window.location.host }), [id, txHash, logIndex, from, text]);
+  const src = useMemo(() => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, [svg]);
+  const [saved, setSaved] = useState<Saved>({ state: "idle" });
+  const png = () => {
+    setSaved({ state: "making" });
+    pngOf(svg).then(
+      (blob) => {
+        const name = briefCardFile(id, "png");
+        saveFile(blob, name);
+        setSaved({ state: "saved", name });
+      },
+      () => setSaved({ state: "failed" }),
+    );
+  };
+  const svgFile = () => {
+    const name = briefCardFile(id, "svg");
+    saveFile(new Blob([svg], { type: "image/svg+xml" }), name);
+    setSaved({ state: "saved", name });
+  };
+  const status =
+    saved.state === "making"
+      ? "Drawing the PNG…"
+      : saved.state === "saved"
+        ? `Saved ${saved.name}.`
+        : saved.state === "failed"
+          ? "This browser could not draw the PNG. Save the SVG instead."
+          : "";
+  return (
+    <div data-brief-card={id} className="flex max-w-[720px] flex-col gap-3 rounded-[14px] border border-line bg-white p-3 sm:p-4">
+      <p className="m-0 text-[14px] leading-normal text-ink-body">
+        {yours ? "Save your brief's mark" : "Save this brief's mark"} (PNG or SVG). Drawn from {yours ? "your" : "its"} transaction hash. It is
+        decoration, not proof.
+      </p>
+      {/* A data: SVG the page just made, shown as an image: an <img> runs nothing inside it. */}
+      <img
+        src={src}
+        width={BRIEF_CARD.width}
+        height={BRIEF_CARD.height}
+        alt={`The card for brief #${id}: its mark, its text as sent, its sender and its transaction`}
+        className="block h-auto w-full rounded-[8px] border border-line"
+      />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <button type="button" onClick={png} disabled={saved.state === "making"} className="pill-line cursor-pointer disabled:cursor-wait">
+          Save PNG
+        </button>
+        <button type="button" onClick={svgFile} className="pill-line cursor-pointer">
+          Save SVG
+        </button>
+        <span aria-live="polite" data-card-saved={saved.state} className={`text-[13px] ${saved.state === "failed" ? "text-refuse" : "text-ink-2"}`}>
+          {status}
+        </span>
+      </div>
+    </div>
+  );
+}
