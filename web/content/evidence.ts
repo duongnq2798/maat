@@ -32,6 +32,10 @@ export const SURFACE_EVIDENCE = {
   "hero-fork": "rehearsal",
   /** The simulator (#try): the default mandate, evaluated in the browser, nothing sent. */
   try: "simulation",
+  /** Rehearsal (#rehearsal on the landing, and on /proof): the fork replay's sieve and its tiles (fork-evals.json). */
+  "rehearsal-replay": "rehearsal",
+  /** Rehearsal's fuzz line: the differential fuzz on a fork (fuzz.json). */
+  "rehearsal-fuzz": "rehearsal",
   /** /proof: counted from the Brief and Decision logs on Base mainnet. */
   proof: "real",
   /** /ledger/n: one Decision of the vault on Base mainnet, as this build recorded it. */
