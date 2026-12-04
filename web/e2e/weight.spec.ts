@@ -117,10 +117,17 @@ const FONT_TOLERANCE = 1_000;
  * /ask shares the landing's stylesheet, and the scale's rules add to it while the page itself does not change. CI
  * weighed /ask on feat/night-hall-living at JS 354,138 and CSS 16,962 (+1,132 on its CSS of 15,830 at 6a0e74ec), so
  * 522,908 B in all. Rounded as above: 523,500 is the need plus 0.11%. Its JS ratchet does not move.
+ *
+ * /ledger's total rose once, under the same ruling A4, for its night hall band (the Night Hall, section 5, PR 4
+ * feat/night-hall-bands): the record's nine marks at full grammar, server-rendered and again in the page's RSC payload,
+ * with the day labels, the lead and the legend, and the timeline's nine 28 px marks in the payload. CI weighed /ledger
+ * at HTML 24,028 and 516,753 B in all on main at 60a3b5f1, and on feat/night-hall-bands at HTML 30,899 (+6,871), JS
+ * 335,130 and CSS 17,078, so 523,893 B in all. Rounded as above: 524,500 is the need plus 0.12%. Its JS ratchet does
+ * not move.
  */
 const RATCHETS = {
   "/ask": { js: 354_500, total: 523_500 },
-  "/ledger": { js: 339_000, total: 520_000 },
+  "/ledger": { js: 339_000, total: 524_500 },
   "/proof": { js: 329_000, total: 496_000 },
   "/gap-index": { js: 156_000, total: 598_000 },
 } as const;

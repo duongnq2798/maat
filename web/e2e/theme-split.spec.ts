@@ -180,17 +180,26 @@ test("keyboard focus rings in Base Blue on paper and in pass-lit inside the band
   expect(await tile.evaluate((el) => getComputedStyle(el).outlineColor)).toBe(PASS_LIT);
 });
 
-for (const path of ["/ask", "/now", "/gap-index", "/ledger", "/ledger/3", "/proof"]) {
-  test(`${path} stays on the light faceplate`, async ({ page }) => {
+// /ledger and /ledger/<n> stay light and gain one night hall band each, under the Nav (the Night Hall, section 5;
+// amendment 1, section 1.2): their only [data-world]. The other light pages have none.
+for (const [path, band] of [
+  ["/ask", null],
+  ["/now", null],
+  ["/gap-index", null],
+  ["/ledger", "record"],
+  ["/ledger/3", "decision"],
+  ["/proof", null],
+] as const) {
+  test(`${path} stays on the light faceplate${band ? ", with its one night hall band" : ""}`, async ({ page }) => {
     await offline(page);
     await page.goto(path, { waitUntil: "domcontentloaded" });
     const s = await page.evaluate(() => ({
       bg: getComputedStyle(document.body).backgroundColor,
-      worlds: document.querySelectorAll("[data-world]").length,
+      worlds: [...document.querySelectorAll("[data-world]")].map((el) => `${el.getAttribute("data-world")}:${el.getAttribute("data-hall-band")}`),
       theme: [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.getAttribute("content")),
     }));
     expect(s.bg).toBe(WHITE);
-    expect(s.worlds).toBe(0);
+    expect(s.worlds).toEqual(band ? [`night:${band}`] : []);
     expect(s.theme).not.toContain("#080B18");
   });
 }
