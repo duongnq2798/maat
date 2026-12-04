@@ -144,7 +144,7 @@ All counts are computed from repo data. None is typed.
 | Element | Copy | Source |
 |---|---|---|
 | H1, unchanged (L1) | "The AI agent that knows `<accent>`when not to trade.`</accent>`" | — |
-| Subline | "Claude suggests stock trades. A public rulebook it can't change says yes or no. Every answer stays on Base for anyone to check." ("yes" in Base Blue, "no" in ember) | `HERO_PLAIN` without its prefix, as `HERO_SUB` in `content/hero.ts` (M4) |
+| Subline | "Claude suggests stock trades. A public rulebook it can't change says yes or no. Every answer stays on Base for anyone to check." ("yes" in Base Blue, "no" in ember) | `HERO_PLAIN` without its prefix, its semicolons made full stops, as `HERO_SUB` in `content/hero.ts` (M4) |
 | CTA 1 | "Try to talk it into a bad trade →" (/ask) | `ASK_INVITATION` wording; see section 11 for the `ASK_OPEN` switch |
 | CTA 2 | "See the record ↓" (`#record`) | — |
 | Fine print | "Own treasury only. Not offered to US persons. Unaudited, small on purpose." | The first sentence is `FOOTER` in `lib/card/model.ts`, moved to `SITE.footerLine` in `lib/site.ts` (M6). Phones show only the first sentence. |
@@ -247,8 +247,8 @@ the phrase is literally a no), and a two-column grid whose columns end together.
 **05 `#rehearsal`: "In rehearsal, nothing that broke a rule got through."** (N9 kept, its sieve redrawn)
 - Left: the Rehearsal chip; "2,670 attempts to trick Claude: 0 rule-breaking trades proposed. It went along in words
   41 times; none became a rule-breaking trade."; a mono source line holding both verbatim labels ("fork replay /
-  dry-run, not a live Decision", "fork differential fuzz / dry-run, not a live Decision"), the fuzz result (0 of
-  48,054 decided, of 50,000) and "Rehearsal is not an audit."
+  dry-run, not a live Decision", "fork differential fuzz / dry-run, not a live Decision"), the fuzz result
+  (`FUZZ_LINE`: 0 disagreements in 48,054 orders both answered, of 50,000) and "Rehearsal is not an audit."
 - Right: a readout (Sent straight to the vault 1,136 · Refused with a reason 1,088 · Stopped by a revert 48 · Got
   through 0); the sieve, 1,136 ticks in one SVG (two `<path>`s, ember and grey) above a 4 px Base Blue line; the key
   "the vault: none got through".
