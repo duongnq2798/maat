@@ -38,6 +38,10 @@ export const SURFACE_EVIDENCE = {
   "rehearsal-fuzz": "rehearsal",
   /** /proof: counted from the Brief and Decision logs on Base mainnet. */
   proof: "real",
+  /** /proof's plain summary (P1-6), its real line: the vault's Decisions on Base mainnet (content/proof-summary.ts). */
+  "proof-summary-real": "real",
+  /** /proof's plain summary, its rehearsal line: the fork evals' headline, "fork replay / dry-run, not a live Decision". */
+  "proof-summary-rehearsal": "rehearsal",
   /** /ledger/n: one Decision of the vault on Base mainnet, as this build recorded it. */
   "ledger-decision": "real",
 } as const satisfies Record<string, Evidence>;
