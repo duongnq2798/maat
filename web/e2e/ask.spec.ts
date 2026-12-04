@@ -771,6 +771,9 @@ test.describe("/ask's free check comes first and hands off into the brief, with 
       expect(seen.methods).not.toContain("eth_sendTransaction");
       expect(seen.methods).not.toContain("eth_sendRawTransaction");
       expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+      // The answer's stamp prints 1.2 s after the check (its fade-in, app/globals.css .weigh-stamp). axe weighs it at rest:
+      // mid-fade it reads as faint ink, and a slow runner reaches this line inside the fade.
+      await page.locator(".weigh-stamp").evaluateAll((els) => Promise.all(els.flatMap((e) => e.getAnimations().map((a) => a.finished))));
       expect(await serious(page)).toEqual([]);
       await page.screenshot({ path: `test-results/screens/ask-handoff-filled-${width}x${height}.png` });
       expect(errors).toEqual([]);
