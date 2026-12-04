@@ -9,6 +9,7 @@ import { CLAUDE_WORDS, quoted } from "@/components/ui/ClaudeWords";
 import { DECISION_ORDER, decisionNumber } from "@/content/decision-numbers";
 import { DECISION_PAGES, decisionHeading, decisionOgImage, decisionPage, decisionPath, hashGroups } from "@/content/decision-pages";
 import { formatInt } from "@/content/format";
+import { glue, storyAnswer, storySentence, storyWhat, storyWho, storyWhy, lookCostLine } from "@/lib/story/sentence";
 import { HERO_REASON_NEXT, HERO_REASON_TX, heroReason } from "@/content/hero-reason";
 import { RECORDED_CALLDATA } from "@/content/recorded-calldata";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
@@ -93,7 +94,9 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
     const { container } = await view(String(p.n));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(decisionHeading(p));
     expect(container.querySelector("[data-recorded]")).toHaveTextContent("Recorded with this build from Base mainnet. This page reads Base only when you replay the Decision");
-    const facts = screen.getByRole("heading", { level: 2, name: "The Decision" }).parentElement!;
+    const facts = container.querySelector<HTMLElement>("[data-decision-facts]")!;
+    // The record's fields wait under "Check it yourself", after the plain receipt.
+    expect(facts.closest("section")).toBe(screen.getByRole("heading", { level: 2, name: "Check it yourself" }).parentElement);
     expect(within(facts).getByText("agent")).toHaveAttribute("data-sender-label", "agent");
     expect(facts).toHaveTextContent(`${formatInt(Number(p.log.blockNumber))} · log ${formatInt(p.log.logIndex)}`);
     expect(facts).toHaveTextContent(`${p.row.timeLabel} ET`);
@@ -132,7 +135,7 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
     for (const p of probes) {
       expect(p.probe!.startsWith(PROBE_TEXT_PREFIX)).toBe(true);
       const { container, unmount } = await view(String(p.n));
-      expect(screen.getByRole("heading", { level: 2, name: "Probe note, in the calldata" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 3, name: "Probe note, in the calldata" })).toBeInTheDocument();
       expect(container.querySelector("[data-probe-note]")).toHaveTextContent(p.probe!);
       expect(container).toHaveTextContent("A fixed-time check the owner scheduled, not a Claude proposal");
       expect(container.querySelector("[data-claude-reason]")).toBeNull();
@@ -153,7 +156,7 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
       expect(p.log.bill!.owner).toBe(txs.owner);
       const { container, unmount } = await view(String(p.n));
       expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(`Paid: Compute bill ${p.row.amountLabel}`);
-      expect(screen.getByRole("heading", { level: 2, name: "Bill note, in the calldata" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 3, name: "Bill note, in the calldata" })).toBeInTheDocument();
       expect(container.querySelector("[data-bill-note]")).toHaveTextContent(p.bill!);
       expect(container.querySelector("[data-paid-to]")).toHaveTextContent(p.log.bill!.payee);
       expect(container).toHaveTextContent("The vault's owner, the only payee on its allowlist when it paid.");
@@ -174,7 +177,7 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
       const { container, unmount } = await view(String(p.n));
       expect(container.querySelector("[data-claude-reason]")).toBeNull();
       expect(screen.queryByRole("heading", { name: "Claude's reason" })).toBeNull();
-      expect(within(screen.getByRole("heading", { level: 2, name: "The Decision" }).parentElement!).getByText(p.sender)).toBeInTheDocument();
+      expect(within(container.querySelector<HTMLElement>("[data-decision-facts]")!).getByText(p.sender)).toBeInTheDocument();
       unmount();
     }
   });
@@ -216,8 +219,9 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
     expect(call.blobHash).toBe(rationaleHash);
     expect(section.querySelector("[data-check-builder]")).toHaveTextContent(`a Base Builder Code (ERC-8021), ${call.codes!.join(", ")},`);
     expect(within(section).getByRole("region", { name: "Decision event in Solidity" })).toHaveAttribute("tabindex", "0");
-    // Its Basescan link and the 'Success' note stay with the Decision's facts, once each.
-    expect(container.querySelectorAll(`a[href="${basescanDecision(p.log.transactionHash)}"]`)).toHaveLength(1);
+    // Its Basescan link twice: the plain receipt's "Public receipt", and the record's own beside the whole hash.
+    const links = [...container.querySelectorAll(`a[href="${basescanDecision(p.log.transactionHash)}"]`)];
+    expect(links.map((a) => a.textContent)).toEqual(["Public receipt ↗", "See it on Basescan ↗"]);
   });
 
   it("say the fingerprint line only where the note's keccak256 is the logged hash, and the Builder Code only where the calldata ends with one", async () => {
@@ -255,6 +259,54 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
     expect(decisionOgImage(p).url).toBe(`/og/ledger/${p.n}.png`);
     expect(String(meta.title)).toContain(decisionHeading(p));
     expect(meta.description).toContain(`Sender: ${p.sender}.`);
+  });
+});
+
+// Story plan of 2026-12-03, P0-8: every page opens on the Decision in plain words, the technical record after it.
+describe("the plain receipt on every /ledger/<n>", () => {
+  it("opens with the generated sentence, then the receipt's six fields and the public receipt", async () => {
+    for (const p of DECISION_PAGES) {
+      const { container, unmount } = await view(String(p.n));
+      expect(container.querySelector("[data-story-sentence]")!.textContent).toBe(glue(storySentence(p)));
+      const receipt = container.querySelector<HTMLElement>("[data-plain-receipt]")!;
+      expect(within(receipt).getByRole("heading", { level: 2 })).toHaveTextContent("The receipt, in plain words");
+      const fields = [...receipt.querySelectorAll("[data-receipt-field]")].map((f) => f.getAttribute("data-receipt-field"));
+      expect(fields).toEqual(["who", "what", "when", "answer", "why", "receipt"]);
+      const field = (id: string) => receipt.querySelector(`[data-receipt-field="${id}"] dd`)!.textContent;
+      expect(field("who")).toBe(storyWho(p));
+      expect(field("what")).toBe(`${storyWhat(p)}${p.bill !== null ? lookCostLine() : ""}`);
+      expect(field("answer")).toContain(storyAnswer(p));
+      expect(field("why")).toBe(glue(storyWhy(p)));
+      const link = within(receipt).getByRole("link", { name: "Public receipt" });
+      expect(link).toHaveAttribute("href", basescanDecision(p.log.transactionHash));
+      expect(link).toHaveAttribute("title", p.log.transactionHash);
+      expect(within(receipt).getByRole("link", { name: "Check it yourself" })).toHaveAttribute("href", "#check-it-yourself");
+      unmount();
+    }
+  });
+
+  it("keeps block, units, gas, the whole hash and the note's code words out of the page until 'Check it yourself'", async () => {
+    for (const p of DECISION_PAGES) {
+      const { container, unmount } = await view(String(p.n));
+      const article = container.querySelector("[data-decision-page]")!;
+      const check = screen.getByRole("heading", { level: 2, name: "Check it yourself" }).parentElement!;
+      // Everything in the article before the check section, as a reader meets it.
+      const before = [...article.children].slice(0, [...article.children].indexOf(check)).map((el) => el.textContent).join(" ");
+      for (const word of [formatInt(Number(p.log.blockNumber)), "units in the log", formatInt(Number(p.log.gasUsed)), hashGroups(p.log.transactionHash)[0]!, "maat:v1", "keccak256", "calldata"]) {
+        expect(before, `Decision ${p.n}: ${word}`).not.toContain(word);
+      }
+      expect(check.textContent).toContain(formatInt(Number(p.log.blockNumber)));
+      expect(check.textContent).toContain("units in the log");
+      unmount();
+    }
+  });
+
+  it("puts what a look costs beside the compute bill only, never on a trade's page", async () => {
+    for (const p of DECISION_PAGES) {
+      const { container, unmount } = await view(String(p.n));
+      expect(container.querySelector("[data-look-cost]") !== null, `Decision ${p.n}`).toBe(p.bill !== null);
+      unmount();
+    }
   });
 });
 
