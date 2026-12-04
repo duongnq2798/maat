@@ -79,6 +79,15 @@ describe("Decision n's band, on /ledger/<n>", () => {
     expect(section.querySelector("[data-band-verdict]")).toHaveTextContent(`${band.verdict.word} · ${band.verdict.reason}`);
     expect(section.querySelector("[data-band-code]")).toHaveTextContent(band.verdict.code);
     expect(section.querySelector("[data-band-sender]")).toHaveTextContent(band.sender);
+    // A narrow column never starts a line with the middle dot: it is held to the verdict's word.
+    const word = section.querySelector("[data-band-verdict] [data-band-word]")!;
+    expect(word.textContent).toBe(`${band.verdict.word} ·`);
+    expect(word).toHaveClass("whitespace-nowrap");
+    expect(section.querySelector("[data-band-verdict] [data-band-reason]")).toHaveClass("inline-block");
+    expect(section.querySelector("[data-band-reason]")!.textContent).toBe(band.verdict.reason);
+    // The code breaks only after an underscore, never before its closing bracket.
+    expect(section.querySelectorAll("[data-band-code] wbr")).toHaveLength(band.verdict.code.split("_").length - 1);
+    expect(section.querySelector("[data-band-code]")).not.toHaveStyle({ overflowWrap: "anywhere" });
     // Its words are not a heading: the page's h1 stays the first heading, and the band names itself.
     expect(section.querySelector("h1, h2, h3")).toBeNull();
     expect(section).toHaveAccessibleName(`Decision ${n}'s mark`);

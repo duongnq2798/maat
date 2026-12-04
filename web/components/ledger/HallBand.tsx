@@ -19,8 +19,14 @@ import { WALL_LEAD } from "@/lib/sigil/wall";
  * middle term is under `small`, and from it far over `large`, so it is one size or the other, as a media query would be.
  */
 
-/** A length that is `small` below a min-width breakpoint (in px) and `large` from it. */
-const step = (small: number, large: number, bp: number) => `clamp(${small}px, calc(${small}px + (100vw - ${bp - 1}px) * 400), ${large}px)`;
+/**
+ * A length that is `small` below a min-width breakpoint (in px) and `large` from it. With `floorVw`, the small size
+ * yields to that share of the viewport where it is the smaller (min(small, floorVw)), so the narrowest phones keep room.
+ */
+const step = (small: number, large: number, bp: number, floorVw?: number) => {
+  const low = floorVw === undefined ? `${small}px` : `min(${small}px, ${floorVw}vw)`;
+  return `clamp(${low}, calc(${small}px + (100vw - ${bp - 1}px) * 400), ${large}px)`;
+};
 /** Tailwind's sm and md, in px. */
 const SM = 640;
 const MD = 768;
@@ -84,11 +90,13 @@ const BAND = "relative isolate overflow-hidden border-y border-night-line";
 export function DecisionBand({ page }: { page: DecisionPage }) {
   const band = decisionBand(page);
   const kind = band.sigil.kind;
-  const markSize = step(120, 160, SM);
+  // Below about 353 px (a 320 px phone) the mark and its niche shrink with the viewport, 120 x 152 at most, so the
+  // words beside them keep a column wide enough for "Market closed" and "(MARKET_CLOSED)" on one line each.
+  const markSize = step(120, 160, SM, 34);
   const niche: CSSProperties = {
     alignSelf: "flex-end",
     flexShrink: 0,
-    width: step(152, 216, SM),
+    width: step(152, 216, SM, 42),
     paddingTop: step(28, 40, SM),
     paddingBottom: 8,
   };
@@ -117,12 +125,20 @@ export function DecisionBand({ page }: { page: DecisionPage }) {
             className={`font-semibold ${WORD[kind]}`}
             style={{ fontSize: step(20, 28, SM), lineHeight: 1.15, letterSpacing: "-0.02em", textWrap: "balance" }}
           >
-            {band.verdict.word} · {band.verdict.reason}
+            {/* The word holds the middle dot, so a narrow column never starts a line with it, and the reason is one
+                inline block, so it moves to the next line whole ("Paid ·" over "All checks passed"), never split. */}
+            <span data-band-word="" className="whitespace-nowrap">
+              {`${band.verdict.word} ·`}
+            </span>{" "}
+            <span data-band-reason="" className="inline-block">
+              {band.verdict.reason}
+            </span>
           </span>{" "}
-          <span data-band-code="" className="font-mono text-sm text-lcd-2" style={{ overflowWrap: "anywhere" }}>
-            {band.verdict.code}
+          {/* The code breaks only after an underscore, never before its closing bracket. */}
+          <span data-band-code="" className="font-mono text-sm text-lcd-2">
+            {band.verdict.code.split("_").flatMap((part, i, parts) => (i === parts.length - 1 ? [part] : [`${part}_`, <wbr key={i} />]))}
           </span>{" "}
-          <span data-band-sender="" className="text-sm text-lcd-2">
+          <span data-band-sender="" className="text-sm text-lcd-2" style={{ textWrap: "balance" }}>
             {band.sender}
           </span>
         </p>

@@ -84,6 +84,24 @@ for (const width of [320, 360, 768]) {
       const band = await bandOf(page, "decision");
       const words = await page.locator("[data-hall-band='decision'] p").boundingBox();
       expect(words!.y + words!.height, `Decision ${p.n}`).toBeLessThanOrEqual(band.top + band.height);
+      // No line starts with the middle dot, and the code's closing bracket never stands on a line alone.
+      expect(await page.locator("[data-band-word]").evaluate((el) => el.getClientRects().length), `Decision ${p.n}`).toBe(1);
+      // The reason moves to its own line whole when the word and it do not fit on one.
+      const [w, r] = await Promise.all(["[data-band-word]", "[data-band-reason]"].map((s) => page.locator(s).boundingBox()));
+      // (An inline block's box and an inline span's differ in height, so "on a later line" is "starts below the word's middle".)
+      if (r!.y > w!.y + w!.height / 2) expect(Math.round(r!.x), `Decision ${p.n}`).toBe(Math.round(w!.x));
+      const bracket = await page.locator("[data-band-code]").evaluate((el) => {
+        const text = el.lastChild!;
+        const at = (i: number) => {
+          const r = document.createRange();
+          r.setStart(text, i);
+          r.setEnd(text, i + 1);
+          return Math.round(r.getBoundingClientRect().top);
+        };
+        const n = text.textContent!.length;
+        return n < 2 ? 0 : at(n - 1) - at(n - 2);
+      });
+      expect(bracket, `Decision ${p.n}`).toBe(0);
     }
   });
 }
