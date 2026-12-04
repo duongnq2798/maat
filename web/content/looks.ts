@@ -140,6 +140,8 @@ if (sum((d) => d.proposals.length) !== runs.proposing) throw new Error("content/
 export const LOOK_DECISIONS = LOOK_DAYS.flatMap((d) => d.proposals.flatMap((p) => p.decisions));
 
 const n = formatInt;
+/** A clock with a no-break space before am or pm, so a line never ends on "7:05" with "am" below it. */
+const nb = (clock: string) => clock.replace(/ ([ap]m)$/, " $1");
 /** "every hour" for 60 minutes, else "every 30 minutes". */
 const every = (min: number | null) => (min === 60 ? "every hour" : `every ${min} minutes`);
 
@@ -149,7 +151,7 @@ export const LOOKS_ID = "looks";
 export const LOOKS_TITLE = `Maat's agent looked ${n(runs.n)} times. It chose not to trade ${n(runs.holds)}.`;
 
 /** The sub, the section's lead. */
-export const LOOKS_LEAD = `It looks ${every(runs.cadence.offMin)}, and every ${runs.cadence.sessionMin} minutes while NYSE (the New York Stock Exchange) is open. Each tick is one look, New York time, as of ${etWhen(Math.floor(Date.parse(tally.asOf) / 1000))}.`;
+export const LOOKS_LEAD = `It looks ${every(runs.cadence.offMin)}, and every ${runs.cadence.sessionMin} minutes while NYSE (the New York Stock Exchange) is open. Each tick is one look, New York time, as of ${nb(etWhen(Math.floor(Date.parse(tally.asOf) / 1000)))}.`;
 
 /** The chart's one sentence on top, which its role="img" is labelled by. */
 export const LOOKS_CAPTION = "One row per New York day, midnight to midnight: grey while NYSE is closed, white while it is open.";
@@ -169,8 +171,8 @@ function ringNote(): string {
   const onNight = (r: (typeof rings)[number]) =>
     (r.day === night && r.minute >= 18 * 60) || (next !== undefined && r.day === next && next.session !== null && r.minute < next.session.openMin);
   if (night.holiday === null || !rings.every(onNight)) return undated;
-  const firstAt = clock12(rings[0]!.minute);
-  const lastAt = clock12(rings.at(-1)!.minute);
+  const firstAt = nb(clock12(rings[0]!.minute));
+  const lastAt = nb(clock12(rings.at(-1)!.minute));
   return `${count} times the rebalance rule said trade while NYSE was closed; Claude waited. All ${count} fell on ${night.holiday} night, from ${firstAt} to ${lastAt}.`;
 }
 export const LOOKS_RING_NOTE = ringNote();

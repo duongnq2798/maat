@@ -19,6 +19,7 @@ const rounds = tally.rounds as unknown as [number, number, number][];
 const asOf = Math.floor(Date.parse(tally.asOf) / 1000);
 const n = (x: number) => x.toLocaleString("en-US");
 const clock = (sec: number) => etWhen(sec).split(", ")[1];
+const nb = (c: string) => c.replace(/ ([ap]m)$/, " $1");
 
 describe("the looks' words", () => {
   it("heads the section with the tally's looks and holds", () => {
@@ -31,7 +32,7 @@ describe("the looks' words", () => {
   it("states the cadence and the asOf time in New York", () => {
     expect(tally.runs.cadence.offMin).toBe(60);
     expect(LOOKS_LEAD).toBe(
-      `It looks every hour, and every ${tally.runs.cadence.sessionMin} minutes while NYSE (the New York Stock Exchange) is open. Each tick is one look, New York time, as of ${etWhen(asOf)}.`,
+      `It looks every hour, and every ${tally.runs.cadence.sessionMin} minutes while NYSE (the New York Stock Exchange) is open. Each tick is one look, New York time, as of ${nb(etWhen(asOf))}.`,
     );
   });
 
@@ -48,7 +49,7 @@ describe("the looks' words", () => {
     const count = n(rings.length);
     if (onNight && holiday !== undefined) {
       expect(LOOKS_RING_NOTE).toBe(
-        `${count} times the rebalance rule said trade while NYSE was closed; Claude waited. All ${count} fell on ${holiday} night, from ${clock(rings[0]!)} to ${clock(rings.at(-1)!)}.`,
+        `${count} times the rebalance rule said trade while NYSE was closed; Claude waited. All ${count} fell on ${holiday} night, from ${nb(clock(rings[0]!)!)} to ${nb(clock(rings.at(-1)!)!)}.`,
       );
       expect(LOOKS_RING_NOTE).toContain("Thanksgiving night");
     } else {
