@@ -120,7 +120,7 @@ describe("Claude's reason in the hero (content/hero-reason.ts)", () => {
     expect(reasonGloss("GOOGLc is at 0% against a 23.3% target.")).toBeNull();
   });
 
-  it("shows the trade, its verdict, the round, the quote and its three links, in a row under both hero columns from sm, beside the engine card from xl", () => {
+  it("shows the trade, its verdict, the round, the quote and its three links, in a row under both hero columns from sm, under the live strip from xl", () => {
     render(<Hero />);
     const grid = document.querySelector("#top [data-hero-card]")!.parentElement!.parentElement!;
     const fig = grid.lastElementChild as HTMLElement;
@@ -128,10 +128,13 @@ describe("Claude's reason in the hero (content/hero-reason.ts)", () => {
     expect(fig.tagName).toBe("FIGURE");
     // Below sm it shows in How it works instead (cold read of 2026-11-28, gap 6). From xl (since 2026-12-02) it fills
     // the left column beside the engine card; since amendment 1 (section 4 L1) under the live strip, in the hero's second
-    // row, beside the Weighbook and the engine card under it.
-    expect(fig.getAttribute("class")!.split(" ")).toEqual(
-      expect.arrayContaining(["col-span-full", "max-sm:hidden", "xl:col-span-1", "xl:col-start-1", "xl:row-start-2", "xl:row-span-2"]),
+    // row, beside the Weighbook. Since 2026-12-04 it is stacked from xl, its caption over the quote, and ends that
+    // column level with the Weighbook, so it spans no row the engine card holds (the hero's last, full-width row).
+    const cls = fig.getAttribute("class")!.split(" ");
+    expect(cls).toEqual(
+      expect.arrayContaining(["col-span-full", "max-sm:hidden", "xl:col-span-1", "xl:col-start-1", "xl:row-start-2", "xl:grid-cols-1"]),
     );
+    expect(cls).not.toContain("xl:row-span-2");
     // The hero's second row (its own grid since amendment 1): the Weighbook, the strip, the engine card and this quote.
     expect(grid).toHaveAttribute("data-hero-row", "second");
     expect(grid.children).toHaveLength(4);

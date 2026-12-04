@@ -150,9 +150,9 @@ export function VaultCard() {
   return (
     <div
       data-vault-card={view.status}
-      className="card overflow-hidden shadow-[0_1px_0_var(--color-line),0_30px_80px_-30px_color-mix(in_srgb,var(--color-ink)_28%,transparent)]"
+      className="card overflow-hidden xl:grid xl:grid-cols-2 xl:grid-rows-[auto_auto_1fr] shadow-[0_1px_0_var(--color-line),0_30px_80px_-30px_color-mix(in_srgb,var(--color-ink)_28%,transparent)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface-head px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface-head px-5 py-4 xl:col-span-2">
         {/* Below sm the ledger link always takes its own row: beside the plate it would fit or not by the plate's
             words, which change as the read lands, and the header would grow by a row (lane G1: CLS 0 on arrival). */}
         <div className="flex flex-col gap-0.5 max-sm:w-full">
@@ -166,12 +166,12 @@ export function VaultCard() {
       </div>
 
       {latest === undefined ? (
-        <p className="m-0 px-5 py-6 text-[15px] text-ink-2">The vault has made no Decision yet.</p>
+        <p className="m-0 px-5 py-6 text-[15px] text-ink-2 xl:col-span-2">The vault has made no Decision yet.</p>
       ) : (
         <>
           {/* Below sm the line spans the card and the Balance sits beside the lines under it, so it never narrows the
               line: at 360 px "BUY GOOGLc · $1.00" would otherwise break after its "·". From sm it sits beside the line. */}
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 px-5 pt-5">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 px-5 pt-5 xl:col-start-1 xl:row-start-2">
             <div className="flex min-w-0 flex-col gap-1 max-sm:col-span-full">
               {/* The live age sits on this one line, never on the when-line below, which it would wrap and grow by a
                   line as the read lands (lane G1: CLS 0 on arrival). Its longest, "LATEST DECISION · 23 h 59 min ago"
@@ -186,7 +186,7 @@ export function VaultCard() {
                   <Intent row={latest} />
                 </span>
               ) : (
-                <span data-latest-line="" className="text-[19px] font-semibold leading-[1.3] tracking-[-0.02em]">
+                <span data-latest-line="" className="text-[19px] font-semibold leading-[1.3] tracking-[-0.02em] [text-wrap:balance]">
                   {latestBill}
                 </span>
               )}
@@ -218,38 +218,42 @@ export function VaultCard() {
               className="sm:[grid-area:1/2/span_2]"
             />
           </div>
-          <div className="mx-3 mt-4">
+          <div className="mx-3 mt-4 xl:col-start-1 xl:row-start-3 xl:mb-4">
             <Verdict row={latest} />
           </div>
-          <ol aria-label="Recent decisions" className="m-0 list-none px-3 pb-1 pt-3">
-            {listed.map((r) => (
-              <li
-                key={r.key}
-                data-decision={plateOf(r)}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-[10px] px-2.5 py-2"
-              >
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-sm font-medium">{paidBill(r) ?? <Intent row={r} />}</span>
-                  <span className="font-mono text-xs text-ink-2">
-                    {whenText(r)}
-                    {r.sender === null ? null : <span data-sender="">{` · ${r.sender}`}</span>}
+          {/* From xl the card is the hero's last row, the width of both columns: the latest Decision and its verdict on
+              the left, the recent list beside them (Hero.tsx). */}
+          <div className="xl:col-start-2 xl:row-span-2 xl:row-start-2 xl:border-l xl:border-line xl:pt-2">
+            <ol aria-label="Recent decisions" className="m-0 list-none px-3 pb-1 pt-3">
+              {listed.map((r) => (
+                <li
+                  key={r.key}
+                  data-decision={plateOf(r)}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-[10px] px-2.5 py-2"
+                >
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-sm font-medium">{paidBill(r) ?? <Intent row={r} />}</span>
+                    <span className="font-mono text-xs text-ink-2">
+                      {whenText(r)}
+                      {r.sender === null ? null : <span data-sender="">{` · ${r.sender}`}</span>}
+                    </span>
                   </span>
-                </span>
-                <span className="flex flex-col items-end gap-1 text-right">
-                  <ReasonTag code={r.reason} tone="neutral" layout="inline" className="justify-end text-[13px]" />
-                  <a href={basescanDecision(r.txHash)} aria-label={`${shortHash(r.txHash)} on Basescan`} className="tap font-mono text-[11px] font-medium">
-                    {shortHash(r.txHash)}
-                    <span aria-hidden="true"> ↗</span>
-                  </a>
-                </span>
-              </li>
-            ))}
-          </ol>
-          {probeAt === "list" ? (
-            <p data-probe-gloss="" className="m-0 px-5 pb-3 text-[13px] leading-normal text-ink-2">
-              {PROBE_GLOSS}
-            </p>
-          ) : null}
+                  <span className="flex flex-col items-end gap-1 text-right">
+                    <ReasonTag code={r.reason} tone="neutral" layout="inline" className="justify-end text-[13px]" />
+                    <a href={basescanDecision(r.txHash)} aria-label={`${shortHash(r.txHash)} on Basescan`} className="tap font-mono text-[11px] font-medium">
+                      {shortHash(r.txHash)}
+                      <span aria-hidden="true"> ↗</span>
+                    </a>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            {probeAt === "list" ? (
+              <p data-probe-gloss="" className="m-0 px-5 pb-3 text-[13px] leading-normal text-ink-2">
+                {PROBE_GLOSS}
+              </p>
+            ) : null}
+          </div>
         </>
       )}
     </div>

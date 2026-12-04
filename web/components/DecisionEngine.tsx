@@ -90,8 +90,8 @@ export function DecisionEngine() {
   };
 
   return (
-    <div className="card overflow-hidden shadow-[0_1px_0_var(--color-line),0_30px_80px_-30px_color-mix(in_srgb,var(--color-ink)_28%,transparent)]">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface-head px-5 py-4">
+    <div className="card overflow-hidden xl:grid xl:grid-cols-2 xl:grid-rows-[auto_auto_auto_auto_1fr] shadow-[0_1px_0_var(--color-line),0_30px_80px_-30px_color-mix(in_srgb,var(--color-ink)_28%,transparent)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface-head px-5 py-4 xl:col-span-2">
         <div className="flex flex-col gap-0.5">
           <span className="font-mono text-xs font-semibold">DECISION ENGINE</span>
           {/* The fork test's badge (spec 2026-11-27 section 3), with the block the test forked Base at. */}
@@ -119,8 +119,9 @@ export function DecisionEngine() {
         </div>
       </div>
 
-      {/* The weighing: the Balance and the order it weighs. The Balance is aria-hidden; the words are in the HTML. */}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 pt-5">
+      {/* The weighing: the Balance and the order it weighs. The Balance is aria-hidden; the words are in the HTML. From xl
+          the card spans the hero's last row (Hero.tsx): the weighing and the verdict on the left, the nine checks beside them. */}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 pt-5 xl:col-start-1 xl:row-start-2">
         <div
           key={`weighing-${state.run}`}
           data-weighing=""
@@ -139,10 +140,10 @@ export function DecisionEngine() {
           <span className="font-mono text-xs text-ink-2">{moment.when}</span>
         </div>
       </div>
-      {dragged ? <p className="m-0 px-5 pt-2 font-mono text-[11px] text-label">Only the nine checks move this beam.</p> : null}
+      {dragged ? <p className="m-0 px-5 pt-2 font-mono text-[11px] text-label xl:col-start-1 xl:row-start-3">Only the nine checks move this beam.</p> : null}
 
       {/* The live region itself never remounts; only its child does. */}
-      <div role="status" aria-live="polite" aria-atomic="true" className="mx-3 mt-4">
+      <div role="status" aria-live="polite" aria-atomic="true" className="mx-3 mt-4 xl:col-start-1 xl:row-start-4 xl:mb-4">
         <div
           key={`verdict-${state.run}`}
           data-verdict={moment.allowed ? "allowed" : "refused"}
@@ -163,7 +164,7 @@ export function DecisionEngine() {
       </div>
 
       {/* The grounds: nine channel rows of 36 px. */}
-      <ol key={`checks-${state.run}`} aria-label="Mandate checks" className="m-0 list-none px-3 pb-3 pt-3">
+      <ol key={`checks-${state.run}`} aria-label="Mandate checks" className="m-0 list-none px-3 pb-3 pt-3 xl:col-start-2 xl:row-span-4 xl:row-start-2 xl:border-l xl:border-line">
         {moment.checks.map((c, i) => (
           <li
             key={c.label}
