@@ -86,6 +86,10 @@ describe("the hero's stage, posed on the finding's refusal (paper redesign, PLAN
       "Market closed: NYSE closed for Thanksgiving. No trade happened, and no dollars (USDC) left the vault.",
     );
     expect(text(s.querySelector("[data-stage-status]")!)).toBe("Stopped at check 4 of 9 · checks 5–9 never ran");
+    // Each clause of the status line is one unbreakable run, so a narrow column breaks it at the dot and never inside
+    // "5–9" (review of PR #246 at 1024 px).
+    const runs = [...s.querySelectorAll("[data-stage-status] > .st-run")].map(text);
+    expect(runs).toEqual(["Stopped at check 4 of 9", "checks 5–9 never ran"]);
     // The chip is honest: a recorded Decision on Base is Real.
     expect(s.querySelector("[data-stage-chip] [data-evidence]")!.getAttribute("data-evidence")).toBe("real");
     // The pair line says what the replay shows next.

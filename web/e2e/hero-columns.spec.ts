@@ -76,6 +76,9 @@ function readHero(page: Page) {
       tapeRight: Math.round(tape.right),
       heroLeft: Math.round(hero.left),
       heroRight: Math.round(hero.right),
+      // The nav's home mark and the fine print, whose left edges both sit on the hero frame's content edge.
+      markLeft: Math.round(document.querySelector('nav[aria-label="Main"] a')!.getBoundingClientRect().left),
+      fineLeft: Math.round(document.querySelector("#top [data-fine]")!.getBoundingClientRect().left),
     };
   });
 }
@@ -100,5 +103,8 @@ for (const width of WIDTHS) {
     expect(m.gapLeft.px, at).toBeLessThanOrEqual(GAP_MAX);
     expect(m.gapRight.px, at).toBeLessThanOrEqual(GAP_MAX);
     expect(m.gapAcross.px, at).toBeLessThanOrEqual(GAP_MAX);
+    // The nav shares the hero's frame on the landing, so its mark stands over the text column's edge (review of PR
+    // #246: in the page wrap it sat 68 px in at 1440 and 132 px at 1920).
+    expect(Math.abs(m.markLeft - m.fineLeft), at).toBeLessThanOrEqual(2);
   });
 }

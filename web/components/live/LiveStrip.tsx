@@ -78,10 +78,14 @@ function NowLinkAfter() {
   );
 }
 
+/**
+ * The strip lives on /now since the paper redesign (PLAN section 3), right above the board of every token, so its link
+ * goes down to that board (NowBoard's #now-board), not to the page it is on.
+ */
 function NowLink() {
   return (
-    <a href="/now" className={`whitespace-nowrap font-medium text-pass-lit ${STRIP_TAP}`}>
-      All {NAV_TOKENS.length} tokenized stocks <span aria-hidden="true">→</span>
+    <a href="#now-board" className={`whitespace-nowrap font-medium text-pass-lit ${STRIP_TAP}`}>
+      All {NAV_TOKENS.length} tokenized stocks <span aria-hidden="true">↓</span>
     </a>
   );
 }

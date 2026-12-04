@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { RecordedSigilMark } from "@/components/ui/Sigil";
 import { EvidenceChip } from "@/components/ui/EvidenceChip";
 import { FINDING_CAPTION } from "@/content/hero-finding";
@@ -156,7 +157,13 @@ export function HeroStage({ d = STAGE_POSED, className }: { d?: StageDecision; c
               <b>{words.a}</b> {words.b}
             </p>
             <p data-stage-status="" className="st-s">
-              {words.s}
+              {/* Each clause is one unbreakable run, so a narrow column breaks the line at its dot, never inside "5–9". */}
+              {words.s.split(" · ").map((run, i) => (
+                <Fragment key={run}>
+                  {i > 0 ? " · " : null}
+                  <span className="st-run">{run}</span>
+                </Fragment>
+              ))}
             </p>
           </div>
         </div>

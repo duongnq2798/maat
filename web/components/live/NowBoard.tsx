@@ -311,7 +311,7 @@ export function NowBoard({ reader, ledger, journal, clock }: NowBoardProps) {
   const line: SessionLineView | null = session === null || shown === undefined ? null : { ...session, live: shown.status === "live" };
 
   return (
-    <div data-now-board={state.status} className="flex flex-col gap-12">
+    <div id="now-board" data-now-board={state.status} className="flex flex-col gap-12">
       <div ref={box} tabIndex={-1} className={`card flex ${RESERVE} flex-col gap-4 p-5 text-[13px] leading-5 text-ink-2 sm:p-6`}>
         {/* The strip's announcer is the page's one live region when the board shares its reading. */}
         {shared === null ? <LiveAnnouncer state={state} /> : null}

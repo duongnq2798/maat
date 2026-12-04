@@ -39,7 +39,9 @@ export function Nav({ onLanding = true, askOpen = ASK_OPEN, plate }: { onLanding
   const pages = [...PAGES, ...(askOpen ? ASK_PAGES : []), DOCS];
   return (
     <NavBar>
-      <nav aria-label="Main" className="wrap flex flex-wrap items-center justify-between gap-3 py-[18px]">
+      {/* On the landing the bar shares the hero's 1568 px frame (components/sections/hero-css.ts), so the mark stands over
+        the H1 at every width; every other page keeps the wrap its own content uses. */}
+      <nav aria-label="Main" className={`${onLanding ? "frame" : "wrap"} flex flex-wrap items-center justify-between gap-3 py-[18px]`}>
         <a href={onLanding ? "#top" : "/"} aria-label="Maat home" className="flex items-center gap-2.5 text-ink">
           <Mark />
           <span className="text-[21px] font-semibold tracking-[-0.03em]">maat</span>

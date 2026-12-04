@@ -169,7 +169,7 @@ describe("the live strip", () => {
     expect(screen.getByText("MARKET_CLOSED")).toBeInTheDocument();
     expect(verdictSentence()).toBe("Right now, a buy would be: Refused · Market closed (MARKET_CLOSED)");
     expect(verdictSentence()).toBe(sentence(SAT));
-    expect(screen.getByRole("link", { name: "All 13 tokenized stocks" })).toHaveAttribute("href", "/now");
+    expect(screen.getByRole("link", { name: "All 13 tokenized stocks" })).toHaveAttribute("href", "#now-board");
     expect(screen.queryByText("Reading Base mainnet…")).toBeNull();
     neverSafe();
   });

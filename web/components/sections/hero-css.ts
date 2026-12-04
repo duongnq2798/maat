@@ -302,6 +302,9 @@ const RULES = String.raw`
     font: 11.5px/16px var(--font-mono);
     color: var(--color-ink-2);
   }
+  .st-run {
+    white-space: nowrap;
+  }
   .st-day {
     margin: 14px -10px 0;
     padding-inline: 10px;
@@ -416,6 +419,16 @@ const RULES = String.raw`
     letter-spacing: -0.035em;
   }
 
+  @media (min-width: 961px) and (max-width: 1180px) {
+    .rt-a {
+      gap: 8px;
+      padding: 0 8px;
+    }
+    .rt-mark {
+      width: 36px;
+      height: 36px;
+    }
+  }
   @media (min-width: 961px) and (max-height: 820px) {
     .st-pair {
       display: none;

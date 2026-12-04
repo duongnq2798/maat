@@ -131,6 +131,20 @@ describe("nav", () => {
     for (const a of navlinks) expect(a.className).toBe("navlink max-[800px]:hidden");
   });
 
+  // On the landing the bar sits in the hero's 1568 px frame, so the mark lines up with the H1 at every width (review of
+  // PR #246: in the 1240 px wrap it sat 68 px in from the H1 at 1440 and 132 px at 1920). Other pages keep the wrap their
+  // own content uses.
+  it("shares the hero's frame on the landing and the page wrap everywhere else", () => {
+    const bar = () => screen.getByRole("navigation", { name: "Main" });
+    render(<Nav askOpen={false} />);
+    expect(bar().classList.contains("frame")).toBe(true);
+    expect(bar().classList.contains("wrap")).toBe(false);
+    cleanup();
+    render(<Nav onLanding={false} askOpen={false} />);
+    expect(bar().classList.contains("wrap")).toBe(true);
+    expect(bar().classList.contains("frame")).toBe(false);
+  });
+
   it("points its home link at the landing from any other page, and every page link as it is", () => {
     render(<Nav onLanding={false} askOpen={false} />);
     const hrefs = navLinks().all.map((a) => a.getAttribute("href"));

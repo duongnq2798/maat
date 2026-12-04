@@ -350,9 +350,10 @@ export default function NowPage() {
           </div>
           {/* The live strip left the landing's first screen with the paper redesign (PLAN section 3) for this page: what
             the vault's mandate answers to a buy of each basket stock right now, and the vault's own preview of one buy at
-            the block it read (the Weighing). It and the board share the page's one reading, so one loop reads Base. */}
+            the block it read (the Weighing). It and the board share the page's one reading, so one loop reads Base. It
+            spans the board's width, so the two end together and leave no white band beside the strip. */}
           <LiveSnapshotProvider>
-            <section data-now-weigh="" aria-label="A buy right now" className="max-w-[820px]">
+            <section data-now-weigh="" aria-label="A buy right now">
               <LiveStrip />
             </section>
             <NowBoard />

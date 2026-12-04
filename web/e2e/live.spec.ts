@@ -77,11 +77,18 @@ test("/now's live strip reads a weekend block as LIVE, says a buy would be refus
   expect(rpc.calls()).toBeGreaterThanOrEqual(1);
 
   const all = s.getByRole("link", { name: `All ${NAV_TOKENS.length} tokenized stocks` });
-  await expect(all).toHaveAttribute("href", "/now");
+  await expect(all).toHaveAttribute("href", "#now-board");
+  // The strip lives on /now itself since the paper redesign, so its link goes down to the board, not to the page it is on.
   await all.click();
-  await expect(page).toHaveURL(/\/now$/);
+  await expect(page).toHaveURL(/\/now\/?#now-board$/);
+  await expect(page.locator("#now-board")).toBeInViewport();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Right now on Base");
   await expect(board(page)).toHaveAttribute("data-now-board", "live");
+  // The strip spans the board's width, so the two end together with no white band beside the strip (owner, 4 Dec).
+  const edges = (sel: string) => page.locator(sel).evaluate((el) => [el.getBoundingClientRect().left, el.getBoundingClientRect().right]);
+  const [weigh, all13] = [await edges("[data-now-weigh]"), await edges("[data-now-board]")];
+  expect(Math.abs(weigh[0]! - all13[0]!)).toBeLessThanOrEqual(1);
+  expect(Math.abs(weigh[1]! - all13[1]!)).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
 });
 
