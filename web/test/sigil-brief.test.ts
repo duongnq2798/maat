@@ -1,15 +1,16 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PALETTE } from "@/brand/mark";
-import { BRIEF_SIGIL, briefColours, briefParts, briefShape, briefSvg } from "@/lib/sigil/brief";
+import { BRIEF_PALETTE, BRIEF_SIGIL, briefColours, briefParts, briefShape, type BriefShape } from "@/lib/sigil/brief";
 import { sigilFromArgs } from "@/lib/sigil/cli";
 import { decisionSeed, scenarioSeed } from "@/lib/sigil/seed";
 import { SIGIL, sigilShape } from "@/lib/sigil/shape";
-import { sigilParts } from "@/lib/sigil/svg";
+import { partsSvg, sigilParts, type SigilTone } from "@/lib/sigil/svg";
 
 const TX = `0x${"5a".repeat(16)}${"c3".repeat(16)}`;
+const briefSvg = (s: BriefShape, tone: SigilTone, size: number) => partsSvg("brief", briefParts(s, tone, PALETTE), size);
 const brief = (hash = TX, logIndex = 0, size = 120) => briefShape(decisionSeed(hash, logIndex), size);
-const ring = (size: number) => briefParts(brief(TX, 0, size), "paper").find((p) => p.part === "ring")!;
+const ring = (size: number) => briefParts(brief(TX, 0, size), "paper", PALETTE).find((p) => p.part === "ring")!;
 
 describe("a brief's mark (traction plan T8): SigilKind \"brief\"", () => {
   it("is drawn from the brief's transaction hash and log index, with the Decision seed rule", () => {
@@ -25,7 +26,7 @@ describe("a brief's mark (traction plan T8): SigilKind \"brief\"", () => {
   });
 
   it("draws no action: its heart is a filled lozenge, never a Decision's disc, ring or block", () => {
-    const heart = briefParts(brief(), "paper").find((p) => p.part === "heart")!;
+    const heart = briefParts(brief(), "paper", PALETTE).find((p) => p.part === "heart")!;
     expect(heart).toMatchObject({ tag: "path", attrs: { d: "M60 54L66 60L60 66L54 60Z", fill: PALETTE.ink } });
   });
 
@@ -54,17 +55,17 @@ describe("a brief's mark (traction plan T8): SigilKind \"brief\"", () => {
   });
 
   it("is coloured in ink, never in a verdict's blue or ember, in both tones", () => {
-    expect(briefColours("paper")).toEqual({ ring: PALETTE.ink3, ticks: PALETTE.ink3, runes: PALETTE.ink, heart: PALETTE.ink });
-    expect(briefColours("night")).toEqual({ ring: PALETTE.lcd2, ticks: PALETTE.lcd2, runes: PALETTE.paper, heart: PALETTE.paper });
+    expect(briefColours("paper", PALETTE)).toEqual({ ring: PALETTE.ink3, ticks: PALETTE.ink3, runes: PALETTE.ink, heart: PALETTE.ink });
+    expect(briefColours("night", PALETTE)).toEqual({ ring: PALETTE.lcd2, ticks: PALETTE.lcd2, runes: PALETTE.paper, heart: PALETTE.paper });
     const verdict = [PALETTE.accent, PALETTE.refuse, PALETTE.lampPass, PALETTE.passLit, PALETTE.lampRefuse, PALETTE.refuseLit] as string[];
-    for (const tone of ["paper", "night"] as const) for (const c of Object.values(briefColours(tone))) expect(verdict).not.toContain(c);
+    for (const tone of ["paper", "night"] as const) for (const c of Object.values(briefColours(tone, PALETTE))) expect(verdict).not.toContain(c);
   });
 
   it("keeps its dots and heart at small sizes, as the small grammar keeps a Decision's ring and heart", () => {
     const small = brief(TX, 0, 28);
     expect(small.reduced).toBe(true);
-    expect(briefParts(small, "paper").map((p) => p.part)).toEqual(["ring", "heart"]);
-    expect(briefParts(brief(), "paper").map((p) => p.part)).toEqual(["ring", "ticks", "runes", "heart"]);
+    expect(briefParts(small, "paper", PALETTE).map((p) => p.part)).toEqual(["ring", "heart"]);
+    expect(briefParts(brief(), "paper", PALETTE).map((p) => p.part)).toEqual(["ring", "ticks", "runes", "heart"]);
   });
 
   it("writes a hidden, text-free svg that keeps inside the viewBox", () => {
@@ -92,6 +93,21 @@ describe("a brief's mark (traction plan T8): SigilKind \"brief\"", () => {
       const src = readFileSync(file, "utf8");
       expect(src, file).not.toMatch(/from "\.\/brief"|from "@\/lib\/sigil\/brief"/);
       expect(src, file).not.toMatch(/lozenge/);
+    }
+  });
+
+  it("copies each colour it takes from PALETTE, unchanged", () => {
+    for (const [k, v] of Object.entries(BRIEF_PALETTE)) expect(v, k).toBe(PALETTE[k as keyof typeof PALETTE]);
+  });
+
+  it("keeps brand/mark.ts away from /ask's client code, so the landing's Balance stays its one client importer", () => {
+    // A second client importer of PALETTE (or of svg.ts, which imports it) stops webpack inlining brand/mark.ts into the
+    // Balance and ships the whole module with the landing: CI weighed that at +266 B of its JS. `import type` is erased.
+    for (const file of ["lib/sigil/brief.ts", "lib/sigil/card.ts", "app/(site)/ask/BriefCard.tsx", "app/(site)/ask/BriefFeed.tsx"]) {
+      const runtime = readFileSync(file, "utf8")
+        .split("\n")
+        .filter((l) => /^import (?!type )/.test(l));
+      expect(runtime.filter((l) => /brand\/mark|sigil\/svg"|"\.\/svg"/.test(l)), file).toEqual([]);
     }
   });
 });

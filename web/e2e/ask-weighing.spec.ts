@@ -6,6 +6,7 @@ import deployments from "../content/generated/deployments.json" with { type: "js
 import { PROOF_SENDS } from "../content/proof-sends";
 import { REASONS } from "../content/reasons";
 import { canon, GENESIS } from "../lib/chain/rationale";
+import { PALETTE } from "../brand/mark";
 import { briefParts, briefShape } from "../lib/sigil/brief";
 import { decisionSeed } from "../lib/sigil/seed";
 import { answerBody, decisionLog, newRpcLog, plainSends, type FakeBrief, type ProofChain } from "../test/helpers/fake-proof-chain";
@@ -293,7 +294,7 @@ test.describe("/ask's feed as weighings, with a test MaatInbox, a published jour
       await expect(marks).toHaveCount(4);
       for (const svg of await marks.all()) await expect(svg).toHaveAttribute("aria-hidden", "true");
       for (const b of BRIEFS) {
-        const want = briefParts(briefShape(decisionSeed(b.txHash!, 0), 56), "paper").find((p) => p.part === "runes")!;
+        const want = briefParts(briefShape(decisionSeed(b.txHash!, 0), 56), "paper", PALETTE).find((p) => p.part === "runes")!;
         await expect(feed.locator(`[data-brief-id="${b.id}"] [data-brief-mark] [data-part="runes"]`)).toHaveAttribute("d", String(want.attrs.d));
       }
 

@@ -1,6 +1,23 @@
-import { PALETTE } from "@/brand/mark";
 import { runesOf, SIGIL, ticksOf, type SigilLine } from "./shape";
-import { linesPath, partsSvg, type SigilPart, type SigilTone } from "./svg";
+import type { SigilPart, SigilTone } from "./svg";
+
+/**
+ * The colours of brand/mark.ts's PALETTE that a brief's mark and card take, copied here; test/sigil-brief.test.ts holds
+ * each equal to PALETTE's. No client code on /ask imports PALETTE: the landing's Balance is its one client importer, so
+ * webpack inlines the two values it needs into it, and any second importer would ship the whole module with the
+ * landing instead (CI weighed that at +266 B of the landing's JS). The sigil script passes PALETTE itself.
+ */
+export const BRIEF_PALETTE = {
+  paper: "#FFFFFF",
+  ink: "#0B0D12",
+  ink2: "#5A6170",
+  ink3: "#8A90A0",
+  line: "#E6E8EC",
+  accent: "#0000FF",
+  lcd2: "#B4BAC6",
+} as const;
+
+export type Palette = { readonly [K in keyof typeof BRIEF_PALETTE]: string };
 
 /**
  * A brief's mark, SigilKind "brief" (traction plan T8). It is seeded as a Decision's is, by decisionSeed(txHash, logIndex)
@@ -10,7 +27,8 @@ import { linesPath, partsSvg, type SigilPart, type SigilTone } from "./svg";
  * - its heart is a filled lozenge, since a brief is a message to the agent and never a vault action;
  * - it is grey and ink, never a verdict's blue or ember.
  * It is decoration: nothing is minted, and it proves nothing about the brief. Its code lives here, apart from the
- * Decisions' grammar (shape.ts, svg.ts), so the pages that draw only Decisions carry none of it.
+ * Decisions' grammar (shape.ts, svg.ts), so the pages that draw only Decisions carry none of it. A brief's mark as one
+ * SVG string is partsSvg("brief", briefParts(shape, tone, PALETTE), size) (svg.ts), as the sigil script writes it.
  */
 export const BRIEF_SIGIL = {
   /** The ring's stroke: each dot's diameter. The small grammar's ring stays SIGIL.stroke.reducedRing. */
@@ -46,15 +64,16 @@ export function briefShape(seed: Uint8Array, size: number): BriefShape {
 }
 
 /** Quiet dots and ticks; runes and heart in plain ink, white on the night. */
-export function briefColours(tone: SigilTone) {
-  const quiet = tone === "night" ? PALETTE.lcd2 : PALETTE.ink3;
-  const ink = tone === "night" ? PALETTE.paper : PALETTE.ink;
+export function briefColours(tone: SigilTone, P: Palette) {
+  const quiet = tone === "night" ? P.lcd2 : P.ink3;
+  const ink = tone === "night" ? P.paper : P.ink;
   return { ring: quiet, ticks: quiet, runes: ink, heart: ink };
 }
 
 /** The parts in paint order, as sigilParts gives a Decision's: ring, ticks, runes, heart. */
-export function briefParts(shape: BriefShape, tone: SigilTone): SigilPart[] {
-  const c = briefColours(tone);
+export function briefParts(shape: BriefShape, tone: SigilTone, P: Palette): SigilPart[] {
+  const c = briefColours(tone, P);
+  const linesPath = (ls: readonly SigilLine[]) => ls.map((l) => `M${l.x1} ${l.y1}L${l.x2} ${l.y2}`).join("");
   const C = SIGIL.centre;
   const { r, width, dots } = shape.ring;
   // Zero-length dashes, which round caps draw as dots one stroke wide, evenly round the ring.
@@ -65,9 +84,4 @@ export function briefParts(shape: BriefShape, tone: SigilTone): SigilPart[] {
   const h = shape.heart.r;
   parts.push({ part: "heart", tag: "path", attrs: { d: `M${C} ${C - h}L${C + h} ${C}L${C} ${C + h}L${C - h} ${C}Z`, fill: c.heart } });
   return parts;
-}
-
-/** A brief's mark as one standalone SVG string: no text node, hidden from assistive technology. */
-export function briefSvg(shape: BriefShape, tone: SigilTone, size: number): string {
-  return partsSvg("brief", briefParts(shape, tone), size);
 }

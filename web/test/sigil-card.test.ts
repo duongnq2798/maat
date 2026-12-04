@@ -8,7 +8,7 @@ import { briefParts, briefShape } from "@/lib/sigil/brief";
 const TX = `0x${"5a".repeat(16)}${"c3".repeat(16)}` as const;
 const FROM = "0x00000000000000000000000000000000000A11cE" as const;
 const card = (text: string, over: Partial<Parameters<typeof briefCardSvg>[0]> = {}) =>
-  briefCardSvg({ id: 7, txHash: TX, logIndex: 3, from: FROM, text, site: "maatonbase.xyz", ...over });
+  briefCardSvg({ id: 7, txHash: TX, logIndex: 3, from: FROM, text, site: "maatonbase.xyz", ...over }, PALETTE);
 const U = (code: number) => String.fromCodePoint(code);
 
 /** Every text node of the card, in order. */
@@ -49,7 +49,7 @@ describe("briefCardSvg: the card a sender saves (traction plan S5)", () => {
     const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
     expect(doc.querySelector("parsererror")).toBeNull();
     expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="1200" height="675" viewBox="0 0 1200 675"/);
-    const runes = briefParts(briefShape(decisionSeed(TX, 3), BRIEF_CARD.mark), "paper").find((p) => p.part === "runes")!;
+    const runes = briefParts(briefShape(decisionSeed(TX, 3), BRIEF_CARD.mark), "paper", PALETTE).find((p) => p.part === "runes")!;
     expect(svg).toContain(`d="${runes.attrs.d}"`);
     expect(svg).toContain('data-sigil-kind="brief"');
   });

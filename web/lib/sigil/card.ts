@@ -1,11 +1,9 @@
 import type { Address, Hash } from "viem";
-import { PALETTE } from "@/brand/mark";
 import { plainBriefText } from "@/lib/chain/inbox";
 import { shortAddress } from "@/lib/chain/tokens";
-import { briefParts, briefShape } from "./brief";
+import { briefParts, briefShape, type Palette } from "./brief";
 import { decisionSeed } from "./seed";
 import { SIGIL } from "./shape";
-import { attr } from "./svg";
 
 /**
  * A brief's card (traction plan S5 and T8): the brief's mark, its text as sent, its sender, the transaction the mark is
@@ -113,10 +111,16 @@ export interface BriefCardInput {
 }
 
 /** The card as one standalone SVG string. Its only text nodes are the site's words and the brief, escaped. */
-export function briefCardSvg(b: BriefCardInput): string {
+const attr = (a: Record<string, string | number>) =>
+  Object.entries(a)
+    .map(([k, v]) => ` ${k}="${v}"`)
+    .join("");
+
+/** `PALETTE` is brand/mark.ts's, passed in (see Palette in brief.ts for why this module does not import it). */
+export function briefCardSvg(b: BriefCardInput, PALETTE: Palette): string {
   const C = BRIEF_CARD;
   const mono = (size: number, fill: string, extra: Record<string, string | number> = {}) => ({ "font-family": MONO, "font-size": size, fill, ...extra });
-  const mark = briefParts(briefShape(decisionSeed(b.txHash, b.logIndex), C.mark), "paper")
+  const mark = briefParts(briefShape(decisionSeed(b.txHash, b.logIndex), C.mark), "paper", PALETTE)
     .map((p) => `<${p.tag} data-part="${p.part}"${attr(p.attrs)}/>`)
     .join("");
   const { tier, lines, cut } = fitBrief(plainBriefText(b.text));

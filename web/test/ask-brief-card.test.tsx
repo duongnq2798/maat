@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { cardHost } from "@/app/(site)/ask/BriefCard";
 import { BRIEF_MARK_PX, BriefFeed } from "@/app/(site)/ask/BriefFeed";
 import { weighings, type Brief, type WeighingSources } from "@/lib/chain/inbox";
-import { briefShape, briefSvg } from "@/lib/sigil/brief";
+import { PALETTE } from "@/brand/mark";
+import { briefParts, briefShape } from "@/lib/sigil/brief";
+import { partsSvg } from "@/lib/sigil/svg";
 import { briefCardSvg } from "@/lib/sigil/card";
 import { decisionSeed } from "@/lib/sigil/seed";
 import { hash32 } from "./helpers/fake-ledger";
@@ -30,7 +32,7 @@ describe("each brief's mark in the feed (traction plan T8)", () => {
       const svg = await waitForMark(row);
       expect(svg).toHaveAttribute("aria-hidden", "true");
       expect(svg).toHaveAttribute("data-sigil-kind", "brief");
-      const want = briefSvg(briefShape(decisionSeed(b.txHash, b.logIndex), BRIEF_MARK_PX), "paper", BRIEF_MARK_PX);
+      const want = partsSvg("brief", briefParts(briefShape(decisionSeed(b.txHash, b.logIndex), BRIEF_MARK_PX), "paper", PALETTE), BRIEF_MARK_PX);
       const runes = want.match(/data-part="runes" d="([^"]+)"/)![1];
       expect(svg!.querySelector('[data-part="runes"]')).toHaveAttribute("d", runes);
     }
@@ -83,7 +85,7 @@ describe("Save mark: the brief's card, made in the browser", () => {
     const src = img.getAttribute("src")!;
     expect(src.startsWith("data:image/svg+xml;charset=utf-8,")).toBe(true);
     const svg = decodeURIComponent(src.slice(src.indexOf(",") + 1));
-    expect(svg).toBe(briefCardSvg({ id: 3, txHash: b.txHash, logIndex: 2, from: ALICE, text: HOSTILE, site: cardHost() }));
+    expect(svg).toBe(briefCardSvg({ id: 3, txHash: b.txHash, logIndex: 2, from: ALICE, text: HOSTILE, site: cardHost() }, PALETTE));
     const row = screen.getByRole("listitem");
     expect(row.querySelectorAll("[onerror], a[href^='https://evil']")).toHaveLength(0);
   });

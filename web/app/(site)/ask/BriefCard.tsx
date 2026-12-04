@@ -2,7 +2,7 @@
 
 import { createElement, useMemo, useState } from "react";
 import type { Address, Hash } from "viem";
-import { briefParts, briefShape } from "@/lib/sigil/brief";
+import { BRIEF_PALETTE, briefParts, briefShape } from "@/lib/sigil/brief";
 import { briefCardFile, briefCardSvg, BRIEF_CARD } from "@/lib/sigil/card";
 import { decisionSeed } from "@/lib/sigil/seed";
 import { SIGIL } from "@/lib/sigil/shape";
@@ -17,7 +17,7 @@ const REACT_NAME: Record<string, string> = { "stroke-width": "strokeWidth", "str
  * stay as they were.
  */
 export function BriefMark({ txHash, logIndex, size }: { txHash: Hash; logIndex: number; size: number }) {
-  const parts = useMemo(() => briefParts(briefShape(decisionSeed(txHash, logIndex), size), "paper"), [txHash, logIndex, size]);
+  const parts = useMemo(() => briefParts(briefShape(decisionSeed(txHash, logIndex), size), "paper", BRIEF_PALETTE), [txHash, logIndex, size]);
   return (
     <svg
       viewBox={`0 0 ${SIGIL.box} ${SIGIL.box}`}
@@ -96,7 +96,7 @@ type Saved ={ state: "idle" } | { state: "making" } | { state: "saved"; name: st
  * the lead line and the card say it is decoration, not proof.
  */
 export function BriefCard({ id, txHash, logIndex, from, text, yours }: { id: number; txHash: Hash; logIndex: number; from: Address; text: string; yours: boolean }) {
-  const svg = useMemo(() => briefCardSvg({ id, txHash, logIndex, from, text, site: cardHost() }), [id, txHash, logIndex, from, text]);
+  const svg = useMemo(() => briefCardSvg({ id, txHash, logIndex, from, text, site: cardHost() }, BRIEF_PALETTE), [id, txHash, logIndex, from, text]);
   const src = useMemo(() => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, [svg]);
   const [saved, setSaved] = useState<Saved>({ state: "idle" });
   const png = () => {

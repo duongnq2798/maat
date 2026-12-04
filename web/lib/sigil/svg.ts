@@ -62,7 +62,7 @@ export function sigilParts(shape: SigilShape, tone: SigilTone): SigilPart[] {
   return parts;
 }
 
-export const attr = (a: Record<string, string | number>) =>
+const attr = (a: Record<string, string | number>) =>
   Object.entries(a)
     .map(([k, v]) => ` ${k}="${v}"`)
     .join("");
