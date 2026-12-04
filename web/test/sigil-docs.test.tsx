@@ -6,6 +6,7 @@ import { SigilFigure } from "@/components/docs/SigilFigure";
 import { componentText } from "@/lib/docs/component-text";
 import { DATA_COMPONENTS } from "@/lib/docs/data-components";
 import { RECORDED_SIGILS } from "@/lib/sigil/record";
+import { SIGIL } from "@/lib/sigil/shape";
 
 describe("docs: How a sigil is drawn (spec 3.5)", () => {
   it("is registered as a data component", () => {
@@ -37,6 +38,13 @@ describe("docs: How a sigil is drawn (spec 3.5)", () => {
     // Degrees are written out: the docs allow no other symbol than the ones in ALLOWED_SYMBOLS (docs spec §8 gate 6).
     const numbers = ["r = 44", "r = 50", "24 degrees", "k · 30 degrees", "225 degrees", "300 degrees", "18, 26, 34, 40", "bytes 21 to 31", "<SigilFigure />"];
     for (const s of numbers) expect(mdx).toContain(s);
+  });
+
+  it("states both gap widths from the engine's own constants (amendment 1 section 2.2)", () => {
+    const mdx = readFileSync(join(__dirname, "../content/docs/concepts/sigils.mdx"), "utf8");
+    expect(mdx).toContain(`A refused ring has a gap of ${SIGIL.gapDeg} degrees`);
+    expect(mdx).toContain(`At ${SIGIL.reducedMaxPx} px and under`);
+    expect(mdx).toContain(`the gap widens to ${SIGIL.reducedGapDeg} degrees`);
   });
 
   it("states the near-equal rune rule and the block heart as spec 3.3 does", () => {
