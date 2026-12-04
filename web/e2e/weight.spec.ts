@@ -133,10 +133,24 @@ const FONT_TOLERANCE = 1_000;
  * "Sealed onchain by Decision N" (lib/chain/ledger.ts sealOf, lib/chain/rationale.ts checkedBlob). CI weighed main at
  * 8eebcea1 at JS 354,173 and 523,447 B in all, and feat/brief-proof-line merged with it at JS 355,278 (+1,105) and
  * 524,561 B in all (+1,114). Rounded as above: JS 356,000 is the need plus 0.20%, and 525,500 plus 0.18%.
+ *
+ * /ledger's total rose once, under the same ruling A4, for its night hall band (the Night Hall, section 5, PR 4
+ * feat/night-hall-bands): the record's nine marks at full grammar, server-rendered and again in the page's RSC payload,
+ * with the day labels, the lead and the legend, and the timeline's nine 28 px marks in the payload. CI weighed /ledger
+ * at HTML 24,028 and 516,753 B in all on main at 60a3b5f1, and on feat/night-hall-bands at HTML 30,899 (+6,871), JS
+ * 335,130 and CSS 17,078, so 523,893 B in all. Rounded as above: 524,500 is the need plus 0.12%. Its JS ratchet does
+ * not move.
+ *
+ * /ledger's total rose a second time, under the same ruling A4, when feat/night-hall-bands met main with How it weighs
+ * (PR N5, CSS +465), the hero's second row (#235, CSS +77) and the brief proof line (#236, whose seal code in
+ * lib/chain/ledger.ts /ledger also loads: JS +674, CSS +17) on the shared stylesheet, to which the band adds 126 B. CI
+ * weighed /ledger on feat/night-hall-bands merged with main at 022ae174 at HTML 30,939, JS 335,804 and CSS 17,728, so
+ * 525,257 B in all. Rounded as above: 526,000 is the need plus 0.14%. Its JS ratchet does not move. The same build
+ * weighed /ask at 524,841 B, under its 525,500.
  */
 const RATCHETS = {
   "/ask": { js: 356_000, total: 525_500 },
-  "/ledger": { js: 339_000, total: 520_000 },
+  "/ledger": { js: 339_000, total: 526_000 },
   "/proof": { js: 329_000, total: 496_000 },
   "/gap-index": { js: 156_000, total: 598_000 },
 } as const;

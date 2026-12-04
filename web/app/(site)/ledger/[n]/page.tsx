@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SenderChip, senderGloss } from "@/components/ledger/AgentTrail";
+import { DecisionBand } from "@/components/ledger/HallBand";
 import { Footer } from "@/components/sections/Footer";
 import { Nav } from "@/components/sections/Nav";
 import { ReplayButton } from "@/components/replay/ReplayButton";
@@ -164,6 +165,8 @@ export default async function DecisionPageView({ params }: { params: Promise<{ n
       </a>
       <Nav onLanding={false} />
       <main id="main" tabIndex={-1} className="outline-none">
+        {/* The Decision's hall band (the Night Hall, section 5): its mark on night, above the light page. */}
+        <DecisionBand page={p} />
         <article data-decision-page={p.n} className="wrap flex flex-col gap-10 py-12 md:py-20">
           <header className="flex max-w-[820px] flex-col gap-4">
             {/* The evidence key's chip (story plan of 2026-12-03, P0-6): a Decision of the vault on Base mainnet. */}

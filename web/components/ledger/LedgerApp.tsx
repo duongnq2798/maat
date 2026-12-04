@@ -110,11 +110,14 @@ export function LedgerApp({
   facts = null,
   seed = null,
   look,
+  marks = {},
 }: {
   initial: "waiting" | "loading";
   facts?: LedgerFacts | null;
   seed?: SnapshotKpis | null;
   look?: LookDeps;
+  /** Each recorded Decision's 28 px mark, drawn on the server (components/ledger/HallBand.tsx timelineMarks). */
+  marks?: Readonly<Record<string, ReactNode>>;
 }) {
   const state = useLedger();
   const [reason, setReason] = useState<RefusalCode | null>(null);
@@ -185,6 +188,7 @@ export function LedgerApp({
   const timeline =
     phase === "error" ? (
       <DecisionTimeline
+        marks={marks}
         decisions={RECORDED_ROWS}
         rationales={new Map()}
         rationaleState="unavailable"
@@ -196,6 +200,7 @@ export function LedgerApp({
       />
     ) : snapshot ? (
       <DecisionTimeline
+        marks={marks}
         decisions={snapshot.decisions}
         rationales={snapshot.rationales}
         rationaleState={snapshot.rationaleState}
@@ -209,6 +214,7 @@ export function LedgerApp({
       />
     ) : preview ? (
       <DecisionTimeline
+        marks={marks}
         decisions={preview.decisions}
         rationales={new Map()}
         rationaleState="checking"
@@ -220,6 +226,7 @@ export function LedgerApp({
       />
     ) : (
       <DecisionTimeline
+        marks={marks}
         decisions={[]}
         rationales={new Map()}
         rationaleState="checking"
