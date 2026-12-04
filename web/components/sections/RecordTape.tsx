@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { RecordedSigilMark } from "@/components/ui/Sigil";
 import { STAGE, STAGE_POSED, tapeName } from "@/content/hero-stage";
 
@@ -20,7 +21,7 @@ function verdictParts(v: string): readonly [string, string] {
 export function RecordTape({ current = STAGE_POSED.n }: { current?: number }) {
   return (
     <div data-tape="" role="group" aria-label="Every Decision on Base, in order: pick one to weigh it" className="rt frame">
-      <ol className="rt-row">
+      <ol className="rt-row" style={{ "--rt-n": STAGE.length } as CSSProperties}>
         {STAGE.map((d) => {
           const [verdict, code] = verdictParts(d.verdict);
           return (

@@ -160,7 +160,10 @@ test.describe("the hero's replay", () => {
     await expect(s.locator("figcaption")).toHaveAttribute("aria-live", "polite");
     await expect(page.locator('[data-weigh="7"]')).toHaveAttribute("aria-pressed", "true");
     await expect(s).toHaveAttribute("data-aside", "");
-    await expect(s.locator("[data-pair]")).toHaveCSS("opacity", "0.4");
+    // The pair line dims while another Decision is on the scale, and still reads at AA (the prototype's 0.4 did not).
+    await expect(s.locator("[data-pair]")).toHaveCSS("opacity", "0.75");
+    const { violations } = await new AxeBuilder({ page }).include("#top").analyze();
+    expect(violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target.join(" ")) }))).toEqual([]);
     expect(await running(page)).toBe(0);
   });
 
@@ -197,10 +200,26 @@ test.describe("the hero's replay", () => {
     const box = (await tip.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(1440);
+    // WCAG 1.4.13: the pointer can move onto the tooltip without losing it, and Escape hides it where it stands.
+    await page.mouse.move(box.x + 20, box.y + box.height + 4);
+    await page.mouse.move(box.x + 20, box.y + box.height / 2, { steps: 4 });
+    await expect(tip).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(tip).toBeHidden();
     // The last cell's tooltip opens leftward and stays on the page.
     await page.locator('[data-weigh="9"]').hover();
     const last = (await page.locator('.rt-cell[data-n="9"] .rt-tip').boundingBox())!;
     expect(last.x + last.width).toBeLessThanOrEqual(1440);
+    // A keyboard focus shows its cell's tooltip, and Escape hides it with the focus left where it is.
+    await page.mouse.move(700, 300);
+    await page.locator('[data-weigh="2"]').focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    const two = page.locator('.rt-cell[data-n="2"] .rt-tip');
+    await expect(two).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(two).toBeHidden();
+    await expect(page.locator('[data-weigh="2"]')).toBeFocused();
   });
 
   // Every Decision's words fit the room the caption keeps, so the day line under it stands still whatever is weighed.
@@ -229,6 +248,10 @@ test.describe("the hero's replay", () => {
   ] as const) {
     test(`at ${width} px two replays shift nothing (CLS 0) and the page never scrolls sideways`, async ({ page }) => {
       test.setTimeout(60_000);
+      // On a slow CPU too: a late animation start once let the 220 ms swap move the status line, and a slowly parsed
+      // tape once narrowed its cells as the row arrived.
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
       await open(page, width, height);
       await page.evaluate(() => {
         const w = window as unknown as { cls: number };

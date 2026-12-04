@@ -235,6 +235,53 @@ describe("the island on the server's stage", () => {
     stop();
   });
 
+  it("starts every animation on the timeline's current frame, so the 220 ms swap never lands before the words fade", () => {
+    media(false);
+    vi.useFakeTimers();
+    vi.spyOn(performance, "now").mockReturnValue(400);
+    Object.defineProperty(document, "timeline", { value: { currentTime: 1234 }, configurable: true });
+    const made: { startTime: number | null }[] = [];
+    Element.prototype.animate = vi.fn(() => {
+      const a = { cancel() {}, playState: "running", startTime: null as number | null };
+      made.push(a);
+      return a as unknown as Animation;
+    });
+    try {
+      const { stop } = mount();
+      act(() => view!(true));
+      act(() => vi.advanceTimersByTime(FIRST - 400 + 220));
+      expect(made.length).toBeGreaterThan(10);
+      expect(made.every((a) => a.startTime === 1234)).toBe(true);
+      stop();
+    } finally {
+      delete (document as unknown as { timeline?: unknown }).timeline;
+    }
+  });
+
+  it("hides the tape's tooltip on Escape until the pointer or the focus reaches another cell (WCAG 1.4.13)", () => {
+    media(false);
+    const { tape, stop } = mount();
+    const cell = (n: number) => tape.querySelector(`.rt-cell[data-n="${n}"]`)!;
+    const over = (el: Element) => act(() => void el.dispatchEvent(new Event("pointerover", { bubbles: true })));
+    const escape = () => act(() => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+    over(cell(7).querySelector("button")!);
+    expect(tape.hasAttribute("data-tipoff")).toBe(false);
+    escape();
+    expect(tape.hasAttribute("data-tipoff")).toBe(true);
+    // Moving within the same cell keeps it hidden; another cell, or a focus, shows tooltips again.
+    over(cell(7).querySelector("svg")!);
+    expect(tape.hasAttribute("data-tipoff")).toBe(true);
+    over(cell(8).querySelector("button")!);
+    expect(tape.hasAttribute("data-tipoff")).toBe(false);
+    escape();
+    act(() => void cell(2).querySelector("button")!.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+    expect(tape.hasAttribute("data-tipoff")).toBe(false);
+    // Stopped, the island no longer listens.
+    stop();
+    escape();
+    expect(tape.hasAttribute("data-tipoff")).toBe(false);
+  });
+
   it("holds the pair 15 s after a pick, then starts again at the refusal, unannounced", () => {
     media(false);
     vi.useFakeTimers();

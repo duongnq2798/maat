@@ -151,6 +151,8 @@ describe("the tape under the hero", () => {
     expect(buttons.every((b) => b.type === "button")).toBe(true);
     expect(buttons.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.weigh)).toEqual(["3"]);
     expect(buttons.filter((b) => b.getAttribute("aria-pressed") === "false")).toHaveLength(DECISION_PAGES.length - 1);
+    // The row keeps one column per Decision from its first paint, so no cell narrows while the page is still parsing.
+    expect(tape.querySelector<HTMLElement>("ol.rt-row")!.style.getPropertyValue("--rt-n")).toBe(String(DECISION_PAGES.length));
     // Its visible word comes first in its name (WCAG 2.5.3), and the name says everything the mark stands for.
     for (const [i, b] of buttons.entries()) {
       const d = STAGE[i]!;

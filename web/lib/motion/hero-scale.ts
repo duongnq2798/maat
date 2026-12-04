@@ -94,9 +94,19 @@ export function startHero(stage: HTMLElement, tape: HTMLElement, rows: readonly 
     live = [];
     timers = [];
   };
+  /**
+   * Runs an animation from this frame of the timeline, not the next one it would wait for, so its clock and the
+   * weighing's timers agree: on a busy page a late start let the 220 ms swap land while the words still showed, and the
+   * status line moved under them (a layout shift).
+   */
+  const add = (a: Animation) => {
+    const t = d.timeline?.currentTime;
+    if (t != null) a.startTime = t;
+    live.push(a);
+  };
   /** Plays `steps` on `el`: each [ms, frame] at its time in a run of `total` ms; a frame's easing leads to the next. */
-  const seq = (el: Element, total: number, steps: Step[], delay = 0) =>
-    live.push(el.animate(steps.map(([ms, f]) => ({ easing: "linear", ...f, offset: ms / total })), { duration: total, delay, fill: "both" }));
+  const seq = (el: Element, total: number, steps: Step[]) =>
+    add(el.animate(steps.map(([ms, f]) => ({ easing: "linear", ...f, offset: ms / total })), { duration: total, fill: "both" }));
   const place = (tilt: number, swing: [number, number] = [0, 0]) => {
     beam.style.transform = `rotate(${tilt.toFixed(4)}rad)`;
     pans.forEach((p, k) => (p.style.transform = panTransform(tilt, k as 0 | 1, swing[k])));
@@ -230,8 +240,8 @@ export function startHero(stage: HTMLElement, tape: HTMLElement, rows: readonly 
     th = fin.th;
     place(fin.th, fin.u);
     const dur = ((frames.length - 1) * 1000) / 30;
-    live.push(beam.animate(frames.map((f) => ({ transform: `rotate(${f.th.toFixed(4)}rad)` })), dur));
-    pans.forEach((p, k) => live.push(p.animate(frames.map((f) => ({ transform: panTransform(f.th, k as 0 | 1, f.u[k]) })), dur)));
+    add(beam.animate(frames.map((f) => ({ transform: `rotate(${f.th.toFixed(4)}rad)` })), dur));
+    pans.forEach((p, k) => add(p.animate(frames.map((f) => ({ transform: panTransform(f.th, k as 0 | 1, f.u[k]) })), dur)));
 
     later(() => {
       swap(r);
@@ -297,6 +307,22 @@ export function startHero(stage: HTMLElement, tape: HTMLElement, rows: readonly 
   };
   tape.addEventListener("click", pick);
 
+  // WCAG 1.4.13: Escape dismisses the tape's tooltip without moving the pointer or the focus; it shows again on the next
+  // cell the pointer or the focus reaches.
+  let tipAt: Element | null = null;
+  const tips = (e: Event) => {
+    if (e.type === "keydown") {
+      if ((e as KeyboardEvent).key === "Escape") tape.setAttribute("data-tipoff", "");
+      return;
+    }
+    const c = (e.target as Element | null)?.closest?.(".rt-cell") ?? null;
+    if (e.type === "focusin" || c !== tipAt) tape.removeAttribute("data-tipoff");
+    tipAt = c;
+  };
+  d.addEventListener("keydown", tips);
+  tape.addEventListener("focusin", tips);
+  tape.addEventListener("pointerover", tips);
+
   const toggle = () => {
     held = !held;
     pause.textContent = held ? "Play" : "Pause";
@@ -317,6 +343,9 @@ export function startHero(stage: HTMLElement, tape: HTMLElement, rows: readonly 
     clearTimeout(next);
     io.disconnect();
     tape.removeEventListener("click", pick);
+    d.removeEventListener("keydown", tips);
+    tape.removeEventListener("focusin", tips);
+    tape.removeEventListener("pointerover", tips);
     pause.removeEventListener("click", toggle);
     rm.removeEventListener("change", motion);
     d.removeEventListener("visibilitychange", vis);

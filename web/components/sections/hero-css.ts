@@ -401,8 +401,9 @@ const RULES = String.raw`
     color: var(--color-ink-body);
     transition: opacity 280ms;
   }
+  /* Dimmed while another Decision is on the scale, never below AA: ink-body at 0.75 is 4.8:1 on paper (0.4 was 2.1:1). */
   .stage[data-aside] .st-pair {
-    opacity: 0.4;
+    opacity: 0.75;
   }
 
   .rt {
@@ -411,6 +412,9 @@ const RULES = String.raw`
   .rt-row {
     display: grid;
     grid-auto-flow: column;
+    /* One column per recorded Decision from the first paint (RecordTape sets --rt-n), so a cell never narrows as the
+       rest of the row arrives in a slowly parsed page (a layout shift). */
+    grid-template-columns: repeat(var(--rt-n, 9), minmax(0, 1fr));
     grid-auto-columns: minmax(0, 1fr);
     margin: 0;
     padding: 0;
@@ -482,7 +486,6 @@ const RULES = String.raw`
     font-size: 13px;
     line-height: 1.4;
     color: #fff;
-    pointer-events: none;
     visibility: hidden;
     opacity: 0;
     translate: 0 4px;
@@ -497,12 +500,23 @@ const RULES = String.raw`
     opacity: 1;
     translate: none;
   }
+  /* WCAG 1.4.13: the pointer can move onto a tooltip (its ::after bridges the gap to the cell), and Escape hides it
+     (lib/motion/hero-scale.ts sets data-tipoff until the pointer or the focus reaches another cell). */
+  .rt-tip::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 -8px;
+  }
   @media (hover: hover) {
-    .rt-a:hover + .rt-tip {
+    .rt-cell:hover > .rt-tip {
       visibility: visible;
       opacity: 1;
       translate: none;
     }
+  }
+  .rt[data-tipoff] .rt-tip {
+    visibility: hidden;
+    opacity: 0;
   }
   .rt-tip-k {
     display: block;
