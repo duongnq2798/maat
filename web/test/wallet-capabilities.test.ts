@@ -1,6 +1,7 @@
-import type { Address } from "viem";
+import { numberToHex, type Address } from "viem";
+import { BASE_CHAIN_ID } from "@/lib/chain/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CAPABILITIES_TIMEOUT_MS, paymasterSupported, readCapabilities, supportsPaymaster } from "@/lib/wallet/capabilities";
+import { BASE_HEX, CAPABILITIES_TIMEOUT_MS, paymasterSupported, readCapabilities, supportsPaymaster } from "@/lib/wallet/capabilities";
 import type { Eip1193Provider } from "@/lib/wallet/eip6963";
 
 // The paymaster support check (gasless plan §2.3, PR-1): wallet_getCapabilities (EIP-5792) per wallet, read as
@@ -29,6 +30,10 @@ afterEach(() => {
 });
 
 describe("paymasterSupported: the capability parse", () => {
+  it("keys Base as wallet_getCapabilities does, the hex of BASE_CHAIN_ID", () => {
+    expect(BASE_HEX).toBe(numberToHex(BASE_CHAIN_ID));
+  });
+
   it("is true when Base (0x2105) reports paymasterService.supported", () => {
     expect(paymasterSupported({ "0x2105": { paymasterService: { supported: true } } })).toBe(true);
   });

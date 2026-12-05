@@ -1,5 +1,4 @@
-import { numberToHex, type Address } from "viem";
-import { BASE_CHAIN_ID } from "@/lib/chain/config";
+import type { Address } from "viem";
 import type { Eip1193Provider } from "./eip6963";
 
 // What a wallet says it can do (EIP-5792 wallet_getCapabilities), read for ERC-7677's paymasterService: whether the
@@ -7,8 +6,12 @@ import type { Eip1193Provider } from "./eip6963";
 // finalized" (Coinbase's paymasterService reference, read 5 Dec 2026), so any error or silence means "not supported" and
 // the page keeps today's send. /ask?diag=1 shows the raw answer; the send path will ask only the yes or no.
 
-/** Base mainnet as wallet_getCapabilities keys it: a hex chain id. */
-const BASE_HEX = numberToHex(BASE_CHAIN_ID);
+/**
+ * Base mainnet (chain id 8453) as wallet_getCapabilities keys it: a hex chain id. Written out, not computed, so this
+ * module imports nothing at runtime and /ask?diag=1's lazy chunk pulls no shared code with it; a test ties it to
+ * BASE_CHAIN_ID.
+ */
+export const BASE_HEX = "0x2105";
 /** The key EIP-5792 gives to capabilities a wallet has on every chain. */
 const EVERY_CHAIN = "0x0";
 

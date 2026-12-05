@@ -1,21 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { Address } from "viem";
-import { Lamp } from "@/components/instrument/Lamp";
-import { UNTRUSTED } from "@/components/ui/UntrustedText";
-import { BASE_CHAIN_ID } from "@/lib/chain/config";
-import { plainBriefText } from "@/lib/chain/inbox";
-import { baseAccountProvider } from "@/lib/wallet/base-account";
-import { readCapabilities, type CapabilitiesRead } from "@/lib/wallet/capabilities";
+import { BASE_HEX, readCapabilities, type CapabilitiesRead } from "@/lib/wallet/capabilities";
 import type { Eip1193Provider } from "@/lib/wallet/eip6963";
-import { requestAccount, walletErrorText } from "@/lib/wallet/send";
 
 // /ask?diag=1 (gasless plan §2.4, PR-1): what this browser's wallet injects and reports, read and shown, never sent. It
 // is for the owner's check of /ask inside Coinbase Wallet's own browser, which may inject a provider of its own: which
 // wallets announce themselves (EIP-6963), what window.ethereum says it is, the chain it is on, and, after a tap, the
 // account and the raw wallet_getCapabilities answer. Loaded with import() only when the URL asks for it, so /ask's
 // first load carries none of it. It asks a wallet for eth_chainId, eth_requestAccounts and wallet_getCapabilities only.
+//
+// The chunk imports no shared code at runtime but react and lib/wallet/capabilities.ts (Base Account's SDK is imported
+// only on its tap), and its styles are inline or classes the site already has: a lazy chunk that shares modules with the page
+// made Turbopack regroup the shared chunks, which weighed +2.8 kB on /ask's first load and +2 kB on /ledger and /proof
+// (CI, 5 Dec). So a few small helpers below repeat lib/ code, and test/ask-wallet-diag.test.tsx ties each to its original.
 
 export const DIAG_TITLE = "What this browser's wallet reports";
 export const DIAG_LEAD =
@@ -30,9 +28,51 @@ const FLAG = /^is[A-Z][A-Za-z0-9]{0,40}$/;
 /** The longest capabilities answer the readout shows or copies. */
 const MAX_JSON = 6000;
 
-const BASE_HEX = `0x${BASE_CHAIN_ID.toString(16)}`;
 const BASE_ACCOUNT = "base-account";
 const ETHEREUM = "window.ethereum";
+
+/** The code points plainBriefText (lib/chain/inbox.ts) replaces, so wallet-given text cannot hide or reorder anything. */
+const UNSAFE = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
+/** plainBriefText, repeated: every UNSAFE code point shows as U+FFFD. */
+export const clean = (text: string) => text.replace(UNSAFE, "\uFFFD");
+
+const codeOf = (e: unknown): number | undefined => {
+  for (let x: unknown = e, i = 0; x && typeof x === "object" && i < 5; x = (x as { cause?: unknown }).cause, i++) {
+    const code = (x as { code?: unknown }).code;
+    if (typeof code === "number") return code;
+  }
+  return undefined;
+};
+
+/** walletErrorText (lib/wallet/send.ts), repeated: a decline in the wallet's words, else the error's short message. */
+export function errorText(e: unknown): string {
+  if (codeOf(e) === 4001) return "You declined the request in your wallet.";
+  if (e instanceof Error) return (e as { shortMessage?: unknown }).shortMessage === undefined ? e.message : String((e as { shortMessage?: unknown }).shortMessage);
+  return String(e);
+}
+
+/** Asks the wallet to connect and returns its first account, as the wallet wrote it. */
+async function connect(provider: Eip1193Provider): Promise<string> {
+  const accounts = (await provider.request({ method: "eth_requestAccounts" })) as unknown;
+  const first = Array.isArray(accounts) ? (accounts[0] as unknown) : undefined;
+  if (typeof first !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(first)) throw new Error("The wallet gave no account.");
+  return first;
+}
+
+/** SITE.name (lib/site.ts), the app name Base Account shows. */
+const APP_NAME = "Maat";
+
+/**
+ * baseAccountProvider (lib/wallet/base-account.ts), repeated with the same options: the SDK's browser entry, loaded only
+ * on a tap. Importing that module from this chunk made Turbopack split /ask's own chunks to share it (+1.2 kB on /ask's
+ * first load); the SDK is an async chunk either way.
+ */
+export function baseAccount(): Promise<Eip1193Provider> {
+  return import("@base-org/account/browser").then(
+    ({ createBaseAccountSDK }) =>
+      createBaseAccountSDK({ appName: APP_NAME, appLogoUrl: null, appChainIds: [Number(BASE_HEX)], preference: { telemetry: false } }).getProvider() as Eip1193Provider,
+  );
+}
 
 /**
  * window.ethereum's boolean is* flags: isCoinbaseWallet and isMetaMask always (null when unset), then any other boolean
@@ -83,7 +123,7 @@ function announcedOf(detail: unknown): Announced | null {
   if (detail === null || typeof detail !== "object") return null;
   const { info, provider } = detail as { info?: Record<string, unknown>; provider?: Partial<Eip1193Provider> };
   if (!info || typeof info.uuid !== "string" || typeof provider?.request !== "function") return null;
-  const text = (v: unknown) => plainBriefText(typeof v === "string" ? v.slice(0, 64) : "");
+  const text = (v: unknown) => clean(typeof v === "string" ? v.slice(0, 64) : "");
   return { uuid: info.uuid.slice(0, 128), name: text(info.name) || "(no name)", rdns: text(info.rdns) || "(no rdns)", provider: provider as Eip1193Provider };
 }
 
@@ -105,7 +145,7 @@ function asJson(value: unknown): string {
     return "(the answer could not be written as JSON)";
   }
   const shown = json.length > MAX_JSON ? `${json.slice(0, MAX_JSON)}…` : json;
-  return shown.split("\n").map(plainBriefText).join("\n");
+  return shown.split("\n").map(clean).join("\n");
 }
 
 /** A value for the copied readout: itself when it fits in MAX_JSON as JSON, else the shown text. */
@@ -118,9 +158,9 @@ function copyable(value: unknown): unknown {
   }
 }
 
-const chainText = (id: string) => (Number(id) === BASE_CHAIN_ID ? `${id} (Base)` : id);
+const chainText = (id: string) => (Number(id) === Number(BASE_HEX) ? `${id} (Base)` : id);
 
-const errorText = (r: Extract<CapabilitiesRead, { ok: false }>) => (r.code === undefined ? r.message : `Error ${r.code}: ${r.message}`);
+const capsError = (r: Extract<CapabilitiesRead, { ok: false }>) => (r.code === undefined ? r.message : `Error ${r.code}: ${r.message}`);
 
 /** What a chain read gave: the chain id, or why there is none. */
 type ChainRead = { state: "none" } | { state: "reading" } | { state: "read"; id: string } | { state: "failed"; text: string };
@@ -128,9 +168,9 @@ type ChainRead = { state: "none" } | { state: "reading" } | { state: "read"; id:
 async function readChain(provider: Eip1193Provider): Promise<ChainRead> {
   try {
     const id = await provider.request({ method: "eth_chainId" });
-    return { state: "read", id: plainBriefText(String(id).slice(0, 66)) };
+    return { state: "read", id: clean(String(id).slice(0, 66)) };
   } catch (e) {
-    return { state: "failed", text: plainBriefText(walletErrorText(e)) };
+    return { state: "failed", text: clean(errorText(e)) };
   }
 }
 
@@ -139,7 +179,7 @@ const chainLine = (c: ChainRead) =>
 
 interface ReadResult {
   wallet: string;
-  account: Address;
+  account: string;
   chain: ChainRead;
   caps: CapabilitiesRead;
 }
@@ -149,20 +189,31 @@ type ReadState = { step: "idle" } | { step: "busy"; say: string } | { step: "fai
 /** A label and its value, the value in the machine's voice: what the wallet said, never the page's own words. */
 function Row({ label, testId, children }: { label: string; testId: string; children: React.ReactNode }) {
   return (
-    <>
-      <dt className="m-0 text-[13px] font-semibold leading-snug text-ink">{label}</dt>
-      <dd data-testid={testId} className="m-0 min-w-0 font-mono text-[14px] leading-relaxed text-ink [overflow-wrap:anywhere]">
+    <div className="flex flex-wrap" style={ROW}>
+      <dt className="m-0 text-[13px] font-semibold text-ink" style={LABEL}>
+        {label}
+      </dt>
+      <dd data-testid={testId} className="m-0 font-mono text-[14px] leading-relaxed text-ink [overflow-wrap:anywhere]" style={VALUE}>
         {children}
       </dd>
-    </>
+    </div>
   );
 }
+
+/**
+ * A row: the label beside its value from about 560 px of card up, above it below that, with no breakpoint: the label
+ * keeps 13rem and the value wants 16rem, so a phone's card wraps the value under its label. Inline, as every size here,
+ * so no new rule reaches the stylesheet the landing shares.
+ */
+const ROW = { columnGap: 24, rowGap: 2 } as const;
+const LABEL = { flex: "0 0 13rem", lineHeight: 1.6 } as const;
+const VALUE = { flex: "1 1 16rem", minWidth: 0 } as const;
 
 /**
  * An account in full, in groups of four after a hanging "0x", so it wraps between groups and two accounts compare group by
  * group (premium-product-ui 3.2: never shortened). The groups are drawn for the eye; a screen reader hears it once, whole.
  */
-function AccountGroups({ account }: { account: Address }) {
+function AccountGroups({ account }: { account: string }) {
   return (
     <>
       <span aria-hidden="true">{`0x ${(account.slice(2).match(/.{1,4}/g) ?? []).join(" ")}`}</span>
@@ -171,10 +222,13 @@ function AccountGroups({ account }: { account: Address }) {
   );
 }
 
-const DL = "m-0 grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] sm:gap-y-3 [&>dd]:mb-3 sm:[&>dd]:mb-0";
+const DL = "m-0 flex flex-col gap-3";
 
 /** The small bordered button the receipt's Copy hash uses, with its 44 px target. */
 const SMALL_BUTTON = "tap cursor-pointer rounded-md border border-line-strong bg-white px-2 py-0.5 text-xs text-ink hover:border-ink";
+
+/** A radio at 16 px, drawn in ink. */
+const RADIO = { width: 16, height: 16, margin: 0, accentColor: "var(--color-ink)" } as const;
 
 export function WalletDiag() {
   const [announced, setAnnounced] = useState<Announced[]>([]);
@@ -215,7 +269,7 @@ export function WalletDiag() {
     () => [
       ...announced.map((w) => ({ key: w.uuid, label: w.name, provider: () => Promise.resolve(w.provider) })),
       ...(ethereum ? [{ key: ETHEREUM, label: "Browser wallet (window.ethereum)", provider: () => Promise.resolve(ethereum) }] : []),
-      { key: BASE_ACCOUNT, label: "Base Account", provider: baseAccountProvider },
+      { key: BASE_ACCOUNT, label: "Base Account", provider: baseAccount },
     ],
     [announced, ethereum],
   );
@@ -227,13 +281,13 @@ export function WalletDiag() {
     setRead({ step: "busy", say: `Connecting to ${source.label}…` });
     try {
       const provider = await source.provider();
-      const account = await requestAccount(provider);
+      const account = await connect(provider);
       setRead({ step: "busy", say: `Reading what ${source.label} reports…` });
       const walletChain = await readChain(provider);
-      const caps = await readCapabilities(provider, account);
+      const caps = await readCapabilities(provider, account as `0x${string}`);
       setRead({ step: "read", result: { wallet: source.label, account, chain: walletChain, caps } });
     } catch (e) {
-      setRead({ step: "failed", text: plainBriefText(walletErrorText(e)) });
+      setRead({ step: "failed", text: clean(errorText(e)) });
     }
   };
 
@@ -252,7 +306,7 @@ export function WalletDiag() {
               wallet: r.wallet,
               account: r.account,
               chainId: r.chain.state === "read" ? r.chain.id : null,
-              ...(r.caps.ok ? { capabilities: copyable(r.caps.raw) } : { capabilitiesError: errorText(r.caps) }),
+              ...(r.caps.ok ? { capabilities: copyable(r.caps.raw) } : { capabilitiesError: capsError(r.caps) }),
               paymaster: r.caps.ok && r.caps.paymaster,
             }
           : null,
@@ -282,10 +336,12 @@ export function WalletDiag() {
     <section aria-labelledby="diag-title" data-wallet-diag="" className="card flex max-w-[820px] flex-col gap-5 p-5 sm:p-6">
       <div className="flex flex-col gap-2">
         <span className="eyebrow">Wallet readout · read-only</span>
-        <h2 id="diag-title" className="m-0 text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink">
+        <h2 id="diag-title" className="m-0 font-semibold leading-tight tracking-[-0.02em] text-ink" style={{ fontSize: 22 }}>
           {DIAG_TITLE}
         </h2>
-        <p className="m-0 max-w-[64ch] text-[15px] leading-relaxed text-ink-body">{DIAG_LEAD}</p>
+        <p className="m-0 text-[15px] leading-relaxed text-ink-body" style={{ maxWidth: "64ch" }}>
+          {DIAG_LEAD}
+        </p>
       </div>
 
       <dl className={DL}>
@@ -319,17 +375,17 @@ export function WalletDiag() {
 
       <div className="flex flex-col gap-4 border-t border-line pt-5">
         <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-          <legend className="mb-1 p-0 text-[13px] font-semibold text-ink">Read with</legend>
-          <div className="flex flex-wrap gap-x-5">
+          <legend className="p-0 text-[13px] font-semibold text-ink">Read with</legend>
+          <div className="flex flex-wrap" style={{ columnGap: 20 }}>
             {sources.map((s) => (
-              <label key={s.key} className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[15px] text-ink">
-                <input type="radio" name="diag-wallet" value={s.key} checked={s.key === source.key} disabled={busy} onChange={() => setPicked(s.key)} className="h-4 w-4 accent-[var(--color-ink)]" />
+              <label key={s.key} className="flex cursor-pointer items-center gap-2 text-[15px] text-ink" style={{ minHeight: 44 }}>
+                <input type="radio" name="diag-wallet" value={s.key} checked={s.key === source.key} disabled={busy} onChange={() => setPicked(s.key)} style={RADIO} />
                 <bdi dir="auto">{s.label}</bdi>
               </label>
             ))}
           </div>
         </fieldset>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center" style={{ columnGap: 16, rowGap: 8 }}>
           <button type="button" onClick={() => void readWallet()} disabled={busy} className="pill-dark cursor-pointer disabled:cursor-not-allowed disabled:opacity-50">
             {READ_LABEL}
           </button>
@@ -339,7 +395,7 @@ export function WalletDiag() {
         </div>
 
         {result ? (
-          <dl className={`${DL} border-t border-line pt-4`} data-diag-result="">
+          <dl className={`${DL} border-t border-line pt-5`} data-diag-result="">
             <Row label="Read with" testId="diag-wallet">
               <bdi dir="auto">{result.wallet}</bdi>
             </Row>
@@ -350,11 +406,14 @@ export function WalletDiag() {
               {chainLine(result.chain)}
             </Row>
             <Row label="Paymaster on Base (ERC-7677)" testId="diag-paymaster">
-              <Lamp state={result.caps.ok && result.caps.paymaster ? "pass" : "skip"} word={result.caps.ok && result.caps.paymaster ? "Supported on Base" : "Not reported"} size="label" />
+              {/* The instrument's lamp (components/instrument/Lamp.tsx, size "label"), as markup: its look is .lamp's, keyed off data-lamp. */}
+              <span data-lamp={result.caps.ok && result.caps.paymaster ? "pass" : "skip"} data-on="faceplate" className="lamp inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink">
+                {result.caps.ok && result.caps.paymaster ? "Supported on Base" : "Not reported"}
+              </span>
             </Row>
             <Row label="wallet_getCapabilities" testId="diag-capabilities-row">
-              <pre data-testid="diag-capabilities" className={`m-0 ${UNTRUSTED} text-[13px]`}>
-                {result.caps.ok ? asJson(result.caps.raw) : errorText(result.caps)}
+              <pre data-testid="diag-capabilities" className="m-0 block whitespace-pre-wrap font-mono text-[14px] leading-relaxed text-ink [overflow-wrap:anywhere]">
+                {result.caps.ok ? asJson(result.caps.raw) : capsError(result.caps)}
               </pre>
             </Row>
           </dl>

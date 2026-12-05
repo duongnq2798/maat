@@ -1,11 +1,22 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { Address } from "viem";
+import { BaseError, type Address } from "viem";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DIAG_LEAD, DIAG_TITLE, READ_LABEL, WalletDiag, providerFlags } from "@/app/(site)/ask/WalletDiag";
+import { DIAG_LEAD, DIAG_TITLE, READ_LABEL, WalletDiag, baseAccount, clean, errorText, providerFlags } from "@/app/(site)/ask/WalletDiag";
+import { baseAccountProvider, resetBaseAccountProvider } from "@/lib/wallet/base-account";
+import { plainBriefText } from "@/lib/chain/inbox";
+import { walletErrorText } from "@/lib/wallet/send";
 import type { Eip1193Provider } from "@/lib/wallet/eip6963";
 
 // /ask?diag=1 (gasless plan §2.4, PR-1): a read-only readout of what this browser's wallet injects and reports, for the
 // owner's check inside Coinbase Wallet (formerly the Base App). It reads; it never asks a wallet to sign or send.
+
+const sdk = vi.hoisted(() => ({ options: [] as unknown[] }));
+vi.mock("@base-org/account/browser", () => ({
+  createBaseAccountSDK: (options: unknown) => {
+    sdk.options.push(options);
+    return { getProvider: () => ({ request: async () => null }) };
+  },
+}));
 
 const ACCOUNT: Address = "0x00000000000000000000000000000000000A11cE";
 /** The only methods the readout may ever ask a wallet: no send, no signature. */
@@ -32,7 +43,7 @@ function fakeProvider(handlers: Record<string, Handler | unknown>, flags: Record
 
 const SMART = {
   eth_chainId: "0x2105",
-  eth_requestAccounts: [ACCOUNT.toLowerCase()],
+  eth_requestAccounts: [ACCOUNT],
   wallet_getCapabilities: { "0x2105": { paymasterService: { supported: true }, atomic: { status: "supported" } } },
 };
 
@@ -54,6 +65,35 @@ afterEach(() => {
   undo.splice(0).forEach((f) => f());
   delete (window as { ethereum?: unknown }).ethereum;
   vi.restoreAllMocks();
+});
+
+describe("the helpers the lazy chunk repeats, so it shares no module with the page, match their originals", () => {
+  it("clean is plainBriefText", () => {
+    for (const text of ["plain", `a${String.fromCodePoint(0x202e)}b`, "zero\u200bwidth", "tab\tnew\nline", "tag\u{E0041}", "soft\u00adhyphen", "emoji 🙂"]) {
+      expect(clean(text)).toBe(plainBriefText(text));
+    }
+  });
+
+  it("baseAccount creates the SDK with baseAccountProvider's options", async () => {
+    sdk.options.length = 0;
+    resetBaseAccountProvider();
+    await baseAccountProvider();
+    await baseAccount();
+    expect(sdk.options).toHaveLength(2);
+    expect(sdk.options[1]).toEqual(sdk.options[0]);
+  });
+
+  it("errorText is walletErrorText", () => {
+    const cases: unknown[] = [
+      Object.assign(new Error("User rejected"), { code: 4001 }),
+      new Error("nested", { cause: { code: 4001 } }),
+      new BaseError("Short message.", { details: "long details" }),
+      new Error("Plain failure"),
+      "a string",
+      42,
+    ];
+    for (const e of cases) expect(errorText(e)).toBe(walletErrorText(e));
+  });
 });
 
 describe("providerFlags: what window.ethereum says it is", () => {
