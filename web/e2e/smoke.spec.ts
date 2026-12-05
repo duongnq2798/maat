@@ -243,10 +243,20 @@ test("the landing has no serious or critical axe violations", async ({ page, bro
   await expect(page.locator('#how [data-hw-panel="1"]')).toBeVisible();
   // Axe reads the pills' colours once they have settled on the second pick, never mid-fade: the picked pill on ink,
   // the other on paper. (Under reduced motion they switch at once; this holds wherever the emulation does not reach.)
+  // Both the fill and the words: WebKit on the runner settled the fill first and read the words mid-fade.
   const opts = page.locator("#how label.hw-opt");
-  const [ink, paper] = await page.evaluate(() => [getComputedStyle(document.body).color, getComputedStyle(document.body).backgroundColor]);
+  const [ink, paper, ink2] = await page.evaluate(() => {
+    const probe = document.createElement("i");
+    probe.style.color = "var(--color-ink-2)";
+    document.body.append(probe);
+    const muted = getComputedStyle(probe).color;
+    probe.remove();
+    return [getComputedStyle(document.body).color, getComputedStyle(document.body).backgroundColor, muted];
+  });
   await expect(opts.nth(1)).toHaveCSS("background-color", ink!);
+  await expect(opts.nth(1)).toHaveCSS("color", paper!);
   await expect(opts.nth(0)).toHaveCSS("background-color", paper!);
+  await expect(opts.nth(0)).toHaveCSS("color", ink2!);
   const refusals = await new AxeBuilder({ page }).include("#how").analyze();
   // The fork replay is on /proof since the paper redesign (PLAN PR 2), a document of its own. Firefox's content process
   // crashes when axe-core scans the mounted replay there too (on the landing it held while the scan stayed inside
