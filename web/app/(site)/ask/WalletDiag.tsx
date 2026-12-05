@@ -27,6 +27,8 @@ const MAX_OTHER_FLAGS = 16;
 const FLAG = /^is[A-Z][A-Za-z0-9]{0,40}$/;
 /** The longest capabilities answer the readout shows or copies. */
 const MAX_JSON = 6000;
+/** The longest error text from a wallet the readout shows or copies. */
+const MAX_ERROR = 300;
 
 const BASE_ACCOUNT = "base-account";
 const ETHEREUM = "window.ethereum";
@@ -35,6 +37,8 @@ const ETHEREUM = "window.ethereum";
 const UNSAFE = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
 /** plainBriefText, repeated: every UNSAFE code point shows as U+FFFD. */
 export const clean = (text: string) => text.replace(UNSAFE, "\uFFFD");
+/** A wallet's error text, cleaned and cut to MAX_ERROR, so a wallet can neither flood the readout nor reorder it. */
+const errorLine = (text: string) => clean(text.length > MAX_ERROR ? `${text.slice(0, MAX_ERROR)}\u2026` : text);
 
 const codeOf = (e: unknown): number | undefined => {
   for (let x: unknown = e, i = 0; x && typeof x === "object" && i < 5; x = (x as { cause?: unknown }).cause, i++) {
@@ -160,7 +164,7 @@ function copyable(value: unknown): unknown {
 
 const chainText = (id: string) => (Number(id) === Number(BASE_HEX) ? `${id} (Base)` : id);
 
-const capsError = (r: Extract<CapabilitiesRead, { ok: false }>) => (r.code === undefined ? r.message : `Error ${r.code}: ${r.message}`);
+const capsError = (r: Extract<CapabilitiesRead, { ok: false }>) => (r.code === undefined ? errorLine(r.message) : `Error ${r.code}: ${errorLine(r.message)}`);
 
 /** What a chain read gave: the chain id, or why there is none. */
 type ChainRead = { state: "none" } | { state: "reading" } | { state: "read"; id: string } | { state: "failed"; text: string };
@@ -170,7 +174,7 @@ async function readChain(provider: Eip1193Provider): Promise<ChainRead> {
     const id = await provider.request({ method: "eth_chainId" });
     return { state: "read", id: clean(String(id).slice(0, 66)) };
   } catch (e) {
-    return { state: "failed", text: clean(errorText(e)) };
+    return { state: "failed", text: errorLine(errorText(e)) };
   }
 }
 
@@ -287,7 +291,7 @@ export function WalletDiag() {
       const caps = await readCapabilities(provider, account as `0x${string}`);
       setRead({ step: "read", result: { wallet: source.label, account, chain: walletChain, caps } });
     } catch (e) {
-      setRead({ step: "failed", text: clean(errorText(e)) });
+      setRead({ step: "failed", text: errorLine(errorText(e)) });
     }
   };
 
@@ -423,7 +427,7 @@ export function WalletDiag() {
           <button type="button" onClick={() => void copy()} className={SMALL_BUTTON}>
             Copy readout
           </button>
-          <span aria-live="polite" className={copied === "failed" ? "text-[13px] text-refuse" : "sr-only"}>
+          <span aria-live="polite" className={`text-[13px] ${copied === "failed" ? "text-refuse" : "text-ink-2"}`}>
             {copied === "yes" ? "Readout copied." : copied === "failed" ? "Copy failed. Select the readout above." : ""}
           </span>
         </div>

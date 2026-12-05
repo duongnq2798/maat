@@ -181,6 +181,40 @@ describe("WalletDiag", () => {
     expect(screen.getByTestId("diag-paymaster").textContent).toContain("Not reported");
   });
 
+  it("cleans and cuts a wallet's error text, on screen and in the copied readout", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const rlo = String.fromCodePoint(0x202e);
+    const injected = fakeProvider({
+      eth_chainId: "0x2105",
+      eth_requestAccounts: [ACCOUNT],
+      wallet_getCapabilities: () => Promise.reject(Object.assign(new Error(`No${rlo}pe ${"x".repeat(5000)}`), { code: 4100 })),
+    });
+    setEthereum(injected.provider);
+    render(<WalletDiag />);
+    fireEvent.click(screen.getByRole("button", { name: READ_LABEL }));
+    await waitFor(() => expect(screen.getByTestId("diag-capabilities").textContent).toMatch(/^Error 4100: No�pe x+…$/));
+    expect(screen.getByTestId("diag-capabilities").textContent!.length).toBeLessThanOrEqual(320);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Copy readout" }));
+    });
+    const report = JSON.parse((writeText.mock.calls[0] as unknown as [string])[0]) as { read: { capabilitiesError: string } };
+    expect(report.read.capabilitiesError).toBe(screen.getByTestId("diag-capabilities").textContent);
+    expect(report.read.capabilitiesError).not.toContain(rlo);
+  });
+
+  it("cuts a long connection error to size", async () => {
+    const injected = fakeProvider({
+      eth_chainId: "0x2105",
+      eth_requestAccounts: () => Promise.reject(new Error(`Broken ${"y".repeat(5000)}`)),
+    });
+    setEthereum(injected.provider);
+    const { container } = render(<WalletDiag />);
+    fireEvent.click(screen.getByRole("button", { name: READ_LABEL }));
+    await waitFor(() => expect(container.querySelector("[data-diag-status]")?.textContent).toMatch(/^Broken y+…$/));
+    expect(container.querySelector("[data-diag-status]")!.textContent!.length).toBeLessThanOrEqual(301);
+  });
+
   it("says when the visitor declines the connection, and reads nothing more", async () => {
     const injected = fakeProvider({
       eth_chainId: "0x2105",
@@ -215,7 +249,8 @@ describe("WalletDiag", () => {
       read: { wallet: "Coinbase Wallet", account: ACCOUNT, capabilities: SMART.wallet_getCapabilities, paymaster: true },
     });
     expect(typeof report.time).toBe("string");
-    expect(screen.getByText("Readout copied.")).toBeTruthy();
+    // Said on screen, not only to a screen reader: a sighted visitor sees the copy worked.
+    expect(screen.getByText("Readout copied.").className).not.toContain("sr-only");
   });
 
   it("cleans a wallet's name before showing it, so it cannot hide or reorder text", async () => {
