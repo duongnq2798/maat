@@ -79,6 +79,7 @@ export function BriefsPanel({
   team: readTeam,
   briefsSnapshot = fetchBriefsSnapshotJson,
   mine = null,
+  sponsor = false,
 }: {
   inbox: InboxDeployment;
   vault: Address;
@@ -94,6 +95,8 @@ export function BriefsPanel({
   briefsSnapshot?: () => Promise<unknown>;
   /** The wallet this page connected to send a brief, whose briefs say "yours". */
   mine?: Address | null;
+  /** Whether Maat's paymaster is set: only then are the briefs' receipts read for a paymaster (lib/chain/sponsored.ts). */
+  sponsor?: boolean;
 }) {
   const [read, setRead] = useState<Read>({ state: "reading" });
   const [attempt, setAttempt] = useState(0);
@@ -164,6 +167,19 @@ export function BriefsPanel({
       .catch(fail(setTeam));
     return () => controller.abort();
   }, [read, client, vault, deployments, readTeam]);
+
+  // The briefs a paymaster paid for, from their receipts, in a chunk loaded only while Maat's paymaster is set.
+  const [sponsored, setSponsored] = useState<ReadonlySet<number> | undefined>(undefined);
+  useEffect(() => {
+    if (!sponsor || read.state !== "read" || read.briefs.length === 0) return;
+    let live = true;
+    import("@/lib/chain/sponsored")
+      .then((m) => m.sponsoredBriefs(client, read.briefs))
+      .then((ids) => live && setSponsored(ids), () => {});
+    return () => {
+      live = false;
+    };
+  }, [sponsor, read, client]);
 
   const briefs = read.state === "read" ? read.briefs : null;
   const journal = useJournal(briefs !== null, reloadKey, readAnswers);
@@ -272,7 +288,7 @@ export function BriefsPanel({
         </p>
       ) : null}
       {sources ? (
-        <BriefFeed items={weighings(sources)} complete={read.state === "read" && read.complete} fresh={fresh} onPrinted={printed} mine={mine} target={target.id} />
+        <BriefFeed items={weighings(sources)} complete={read.state === "read" && read.complete} fresh={fresh} onPrinted={printed} mine={mine} target={target.id} sponsored={sponsored} />
       ) : null}
     </div>
   );

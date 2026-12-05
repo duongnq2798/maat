@@ -10,7 +10,7 @@ import { askConfig, askIsOpen, fetchAskConfig, sameAskConfig, type AskConfig } f
 import { GET as GET_ASK } from "@/app/data/ask.json/route";
 import { Nav } from "@/components/sections/Nav";
 import { ASK_OG_IMAGE } from "@/content/ask-card";
-import { ASK_OPEN } from "@/content/ask-open";
+import { ASK_OPEN, ASK_PAYMASTER } from "@/content/ask-open";
 import { ACTIONS } from "@/content/decisions";
 import { REASONS } from "@/content/reasons";
 import type { CachedLog } from "@/lib/chain/cache";
@@ -135,14 +135,35 @@ describe("the owner's switch: /ask opens only when it is on and the inbox and th
     expect(sameAskConfig(c, structuredClone(c))).toBe(true);
     expect(sameAskConfig(c, { ...c, inbox: { inbox: INBOX.toLowerCase() as Address, deployTx: c.inbox!.deployTx } })).toBe(true);
     expect(sameAskConfig(c, { ...c, open: false })).toBe(false);
+    expect(sameAskConfig(c, { ...c, paymaster: undefined })).toBe(true);
+    expect(sameAskConfig(c, { ...c, paymaster: "https://maat-paymaster.example.workers.dev" })).toBe(false);
     expect(sameAskConfig(c, { ...c, inbox: { inbox: INBOX_2, deployTx: c.inbox!.deployTx } })).toBe(false);
     expect(sameAskConfig(c, { ...c, inbox: null })).toBe(false);
     expect(sameAskConfig(c, { ...c, vault: INBOX })).toBe(false);
     expect(sameAskConfig(c, { ...c, deployments: c.deployments.slice(1) })).toBe(false);
   });
 
-  it("serves the committed switch at /data/ask.json", async () => {
-    expect(await GET_ASK().json()).toEqual({ open: ASK_OPEN });
+  it("serves the committed switch and paymaster at /data/ask.json", async () => {
+    expect(await GET_ASK().json()).toEqual({ open: ASK_OPEN, paymaster: ASK_PAYMASTER });
+  });
+
+  it("ships with no paymaster: ASK_PAYMASTER is null until the owner turns sponsorship on in its own pull request", () => {
+    expect(ASK_PAYMASTER).toBeNull();
+    expect(askConfig(rows(true)).paymaster).toBeNull();
+  });
+
+  it("reads the paymaster at runtime from /data/ask.json: https only, and none when the file leaves it out", async () => {
+    const served: Record<string, unknown> = { "/data/deployments.json": { contracts: rows(true) }, "/data/ask.json": { open: true } };
+    const fetchImpl = (async (url: string) => new Response(JSON.stringify(served[url]), { status: 200 })) as unknown as typeof fetch;
+    expect((await fetchAskConfig(fetchImpl)).paymaster).toBeNull();
+    served["/data/ask.json"] = { open: true, paymaster: null };
+    expect((await fetchAskConfig(fetchImpl)).paymaster).toBeNull();
+    served["/data/ask.json"] = { open: true, paymaster: "https://maat-paymaster.example.workers.dev" };
+    expect((await fetchAskConfig(fetchImpl)).paymaster).toBe("https://maat-paymaster.example.workers.dev");
+    for (const bad of ["http://maat-paymaster.example.workers.dev", "maat-paymaster", "", 3]) {
+      served["/data/ask.json"] = { open: true, paymaster: bad };
+      await expect(fetchAskConfig(fetchImpl)).rejects.toThrow();
+    }
   });
 
   it("says the inbox is not open, with no way to send and no feed, when the inbox is recorded but the switch is off", () => {

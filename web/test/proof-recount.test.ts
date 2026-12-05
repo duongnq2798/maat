@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import { encodeFunctionResult, keccak256, toBytes, toFunctionSelector, type Address, type Hash, type Hex } from "viem";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { countBriefs, countDecisions, proofLines, reportLines, type ProofLists } from "@/app/(site)/proof/count";
-import { readProof } from "@/app/(site)/proof/load";
+import { feeLines, readProofPaid as readProof } from "@/app/(site)/proof/paid";
 import { DECISION_NOTE, DECISION_TOPIC, TEAM_SET_NOTE, teamLines } from "@/app/(site)/proof/team";
 import { COINBASE_INDEXER, EAS_ADDRESS, easAbi, indexerAbi, VERIFIED_ACCOUNT_SCHEMA, type Attestation } from "@/app/(site)/proof/verified";
 import type { TeamWallet } from "@/content/proof-team";
@@ -203,7 +203,7 @@ const preambleOf = (stdout: string) => {
   return lines.slice(0, lines.findIndex((l) => l.startsWith(FIRST_LINE)));
 };
 /** The report the page gives for one read, which the script must print. */
-const pageLines = (p: Awaited<ReturnType<typeof readProof>>) => reportLines(p.count, p.verified, p.complete ? "counted" : "incomplete", p.team, p.decisions);
+const pageLines = (p: Awaited<ReturnType<typeof readProof>>) => reportLines(p.count, p.verified, p.complete ? "counted" : "incomplete", p.team, p.decisions, feeLines(p.paid, p.complete ? "counted" : "incomplete"));
 /** CHAIN's three Decisions: the executor's bare calls to the vault, all allowed, so all agent Decisions. */
 const DECISION_LINES = ["Owner by hand Decisions: 0 (0 allowed, 0 refused)", "Agent Decisions: 3 (3 allowed, 0 refused)", "Probe Decisions: 0 (0 allowed, 0 refused)"];
 const BRIEF_DRIVEN_NONE = "Brief-driven Decisions: 0 (0 allowed, 0 refused)";
@@ -484,7 +484,7 @@ describe("the Decision lines, on the page and in the recount, with a Decision of
     const script = recount.countDecisions(page.team);
     expect(script).toEqual(page.decisions);
     // The script's default of null for its decisions makes TypeScript type the parameter as null alone.
-    expect(recount.reportLines(page.count, page.verified!, "counted", teamLines(page.team), script as never)).toEqual(pageLines(page));
+    expect(recount.reportLines(page.count, page.verified!, "counted", teamLines(page.team), script as never, feeLines(page.paid, "counted") as never)).toEqual(pageLines(page));
   });
 });
 
@@ -869,7 +869,7 @@ describe("the recount while deployments/README.md records no MaatInbox", () => {
       expect(out.code).toBe(0);
       expect(out.stdout).toContain("MaatInbox is not recorded in deployments/README.md yet, so there is no brief to count. Counting starts when the inbox is recorded.");
       expect(out.stdout).toContain(`chain id 8453, head block ${HEAD.toLocaleString("en-US")}`);
-      expect(reportOf(out.stdout)).toEqual(reportLines(countBriefs([], LISTS), new Map(), "not-deployed"));
+      expect(reportOf(out.stdout)).toEqual(reportLines(countBriefs([], LISTS), new Map(), "not-deployed", undefined, null, feeLines(null, "not-deployed")));
       // No trace runs without an inbox, so no Decision is read either, as on the page.
       expect(reportOf(out.stdout)).toEqual([
         "Owner by hand Decisions: not read",
@@ -881,6 +881,7 @@ describe("the recount while deployments/README.md records no MaatInbox", () => {
         "Brief-driven Decisions: not read",
         "Team briefs: not deployed",
         "Hidden briefs: not deployed",
+        "Briefs whose network fee a paymaster paid: not deployed",
       ]);
       // Maat offers no bounty: the recount reads no bounty list and prints no bounty line.
       expect(out.stdout).not.toMatch(/bount/i);

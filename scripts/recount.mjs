@@ -9,12 +9,16 @@
 //   node scripts/recount.mjs [--rpc <url>] [--logs-rpc <url>] [--to-block <n>] [--root <dir>] [--snapshot] [--csv]
 //   node scripts/recount.mjs --sends <wallet> --rpc <archive url> [--logs-rpc <url>] [--to-block <n>] [--root <dir>]
 //
+// After the lines and the Decisions it prints the fee line, which is not part of the rule and never added to one of its
+// lines: of the outside briefs and of the team's, how many had their network fee paid by a paymaster, read from each
+// brief's receipt by web/app/(site)/proof/sponsored.ts, which the page loads too.
+//
 // No dependency: Node's built-ins and fetch only. It reads the TypeScript lists, and the team trace
 // web/app/(site)/proof/team.ts that the page runs too, with Node's own type stripping, which Node.js 24 has on by
 // default. web/app/(site)/proof/count.ts is the page's copy of the counting steps, and web/test/proof-recount.test.ts
 // runs the page and this script on one fixture and wants the same lines.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -79,6 +83,8 @@ const USAGE = `Rebuilds the /proof brief and Decision lines from Base mainnet al
 
 /** The team trace the page runs, from this script's own checkout. */
 const TEAM_MODULE = new URL("../web/app/(site)/proof/team.ts", import.meta.url);
+/** The fee line's reader the page loads, from this script's own checkout. */
+const SPONSORED_MODULE = new URL("../web/app/(site)/proof/sponsored.ts", import.meta.url);
 
 // ---------------------------------------------------------------------------------------------------------------
 // deployments/README.md, read as web/lib/docs/docs-data.ts parseDeployments reads it.
@@ -203,15 +209,41 @@ export function countLines(count, verified, state = "counted", decisions = null)
   ];
 }
 
+/** The fee line's name, which it gives in place of its sentences while it has no numbers (paid.ts PAID_LABEL). */
+export const PAID_LABEL = "Briefs whose network fee a paymaster paid";
+/** Printed under the fee line while web/content/ask-open.ts sets ASK_PAYMASTER (paid.ts SPONSOR_NOTE). */
+export const SPONSOR_NOTE = "Maat sponsors briefs sent from /ask through Coinbase Developer Platform.";
+
+const paidSentence = (kind, n, paid) =>
+  `Of ${formatCount(n)} ${kind} ${n === 1 ? "brief" : "briefs"}, ${formatCount(paid)} had ${paid === 1 ? "its" : "their"} network fee paid by a paymaster.`;
+
+/**
+ * The fee line, as web/app/(site)/proof/paid.ts paidLines gives it: two sentences from `paid` (sponsored.ts countPaid)
+ * once counted, the state's word while the brief lines have none, and "not read" for a null `paid`.
+ */
+export function paidLines(paid, state = "counted") {
+  if (state !== "counted") return [`${PAID_LABEL}: ${STATE_TEXT[state]}`];
+  if (paid === null) return [`${PAID_LABEL}: not read`];
+  return [paidSentence("outside", paid.outside, paid.outsidePaid), paidSentence("team", paid.team, paid.teamPaid)];
+}
+
+/**
+ * The fee line and `note` under it, as paid.ts feeLines gives them.
+ * @param {{ outside: number, outsidePaid: number, team: number, teamPaid: number } | null} paid
+ * @param {"counted" | "incomplete" | "not-deployed"} [state]
+ * @param {string | null} [note]
+ */
+export const feeLines = (paid, state = "counted", note = null) => [...paidLines(paid, state), ...(note ? [note] : [])];
+
 /** Each label in the rule's words, as a Decision's row in the report gives it (count.ts ROW_LABEL). */
 const ROW_LABEL = { "owner, by hand": "owner by hand", agent: "agent", probe: "probe", "brief-driven": "brief-driven" };
 
 /**
- * The lines /proof shows, in its words: the nine lines; every Decision with its label; when `state` is "counted", the
- * rows behind the brief lines; then `teamText`, the trace's lines. Otherwise each brief line gives
- * the state's word in place of a number.
+ * The lines /proof shows, in its words: the nine lines; every Decision with its label; `fee`, the fee line (feeLines);
+ * when `state` is "counted", the rows behind the brief lines; then `teamText`, the trace's lines. Otherwise each brief
+ * line gives the state's word in place of a number.
  */
-export function reportLines(count, verified, state = "counted", teamText = [], decisions = null) {
+export function reportLines(count, verified, state = "counted", teamText = [], decisions = null, fee = []) {
   const counted = state === "counted";
   return [
     ...countLines(count, verified, state, decisions).map((l) => {
@@ -222,6 +254,7 @@ export function reportLines(count, verified, state = "counted", teamText = [], d
       const cites = r.briefs.length > 0 ? ` citing ${r.briefs.map((id) => `#${id}`).join(", ")}` : "";
       return `Decision ${r.txHash} log ${r.logIndex} in block ${r.block.toLocaleString("en-US")}: ${ROW_LABEL[r.label]}${cites}, vault ${r.allowed ? "allowed" : "refused"}`;
     }),
+    ...fee,
     ...(counted ? count.outsideWallets : []).map((w) => {
       const uid = verified.get(w.address);
       return `Outside wallet ${w.address}: ${briefsText(w.briefs)}, ${uid ? `Verified Account ${uid}` : "no Verified Account"}`;
@@ -640,6 +673,18 @@ async function list(root, file, name) {
   return mod[name];
 }
 
+/**
+ * SPONSOR_NOTE while web/content/ask-open.ts sets ASK_PAYMASTER, as /proof shows it, or null: while it is null, when
+ * the file does not export it, or when the checkout has no such file.
+ */
+async function sponsorNote(root) {
+  const file = join(root, "web/content/ask-open.ts");
+  if (!existsSync(file)) return null;
+  const paymaster = (await import(pathToFileURL(file).href)).ASK_PAYMASTER ?? null;
+  if (paymaster !== null && typeof paymaster !== "string") throw new Error("web/content/ask-open.ts: ASK_PAYMASTER is not a string or null");
+  return paymaster ? SPONSOR_NOTE : null;
+}
+
 const plural = (n, one, many) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 /** Runs the recount and returns the exit code: 0 printed, 1 failed, 2 a usage error. */
@@ -672,8 +717,8 @@ export async function main(argv, out = process.stdout, err = process.stderr) {
   const write = (line) => out.write(`${line}\n`);
   // With --csv, only the CSV goes to stdout: the lines around the count are left out.
   const say = args.csv ? () => {} : write;
-  const report = (count, verified, state, teamText, decisions) => {
-    for (const line of args.csv ? csvLines(count, verified, state, decisions) : reportLines(count, verified, state, teamText, decisions)) write(line);
+  const report = (count, verified, state, teamText, decisions, fee) => {
+    for (const line of args.csv ? csvLines(count, verified, state, decisions) : reportLines(count, verified, state, teamText, decisions, fee)) write(line);
   };
   try {
     if (!process.features.typescript) throw new Error("this Node.js cannot read the TypeScript lists in web/content/: run it with Node.js 24");
@@ -731,6 +776,7 @@ export async function main(argv, out = process.stdout, err = process.stderr) {
       hidden: await list(root, "web/content/ask-hidden.ts", "HIDDEN_BRIEFS"),
     };
     countBriefs([], lists);
+    const note = await sponsorNote(root);
     const { DECISION_NOTE, TEAM_SET_NOTE, snapshotSeed, teamLines, traceTeam } = await import(TEAM_MODULE.href);
     // --snapshot: the committed file as a seed of the vault's logs, which the trace checks log by log against Base.
     const vaultRow = deployments.find((r) => r.contract === "MandateVault" && r.address.trim() !== "");
@@ -758,7 +804,7 @@ export async function main(argv, out = process.stdout, err = process.stderr) {
       say("MaatInbox is not recorded in deployments/README.md yet, so there is no brief to count. Counting starts when the inbox is recorded.");
       say(TEAM_SET_NOTE);
       say(DECISION_NOTE);
-      report(countBriefs([], lists), new Map(), "not-deployed", [], null);
+      report(countBriefs([], lists), new Map(), "not-deployed", [], null, feeLines(null, "not-deployed", note));
       return 0;
     }
 
@@ -771,6 +817,13 @@ export async function main(argv, out = process.stdout, err = process.stderr) {
     ]);
     const count = countBriefs(briefs, { ...lists, team: trace.members });
     const complete = trace.gaps.length === 0;
+    // The fee line, from each brief's receipt, once the count is complete; a receipt that cannot be read stops the
+    // recount, as any other read does.
+    let paid = null;
+    if (complete) {
+      const { countPaid, readPaid } = await import(SPONSORED_MODULE.href);
+      paid = countPaid(briefs, trace.members, briefs.length === 0 ? new Set() : await readPaid(call, briefs));
+    }
     let verified = new Map();
     if (complete && count.outsideWallets.length > 0) {
       const block = await call("eth_getBlockByNumber", [hex(head), false]);
@@ -806,7 +859,8 @@ export async function main(argv, out = process.stdout, err = process.stderr) {
     }
     say(TEAM_SET_NOTE);
     say(DECISION_NOTE);
-    report(count, verified, complete ? "counted" : "incomplete", teamLines(trace), countDecisions(trace));
+    const counted = complete ? "counted" : "incomplete";
+    report(count, verified, counted, teamLines(trace), countDecisions(trace), feeLines(paid, counted, note));
     if (!complete) {
       err.write(`recount: the count is incomplete: ${trace.gaps.join(" ")}\n`);
       return 1;

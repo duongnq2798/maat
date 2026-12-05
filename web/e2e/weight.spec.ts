@@ -166,6 +166,13 @@ const FONT_TOLERANCE = 1_000;
  * 8eebcea1 at JS 354,173 and 523,447 B in all, and feat/brief-proof-line merged with it at JS 355,278 (+1,105) and
  * 524,561 B in all (+1,114). Rounded as above: JS 356,000 is the need plus 0.20%, and 525,500 plus 0.18%.
  *
+ * /ask's JS rose a sixth time, under the same ruling A4, for sponsored gas (gasless plan PR-3, feat/ask-sponsored-gas,
+ * inert while content/ask-open.ts has ASK_PAYMASTER null). The paymaster module, the receipt read for a paymaster and
+ * the status lines load with import() only while a paymaster is set; what /ask links is the config field, the
+ * sponsored gas line, the receipt line and the feed chip, and the send's plumbing. Two local production builds, main
+ * at 363260e4 and this branch, weighed /ask's JS at 352,603 and 353,612 (+1,009). CI weighed the branch's first push
+ * at JS 356,540 and 524,999 B in all. Rounded as above: JS 357,000 is the need plus 0.13%. Its total does not move.
+ *
  * /ledger's total rose once, under the same ruling A4, for its night hall band (the Night Hall, section 5, PR 4
  * feat/night-hall-bands): the record's nine marks at full grammar, server-rendered and again in the page's RSC payload,
  * with the day labels, the lead and the legend, and the timeline's nine 28 px marks in the payload. CI weighed /ledger
@@ -243,7 +250,7 @@ const FONT_TOLERANCE = 1_000;
  * same way, to 387,796 B in that run (its budget stays 397,500, PLAN M7), and /ask and /ledger stay under their totals.
  */
 const RATCHETS = {
-  "/ask": { js: 356_000, total: 527_000 },
+  "/ask": { js: 357_000, total: 527_000 },
   "/ledger": { js: 339_000, total: 527_500 },
   "/proof": { js: 331_000, total: 510_000 },
   "/gap-index": { js: 156_000, total: 598_000 },

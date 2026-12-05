@@ -193,6 +193,10 @@ test.describe("/proof with a test MaatInbox served in deployments.json", () => {
     for (const key of DECISION_LINES) {
       await expect(page.getByTestId(`proof-${key}-split`)).toHaveText(key === "agent-decisions" ? "3 allowed, 0 refused" : "0 allowed, 0 refused");
     }
+    // The fee line, a row of its own under the nine: every brief here is a browser wallet's own transaction.
+    await expect(page.getByTestId("proof-paid")).toContainText(
+      "Of 3 outside briefs, 0 had their network fee paid by a paymaster. Of 1 team brief, 0 had their network fee paid by a paymaster.",
+    );
     await expect(page.getByText("Counted to block 62,120,000 of Base mainnet")).toBeVisible();
     await expect(page.getByText("and the Decision logs of MandateVault")).toBeVisible();
 

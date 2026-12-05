@@ -1,7 +1,10 @@
 import type { Address, Hash } from "viem";
 import { describe, expect, it } from "vitest";
 import type { Eip1193Provider } from "@/lib/wallet/eip6963";
-import { sendBriefBaseAccount, sendBriefInjected } from "@/lib/wallet/send";
+import { sendBriefCalls, sendBriefInjected } from "@/lib/wallet/send";
+import { askConfig } from "@/app/(site)/ask/config";
+import { ASK_PAYMASTER } from "@/content/ask-open";
+import { docsData } from "@/lib/docs/generated";
 import { AGENT_TEST_SUFFIX } from "./helpers/maat-v1";
 
 // The safety baseline of the gasless plan (§2.3; PR-1, kept by PR-3): with no paymaster set, the requests /ask sends a
@@ -43,14 +46,30 @@ describe("with no paymaster set, every wallet call /ask makes is today's, byte f
 
   it("a Base Account: one wallet_sendCalls with only the optional dataSuffix capability", async () => {
     const { provider, requests } = recorder();
-    await sendBriefBaseAccount({ provider, account: ACCOUNT, inbox: INBOX, text: "hi", suffix: AGENT_TEST_SUFFIX });
+    await sendBriefCalls({ provider, account: ACCOUNT, inbox: INBOX, text: "hi", suffix: AGENT_TEST_SUFFIX });
     expect(JSON.stringify(requests)).toBe(BASE_ACCOUNT);
   });
 
   it("a Base Account with no Builder Code: one wallet_sendCalls with no capabilities", async () => {
     const { provider, requests } = recorder();
-    await sendBriefBaseAccount({ provider, account: ACCOUNT, inbox: INBOX, text: "hi", suffix: null });
+    await sendBriefCalls({ provider, account: ACCOUNT, inbox: INBOX, text: "hi", suffix: null });
     expect(JSON.stringify(requests)).toBe(BASE_ACCOUNT_NO_CODE);
+  });
+
+  it("a paymaster set to null, as content/ask-open.ts ships it, changes no byte of either Base Account request", async () => {
+    expect(ASK_PAYMASTER).toBeNull();
+    for (const [suffix, recorded] of [
+      [AGENT_TEST_SUFFIX, BASE_ACCOUNT],
+      [null, BASE_ACCOUNT_NO_CODE],
+    ] as const) {
+      const { provider, requests } = recorder();
+      await sendBriefCalls({ provider, account: ACCOUNT, inbox: INBOX, text: "hi", suffix, paymaster: ASK_PAYMASTER });
+      expect(JSON.stringify(requests)).toBe(recorded);
+    }
+  });
+
+  it("is what askConfig hands the page by default, so the page sends these same requests (test/ask-sponsor-send.test.tsx)", () => {
+    expect(askConfig(docsData.deployments).paymaster).toBeNull();
   });
 
   it("no send path asks for capabilities or names a paymaster", () => {
@@ -58,5 +77,21 @@ describe("with no paymaster set, every wallet call /ask makes is today's, byte f
       expect(recorded).not.toContain("wallet_getCapabilities");
       expect(recorded).not.toContain("paymasterService");
     }
+  });
+});
+
+describe("with a paymaster set, only a wallet that said it supports one gets it, on the same one request", () => {
+  const PROXY = "https://maat-paymaster.example.workers.dev";
+
+  it("adds paymasterService after the optional dataSuffix, and changes nothing else in the request", async () => {
+    const { provider, requests } = recorder();
+    await sendBriefCalls({ provider, account: ACCOUNT, inbox: INBOX, text: "hi", suffix: AGENT_TEST_SUFFIX, paymaster: PROXY });
+    expect(JSON.stringify(requests)).toBe(BASE_ACCOUNT.replace(`"optional":true}}`, `"optional":true},"paymasterService":{"url":"${PROXY}"}}`));
+  });
+
+  it("sends paymasterService alone, not optional, when the Builder Code could not be read", async () => {
+    const { provider, requests } = recorder();
+    await sendBriefCalls({ provider, account: ACCOUNT, inbox: INBOX, text: "hi", suffix: null, paymaster: PROXY });
+    expect(JSON.stringify(requests)).toBe(BASE_ACCOUNT_NO_CODE.replace(`"chainId":"0x2105"`, `"capabilities":{"paymasterService":{"url":"${PROXY}"}},"chainId":"0x2105"`));
   });
 });

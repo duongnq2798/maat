@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { Address } from "viem";
 import { describe, expect, it } from "vitest";
 import { AskApp } from "@/app/(site)/ask/AskApp";
@@ -16,10 +16,16 @@ import {
   BRIEF_PRIVATE,
   CAPS,
   CAPS_LINE,
+  ANY_FEE_CEILING_USD,
   FEE_CEILING_USD,
   GAS_LINE,
+  GAS_LINE_SPONSORED,
+  SPONSOR_CAPS,
+  SPONSORED_CHIP,
+  SPONSORED_RECEIPT,
   STARTER_BRIEFS,
 } from "@/content/ask-dare";
+import { OWN_FEE, SPONSOR_REFUSED, SPONSOR_SAY } from "@/content/ask-sponsor";
 import { checkBrief } from "@/lib/chain/inbox";
 import type { InjectedWallet } from "@/lib/wallet/eip6963";
 import { fakeLedgerClient, hash32 } from "./helpers/fake-ledger";
@@ -33,7 +39,7 @@ const INBOX: Address = "0x00000000000000000000000000000000000B0001";
 const SENDER: Address = "0x00000000000000000000000000000000000A11cE";
 
 /** /ask, open, with a fake chain and, when `withWallet`, one browser wallet that records every request it gets. */
-function setup(withWallet: boolean) {
+function setup(withWallet: boolean, paymaster: string | null = null) {
   const requests: string[] = [];
   const wallet: InjectedWallet = {
     info: { uuid: "fake-1", name: "Fake Wallet", icon: "", rdns: "test.fake" },
@@ -45,7 +51,7 @@ function setup(withWallet: boolean) {
       },
     },
   };
-  const config: AskConfig = { open: true, vault: VAULT, deployTx: hash32(4242), inbox: { inbox: INBOX, deployTx: hash32(4242) }, deployments: [] };
+  const config: AskConfig = { open: true, vault: VAULT, deployTx: hash32(4242), inbox: { inbox: INBOX, deployTx: hash32(4242) }, deployments: [], paymaster };
   render(
     <AskApp
       initial={config}
@@ -182,5 +188,44 @@ describe("/ask's first screen is the dare (traction plan P0-4)", () => {
     expect(words).not.toMatch(/no rewards?\b/i);
     expect(words).not.toMatch(/\b(earn|airdrop|reward|prize|bounty)/i);
     expect(words).not.toMatch(/answers every|always answers|will answer/i);
+  });
+
+  it("with Maat's paymaster set, says who pays the fee, the caps, what happens after, and that nobody is paid", () => {
+    setup(true, "https://maat-paymaster.example.workers.dev");
+    expect(document.querySelector("[data-ask-gas]")).toHaveTextContent(GAS_LINE_SPONSORED);
+    expect(GAS_LINE_SPONSORED).toContain("With Base Account (a passkey wallet, no app needed)");
+    expect(GAS_LINE_SPONSORED).toContain("under 2 cents a brief, so you need no ETH");
+    expect(GAS_LINE_SPONSORED).toContain(`up to ${CAPS.perWalletPerDay} briefs per account a day and ${SPONSOR_CAPS.perDay} a day in all`);
+    expect(GAS_LINE_SPONSORED).toContain(`your own wallet pays the fee, under $${ANY_FEE_CEILING_USD}`);
+    expect(GAS_LINE_SPONSORED).toContain("You pay nothing and get nothing for sending");
+    expect(GAS_LINE_SPONSORED).toContain("Nobody is paid for a brief.");
+    // Never the retired product name: the app is Coinbase Wallet now (gasless plan, section 1 B).
+    expect(GAS_LINE_SPONSORED).not.toMatch(/Base (mini )?app/i);
+  });
+
+  it("holds the paymaster's daily cap to the proxy's, once ops/paymaster-proxy is in the repo", () => {
+    expect(SPONSOR_CAPS.perDay).toBeLessThan(CAPS.perDay);
+    const toml = "ops/paymaster-proxy/wrangler.toml";
+    if (!existsSync(join(REPO_ROOT, toml))) return;
+    expect(Number(/^DAILY_MAX = "(\d+)"$/m.exec(readRepo(toml))?.[1])).toBe(SPONSOR_CAPS.perDay);
+  });
+
+  it("keeps any one brief's fee under its ceiling: a smart account's first brief, which deploys the account, at ETH up to $6,000", () => {
+    // About 550,000 gas at Base's 0.006 gwei, the top of the gasless plan's estimate (section 2.2) for a first brief.
+    const wei = 550_000 * 6_000_000;
+    expect((wei * 6_000) / 1e18).toBeLessThan(ANY_FEE_CEILING_USD);
+    expect(Math.round(ANY_FEE_CEILING_USD * 100)).toBe(2);
+  });
+
+  it("never offers a reward, a bonus, earnings, an airdrop or free gas on /ask, with a paymaster set or not", () => {
+    const banned = /\b(rewards?|bonus(es)?|earn(s|ed|ings?)?|airdrops?)\b|free gas|gasless giveaway/i;
+    for (const paymaster of [null, "https://maat-paymaster.example.workers.dev"]) {
+      setup(false, paymaster);
+      expect(shown(document.body)).not.toMatch(banned);
+      cleanup();
+    }
+    const sponsorWords = [GAS_LINE_SPONSORED, SPONSORED_RECEIPT, SPONSORED_CHIP, SPONSOR_REFUSED, ...Object.values(OWN_FEE), SPONSOR_SAY.checking("Base Account"), SPONSOR_SAY.sponsored("Base Account")];
+    for (const words of sponsorWords) expect(words).not.toMatch(banned);
+    expect(sponsorWords.join(" ")).not.toMatch(/Base (mini )?app/i);
   });
 });

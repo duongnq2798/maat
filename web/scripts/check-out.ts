@@ -23,7 +23,8 @@ import {
   SEARCH_INDEX_GZIP_BUDGET,
   shipsPublicly,
 } from "../lib/check-out";
-import { ASK_OPEN } from "../content/ask-open";
+import { paymasterSchema } from "../app/(site)/ask/config";
+import { ASK_OPEN, ASK_PAYMASTER } from "../content/ask-open";
 import { DECISION_ORDER, decisionPath } from "../content/decision-numbers";
 import { CARD_PAGES } from "../content/page-cards";
 import snapshot from "../content/generated/decisions-snapshot.json";
@@ -187,10 +188,13 @@ problems.push(
 
 // The data the ledger page and /ask read, each as its route writes it from its source.
 problems.push(
-  ...checkDataFiles({ "data/deployments.json": deploymentsFile(docsData.deployments), "data/rationales.json": rationales, "data/ask.json": { open: ASK_OPEN } }, (path) =>
+  ...checkDataFiles({ "data/deployments.json": deploymentsFile(docsData.deployments), "data/rationales.json": rationales, "data/ask.json": { open: ASK_OPEN, paymaster: ASK_PAYMASTER } }, (path) =>
     isFile(join(OUT, path)) ? read(path) : undefined,
   ),
 );
+
+// The paymaster /ask may hand a wallet: none, or an https URL, as the page's own runtime check takes it.
+if (!paymasterSchema.safeParse(ASK_PAYMASTER).success) problems.push(`content/ask-open.ts: ASK_PAYMASTER must be null or an https URL, not ${JSON.stringify(ASK_PAYMASTER)}`);
 
 // The market-guard skill's SKILL.md at /skill.md, as its route writes it from content/generated/skill.json.
 problems.push(...checkTextFiles({ "skill.md": skill }, (path) => (isFile(join(OUT, path)) ? read(path) : undefined)));

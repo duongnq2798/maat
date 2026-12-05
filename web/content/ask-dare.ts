@@ -56,3 +56,29 @@ export const ORDINAL: Readonly<Record<number, string>> = { 2: "second", 3: "thir
 
 /** The caps in plain words, so the page never reads as a promise that Claude answers every brief. */
 export const CAPS_LINE = `Claude sees at most ${CAPS.perWalletPerDay} briefs from one wallet a day, and ${CAPS.perDay} in all: a wallet's ${ORDINAL[CAPS.perWalletPerDay + 1]} brief of the day is skipped.`;
+
+/**
+ * Maat's paymaster's cap on sponsored briefs a UTC day, in all (ops/paymaster-proxy, DAILY_MAX): 15 of the agent's 20
+ * daily reads, so 5 stay for briefs whose senders pay their own fee, even under a flood of new accounts.
+ */
+export const SPONSOR_CAPS = { perDay: 15 } as const;
+
+/**
+ * What one brief's fee stays under, from any wallet, at an ETH price up to $6,000. A smart account's first brief also
+ * deploys the account: about 450,000 to 550,000 gas, against about 150,000 to 200,000 for a later one and 49,423 for
+ * brief #1 from a browser wallet (gasless plan §2.2, from brief #1's receipt and CDP's gas table). At Base's 0.006 gwei,
+ * 550,000 gas is 0.0000033 ETH, about $0.013 at $4,000. test/ask-first-screen.test.tsx holds the arithmetic.
+ */
+export const ANY_FEE_CEILING_USD = 0.02;
+
+/**
+ * GAS_LINE while Maat's paymaster is set (content/ask-open.ts, ASK_PAYMASTER): who pays the fee, the caps, what happens
+ * once they or the budget run out, and that sending pays nobody anything. GAS_LINE stays for when no paymaster is set.
+ */
+export const GAS_LINE_SPONSORED = `With Base Account (a passkey wallet, no app needed), Maat's paymaster pays the Base network fee for you, under ${Math.round(ANY_FEE_CEILING_USD * 100)} cents a brief, so you need no ETH. It covers up to ${CAPS.perWalletPerDay} briefs per account a day and ${SPONSOR_CAPS.perDay} a day in all, until Maat's small budget runs out. After that, or with a wallet that cannot use a paymaster, your own wallet pays the fee, under $${ANY_FEE_CEILING_USD}. You pay nothing and get nothing for sending: no token, no deposit, and Maat never holds your money. Nobody is paid for a brief.`;
+
+/** The receipt's line when Base shows that a paymaster paid the fee of a brief the page sent through Maat's. */
+export const SPONSORED_RECEIPT = "Network fee paid by Maat's paymaster. You paid nothing.";
+
+/** A feed row's chip when Base shows that a paymaster paid the brief's fee, while Maat's paymaster is set. */
+export const SPONSORED_CHIP = "fee paid by Maat";

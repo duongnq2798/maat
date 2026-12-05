@@ -13,6 +13,8 @@ import {
   type ProofLine,
   type VerifiedColumn,
 } from "./count";
+import { PAID_LABEL, paidWord } from "./paid";
+import type { PaidCount } from "./sponsored";
 import type { TeamTrace } from "./team";
 
 const MONO = "font-mono text-[13px] text-ink [overflow-wrap:anywhere]";
@@ -75,6 +77,42 @@ function TeamSet({ team }: { team: TeamTrace }) {
   );
 }
 
+/** A number of the fee line, in the Ledger voice of the lines' numbers. */
+const Figure = ({ n }: { n: number }) => <span className="font-mono font-medium text-ink">{formatCount(n)}</span>;
+const briefWord = (n: number) => (n === 1 ? "brief" : "briefs");
+const itsWord = (n: number) => (n === 1 ? "its" : "their");
+
+/**
+ * The fee line under the nine lines, a row of its own that is never added to one of them (sponsored.ts): how many
+ * outside and team briefs had their network fee paid by a paymaster, read from each brief's receipt. "…" while the
+ * briefs are read, "—" when they could not be, the state's word while the brief lines have none, and "not read" when
+ * the receipts could not be read. `note` says who sponsors briefs, while someone does.
+ */
+function PaidLine({ paid, state, note }: { paid: PaidCount | null; state: "reading" | "unread" | LinesState; note: string | null }) {
+  const word = state === "reading" ? "…" : state === "unread" ? null : paidWord(paid, state);
+  return (
+    <div data-testid="proof-paid" className="flex flex-col gap-1 border-b border-line py-2.5">
+      <p className="m-0 text-[13px] text-ink-2">{PAID_LABEL}</p>
+      {state === "unread" ? (
+        <p className="m-0 font-mono text-[15px] text-ink">
+          <span aria-hidden="true">—</span>
+          <span className="sr-only">not read</span>
+        </p>
+      ) : word !== null || paid === null ? (
+        <p className="m-0 font-mono text-[15px] text-ink">{word}</p>
+      ) : (
+        // The two sentences of count.ts paidLines, word for word.
+        <p className="m-0 max-w-[720px] text-[15px] leading-relaxed text-ink-body">
+          Of <Figure n={paid.outside} /> outside {briefWord(paid.outside)}, <Figure n={paid.outsidePaid} /> had {itsWord(paid.outsidePaid)} network fee
+          paid by a paymaster. Of <Figure n={paid.team} /> team {briefWord(paid.team)}, <Figure n={paid.teamPaid} /> had {itsWord(paid.teamPaid)} network
+          fee paid by a paymaster.
+        </p>
+      )}
+      {note ? <p className="m-0 max-w-[720px] text-[13px] leading-normal text-ink-2">{note}</p> : null}
+    </div>
+  );
+}
+
 /**
  * The nine lines of the rule and the rows behind them, as plain text: every address and UID is text, never a link.
  * While the briefs are read (`state` "reading", `count` null) every line shows "…". When the read is incomplete or no
@@ -88,6 +126,8 @@ export function ProofCounts({
   state,
   team = null,
   decisions = null,
+  paid = null,
+  paidNote = null,
 }: {
   count: ProofCount | null;
   verified: VerifiedColumn | null;
@@ -95,6 +135,10 @@ export function ProofCounts({
   state: "reading" | "unread" | LinesState;
   team?: TeamTrace | null;
   decisions?: DecisionCount | null;
+  /** The fee line's numbers, or null while they are not read. */
+  paid?: PaidCount | null;
+  /** Printed under the fee line while Maat sponsors briefs; null while it does not. */
+  paidNote?: string | null;
 }) {
   const c = count ?? emptyCount();
   const unread = state === "unread";
@@ -104,32 +148,36 @@ export function ProofCounts({
   const counted = state === "counted" && count !== null;
   return (
     <div className="flex flex-col gap-8">
-      <dl className="m-0 grid grid-cols-1 gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
-        {lines.map((l) => (
-          <div key={l.key} className="flex flex-col gap-1 border-b border-line py-2.5">
-            <dt className="text-[13px] text-ink-2">{l.label}</dt>
-            <dd data-testid={`proof-${l.key}`} className="m-0 font-mono text-[20px] font-medium text-ink">
-              {/* A number, or "…" while the briefs are read, rolls in when it comes (M4); words stay plain text. A read
-                  that failed shows "—" to the eye and says why to a screen reader. */}
-              {unread ? (
-                <>
-                  <span aria-hidden="true">—</span>
-                  <span className="sr-only">not read</span>
-                </>
-              ) : ROLLS.test(shown(l)) ? (
-                <CountDigits value={shown(l)} />
-              ) : (
-                shown(l)
-              )}
-            </dd>
-            {!reading && l.split ? (
-              <dd data-testid={`proof-${l.key}-split`} className="m-0 text-[13px] text-ink-2">
-                {splitText(l.split)}
+      {/* The fee line sits right under the nine lines, a row of its own below their grid. */}
+      <div className="flex flex-col">
+        <dl className="m-0 grid grid-cols-1 gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
+          {lines.map((l) => (
+            <div key={l.key} className="flex flex-col gap-1 border-b border-line py-2.5">
+              <dt className="text-[13px] text-ink-2">{l.label}</dt>
+              <dd data-testid={`proof-${l.key}`} className="m-0 font-mono text-[20px] font-medium text-ink">
+                {/* A number, or "…" while the briefs are read, rolls in when it comes (M4); words stay plain text. A read
+                    that failed shows "—" to the eye and says why to a screen reader. */}
+                {unread ? (
+                  <>
+                    <span aria-hidden="true">—</span>
+                    <span className="sr-only">not read</span>
+                  </>
+                ) : ROLLS.test(shown(l)) ? (
+                  <CountDigits value={shown(l)} />
+                ) : (
+                  shown(l)
+                )}
               </dd>
-            ) : null}
-          </div>
-        ))}
-      </dl>
+              {!reading && l.split ? (
+                <dd data-testid={`proof-${l.key}-split`} className="m-0 text-[13px] text-ink-2">
+                  {splitText(l.split)}
+                </dd>
+              ) : null}
+            </div>
+          ))}
+        </dl>
+        <PaidLine paid={paid} state={unread ? "unread" : reading ? "reading" : (state as LinesState)} note={paidNote} />
+      </div>
       {counted && c.outsideWallets.length > 0 ? (
         <Table
           label="Outside wallets"

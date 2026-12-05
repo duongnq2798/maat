@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { briefCalldata, inboxAbi } from "@/lib/chain/inbox";
 import { baseAccountProvider, resetBaseAccountProvider } from "@/lib/wallet/base-account";
 import { FALLBACK_AFTER_MS, FALLBACK_NAME, FALLBACK_UUID, watchWallets, type Eip1193Provider, type InjectedWallet } from "@/lib/wallet/eip6963";
-import { bundleTxHash, ensureBase, requestAccount, sendBriefBaseAccount, sendBriefInjected, walletErrorText } from "@/lib/wallet/send";
+import { bundleTxHash, ensureBase, requestAccount, sendBriefCalls, sendBriefInjected, walletErrorText } from "@/lib/wallet/send";
 import { briefTxData } from "@/lib/wallet/suffix";
 import { AGENT_TEST_SUFFIX } from "./helpers/maat-v1";
 
@@ -117,11 +117,11 @@ describe("sendBriefInjected: viem writeContract with the Builder Code as dataSuf
   });
 });
 
-describe("sendBriefBaseAccount: wallet_sendCalls with the dataSuffix capability", () => {
+describe("sendBriefCalls: wallet_sendCalls with the dataSuffix capability", () => {
   it("carries the suffix as the dataSuffix capability, and the call carries brief(text) alone", async () => {
     const { provider, requests } = fakeProvider({ wallet_sendCalls: { id: "0xbundle" } });
     const text = "sell it all now";
-    expect(await sendBriefBaseAccount({ provider, account: ACCOUNT, inbox: INBOX, text, suffix: AGENT_TEST_SUFFIX })).toEqual({ id: "0xbundle" });
+    expect(await sendBriefCalls({ provider, account: ACCOUNT, inbox: INBOX, text, suffix: AGENT_TEST_SUFFIX })).toEqual({ id: "0xbundle" });
     expect(requests.map((r) => r.method)).toEqual(["wallet_sendCalls"]);
     const [params] = requests[0]!.params as [Record<string, unknown>];
     expect(JSON.parse(JSON.stringify(params))).toEqual({
@@ -136,14 +136,14 @@ describe("sendBriefBaseAccount: wallet_sendCalls with the dataSuffix capability"
 
   it("sends no capability when the Builder Code could not be read", async () => {
     const { provider, requests } = fakeProvider({ wallet_sendCalls: "0xbundle" });
-    expect(await sendBriefBaseAccount({ provider, account: ACCOUNT, inbox: INBOX, text: "hi", suffix: null })).toEqual({ id: "0xbundle" });
+    expect(await sendBriefCalls({ provider, account: ACCOUNT, inbox: INBOX, text: "hi", suffix: null })).toEqual({ id: "0xbundle" });
     const [params] = requests[0]!.params as [Record<string, unknown>];
     expect(params.capabilities).toBeUndefined();
   });
 
   it("refuses a text the contract would refuse before asking the wallet anything", async () => {
     const { provider, requests } = fakeProvider({ wallet_sendCalls: "0xbundle" });
-    await expect(sendBriefBaseAccount({ provider, account: ACCOUNT, inbox: INBOX, text: "a".repeat(281), suffix: null })).rejects.toThrow(/281 bytes/);
+    await expect(sendBriefCalls({ provider, account: ACCOUNT, inbox: INBOX, text: "a".repeat(281), suffix: null })).rejects.toThrow(/281 bytes/);
     expect(requests).toEqual([]);
   });
 });
@@ -170,6 +170,15 @@ describe("bundleTxHash: the transaction of a wallet_sendCalls bundle, only when 
 
   it("gives null when the wallet reports success with no transaction", async () => {
     expect(await bundleTxHash(calls(200, []).provider, "0xbundle")).toBeNull();
+  });
+
+  it("names the wallet that took the call, since a browser wallet can take this path too", async () => {
+    await expect(bundleTxHash(calls(500, [receipt("0x0")]).provider, "0xbundle", "Coinbase Wallet")).rejects.toThrow(
+      "Coinbase Wallet reported the brief's call as failed (status 500), so the brief is not in the inbox.",
+    );
+    await expect(bundleTxHash(calls(200, [receipt("0x0")]).provider, "0xbundle", "Coinbase Wallet")).rejects.toThrow(
+      "Coinbase Wallet reported that the brief's transaction reverted, so the brief is not in the inbox.",
+    );
   });
 });
 
