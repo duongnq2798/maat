@@ -1,117 +1,118 @@
-import { SectionHeading } from "@/components/ui/SectionHeading";
 import {
+  askedLabel,
   LOOKS_CAPTION,
+  LOOKS_CLOCK,
   LOOKS_FOOTNOTE,
+  LOOKS_H2,
   LOOKS_ID,
-  LOOKS_LEAD,
-  LOOKS_PROPOSAL_NOTE,
-  LOOKS_RING_NOTE,
+  LOOKS_KEY,
+  LOOKS_KICKER,
+  LOOKS_LEDE,
+  LOOKS_MOMENTS,
+  LOOKS_NUMBER,
+  LOOKS_PATH,
   LOOKS_SOURCE,
-  LOOKS_TITLE,
+  type Moment,
 } from "@/content/looks";
-import { looksChartHtml, looksTableHtml } from "./looks-chart";
+import { looksTableHtml, skyClockSvg } from "./looks-clock";
+import { PaperSection } from "./PaperSection";
 
-/** The key's two lines: what each look's mark means, then what the strip's ground means. */
-const KEY = [
-  [
-    ["lk-k-tick", "Looked, and waited"],
-    ["lk-ring", "The rule said trade; NYSE was closed, so Claude waited"],
-    ["lk-k-pt", "Claude proposed; above it, the mark of each Decision it became"],
-  ],
-  [
-    ["lk-k-day", "NYSE closed"],
-    ["lk-k-day lk-k-open", "NYSE open"],
-  ],
-] as const;
+/** One moment's words: a night it waited, or a round whose proposals the vault weighed, each Decision a link. */
+function MomentWords({ m }: { m: Moment }) {
+  if (m.kind === "waits") return <>{`${m.waits} ${m.waits === 1 ? "round" : "rounds"} waited: NYSE closed`}</>;
+  if (m.decisions.length === 0) return <>{`proposed ${m.asked}; none sent to the vault`}</>;
+  const asked = askedLabel(m);
+  return (
+    <>
+      {"sent to the vault: "}
+      {m.decisions.map((d, i) => (
+        <span key={d.n}>
+          {i === 0 ? null : ", "}
+          <a href={d.href}>
+            <span aria-hidden="true">№</span>
+            <span className="sr-only">Decision</span>
+            {` ${d.n}`}
+          </a>
+          {" "}
+          <b data-tone={d.tone}>{d.word}</b>
+        </span>
+      ))}
+      {asked === null ? null : (
+        <span className="lk-asked">
+          {" · "}
+          <span data-asked="">{asked}</span>
+        </span>
+      )}
+    </>
+  );
+}
 
 /**
- * Looks (Night Hall amendment 1, section 4 L4; chart C1 of section 5), on paper: every look of Maat's agent, one row
- * per New York day, midnight to midnight, the market's closed hours grey and its session white. A look it waited on is
- * a tick; a look where the rebalance rule said trade while NYSE was closed is a hollow ring (a wait, never ember: ember
- * is the vault's no); a look where Claude proposed carries the reduced mark of each Decision it became. The chart is
- * static and server-rendered (components/sections/looks-chart.ts), every number is in the HTML with no script, and the
- * table under it says the same in words. Its words and numbers come from content/looks.ts.
+ * 03 #looks, the agent's journal (paper redesign, PLAN section 2, "03 #looks"): on the left, the H2 that counts the
+ * rounds and, in Base Blue, the ones Claude chose not to trade on, the lede, the moments (each night it waited, each
+ * round whose proposals the vault weighed, with the Decisions they became) and the source line at the column's foot; on
+ * the right, the sky clock, one dot per round on its New York day's ring at its minute, with its key and its sentence.
+ * A visually hidden table says the same per day in words. From 961 px the source line sits at the text column's foot,
+ * so both columns end together; one column on a phone, the clock under the words.
+ *
+ * Server-drawn in its final frame (components/sections/looks-clock.ts); the dots fade in once, in time order, the
+ * first time the clock is seen (PaperSectionMotion), and nothing moves without JS or under reduced motion.
  */
 export function Looks() {
-  const [first, second] = LOOKS_TITLE.split(/(?<=\.) /);
-  const ds = LOOKS_PROPOSAL_NOTE.decisions;
   return (
-    <section id={LOOKS_ID} aria-labelledby="looks-title">
-      <div className="wrap flex flex-col gap-10 py-20 md:gap-14 md:py-32">
-        <SectionHeading
-          id="looks-title"
-          layout="split"
-          title={
-            <>
-              {first} <span className="sm:block">{second}</span>
-            </>
-          }
-          lead={LOOKS_LEAD}
-        />
-        <figure data-looks="" className="card m-0 flex min-w-0 flex-col gap-6 p-4 sm:p-8">
-          <figcaption className="flex flex-col gap-3">
-            <p id="looks-caption" className="m-0 text-pretty text-[17px] font-medium leading-[1.4] text-ink">
-              {LOOKS_CAPTION}
-            </p>
-            {KEY.map((line, i) => (
-              <ul key={i} data-looks-key="" className="lk-key">
-                {line.map(([glyph, words]) => (
-                  <li key={words}>
-                    <i aria-hidden="true" className={glyph} />
-                    {words}
-                  </li>
-                ))}
-              </ul>
-            ))}
-          </figcaption>
-          <div role="img" aria-labelledby="looks-caption" dangerouslySetInnerHTML={{ __html: looksChartHtml() }} />
-          <div className="flex max-w-[72ch] flex-col gap-3 text-pretty text-[16px] leading-[1.55] text-ink-body">
-            {LOOKS_RING_NOTE ? (
-              <p data-looks-rings="" className="m-0">
-                <i aria-hidden="true" className="lk-ring lk-k-in" />
-                {LOOKS_RING_NOTE}
-              </p>
-            ) : null}
-            <p data-looks-proposals="" className="m-0">
-              {LOOKS_PROPOSAL_NOTE.lead}
-              {ds.length === 1 ? "Decision " : "Decisions "}
-              {ds.map((d, i) => (
-                <span key={d.n}>
-                  {i === 0 ? "" : i === ds.length - 1 ? " and " : ", "}
-                  <a href={d.href} className="underline underline-offset-2">
-                    {d.n}
-                  </a>
+    <PaperSection id={LOOKS_ID} n={LOOKS_NUMBER} kicker={LOOKS_KICKER} path={LOOKS_PATH}>
+      <div className="ps-grid lk-grid">
+        <div className="ps-text">
+          <h2 id={`${LOOKS_ID}-title`} className="ps-h2" data-reveal="">
+            {LOOKS_H2.lead} <span data-tone="yes">{LOOKS_H2.accent}</span>
+          </h2>
+          <p className="ps-lede" data-reveal="">
+            {LOOKS_LEDE}
+          </p>
+          <ol className="lk-moments" data-moments="" data-reveal="">
+            {LOOKS_MOMENTS.map((m) => (
+              <li key={`${m.kind}-${m.at}`} data-moment={m.kind}>
+                <span className="lk-mt">{m.when}</span>
+                <span className="lk-mx">
+                  <MomentWords m={m} />
                 </span>
+              </li>
+            ))}
+          </ol>
+          <p className="lk-src ps-push" data-reveal="">
+            {LOOKS_SOURCE} {LOOKS_FOOTNOTE}
+          </p>
+        </div>
+        <figure data-looks="" className="lk-fig">
+          <div role="img" aria-labelledby="looks-caption" data-dots="" className="lk-clock" dangerouslySetInnerHTML={{ __html: skyClockSvg(LOOKS_CLOCK) }} />
+          <figcaption className="lk-cap">
+            <ul data-looks-key="" className="lk-ckey">
+              {LOOKS_KEY.map((k) => (
+                <li key={k.k}>
+                  <i aria-hidden="true" data-k={k.k} />
+                  {k.words}
+                </li>
               ))}
-              . {LOOKS_PROPOSAL_NOTE.verdict}
-            </p>
-            <p data-looks-footnote="" className="m-0 text-[14px] leading-[1.5] text-ink-2">
-              {LOOKS_FOOTNOTE} {LOOKS_SOURCE.text}{" "}
-              <a href={LOOKS_SOURCE.href} className="tap">
-                {LOOKS_SOURCE.link}
-                <span aria-hidden="true"> →</span>
-              </a>
-            </p>
+            </ul>
+            <span id="looks-caption">{LOOKS_CAPTION}</span>
+          </figcaption>
+          <div className="sr-only">
+            <table>
+              <caption>Rounds of Maat&apos;s agent per New York day</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Day (New York)</th>
+                  <th scope="col">Rounds</th>
+                  <th scope="col">Held</th>
+                  <th scope="col">Waited: NYSE closed</th>
+                  <th scope="col">Proposed a trade</th>
+                </tr>
+              </thead>
+              <tbody dangerouslySetInnerHTML={{ __html: looksTableHtml() }} />
+            </table>
           </div>
-          <details className="text-[14px]">
-            <summary className="w-fit cursor-pointer py-1 font-medium text-ink">The looks per day, as a table</summary>
-            <div className="mt-3 overflow-x-auto rounded-xl border border-line">
-              <table className="lk-t">
-                <caption className="sr-only">Maat&apos;s agent&apos;s looks per New York day</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Day (New York)</th>
-                    <th scope="col">Looks</th>
-                    <th scope="col">No trade</th>
-                    <th scope="col">Of those, rule said trade, NYSE closed</th>
-                  </tr>
-                </thead>
-                <tbody dangerouslySetInnerHTML={{ __html: looksTableHtml() }} />
-              </table>
-            </div>
-          </details>
         </figure>
       </div>
-    </section>
+    </PaperSection>
   );
 }

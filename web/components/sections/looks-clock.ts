@@ -1,70 +1,112 @@
 import { formatInt } from "@/content/format";
-import { askedLabel, LOOK_DAYS, LOOKS_AXIS, type LookDay, pct } from "@/content/looks";
-import { recordedSigilSvg } from "@/lib/sigil/record";
+import { CLOCK, type Clock, type ClockDot, dialPoint, LOOK_DAYS, type RoundKind } from "@/content/looks";
 
 /**
- * Chart C1's rows and its table's rows as HTML strings (Night Hall amendment 1, section 5, C1). The chart is static, so
- * it is markup only: as one string each, it weighs far less in the page's React payload than as elements, where every
- * tick, ring and cell would be written twice over (as /gap-index's tables do, components/gap/GapChart.tsx). Every word
- * and number is computed in content/looks.ts; nothing here is outside text, and `esc` guards it anyway.
+ * 03 #looks's sky clock and its table, as HTML strings (paper redesign, PLAN section 2, "03 #looks"). The clock is
+ * drawn on the server in its final frame, so it is markup only, written once as a string rather than as elements.
+ *
+ * Each day's dots are not one element a dot: they are zero-length dashes with round caps on that day's ring, a path of
+ * `pathLength` 1440, so a dash pattern's units are minutes of the day. A ring starts at 3 o'clock, which is 6 am on the
+ * dial, and runs clockwise, so a round at minute m sits m − 360 (mod 1440) along it, and the gaps between dots are the
+ * minutes between rounds: 15 in session, 60 off it, numbers that repeat and compress to almost nothing, where 268
+ * circles with their own coordinates weighed about 5 KB of gzip in the page (twice over, with the React payload). The
+ * session band is one dash on its ring the same way. Every word and number is computed in content/looks.ts; nothing
+ * here is outside text, and `esc` guards it anyway.
  */
-
-/** A mark's side and the gap between two marks of one look, in px (amendment 1, section 2.2: paper marks ≥ 28 px). */
-export const LOOK_MARK = 28;
-const GAP = 4;
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const f = (x: number) => x.toFixed(1);
+
+/** A ring's length in its own units: a minute each. */
+export const RING_MINUTES = 1440;
+/** Where a ring starts, as a minute of the day: 3 o'clock on a dial with midnight at the top. */
+const RING_START = 360;
+/** A minute of the day as a distance along its ring. */
+export const along = (minute: number) => (minute - RING_START + RING_MINUTES) % RING_MINUTES;
+
+/** The session band's widest, and its share of the gap between two rings once the journal holds many days. */
+const BAND = { max: 15, share: 0.72 } as const;
 
 /**
- * A row's waited looks as one path of 10-unit ticks in a 1440-unit day, each move relative to the last: the session's
- * 15-minute rhythm repeats, so the path is short and compresses well.
+ * The strokes that draw a kind of dot, outermost first, each a class (section-css.ts gives its colour and width): a
+ * held round is an ink-3 cap under a paper one, a hollow ring; a wait is one ember cap; a proposal is a Base Blue cap
+ * on a paper one, which keeps it clear of its neighbours.
  */
-export function tickPath(minutes: readonly number[]): string {
-  let d = "";
-  let x = 0;
-  for (const m of minutes) {
-    d += d === "" ? `M${m} 0v10` : `m${m - x}-10v10`;
-    x = m;
+export const DOT_STROKES: Readonly<Record<RoundKind, readonly string[]>> = { hold: ["ho", "hi"], wait: ["w"], ask: ["ao", "ai"] };
+
+/** The dial's labels: a quarter-day apart, set just outside the last ring. */
+const LABELS = [
+  [0, "midnight", 30],
+  [360, "6 am", 32],
+  [720, "noon", 28],
+  [1080, "6 pm", 32],
+] as const;
+
+/** A ring of radius r as one path from 3 o'clock, clockwise, `pathLength` a minute a unit. */
+const ringPath = (r: number) => {
+  const { c } = CLOCK;
+  return `d="M${f(c + r)} ${c}A${f(r)} ${f(r)} 0 1 1 ${f(c - r)} ${c}A${f(r)} ${f(r)} 0 1 1 ${f(c + r)} ${c}" pathLength="${RING_MINUTES}"`;
+};
+
+/**
+ * The dash pattern that puts one zero-length dash at each of the given minutes on a ring, and its offset: the pattern
+ * starts at the first dot, each gap runs to the next, and the last runs back round to the first, so it never repeats.
+ */
+export function dotDashes(minutes: readonly number[]): { array: string; offset: number } {
+  const at = [...minutes].map(along).sort((a, b) => a - b);
+  if (at.length === 0) throw new Error("components/sections/looks-clock.ts: a dash pattern needs a dot");
+  const gaps = at.map((p, i) => (i + 1 < at.length ? at[i + 1]! - p : RING_MINUTES - p + at[0]!));
+  return { array: gaps.map((g) => `0 ${g}`).join(" "), offset: -at[0]! };
+}
+
+/**
+ * The sky clock as one SVG: the hour rays (every sixth stronger), one hairline ring per New York day, NYSE's session as
+ * a pale Base Blue band on each trading day, the four labels, then the rounds, one group a day from the centre out, its
+ * dots as dashes on its ring, the proposals drawn last. The first and last day are named at the centre.
+ */
+export function skyClockSvg(clock: Clock): string {
+  const { c, r0, r1 } = CLOCK;
+  let grid = "";
+  for (let h = 0; h < 24; h++) {
+    const [x0, y0] = dialPoint(r0 - 14, h * 60);
+    const [x1, y1] = dialPoint(r1 + (h % 6 ? 6 : 14), h * 60);
+    grid += `<line${h % 6 ? "" : ' class="mj"'} x1="${f(x0)}" y1="${f(y0)}" x2="${f(x1)}" y2="${f(y1)}"/>`;
   }
-  return d;
+  for (const ring of clock.rings) grid += `<circle class="lc-ring" cx="${c}" cy="${c}" r="${f(ring.r)}"/>`;
+  let sess = "";
+  for (const ring of clock.rings) {
+    if (ring.session === null) continue;
+    const len = ring.session.closeMin - ring.session.openMin;
+    sess += `<path data-day="${ring.iso}" ${ringPath(ring.r)} stroke-dasharray="${len} ${RING_MINUTES - len}" stroke-dashoffset="${-along(ring.session.openMin)}"/>`;
+  }
+  const band = f(Math.min(BAND.max, clock.step * BAND.share));
+  const labels = LABELS.map(([m, t, out]) => {
+    const [x, y] = dialPoint(r1 + out, m);
+    return `<text x="${f(x)}" y="${f(y)}">${t}</text>`;
+  }).join("");
+  let rounds = "";
+  clock.rings.forEach((ring, k) => {
+    const mine = clock.dots.filter((d) => d.ring === k);
+    if (mine.length === 0) return;
+    let g = "";
+    for (const kind of ["hold", "wait", "ask"] as const) {
+      const of: ClockDot[] = mine.filter((d) => d.kind === kind);
+      if (of.length === 0) continue;
+      const { array, offset } = dotDashes(of.map((d) => d.minute));
+      for (const cls of DOT_STROKES[kind])
+        g += `<path class="${cls}" data-n="${of.length}" ${ringPath(ring.r)} stroke-dasharray="${array}" stroke-dashoffset="${offset}"/>`;
+    }
+    rounds += `<g data-day="${ring.iso}">${g}</g>`;
+  });
+  const first = esc(clock.rings[0]!.label);
+  const last = esc(clock.rings.at(-1)!.label);
+  return `<svg class="lc-svg" viewBox="${CLOCK.viewBox}" focusable="false" aria-hidden="true"><g class="lc-grid">${grid}</g><g class="lc-sess" stroke-width="${band}">${sess}</g><g class="lc-lab">${labels}</g><g class="lc-r">${rounds}</g><text class="lc-day" x="${c}" y="${c - 6}">${first}</text><text class="lc-day" x="${c}" y="${c + 12}">to ${last}</text></svg>`;
 }
 
-/** One New York day: the market's hours, a tick per look, a ring per closed-market wait, the marks a proposal became. */
-function dayHtml(day: LookDay): string {
-  const marks = day.proposals.filter((p) => p.decisions.length > 0);
-  const lane = marks.length
-    ? `<span class="lk-lane">${marks
-        .map((p) => {
-          const w = p.decisions.length * LOOK_MARK + (p.decisions.length - 1) * GAP;
-          const asked = askedLabel(p);
-          return `<span data-looks-mark="" class="lk-marks" style="--x:${pct(p.minute)};--w:${w}px">${asked ? `<span class="lk-asked">${esc(asked)}</span>` : ""}${p.decisions
-            .map((d) => recordedSigilSvg(d.sigil, "paper", LOOK_MARK))
-            .join("")}</span>`;
-        })
-        .join("")}</span>`
-    : "";
-  const open = day.session ? `<span class="lk-open" style="left:${pct(day.session.openMin)};right:${pct(1440 - day.session.closeMin)}"></span>` : "";
-  const later = day.to < 1440 ? `<span class="lk-later" style="left:${pct(day.to)}"></span>` : "";
-  const ticks = `<svg viewBox="0 0 1440 10" preserveAspectRatio="none" class="lk-ticks"><path d="${tickPath(day.ticks)}"/></svg>`;
-  const rings = day.rings.map((m) => `<i class="lk-ring" style="left:${pct(m)}"></i>`).join("");
-  const stems = day.proposals.map((p) => `<i class="lk-pt" style="left:${pct(p.minute)}"></i>`).join("");
-  const hol = day.holiday ? ` <span class="lk-hol">${esc(day.holiday)}</span>` : "";
-  const edge = day.edge ? ` <span class="lk-edge">${esc(day.edge)}</span>` : "";
-  return `<li data-looks-day="${day.iso}" class="lk-row"><span class="lk-day">${esc(day.label)}${hol}</span><span class="lk-n"><b>${formatInt(day.looks)}</b> looks${edge}</span>${lane}<span class="lk-strip">${open}${later}${ticks}${rings}${stems}</span></li>`;
-}
-
-/** The chart's rows, then its time axis: midnight to midnight, a quarter-day apart. */
-export function looksChartHtml(): string {
-  const axis = LOOKS_AXIS.map(
-    (a) => `<span data-at="${a.minute}" style="left:${pct(a.minute)}"><span class="sm:hidden">${a.narrow}</span><span class="max-sm:hidden">${a.wide}</span></span>`,
-  ).join("");
-  return `<ol class="lk-rows">${LOOK_DAYS.map(dayHtml).join("")}</ol><span class="lk-axis">${axis}</span>`;
-}
-
-/** The table's rows: each day's looks, the looks Claude chose not to trade on, and of those, the closed-market waits. */
+/** The table's rows: each day's rounds, the ones it held for no closed market, the closed-market waits, the proposals. */
 export function looksTableHtml(): string {
   return LOOK_DAYS.map(
     (d) =>
-      `<tr><th scope="row">${d.edge ? `<span class="lk-t-d">${esc(d.label)},</span> <span class="lk-t-d">${esc(d.edge)}</span>` : `<span class="lk-t-d">${esc(d.label)}</span>`}</th><td>${formatInt(d.looks)}</td><td>${formatInt(d.holds)}</td><td>${formatInt(d.rings.length)}</td></tr>`,
+      `<tr><th scope="row">${esc(d.label)}${d.holiday ? ` (${esc(d.holiday)})` : ""}${d.edge ? `, ${esc(d.edge)}` : ""}</th><td>${formatInt(d.looks)}</td><td>${formatInt(d.holds - d.waits)}</td><td>${formatInt(d.waits)}</td><td>${formatInt(d.proposing)}</td></tr>`,
   ).join("");
 }

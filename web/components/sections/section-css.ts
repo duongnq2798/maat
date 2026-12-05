@@ -157,6 +157,216 @@ const RULES = String.raw`
   .ps[data-armed] [data-stamps] > li:not([data-shown]) svg {
     opacity: 0;
   }
+  .ps[data-armed] [data-dots]:not([data-shown]) .lc-r>g {
+    opacity: 0;
+  }
+
+  /* 03 #looks: the moments and the source line in the text column, the sky clock with its key in the figure. */
+  .lk-moments {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--color-line);
+  }
+  .lk-moments > li {
+    display: grid;
+    grid-template-columns: 13.5em minmax(0, 1fr);
+    gap: 14px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--color-line);
+    font-size: 14.5px;
+    line-height: 1.4;
+    color: var(--color-ink-body);
+  }
+  .lk-mt {
+    padding-top: 2px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink-2);
+  }
+  .lk-mx a {
+    color: var(--color-ink);
+    text-decoration: underline;
+    text-decoration-color: var(--color-line-strong);
+    text-underline-offset: 3px;
+  }
+  .lk-mx a:hover {
+    color: var(--color-accent);
+    text-decoration-color: currentColor;
+  }
+  .lk-mx b {
+    font-weight: 620;
+  }
+  .lk-asked {
+    font-size: 13px;
+    color: var(--color-ink-2);
+  }
+  .lk-src {
+    margin: 0;
+    max-width: 56em;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: var(--color-ink-2);
+  }
+  .lk-fig {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    margin: 0;
+  }
+  .lk-clock {
+    width: 100%;
+    max-width: 560px;
+  }
+  .lc-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .lc-grid line {
+    stroke: var(--color-line);
+    stroke-width: 1;
+  }
+  .lc-grid .mj {
+    stroke: var(--color-line-strong);
+  }
+  .lc-ring {
+    fill: none;
+    stroke: var(--color-line);
+    stroke-width: 1;
+  }
+  .lc-sess {
+    fill: none;
+    stroke: var(--color-accent-tint);
+    stroke-linecap: round;
+  }
+  .lc-lab text,
+  .lc-day {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    text-anchor: middle;
+    fill: var(--color-ink-2);
+  }
+  .lc-lab text {
+    dominant-baseline: middle;
+  }
+  .lc-day {
+    font-size: 11.5px;
+    fill: var(--color-ink);
+  }
+  /* A day's dots are zero-length dashes with round caps on its ring (looks-clock.ts): each stroke's width is a dot's
+     diameter. A held round is a hollow ring (an ink-3 cap under a paper one), a wait an ember dot, a proposal a Base Blue
+     dot on a paper rim. A day scales in about the dial's centre. */
+  .lc-r path {
+    fill: none;
+    stroke-linecap: round;
+  }
+  .lc-r > g {
+    transform-origin: 280px 280px;
+  }
+  .lc-r .ho {
+    stroke: var(--color-ink-3);
+    stroke-width: 6.5;
+  }
+  .lc-r .hi {
+    stroke: var(--color-bg);
+    stroke-width: 4.3;
+  }
+  .lc-r .w {
+    stroke: var(--color-refuse);
+    stroke-width: 7.2;
+  }
+  .lc-r .ao {
+    stroke: var(--color-bg);
+    stroke-width: 14.8;
+  }
+  .lc-r .ai {
+    stroke: var(--color-accent);
+    stroke-width: 10.8;
+  }
+  .lk-cap {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 18px;
+    max-width: 560px;
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: center;
+    color: var(--color-ink-2);
+  }
+  .lk-ckey {
+    display: contents;
+  }
+  .lk-ckey > li {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .lk-ckey i {
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+  .lk-ckey [data-k="hold"] {
+    border: 1.25px solid var(--color-ink-3);
+  }
+  .lk-ckey [data-k="wait"] {
+    background: var(--color-refuse);
+  }
+  .lk-ckey [data-k="ask"] {
+    background: var(--color-accent);
+  }
+  .lk-ckey [data-k="session"] {
+    width: 18px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--color-accent-tint);
+    box-shadow: inset 0 0 0 1px #d6dcff;
+  }
+  #looks-caption {
+    flex-basis: 100%;
+  }
+  /* From 961 to 1279 px the text column is narrow: each moment stands its time over its words, so no verdict wraps
+     alone, and the source line runs under both columns, so the heading, the lede and the moments end with the clock. */
+  @media (min-width: 961px) and (max-width: 1279.98px) {
+    .lk-grid {
+      grid-template-rows: auto auto 1fr auto;
+      row-gap: 18px;
+    }
+    .lk-grid > .ps-text {
+      display: contents;
+    }
+    .lk-grid .ps-h2 {
+      grid-area: 1 / 1;
+    }
+    .lk-grid .ps-lede {
+      grid-area: 2 / 1;
+    }
+    .lk-grid .lk-moments {
+      grid-area: 3 / 1;
+      align-self: start;
+    }
+    .lk-grid .lk-src {
+      grid-area: 4 / 1 / 5 / 3;
+      margin-top: 14px;
+    }
+    .lk-grid .lk-fig {
+      grid-area: 1 / 2 / 4 / 3;
+    }
+    .lk-moments > li {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2px;
+      padding: 8px 0;
+    }
+  }
 
   /* 01 #record */
   .rc-grid {
@@ -571,6 +781,23 @@ const RULES = String.raw`
   @media (max-width: 379.98px) {
     .hw-opt-n {
       display: none;
+    }
+  }
+  @media (max-width: 640px) {
+    .lk-moments>li {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2px;
+    }
+    /* The dial draws at about half its own size on a phone: its labels double to stay 11 px or more on screen. */
+    .lc-lab text,
+    .lc-day {
+      font-size: 20px;
+    }
+    .lc-day {
+      transform: translateY(-4px);
+    }
+    .lc-day + .lc-day {
+      transform: translateY(5px);
     }
   }
   @media (max-width: 640px) {

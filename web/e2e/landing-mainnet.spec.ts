@@ -7,7 +7,7 @@ import { NAV_TOKENS } from "../content/b20-nav";
 import { FACTS } from "../content/facts";
 import { bpsText } from "../content/format";
 import { MAINNET_DECISIONS } from "../content/recorded-decisions";
-import { LOOK_DAYS } from "../content/looks";
+import { LOOKS_MOMENTS } from "../content/looks";
 import { ASK_CTA, HERO_SUB, RECORD_CTA } from "../content/hero";
 import addresses from "../content/generated/base-addresses.json" with { type: "json" };
 import deployments from "../content/generated/deployments.json" with { type: "json" };
@@ -43,11 +43,14 @@ const RECORD_MAX_PHONE = 680 + 118 * DECISION_PAGES.length;
  */
 const HERO_MAX_PHONE = 1750;
 /**
- * The tallest the looks may be on a phone (Night Hall amendment 1, section 4 L4, chart C1): its heading, key and notes
- * measured about 1,120 px at 390, and each New York day's row about 66 px with its gap, 94 with a mark lane. The journal
- * gains a row a day, so the bound grows with the rows the chart draws and keeps about 4% of room.
+ * The tallest 03 #looks may be on a phone. Since the paper redesign's PR 6 (PLAN section 2, "03 #looks") it is the
+ * agent's journal: the H2, the lede, the moments, the source line, then the sky clock at the column's width with its key
+ * and sentence. With four moments it measures 1,312 px at 390 (Chromium on Windows, production build of
+ * feat/landing-looks-clock): the clock no longer grows with the days (one ring a day inside one dial), so the bound grows
+ * with the moments, about 62 px each, and keeps about 5% of room. It was 1,250 + 70 px a New York day for the looks by
+ * day, one row a day.
  */
-const LOOKS_MAX_PHONE = 1250 + 70 * LOOK_DAYS.length;
+const LOOKS_MAX_PHONE = 1100 + 70 * LOOKS_MOMENTS.length;
 
 // The landing's first screen leads with the mainnet vault (plan 2026-11-25 Move 4). The live strip reads the recorded
 // weekend of e2e/fake-live-rpc.ts. The vault's read is /ledger's loader, whose batched calls go to the fake chain of
