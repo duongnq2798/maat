@@ -210,7 +210,7 @@ test.describe("/ask with the committed deployments table and the owner's switch 
     await expect(page.getByRole("button", { name: "Send with Fake Wallet" })).toBeDisabled();
     await expect(page.getByRole("heading", { name: "Briefs" })).toBeVisible();
     await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
-    expect(await (await page.request.get("/data/ask.json")).json()).toEqual({ open: true, paymaster: null });
+    expect(await (await page.request.get("/data/ask.json")).json()).toEqual({ open: true, paymaster: "https://maat-paymaster.maatonbase.workers.dev" });
     await expect.poll(() => seen.logRequests.some((r) => r.address.toLowerCase() === recorded.toLowerCase())).toBe(true);
 
     const form = page.getByRole("form", { name: "Ask the real vault" });
@@ -258,9 +258,10 @@ async function serveJournal(page: Page, more: Record<string, unknown>[] = []) {
 
 /**
  * Serves the test inbox in /data/deployments.json, in place of any MaatInbox row the table records, and the owner's
- * switch in /data/ask.json as `open`.
+ * switch in /data/ask.json as `open`. With `keepPaymaster`, /data/ask.json keeps the paymaster the build serves, as the
+ * site does; without it the file names none, so a mocked wallet's calls stay today's.
  */
-async function serveInbox(page: Page, open: boolean) {
+async function serveInbox(page: Page, open: boolean, { keepPaymaster = false } = {}) {
   await page.route("**/data/deployments.json", async (route) => {
     const res = await route.fetch();
     const file = (await res.json()) as { contracts: { contract: string }[] };
@@ -270,7 +271,11 @@ async function serveInbox(page: Page, open: boolean) {
     ];
     await route.fulfill({ response: res, json: file });
   });
-  await page.route("**/data/ask.json", async (route) => route.fulfill({ response: await route.fetch(), json: { open } }));
+  await page.route("**/data/ask.json", async (route) => {
+    const res = await route.fetch();
+    const served = (await res.json()) as { paymaster?: string | null };
+    await route.fulfill({ response: res, json: keepPaymaster ? { open, paymaster: served.paymaster ?? null } : { open } });
+  });
 }
 
 test.describe("/ask with a test MaatInbox served in deployments.json and the switch off", () => {
@@ -572,7 +577,9 @@ test.describe("/ask's receipt, once the journal has the sent brief's row", () =>
 
 test.describe("/ask's first screen, with the switch on", () => {
   test.beforeEach(async ({ page }) => {
-    await serveInbox(page, true);
+    // The paymaster the build serves stays: the page drew its fee line for it, and a runtime file with none would swap
+    // that line for the shorter one after the first paint.
+    await serveInbox(page, true, { keepPaymaster: true });
     await serveJournal(page);
   });
 

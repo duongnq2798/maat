@@ -147,9 +147,9 @@ const sendCallsCaps = (requests: { method: string; params?: unknown }[]) =>
 /** The send's one status line, as a reader sees and hears it (the places held under it are inert and hidden). */
 const statusLine = () => within(screen.getByRole("region", { name: "Send a brief" })).getByRole("status").textContent ?? "";
 
-describe("with no paymaster set (ASK_PAYMASTER null, as it ships), the page's wallet calls are today's", () => {
-  it("is what the committed config gives the page", () => {
-    expect(askConfig(docsData.deployments).paymaster).toBeNull();
+describe("with no paymaster set (ASK_PAYMASTER null, as the kill switch sets it), the page's wallet calls are today's", () => {
+  it("is what askConfig gives the page once the kill switch sets null", () => {
+    expect(askConfig(docsData.deployments, true, null).paymaster).toBeNull();
   });
 
   it("an injected wallet: account, chain check, eth_sendTransaction; no capabilities, no proxy", async () => {
