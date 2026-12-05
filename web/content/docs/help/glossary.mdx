@@ -4,7 +4,7 @@ description: Plain definitions of the terms used across the docs, from B20 and u
 type: help
 audience: [newcomer, watcher, developer, builder, evaluator]
 status: fork-tested
-lastReviewed: 2026-11-27
+lastReviewed: 2026-12-05
 sources:
   - README.md
   - contracts/src/Types.sol
@@ -29,7 +29,7 @@ This page defines terms used across the docs, each in one to three sentences, wi
 | Tokens | [B20](/docs/help/glossary#b20) · [uiMultiplier](/docs/help/glossary#uimultiplier) · [WAD](/docs/help/glossary#wad) · [Raw amount](/docs/help/glossary#raw-amount) · [Exit-only](/docs/help/glossary#exit-only) |
 | Credit | [Aave V4](/docs/help/glossary#aave-v4) · [Health factor](/docs/help/glossary#health-factor) · [De-risk window](/docs/help/glossary#de-risk-window) |
 | The agent | [Round](/docs/help/glossary#round) · [Journal](/docs/help/glossary#journal) · [Dry run](/docs/help/glossary#dry-run) · [Live mode](/docs/help/glossary#live-mode) · [Compute bill](/docs/help/glossary#compute-bill) · [Runway](/docs/help/glossary#runway) |
-| Venue, wallet and testing | [Aerodrome Slipstream](/docs/help/glossary#aerodrome-slipstream) · [CDP Server Wallet](/docs/help/glossary#cdp-server-wallet) · [Builder Code (ERC-8021)](/docs/help/glossary#builder-code-erc-8021) · [Fork test](/docs/help/glossary#fork-test) · [Precompile](/docs/help/glossary#precompile) · [Cheat code](/docs/help/glossary#cheat-code) · [x402](/docs/help/glossary#x402) |
+| Venue, wallet and testing | [Aerodrome Slipstream](/docs/help/glossary#aerodrome-slipstream) · [CDP Server Wallet](/docs/help/glossary#cdp-server-wallet) · [Paymaster](/docs/help/glossary#paymaster) · [Builder Code (ERC-8021)](/docs/help/glossary#builder-code-erc-8021) · [Fork test](/docs/help/glossary#fork-test) · [Precompile](/docs/help/glossary#precompile) · [Cheat code](/docs/help/glossary#cheat-code) · [x402](/docs/help/glossary#x402) |
 
 ## A
 
@@ -174,6 +174,10 @@ The one address that controls the vault, set when the vault is created and immut
 ### Payee
 
 An address on the vault's allowlist. `PAY_EXPENSE` can pay only a payee, and the owner changes the list through the [timelock](/docs/help/glossary#timelock). See [Timelock and roles](/docs/concepts/timelock-and-roles#three-roles).
+
+### Paymaster
+
+A contract that pays a smart account's network fee in its place, under rules its sponsor sets. Maat's pays the fee of briefs sent from `/ask` with Base Account, within daily caps. See [Brief the agent](/docs/guides/brief-the-agent#send-with-no-eth-base-account).
 
 ### Policy hash
 

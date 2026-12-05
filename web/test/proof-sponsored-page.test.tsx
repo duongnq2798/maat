@@ -16,10 +16,11 @@ const paid = () => screen.getByTestId("proof-paid");
 const PROXY = "https://maat-paymaster.example.workers.dev";
 
 describe("the /proof fee line", () => {
-  it("ships inert: ASK_PAYMASTER is null, so /proof names no sponsor", () => {
-    expect(ASK_PAYMASTER).toBeNull();
-    render(<ProofApp initial={proofConfig(docsData.deployments)} deps={{ fetchConfig: never, client: proofChainClient(CHAIN, { fail: true }) }} />);
+  it("names the sponsor by default now that ASK_PAYMASTER is set, and none once the kill switch sets null", () => {
+    expect(ASK_PAYMASTER).not.toBeNull();
+    const { unmount } = render(<ProofApp initial={proofConfig(docsData.deployments)} paymaster={null} deps={{ fetchConfig: never, client: proofChainClient(CHAIN, { fail: true }) }} />);
     expect(document.body.textContent).not.toContain(SPONSOR_NOTE);
+    unmount();
   });
 
   it("gives the two sentences of the recount once read, each number in the Ledger voice, under the nine lines", async () => {
@@ -44,7 +45,7 @@ describe("the /proof fee line", () => {
   });
 
   it("says not deployed while no inbox is recorded, and shows a dash when Base cannot be read", async () => {
-    const { unmount } = render(<ProofApp initial={proofConfig(ROWS.filter(() => false))} deps={{ fetchConfig: never, lists: LISTS }} />);
+    const { unmount } = render(<ProofApp initial={proofConfig(ROWS.filter(() => false))} paymaster={null} deps={{ fetchConfig: never, lists: LISTS }} />);
     expect(paid().textContent).toBe(`${PAID_LABEL}not deployed`);
     unmount();
     render(<ProofApp initial={proofConfig(ROWS)} deps={{ client: proofChainClient(CHAIN, { fail: true }), fetchConfig: never, lists: LISTS }} />);
