@@ -250,3 +250,22 @@ for (const width of [360, 1024]) {
     expect(fit.clipped).toEqual([]);
   });
 }
+
+// The owner's rule of 4 Dec: no large empty band, the columns end together at every desktop width. On /try the controls
+// are far shorter than the result, so from lg the notes sit under the controls: before, a band of about 530 px stood
+// empty under them at 1280, 1440 and 1920.
+for (const width of [1024, 1280, 1440, 1920]) {
+  test(`/try's two columns end within 120 px of each other at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/try");
+    const ends = await page.locator("[data-try-layout]").evaluate((layout) => {
+      const notes = layout.querySelector("[data-try-note]")!.parentElement!.getBoundingClientRect();
+      const result = layout.querySelector('[role="status"]')!.closest(".card")!.getBoundingClientRect();
+      const controls = layout.querySelector("fieldset")!.closest(".card")!.getBoundingClientRect();
+      return { left: notes.bottom, right: result.bottom, notesLeft: notes.left, controlsLeft: controls.left, notesTop: notes.top, controlsBottom: controls.bottom };
+    });
+    expect(Math.abs(ends.notesLeft - ends.controlsLeft)).toBeLessThan(2);
+    expect(ends.notesTop - ends.controlsBottom).toBeLessThan(48);
+    expect(Math.abs(ends.right - ends.left)).toBeLessThan(120);
+  });
+}

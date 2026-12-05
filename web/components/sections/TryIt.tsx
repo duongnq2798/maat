@@ -61,25 +61,29 @@ export function TryIt() {
             </>
           }
         />
-        <Simulator />
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-x-10 gap-y-5 text-sm leading-relaxed text-ink-2">
-          {notes.map((n) => (
-            <p key={n.title} data-try-note={n.title} className="m-0">
-              <strong className="font-medium text-ink">{n.title}.</strong>{" "}
-              {n.fork ? (
-                <>
-                  <DataBadge kind="fork" className="align-[1px]" />{" "}
-                </>
-              ) : null}
-              {n.body}
+        {/* From lg one grid holds the simulator's two cards and the notes: the notes sit under the controls, beside the
+            taller result, so the two columns end together instead of leaving a blank band under the controls. */}
+        <div data-try-layout="" className="flex flex-col gap-12 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-6">
+          <Simulator />
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-x-10 gap-y-5 text-sm leading-relaxed text-ink-2 lg:col-start-1 lg:row-start-2 lg:grid-cols-1 lg:gap-y-6 lg:pt-4 lg:text-[15px]">
+            {notes.map((n) => (
+              <p key={n.title} data-try-note={n.title} className="m-0">
+                <strong className="font-medium text-ink">{n.title}.</strong>{" "}
+                {n.fork ? (
+                  <>
+                    <DataBadge kind="fork" className="align-[1px]" />{" "}
+                  </>
+                ) : null}
+                {n.body}
+              </p>
+            ))}
+            {/* Medium weight: inside ink-2 text the accent colour alone does not set a link apart (axe link-in-text-block). */}
+            <p className="m-0">
+              <strong className="font-medium text-ink">Source of truth.</strong> The contracts decide, not this page. Read{" "}
+              <a className="font-medium" href={repoFileUrl("contracts/src/MarketCalendar.sol")}>MarketCalendar.sol</a> and{" "}
+              <a className="font-medium" href={repoFileUrl("contracts/src/MandateVault.sol")}>MandateVault.sol</a>.
             </p>
-          ))}
-          {/* Medium weight: inside ink-2 text the accent colour alone does not set a link apart (axe link-in-text-block). */}
-          <p className="m-0">
-            <strong className="font-medium text-ink">Source of truth.</strong> The contracts decide, not this page. Read{" "}
-            <a className="font-medium" href={repoFileUrl("contracts/src/MarketCalendar.sol")}>MarketCalendar.sol</a> and{" "}
-            <a className="font-medium" href={repoFileUrl("contracts/src/MandateVault.sol")}>MandateVault.sol</a>.
-          </p>
+          </div>
         </div>
       </div>
     </section>
