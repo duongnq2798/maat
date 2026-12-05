@@ -303,6 +303,20 @@ describe("with a paymaster set", () => {
     });
   }
 
+  it("treats the proxy's own refusal, under a JSON-RPC code, as a refusal: one sentence, and the next click sends unsponsored", async () => {
+    const capped = Object.assign(new Error("Maat's paymaster has covered today's 15 briefs (UTC). Send again to pay the fee from your own wallet."), { code: -32602 });
+    const { requests, fetches } = setup({ paymaster: PROXY, baseAccount: { wallet_getCapabilities: SUPPORTED, wallet_sendCalls: capped } });
+    await codeRead();
+    write("sell it all");
+    send("Base Account");
+    await waitFor(() => expect(statusLine()).toBe(SPONSOR_REFUSED));
+    expect(methods(requests).filter((m) => m === "wallet_sendCalls")).toHaveLength(1);
+    send("Base Account");
+    await waitFor(() => expect(methods(requests).filter((m) => m === "wallet_sendCalls")).toHaveLength(2));
+    expect(sendCallsCaps(requests)[1]).toEqual({ dataSuffix: { value: erc8021Suffix([AGENT_TEST_CODE]), optional: true } });
+    expect(fetches).toHaveLength(1);
+  });
+
   it("treats a decline (4001) as a decline: no paymaster sentence, no retry", async () => {
     const declined = Object.assign(new Error("User rejected"), { code: 4001 });
     const { requests } = setup({ paymaster: PROXY, baseAccount: { wallet_getCapabilities: SUPPORTED, wallet_sendCalls: declined } });

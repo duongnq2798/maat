@@ -172,6 +172,27 @@ describe("paymasterRefused: the wallet's codes for a paymaster that did not pay,
     expect(paymasterRefused(null)).toBe(false);
   });
 
+  it("is true for the proxy's own refusal under any code, as a wallet passes its message on, and never with a decline", () => {
+    // ops/paymaster-proxy answers a cap, the off switch or an upstream refusal with -32602 or -32603 and a message that
+    // starts "Maat's paymaster"; a wallet may pass that on under its own code rather than one of REFUSAL_CODES.
+    const capped = Object.assign(new Error("Maat's paymaster has covered today's 15 briefs (UTC). Send again to pay the fee from your own wallet."), { code: -32602 });
+    expect(paymasterRefused(capped)).toBe(true);
+    expect(paymasterRefused({ code: -32603, message: "Internal error", cause: { message: "Maat's paymaster could not cover this brief: budget used up" } })).toBe(true);
+    expect(paymasterRefused({ shortMessage: "failed", details: "Maat's paymaster is switched off. Send again to pay the fee from your own wallet." })).toBe(true);
+    expect(paymasterRefused({ code: 4001, message: "Maat's paymaster pays the network fee. User rejected." })).toBe(false);
+    expect(paymasterRefused({ code: -32603, message: "Internal error" })).toBe(false);
+  });
+
+  it("finds the proxy's refusal under viem's wrapping of a real wallet_sendCalls", async () => {
+    const provider: Eip1193Provider = {
+      request: async () => {
+        throw Object.assign(new Error("Maat's paymaster has covered this account's 3 briefs for today (UTC)."), { code: -32602 });
+      },
+    };
+    const e = await sendBriefCalls({ provider, account: ACCOUNT, inbox: INBOX, text: "hi", suffix: null, paymaster: PROXY }).catch((x: unknown) => x);
+    expect(paymasterRefused(e)).toBe(true);
+  });
+
   it("finds the wallet's code under viem's wrapping of a real wallet_sendCalls", async () => {
     for (const code of [...REFUSAL_CODES, 4001]) {
       const provider: Eip1193Provider = {

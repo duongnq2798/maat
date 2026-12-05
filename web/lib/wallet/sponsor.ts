@@ -66,14 +66,24 @@ export async function sponsorPlan(
 export const REFUSAL_CODES: readonly number[] = [4100, 4200, 4300, 5700];
 
 /**
+ * How every refusal of ops/paymaster-proxy begins (a cap, its off switch, an upstream that would not sign, or no
+ * upstream). The proxy answers those with JSON-RPC -32602 or -32603, which a wallet may pass on under its own code
+ * rather than one of REFUSAL_CODES, so its words are the sign.
+ */
+const PROXY_WORDS = "Maat's paymaster";
+
+/**
  * Whether a send failed because the paymaster did not pay, at any depth of the error's causes (viem wraps the wallet's
- * error). A decline in the wallet (4001) never counts: the reader said no, and the page asks nothing again.
+ * error): one of REFUSAL_CODES, or the proxy's own refusal in any message. A decline in the wallet (4001) never counts:
+ * the reader said no, and the page asks nothing again.
  */
 export function paymasterRefused(e: unknown): boolean {
   const codes: number[] = [];
+  let proxySaid = false;
   for (let x: unknown = e, i = 0; x && typeof x === "object" && i < 8; x = (x as { cause?: unknown }).cause, i++) {
-    const code = (x as { code?: unknown }).code;
+    const { code, message, details } = x as { code?: unknown; message?: unknown; details?: unknown };
     if (typeof code === "number") codes.push(code);
+    if ([message, details].some((m) => typeof m === "string" && m.includes(PROXY_WORDS))) proxySaid = true;
   }
-  return !codes.includes(4001) && codes.some((c) => REFUSAL_CODES.includes(c));
+  return !codes.includes(4001) && (proxySaid || codes.some((c) => REFUSAL_CODES.includes(c)));
 }
