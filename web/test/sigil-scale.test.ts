@@ -14,7 +14,6 @@ import {
   simulate,
   tipAt,
 } from "@/lib/motion/scale-spring";
-import { glue, sessionDash } from "@/lib/motion/scale-words";
 import { RECORDED_SIGILS, SENDER_PHRASE } from "@/lib/sigil/record";
 import { marketPhrase, SCALE_ROWS, STILL_ROW, ticksOf } from "@/lib/sigil/scale";
 import { FEATURED, WALL_TILES } from "@/lib/sigil/wall";
@@ -126,15 +125,9 @@ describe("the scale's spring and clock", () => {
     expect(tipAt(4)).toBeLessThan(3000);
   });
 
-  it("turns the clock a whole turn a day with noon at the top, and draws a session as one dash", () => {
+  it("turns the clock a whole turn a day with noon at the top", () => {
     expect(minuteAngle(720)).toBe(0);
     expect(minuteAngle(0)).toBe(-180);
     expect(minuteAngle(1080)).toBe(90);
-    expect(sessionDash(null)).toEqual({ array: "0 1440", offset: 0 });
-    expect(sessionDash([570, 960])).toEqual({ array: "390 1050", offset: -1290 });
-  });
-
-  it("binds a caption's words so a line breaks only after a ' · '", () => {
-    expect(glue("Recorded № 3 · Thu 26 Nov 21:14 ET")).toBe("Recorded № 3 · Thu 26 Nov 21:14 ET");
   });
 });

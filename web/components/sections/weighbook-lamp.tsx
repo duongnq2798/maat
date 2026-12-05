@@ -1,9 +1,9 @@
 import { formatInt } from "@/content/format";
 
 /**
- * Row 2's lamp, as words and a face, shared by the landing's lamp (WeighbookLive, which reads the landing's vault read)
- * and /proof's (ProofLamp, which reads the Decision logs /proof's own count reads). No hooks and no client directive:
- * each page's lamp module brings it into its own chunk.
+ * Row 2's lamp, as words and a face: /proof's ProofLamp draws it from the Decision logs /proof's own count reads (the
+ * landing's lamp left with the Weighbook in the paper redesign). No hooks and no client directive: a page's lamp module
+ * brings it into its own chunk.
  *
  * - "reading": the read is under way (or JavaScript has not run yet), and the counts are the ones this build records;
  * - "live": Base was read to `head`, and `total` Decisions are on it;

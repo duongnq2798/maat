@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LedgerDeps } from "@/components/ledger/useLedger";
 import { HeroCard } from "@/components/sections/HeroCard";
 import { PROBE_GLOSS, probeGlossAt, VaultBarStatus, VaultCard, VERDICT_PLATE } from "@/components/sections/Vault";
-import { VaultDecisionsProvider } from "@/components/sections/VaultDecisions";
-import { WeighbookLive } from "@/components/sections/WeighbookLive";
+import { useVault, VaultDecisionsProvider } from "@/components/sections/VaultDecisions";
+import { LampFace } from "@/components/sections/weighbook-lamp";
 import { intentText, plateOf, RECORDED_ROWS, RECORDED_TOTAL, recordedRows, toVaultRow, type VaultRow } from "@/components/sections/vault-rows";
 import { MAINNET_DECISIONS, RECORDED_DECIMALS } from "@/content/recorded-decisions";
 import { formatInt } from "@/content/format";
@@ -22,6 +22,16 @@ import { AGENT, executeInput, NVDAC, OWNER, v1Blob } from "./helpers/card";
 import { decisionLog, fakeLedgerClient, hash32, memoryStorage, type FakeChain } from "./helpers/fake-ledger";
 
 const RECORDED = MAINNET_DECISIONS.value;
+
+/**
+ * The lamp on the provider's one vault read, as the landing's Weighbook row drew it before the paper redesign moved the
+ * Weighbook to /proof (PLAN PR 8 removed that wrapper, which no page rendered any more). It keeps LampFace's live and
+ * read-again states under test.
+ */
+function WeighbookLive({ recorded }: { recorded: number }) {
+  const view = useVault();
+  return <LampFace view={view} recorded={recorded} retry={view.retry} />;
+}
 /** Every Decision this build records, as rows, newest first; the landing's first load carries RECORDED_ROWS of them. */
 const ALL_ROWS = recordedRows(RECORDED);
 const USDC = getAddress(addresses.find((a) => a.name === "USDC")!.value);
