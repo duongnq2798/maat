@@ -88,7 +88,19 @@ test.describe("the hero's replay", () => {
     await page.clock.install();
     await open(page, 1440, 900);
     await expect(stage(page).locator("[data-stage-pause]")).toBeVisible();
-    await page.clock.runFor(FIRST + 3 * CADENCE + 2_500);
+    // The loop starts when the stage's own observer first sees it, which on a busy runner can come a frame after Pause
+    // shows: the clock steps on until the first weighing has begun, then runs three cadences and the last answer.
+    await page.clock.runFor(FIRST);
+    await expect
+      .poll(
+        async () => {
+          await page.clock.runFor(100);
+          return (await weighs(page)).length;
+        },
+        { timeout: 10_000 },
+      )
+      .toBeGreaterThan(0);
+    await page.clock.runFor(3 * CADENCE + 2_500);
     const w = await weighs(page);
     const answers = w.filter(([s]) => s !== "reading").map(([s, n]) => `${s} ${n}`);
     expect(answers.slice(0, 4)).toEqual([`yes ${YES}`, `no ${NO}`, `yes ${YES}`, `no ${NO}`]);
