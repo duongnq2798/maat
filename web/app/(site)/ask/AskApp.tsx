@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import type { Address } from "viem";
 import { ASK_EYEBROW, ASK_H1, ASK_LEAD } from "@/content/ask-dare";
 import { MAX_BRIEF_BYTES } from "@/lib/chain/inbox";
@@ -12,6 +12,9 @@ import { BriefsPanel } from "./BriefsPanel";
 import { askIsOpen, fetchAskConfig, sameAskConfig, type AskConfig } from "./config";
 import { PreviewForm } from "./PreviewForm";
 import type { TeamReader } from "./team-set";
+
+/** The read-only wallet readout (gasless plan §2.4): its chunk loads only when the URL says ?diag=1. */
+const WalletDiag = lazy(() => import("./WalletDiag"));
 
 /** The notice the inbox spec (§4) gives /ask, word for word. It stands directly under the form. */
 export const ASK_NOTICE =
@@ -112,6 +115,9 @@ export function AskApp({ initial, deps = {} }: { initial: AskConfig; deps?: AskD
   // text handed over twice still fills the box again.
   const [handoff, setHandoff] = useState<{ text: string; n: number } | null>(null);
   const [fetchConfig] = useState(() => deps.fetchConfig ?? (() => fetchAskConfig()));
+  // /ask?diag=1 shows the wallet readout. Read after the first paint: the static HTML is the same for every query.
+  const [diag, setDiag] = useState(false);
+  useEffect(() => setDiag(new URLSearchParams(window.location.search).get("diag") === "1"), []);
 
   useEffect(() => {
     let live = true;
@@ -136,6 +142,12 @@ export function AskApp({ initial, deps = {} }: { initial: AskConfig; deps?: AskD
         </h1>
         <p className="lead">{ASK_LEAD}</p>
       </header>
+
+      {diag ? (
+        <Suspense fallback={null}>
+          <WalletDiag />
+        </Suspense>
+      ) : null}
 
       {open ? null : <NotOpen recorded={config.inbox !== null} />}
 
