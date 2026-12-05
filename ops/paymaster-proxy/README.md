@@ -34,10 +34,10 @@ error with a plain reason and never reaches the upstream:
 | 1 | One JSON-RPC 2.0 request (no batch), method `pm_getPaymasterStubData` or `pm_getPaymasterData` | `src/validate.ts` |
 | 2 | `chainId` is `0x2105` (Base mainnet) | `src/validate.ts` |
 | 3 | The EntryPoint is v0.6 `0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789` or v0.7 `0x0000000071727De22E5E9d8BAf0edAc6f37da032` | `src/config.ts` |
-| 4 | The account already exists, or is deployed by Coinbase Smart Wallet factory v1.1 `0xBA5ED110eFDBa3D005bfC882d75358ACBbB85842` or v1 `0x0BA5ED0c6AA8c49038F819E587E2633c4A9F428a` (v0.6 `initCode` and v0.7 `factory` both read) | `src/validate.ts` |
+| 4 | The account is deployed in this operation by Coinbase Smart Wallet factory v1.1 `0xBA5ED110eFDBa3D005bfC882d75358ACBbB85842` or v1 `0x0BA5ED0c6AA8c49038F819E587E2633c4A9F428a` (v0.6 `initCode` and v0.7 `factory` both read), or it already exists and is a Coinbase Smart Wallet: its code is the proxy those factories deploy and its ERC-1967 slot points at implementation v1.1 `0x00000110dCdEdC9581cb5eCB8467282f2926534d` or v1 `0x000100abaad02f1cfC8Bbe32bD5a564817339E72`, read from Base's public RPC. If the RPC cannot be read, the call is refused | `src/validate.ts`, `src/account.ts` |
 | 5 | `callData` is `execute(MaatInbox, 0, data)` or `executeBatch` with exactly that one call; `data` is `brief(string)` with 1 to 280 bytes of text in the plain ABI encoding; at most 128 bytes follow, room for our Builder Code and one the wallet may add | `src/validate.ts` |
 | 6 | `pm_getPaymasterData` only: this sender has had fewer than `PER_SENDER_MAX` (3) signatures today (UTC) and everyone fewer than `DAILY_MAX` (15). The count is taken atomically in the day's Durable Object before the call goes upstream, and given back if the upstream does not sign | `src/caps.ts` |
-| 7 | The request goes to `UPSTREAM_PAYMASTER_URL` exactly as validated. The stub answer gets `sponsor: { name: "Maat" }` and `isFinal: false`, so a wallet always comes back through `pm_getPaymasterData`, where the caps are counted. Any upstream error is passed on with every part of the URL and every link removed; a network error or a non-JSON answer becomes "unavailable" | `src/handler.ts` |
+| 7 | The request goes to `UPSTREAM_PAYMASTER_URL`, rebuilt from the checked fields: the UserOperation, EntryPoint and chain as validated, and the wallet's context, if any, replaced by an empty one, since the app never sets one. The stub answer gets `sponsor: { name: "Maat" }` and `isFinal: false`, so a wallet always comes back through `pm_getPaymasterData`, where the caps are counted. Any upstream error is passed on with every part of the URL and every link removed; a network error or a non-JSON answer becomes "unavailable" | `src/handler.ts` |
 
 Why 3 and 15: three signatures give one retry after a wallet decline, and the agent reads only 2 briefs per sender a
 day anyway. Fifteen in all keeps 5 of the agent's 20 daily reads for briefs people pay for themselves, even if someone
@@ -49,6 +49,15 @@ It also answers:
   it reports only the day's total and the switch. A malformed sender gets HTTP 400 and `"bad-sender"`.
 - `OPTIONS`: the CORS preflight. Every answer carries `Access-Control-Allow-Origin: *` and no credentials. CORS is not
   the guard here (the wallet calls from its own origin); the checks above are, and the key never leaves the Worker.
+
+Why step 4 reads the chain: the callData only says what the account is asked to do, and the account's own code decides
+what it does. Any contract can offer `execute(address,uint256,bytes)` and then spend the sponsored gas on something
+else, so only Coinbase's own wallet code is sponsored. An EIP-7702 account is refused for now.
+
+What the caps cannot stop: the wallet asks for the paymaster signature before its owner signs, so anyone can send
+requests in another account's name. Someone could use up one account's 3 signatures, or the day's 15, without sending
+a brief; the wallet then pays its own fee as usual. That is the same limit a flood of new accounts hits, and it costs
+Maat nothing.
 
 The caps here bind wallets that follow ERC-7677. Someone who calls the proxy directly could try to use the stub's
 data without the second call; whether CDP's stub data would pass on chain is unconfirmed. CDP's own per-user and global
@@ -132,7 +141,9 @@ Any of these, fastest first:
 
 Edit `PER_SENDER_MAX` or `DAILY_MAX` in `wrangler.toml` and run `npx wrangler deploy` again. If Coinbase changes its
 smart wallet factory or a new EntryPoint is needed, set `FACTORIES` or `ENTRY_POINTS` there as a comma-separated list
-of addresses: no code change. A malformed value makes the Worker refuse everything rather than guess.
+of addresses: no code change. The same goes for `IMPLEMENTATIONS`, the smart wallet implementations an existing account
+may point at, and for `BASE_RPC_URL`, if Base's public RPC is slow or refuses the Worker (any https Base mainnet RPC
+without a key). A malformed value makes the Worker refuse everything rather than guess.
 
 ### Watch it
 
@@ -156,7 +167,8 @@ Each UTC day has its own Durable Object, so a new day starts from zero with no r
 few rows: a sender address and a count each.
 
 Workers Free allows 10 ms of CPU per request. Validation uses only viem's ABI decoding and takes well under 1 ms; a
-test measures it.
+test measures it. Reading an existing sender's code from Base's RPC is waiting on the network, which does not count as
+CPU time.
 
 ## The addresses
 
@@ -166,8 +178,10 @@ test measures it.
   repository on GitHub, its README and `src/CoinbaseSmartWallet.sol` (read 2026-12-05). The wallet uses EntryPoint
   v0.6. `src/config.ts` links both sources.
 - MaatInbox: `deployments/README.md`.
+- Coinbase Smart Wallet implementations v1.1 and v1: each factory's `implementation()`. The proxy code: `eth_getCode` of
+  a wallet the v1.1 factory deployed. Both factories' `initCodeHash()` match that code, so v1 wallets hold it too.
 
-On 2026-12-05 all five held code on Base mainnet (`eth_getCode` on https://mainnet.base.org). `test/config.test.ts`
+On 2026-12-05 all seven held code on Base mainnet (`eth_getCode` on https://mainnet.base.org). `test/config.test.ts`
 pins them.
 
 ## Run the tests
@@ -180,7 +194,7 @@ npm test
 ```
 
 The tests run in Node with no network and no Cloudflare account. The Durable Object's SQL runs on Node's built-in
-SQLite. They cover every check above, the caps (the 3rd and 4th signature for one sender, the 15th and 16th of the day,
+SQLite. They cover every check above, an attack test for each way around them (`test/attacks.test.ts`), the caps (the 3rd and 4th signature for one sender, the 15th and 16th of the day,
 the turn at UTC midnight, and 10 parallel requests that must not pass more than the cap), the switches, the CORS
 preflight, an upstream error that holds the URL, and the CPU time. CI runs them in the `agent` job.
 

@@ -39,7 +39,12 @@ export interface Accepted {
   method: Method;
   /** The UserOperation's sender, lowercase. */
   sender: string;
-  /** The request as validated. This exact object is what goes upstream, re-serialized. */
+  /** True when a Coinbase Smart Wallet factory deploys the account in this operation. */
+  deploys: boolean;
+  /**
+   * What goes upstream, rebuilt from the checked fields only: no other top-level key, and the wallet's context, if
+   * any, replaced by an empty one. The app never sets a context, so none from a caller can steer the upstream.
+   */
   request: Record<string, unknown>;
 }
 
@@ -191,5 +196,13 @@ export function validateRpc(body: unknown, config: Pick<ProxyConfig, "entryPoint
   const reason = checkCallData(userOp.callData);
   if (reason !== null) return refuse(id, reason);
 
-  return { ok: true, id, method: method as Method, sender: getAddress(sender).toLowerCase(), request: body };
+  const forwarded = params.length === 4 && params[3] !== undefined ? [userOp, entryPoint, chainId, {}] : [userOp, entryPoint, chainId];
+  return {
+    ok: true,
+    id,
+    method: method as Method,
+    sender: getAddress(sender).toLowerCase(),
+    deploys: deploy.factory !== null,
+    request: { jsonrpc: "2.0", id, method, params: forwarded },
+  };
 }

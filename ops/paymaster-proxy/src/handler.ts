@@ -1,3 +1,4 @@
+import { checkAccount } from "./account.js";
 import { callCounter, utcDay, type DayCounterNamespace, type Limits } from "./caps.js";
 import { ConfigError, MAX_BODY_BYTES, readConfig, type ProxyConfig, type ProxyEnv } from "./config.js";
 import { INVALID_PARAMS, validateRpc, type JsonRpcId } from "./validate.js";
@@ -129,6 +130,15 @@ async function rpc(request: Request, env: Env, deps: Deps): Promise<Response> {
   if (!checked.ok) return rpcError(checked.id, checked.code, checked.message);
   const upstream = config.upstream;
   if (upstream === null) return rpcError(checked.id, UNAVAILABLE, UNAVAILABLE_MESSAGE);
+
+  // An account that already exists must be a Coinbase Smart Wallet (src/account.ts), read before any slot is taken.
+  if (!checked.deploys) {
+    const account = await checkAccount(checked.sender, config.rpc, config.implementations, deps.fetch);
+    if (account === "unavailable") return rpcError(checked.id, UNAVAILABLE, UNAVAILABLE_MESSAGE);
+    if (account === "other-account") {
+      return rpcError(checked.id, INVALID_PARAMS, "Only a Coinbase Smart Wallet is sponsored: this sender is another kind of account.");
+    }
+  }
 
   // Caps count signatures, so they apply to pm_getPaymasterData only; the stub call is for gas estimates.
   const signs = checked.method === "pm_getPaymasterData";

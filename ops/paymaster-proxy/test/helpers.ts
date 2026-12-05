@@ -1,7 +1,15 @@
 import { DatabaseSync } from "node:sqlite";
 import { encodeFunctionData, parseAbi, toHex, type Address, type Hex } from "viem";
 import { DayCounter, type DayCounterNamespace, type SqlLike } from "../src/caps.js";
-import { ENTRY_POINT_V06, ENTRY_POINT_V07, MAAT_INBOX, SMART_WALLET_FACTORY_V1_1 } from "../src/config.js";
+import {
+  BASE_RPC_URL,
+  ENTRY_POINT_V06,
+  ENTRY_POINT_V07,
+  MAAT_INBOX,
+  SMART_WALLET_FACTORY_V1_1,
+  SMART_WALLET_IMPLEMENTATION_V1_1,
+} from "../src/config.js";
+import { ERC1967_IMPLEMENTATION_SLOT, SMART_WALLET_PROXY_CODE } from "../src/account.js";
 import type { Deps, Env } from "../src/handler.js";
 import { SMART_WALLET_ABI } from "../src/validate.js";
 
@@ -153,6 +161,40 @@ export function defaultAnswer(body: Record<string, unknown>): unknown {
   return { jsonrpc: "2.0", id: body.id, result };
 }
 
+export interface ChainAccount {
+  code: Hex;
+  /** The 32-byte word in the ERC-1967 implementation slot. */
+  slot: Hex;
+}
+
+/** What a Coinbase Smart Wallet looks like on chain: the proxy code, and an implementation in the ERC-1967 slot. */
+export const smartWalletAccount = (implementation: Address = SMART_WALLET_IMPLEMENTATION_V1_1): ChainAccount => ({
+  code: SMART_WALLET_PROXY_CODE,
+  slot: `0x${implementation.slice(2).toLowerCase().padStart(64, "0")}`,
+});
+
+/**
+ * A stand-in Base RPC that answers eth_getCode and eth_getStorageAt. Every address is a Coinbase Smart Wallet unless
+ * `accounts` says otherwise; `down` makes every call fail.
+ */
+export function fakeChain({ accounts = {} as Record<string, ChainAccount>, down = false } = {}) {
+  const calls: { method: string; params: unknown[] }[] = [];
+  const fetch: Deps["fetch"] = async (_url, init) => {
+    const body = JSON.parse(String(init.body)) as { id: number; method: string; params: unknown[] };
+    calls.push({ method: body.method, params: body.params });
+    if (down) throw new TypeError("fetch failed");
+    const address = String(body.params[0]).toLowerCase();
+    const account = accounts[address] ?? smartWalletAccount();
+    let result: string;
+    if (body.method === "eth_getCode") result = account.code;
+    else if (body.method === "eth_getStorageAt" && String(body.params[1]).toLowerCase() === ERC1967_IMPLEMENTATION_SLOT) result = account.slot;
+    else if (body.method === "eth_getStorageAt") result = `0x${"0".repeat(64)}`;
+    else return new Response(JSON.stringify({ jsonrpc: "2.0", id: body.id, error: { code: -32601, message: "no" } }));
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: body.id, result }));
+  };
+  return { calls, fetch };
+}
+
 export const NOON = Date.UTC(2026, 11, 6, 12, 0, 0);
 
 export function setup({
@@ -160,11 +202,16 @@ export function setup({
   now = NOON,
   upstream = fakeUpstream(),
   namespace = fakeNamespace(),
+  chain = fakeChain(),
 } = {}) {
   const clock = { now };
   const fullEnv: Env = { UPSTREAM_PAYMASTER_URL: UPSTREAM, DAY_COUNTER: namespace, ...env };
-  const deps: Deps = { now: () => clock.now, fetch: upstream.fetch };
-  return { env: fullEnv, deps, clock, upstream, namespace };
+  const rpc = new URL(fullEnv.BASE_RPC_URL?.trim() || BASE_RPC_URL).toString();
+  const deps: Deps = {
+    now: () => clock.now,
+    fetch: (url, init) => (url === rpc ? chain.fetch(url, init) : upstream.fetch(url, init)),
+  };
+  return { env: fullEnv, deps, clock, upstream, namespace, chain };
 }
 
 export function post(body: unknown): Request {

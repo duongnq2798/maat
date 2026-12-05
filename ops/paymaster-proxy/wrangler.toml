@@ -14,9 +14,12 @@ send_metrics = false
 PER_SENDER_MAX = "3"
 DAILY_MAX = "15"
 # Optional comma-separated overrides of the defaults in src/config.ts. Empty means the defaults:
-# EntryPoint v0.6 and v0.7, and Coinbase Smart Wallet factories v1.1 and v1.
+# EntryPoint v0.6 and v0.7, Coinbase Smart Wallet factories v1.1 and v1, and their two implementations.
 ENTRY_POINTS = ""
 FACTORIES = ""
+IMPLEMENTATIONS = ""
+# The Base mainnet RPC read for an existing sender's code. Empty means Base's public RPC (src/config.ts).
+BASE_RPC_URL = ""
 
 # One Durable Object per UTC day holds that day's counts. SQLite-backed, the kind the free plan offers.
 [[durable_objects.bindings]]

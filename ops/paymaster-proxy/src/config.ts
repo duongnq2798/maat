@@ -35,8 +35,19 @@ export const ENTRY_POINT_V07: Address = "0x0000000071727De22E5E9d8BAf0edAc6f37da
 export const SMART_WALLET_FACTORY_V1_1: Address = "0xBA5ED110eFDBa3D005bfC882d75358ACBbB85842";
 export const SMART_WALLET_FACTORY_V1: Address = "0x0BA5ED0c6AA8c49038F819E587E2633c4A9F428a";
 
+/**
+ * The Coinbase Smart Wallet implementations behind those factories: each factory's implementation() (eth_call on
+ * https://mainnet.base.org, 2026-12-05). An account that already exists must point at one of them (src/account.ts).
+ */
+export const SMART_WALLET_IMPLEMENTATION_V1_1: Address = "0x00000110dCdEdC9581cb5eCB8467282f2926534d";
+export const SMART_WALLET_IMPLEMENTATION_V1: Address = "0x000100abaad02f1cfC8Bbe32bD5a564817339E72";
+
+/** Base's public RPC, read for an existing sender's code. No key. */
+export const BASE_RPC_URL = "https://mainnet.base.org/";
+
 export const DEFAULT_ENTRY_POINTS: readonly Address[] = [ENTRY_POINT_V06, ENTRY_POINT_V07];
 export const DEFAULT_FACTORIES: readonly Address[] = [SMART_WALLET_FACTORY_V1_1, SMART_WALLET_FACTORY_V1];
+export const DEFAULT_IMPLEMENTATIONS: readonly Address[] = [SMART_WALLET_IMPLEMENTATION_V1_1, SMART_WALLET_IMPLEMENTATION_V1];
 
 /** Three paymaster signatures per sender a day: one retry after a decline. The agent reads 2 per sender a day. */
 export const DEFAULT_PER_SENDER_MAX = 3;
@@ -54,6 +65,9 @@ export interface ProxyEnv {
   /** Comma-separated overrides of the defaults above. */
   ENTRY_POINTS?: string;
   FACTORIES?: string;
+  IMPLEMENTATIONS?: string;
+  /** An https Base mainnet RPC to read an existing sender's code. Empty means BASE_RPC_URL. */
+  BASE_RPC_URL?: string;
 }
 
 export interface ProxyConfig {
@@ -65,6 +79,9 @@ export interface ProxyConfig {
   entryPoints: ReadonlySet<string>;
   /** Lowercase addresses. */
   factories: ReadonlySet<string>;
+  /** Lowercase addresses. */
+  implementations: ReadonlySet<string>;
+  rpc: string;
 }
 
 /** Thrown when a var is set but malformed. The proxy then refuses everything rather than guess. */
@@ -87,27 +104,29 @@ function addresses(value: string | undefined, fallback: readonly Address[], name
   return new Set(list.map((item) => getAddress(item).toLowerCase()));
 }
 
-function upstreamUrl(value: string | undefined): string | null {
+function httpsUrl(value: string | undefined, name: string): string | null {
   if (value === undefined || value.trim() === "") return null;
   let url: URL;
   try {
     url = new URL(value.trim());
   } catch {
-    throw new ConfigError("UPSTREAM_PAYMASTER_URL is not a URL");
+    throw new ConfigError(`${name} is not a URL`);
   }
-  if (url.protocol !== "https:") throw new ConfigError("UPSTREAM_PAYMASTER_URL must use https");
+  if (url.protocol !== "https:") throw new ConfigError(`${name} must use https`);
   return url.toString();
 }
 
 export function readConfig(env: ProxyEnv): ProxyConfig {
   const off = (env.SPONSOR_OFF ?? "").trim();
   return {
-    upstream: upstreamUrl(env.UPSTREAM_PAYMASTER_URL),
+    upstream: httpsUrl(env.UPSTREAM_PAYMASTER_URL, "UPSTREAM_PAYMASTER_URL"),
     // Anything but empty or "0" counts as off: a typo in the kill switch must not leave sponsorship on.
     off: off !== "" && off !== "0",
     perSenderMax: count(env.PER_SENDER_MAX, DEFAULT_PER_SENDER_MAX, "PER_SENDER_MAX"),
     dailyMax: count(env.DAILY_MAX, DEFAULT_DAILY_MAX, "DAILY_MAX"),
     entryPoints: addresses(env.ENTRY_POINTS, DEFAULT_ENTRY_POINTS, "ENTRY_POINTS"),
     factories: addresses(env.FACTORIES, DEFAULT_FACTORIES, "FACTORIES"),
+    implementations: addresses(env.IMPLEMENTATIONS, DEFAULT_IMPLEMENTATIONS, "IMPLEMENTATIONS"),
+    rpc: httpsUrl(env.BASE_RPC_URL, "BASE_RPC_URL") ?? BASE_RPC_URL,
   };
 }
