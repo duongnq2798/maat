@@ -63,10 +63,12 @@ test.describe("the RPC error card", () => {
     await expect(card.getByRole("alert")).toHaveText("The briefs could not be read from Base.", { timeout: 30_000 });
     await expectCard(card, "Nothing was counted, so no line has a number.", "RPC_ERROR");
     await expect(card.locator("[data-rpc-upstream] bdi")).toContainText("503");
-    const lines = page.locator('[data-testid^="proof-"]');
+    const lines = page.locator('dl [data-testid^="proof-"]');
     // The nine lines of the rule: Maat offers no bounty, so there is no bounty line.
     await expect(lines).toHaveCount(9);
     for (const text of await lines.allTextContents()) expect(text).toBe("—not read");
+    // The fee line under them, a row of its own, shows the same dash.
+    await expect(page.getByTestId("proof-paid")).toHaveText("Briefs whose network fee a paymaster paid—not read");
     await axeClean(page);
     await matrix(page, card, "proof");
 
