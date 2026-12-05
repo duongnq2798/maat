@@ -72,7 +72,7 @@ const PlateWords = ({ text }: { text: string }) => (
 
 /**
  * Row 2's plate on a page that runs no vault read: the counts are the ones this build records, and the plate says so
- * beside the lamp's hollow dot. The landing passes its live lamp instead (WeighbookLive) and /proof its ProofLamp, so
+ * beside the lamp's hollow dot. /proof passes its live ProofLamp instead, so
  * this module imports no client code and a page that renders the Weighbook static ships no lamp script.
  */
 export const RecordedLamp = () => (
@@ -123,8 +123,7 @@ const Key = ({ verdict }: { verdict: "allowed" | "refused" }) => (
  * The Weighbook (plan "First glance" of 2026-12-02, PR C): under the hero's CTAs on a phone, and at the top of the
  * hero's right column from xl, four ruled rows of what has been weighed, each from its committed source
  * (content/weighbook.ts) with one way to its proof, then the one line on what it does not prove. Server-rendered; only
- * row 2's lamp runs in the browser, and only where the page passes it: the landing gives `lamp` its live WeighbookLive,
- * while /proof (PR D) leads with the Weighbook under its H1 and passes its own ProofLamp, fed by the page's count of the vault's Decision logs. The header's stamp says how fresh the journal's rows are: the newest round this build counts; row 2's lamp says how fresh the Decisions are.
+ * row 2's lamp runs in the browser, and only where the page passes it: /proof (PR D) leads with the Weighbook under its H1 and passes its own ProofLamp, fed by the page's count of the vault's Decision logs. The header's stamp says how fresh the journal's rows are: the newest round this build counts; row 2's lamp says how fresh the Decisions are.
  *
  * The section carries no accessible name, so it is not a region landmark: its h2 heads it in the outline. A named one
  * sends axe-core's landmark checks across the whole document, and once the hero's fork replay has mounted, Playwright's

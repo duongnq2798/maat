@@ -119,8 +119,23 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
  * The review's fixes (about +65 B of HTML, +20 B of JS) and main at 6a389b2a merged in, CI weighed it at 396,956 B. Then
  * the chart's marks moved from the shared stylesheet into inline styles (about -100 B of CSS, +200 B of HTML, so about
  * +100 B net), which leaves the landing under 397,500.
+ *
+ * The paper redesign (amendment 2, docs/superpowers/specs/2026-12-05-maat-landing-amendment-2-design.md, ruling M7:
+ * budgets ratchet down only, to the measured landing plus 1%) moved the Weighbook, the engine card, the live strip, the
+ * simulator, the rulebook and the night band off the landing (PLAN PRs 2 to 7), and its PR 8
+ * (chore/landing-weight-ratchet) brings the gates down to what is left. CI weighed main at 53806177 (PR #257's last
+ * run) at 362,334 B (HTML 52,174, JS 154,271, CSS 15,103, fonts 140,786). PR 8 then took 13.7 KB of script off the
+ * landing without changing what it shows: the nav's docked reading, which could never show on a page that reads no
+ * chain, went, and the ThumbBar reads the live context and its two verdict words from modules of their own
+ * (components/live/live-context.ts, lib/live/verdict-words.ts), so the provider's reader, the RPC client, the vault's
+ * checks, the facts and the calendar no longer ride along; the dead meter rules left the stylesheet. On a local build
+ * against a local build of main at 53806177 (same machine, same modules) the landing loses 13,894 B: HTML -56, JS
+ * -13,750 and CSS -88, so about 348,440 B on CI. CI weighed the PR's first push (merged with main at 53806177) at
+ * 348,977 B (HTML 52,116, JS 141,070, CSS 15,005, fonts 140,786), and each gate is that plus 1%, rounded up to the next
+ * 100 B: 352,500 in all, JS 142,500 and CSS 15,200. The journal refreshes before the freeze (about +0.5 KB of HTML
+ * each) fit inside it.
  */
-const BUDGET = { total: 397_500, js: 175_500, css: 19_000 } as const;
+const BUDGET = { total: 352_500, js: 142_500, css: 15_200 } as const;
 /** The two Geist woff2 files the landing preloads, gzipped, measured at P-1 (main at 66bd0d0 gives 140,786). */
 const FONT_BASELINE = 140_786;
 const FONT_TOLERANCE = 1_000;

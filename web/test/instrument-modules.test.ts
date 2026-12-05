@@ -12,14 +12,14 @@ const sources = (dir: string) =>
 const MODULES = [...sources("components/instrument"), ...sources("lib/motion")];
 const isClient = (text: string) => text.startsWith('"use client";\n');
 
-// The P0 units of spec 2026-11-23 section 5.1. Digits is the one client module among them.
+// The P0 units of spec 2026-11-23 section 5.1. Digits is the one client module among them. The Meter left with the
+// paper redesign: no page drew it any more, so PLAN PR 8 removed it.
 const P0_SERVER_SAFE = [
   "components/instrument/Balance.tsx",
   "components/instrument/Fig.tsx",
   "components/instrument/Ghost.tsx",
   "components/instrument/Lamp.tsx",
   "components/instrument/Live.tsx",
-  "components/instrument/Meter.tsx",
   "components/instrument/Readout.tsx",
   "components/instrument/Ruler.tsx",
   "components/instrument/SourcePlate.tsx",

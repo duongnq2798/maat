@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { NavBar, NavDock } from "@/components/live/NavDock";
+import { NavBar } from "@/components/live/NavDock";
 import { Mark } from "@/components/ui/Mark";
 import { ASK_OPEN } from "@/content/ask-open";
 import { SITE } from "@/lib/site";
@@ -28,9 +28,8 @@ const GITHUB = "View on GitHub";
 
 /**
  * The site's top bar, in NavBar: white, and pinned from lg. On the landing (`onLanding`) the home link goes to the top
- * of the page and the bar docks the page's live reading once the hero has scrolled away; elsewhere the home link goes
- * to the landing. Below 800 px the links give way to a Menu disclosure, a <details>, so it opens without JavaScript; it
- * lists the same pages and, under them, the repository, whose pill the bar shows only from 800 px (spec 2026-11-28,
+ * of the page; elsewhere it goes to the landing. Below 800 px the links give way to a Menu disclosure, a <details>, so
+ * it opens without JavaScript; it lists the same pages and, under them, the repository, whose pill the bar shows only from 800 px (spec 2026-11-28,
  * landing "a calmer first screen", section 3, which set 721 px before Ask and Proof joined the bar; with them the row
  * needs 772 px): on a phone or a small tablet the bar holds the wordmark and Menu alone, on one row even at 360 px.
  * `askOpen` is the owner's switch, content/ask-open.ts: while it is off, the nav links neither /ask nor /proof. `plate` goes before the first link: /gap-index, which reads no chain, puts its unlit docked plate there.
@@ -82,7 +81,6 @@ export function Nav({ onLanding = true, askOpen = ASK_OPEN, plate }: { onLanding
             {GITHUB}
             <span aria-hidden="true"> ↗</span>
           </a>
-          {onLanding ? <NavDock /> : null}
         </div>
       </nav>
     </NavBar>

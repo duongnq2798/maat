@@ -6,6 +6,9 @@ import { andList, clockLabel } from "@/content/format";
 import { type ReasonCode, reasonText, type RefusalCode } from "@/content/reasons";
 import { premiumBps } from "./price";
 import type { LiveSnapshot, TokenReading } from "./snapshot";
+import { MARKET_CHECKS_PASS, REFUSED } from "./verdict-words";
+
+export { MARKET_CHECKS_PASS, REFUSED };
 
 export interface Limits {
   maxStalenessSec: number;
@@ -238,10 +241,7 @@ export const PASS_LEAD = "Right now, a buy would pass the market checks:";
 export const PASS_LEAD_NOT_LIVE = "At the last read, a buy would pass the market checks:";
 /** After a pass, the checks the line does not run; the hero links these words to the method on /now. */
 export const OTHER_CHECKS = "The vault runs the other checks on a real trade";
-/** The verdict's word when a basket token is refused; the hero sets it at the verdict size. */
-export const REFUSED = "Refused";
-/** Says what passed without claiming Allowed: checks 3, 8 and 9 need a vault, and the line runs none. */
-export const MARKET_CHECKS_PASS = "Market checks pass";
+// REFUSED and MARKET_CHECKS_PASS are verdict-words.ts's, imported and re-exported at the top.
 
 /** A premium, labelled (spec section 4): "pool vs Chainlink 143 bps · limit 100". */
 export function premiumText(bps: bigint, limit: number): string {

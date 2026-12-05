@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useLiveIfAny } from "@/components/live/LiveSnapshotProvider";
+import { useLiveIfAny } from "@/components/live/live-context";
 import { andList } from "@/content/format";
 import { REASON_LABEL } from "@/content/reasons";
 import type { LiveState } from "@/lib/live/freshness";
-import { MARKET_CHECKS_PASS, REFUSED } from "@/lib/live/verdict";
+import { MARKET_CHECKS_PASS, REFUSED } from "@/lib/live/verdict-words";
 import { Lamp, type LampState } from "./Lamp";
 
 /** The bar's lamp: lit only while the page's one reading is live, PASS when the basket passes, else REFUSE. */
