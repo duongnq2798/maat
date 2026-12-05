@@ -14,7 +14,7 @@ Named for Ma'at, whose feather every heart was weighed against. Here the feather
 [![CI](https://github.com/duongnq2798/maat/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/duongnq2798/maat/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-6b7280?style=flat-square)](LICENSE)
 
-**[Watch the film (1:40)](https://maatonbase.xyz/#film)** · **[The ledger](https://maatonbase.xyz/ledger)** · **[Try to make it say no](https://maatonbase.xyz/#try)** · **[Check it yourself](#check-it-yourself-in-60-seconds)** · **[Docs](https://maatonbase.xyz/docs)** · **[@maatonbase](https://x.com/maatonbase)**
+**[Watch the film (1:40)](https://maatonbase.xyz/#film)** · **[The ledger](https://maatonbase.xyz/ledger)** · **[Try to make it say no](https://maatonbase.xyz/try)** · **[Check it yourself](#check-it-yourself-in-60-seconds)** · **[Docs](https://maatonbase.xyz/docs)** · **[@maatonbase](https://x.com/maatonbase)**
 
 <sub>Base "Stocks Maxxing Season" Builder Quest · Track: Agentic Stock Finance · Solidity 0.8.28 on Base · a TypeScript agent on Claude · B20 stocks · Chainlink equity feeds · Aerodrome Slipstream · Aave V4 · Coinbase CDP Server Wallet · ERC-8021 Builder Codes</sub>
 
@@ -221,7 +221,7 @@ needs Node.js 18.3 or later.
 2. **Open the same transaction [on Basescan](https://basescan.org/tx/0xca9e2dfe58cea6dc033292a1733a64658e702c3de25627ee7af136d42a38bed6#eventlog).**
    It reads Success, because a refusal does not revert; its `Decision` log says `allowed` false and `reason` 6, which
    is `MARKET_CLOSED` in [`Types.sol`](contracts/src/Types.sol).
-3. **[Try to make it say no](https://maatonbase.xyz/#try).** Ask the simulator for $51, or for a Saturday, or for
+3. **[Try to make it say no](https://maatonbase.xyz/try).** Ask the simulator for $51, or for a Saturday, or for
    Thanksgiving. It runs the default mandate's buy checks in your browser, with pause, policy, feed age, multiplier
    and premium fixed at fork values; the contract, not the page, is the source of truth.
 4. **See [right now on Base](https://maatonbase.xyz/now):** all 13 tokenized stocks on Base with a NAV, read live in
