@@ -241,6 +241,8 @@ test("the landing has no serious or critical axe violations", async ({ page, bro
   const { violations } = await new AxeBuilder({ page }).analyze();
   await page.locator("#how label.hw-opt").nth(1).click();
   await expect(page.locator('#how [data-hw-panel="1"]')).toBeVisible();
+  // The pills cross-fade their ink over 280 ms; axe reads the colours once they have settled, not mid-fade.
+  await page.locator("#how fieldset.hw-toggle").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   const refusals = await new AxeBuilder({ page }).include("#how").analyze();
   // The fork replay is on /proof since the paper redesign (PLAN PR 2), a document of its own. Firefox's content process
   // crashes when axe-core scans the mounted replay there too (on the landing it held while the scan stayed inside
