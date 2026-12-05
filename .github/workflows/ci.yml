@@ -136,6 +136,15 @@ jobs:
         # network.
         working-directory: ops/evals
         run: node --test "test/*.test.mjs"
+      - id: ops_paymaster
+        # The paymaster proxy for /ask, a Cloudflare Worker the owner deploys with wrangler
+        # (ops/paymaster-proxy/README.md): its own install, typecheck and vitest. The tests run in Node, with no network
+        # and no Cloudflare account.
+        working-directory: ops/paymaster-proxy
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm test
       - id: clean
         run: |
           changes="$(git status --porcelain)"
