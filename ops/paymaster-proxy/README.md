@@ -156,11 +156,11 @@ test measures it.
 
 ## The addresses
 
-- EntryPoint v0.6 and v0.7: the eth-infinitism release notes,
-  https://github.com/eth-infinitism/account-abstraction/releases (read 2026-12-05).
-- Coinbase Smart Wallet factories v1.1 and v1, and the `execute`/`executeBatch` ABI:
-  https://github.com/coinbase/smart-wallet (README and `src/CoinbaseSmartWallet.sol`, read 2026-12-05). The wallet
-  uses EntryPoint v0.6.
+- EntryPoint v0.6 and v0.7: the release notes of v0.6.0 and v0.7.0 in the `eth-infinitism/account-abstraction`
+  repository on GitHub (read 2026-12-05).
+- Coinbase Smart Wallet factories v1.1 and v1, and the `execute`/`executeBatch` ABI: the `coinbase/smart-wallet`
+  repository on GitHub, its README and `src/CoinbaseSmartWallet.sol` (read 2026-12-05). The wallet uses EntryPoint
+  v0.6. `src/config.ts` links both sources.
 - MaatInbox: `deployments/README.md`.
 
 On 2026-12-05 all five held code on Base mainnet (`eth_getCode` on https://mainnet.base.org). `test/config.test.ts`
