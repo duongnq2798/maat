@@ -13,7 +13,8 @@ import { packCss } from "./hero-css";
  *
  * Motion (PLAN section 5, "Second layer"): PaperSectionMotion arms a section that has parts wholly below the screen at
  * hydration; each such [data-reveal] part then rises 18 px and fades in over 720 ms, 80 ms apart, the first time it is
- * seen, and parts already on screen are shown at once. Without JS, under reduced motion, or for a section wholly on
+ * seen, each such tile's mark waits unshown until its tile is seen and stamps it in, and parts already on screen are
+ * shown at once. Without JS, under reduced motion, or for a section wholly on
  * screen, nothing is armed: the base style is the final frame. Transform and opacity only, one easing.
  */
 const RULES = String.raw`
@@ -28,6 +29,11 @@ const RULES = String.raw`
   }
   #record.ps {
     padding-top: clamp(48px, 6vh, 72px);
+  }
+  /* A paper section followed by one that is not (the film band, until it is redrawn) keeps a foot of its own, so its
+     last hairline never sits on the next band's edge. */
+  .ps:not(:has(+ .ps)) {
+    padding-bottom: clamp(48px, 6vh, 72px);
   }
   .ps-meta {
     display: flex;
@@ -147,6 +153,9 @@ const RULES = String.raw`
   .ps[data-armed] [data-reveal]:not([data-shown]) {
     opacity: 0;
     transform: translateY(18px);
+  }
+  .ps[data-armed] [data-stamps] > li:not([data-shown]) svg {
+    opacity: 0;
   }
 
   /* 01 #record */

@@ -134,8 +134,11 @@ test("the marks stamp in once, as the tiles are first seen, and the text rises i
   await expect(record).toHaveAttribute("data-armed", "");
   const running = () => page.evaluate(() => [...document.querySelectorAll("#record svg")].flatMap((s) => s.getAnimations()).length);
   expect(await running()).toBe(0);
+  // Until its tile is seen, an armed mark waits unshown; each tile stamps once, as it is seen.
+  await expect(page.locator("#record [data-stamps] > li[data-shown]")).toHaveCount(0);
   await page.locator("#record [data-stamps]").scrollIntoViewIfNeeded();
-  await expect.poll(running).toBe(DECISION_PAGES.length);
+  await expect.poll(running).toBeGreaterThan(0);
+  await expect(page.locator("#record [data-stamps] > li[data-shown]")).toHaveCount(DECISION_PAGES.length);
   // Each lasts 560 ms after its 70 ms step: all done within about 1.4 s, never to run again.
   await expect.poll(running, { timeout: 4_000 }).toBe(0);
   await expect(page.locator("#record [data-reveal]").first()).toHaveAttribute("data-shown", "");

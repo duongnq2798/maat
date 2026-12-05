@@ -336,6 +336,10 @@ describe("01 #record: the record on paper", () => {
     expect(SECTION_CSS).toMatch(/@media \(max-width:640px\)\{\.rc-tiles\{grid-template-columns:minmax\(0,1fr\)\}/);
     // A narrow tile stands its mark over its words rather than break its line.
     expect(SECTION_CSS).toMatch(/@container \(max-width:259\.98px\)\{\.rc-tile\{grid-template-columns:minmax\(0,1fr\)/);
+    // An armed mark waits unshown until its tile is seen and stamps it in.
+    expect(SECTION_CSS).toContain(".ps[data-armed] [data-stamps] > li:not([data-shown]) svg{opacity:0}");
+    // The section keeps its own foot when the next section is not a paper one (the film band, until it is redrawn).
+    expect(SECTION_CSS).toContain(".ps:not(:has(+ .ps)){padding-bottom:clamp(48px,6vh,72px)}");
     // Paper tokens only: the night's are for /ledger's hall band.
     expect(SECTION_CSS).not.toMatch(/night|lcd/);
     // Hoisted once into the landing's <head>, not into the shared stylesheet.
@@ -374,8 +378,14 @@ describe("the second layer's one-shot motion", () => {
     });
     const animate = vi.fn();
     (SVGElement.prototype as unknown as { animate: unknown }).animate = animate;
-    const see = (el: Element) =>
-      act(() => observers.forEach((o) => o.els.includes(el) && o.cb([{ isIntersecting: true, target: el } as IntersectionObserverEntry], {} as IntersectionObserver)));
+    /** One observer callback in which every given part is seen together, as a browser batches the parts of one frame. */
+    const see = (...els: Element[]) =>
+      act(() =>
+        observers.forEach((o) => {
+          const seen = els.filter((el) => o.els.includes(el));
+          if (seen.length > 0) o.cb(seen.map((target) => ({ isIntersecting: true, target }) as IntersectionObserverEntry), {} as IntersectionObserver);
+        }),
+      );
     return { animate, see };
   }
 
@@ -390,7 +400,11 @@ describe("the second layer's one-shot motion", () => {
     expect(reveals[0]).toHaveAttribute("data-shown");
     expect(reveals[1]).not.toHaveAttribute("data-shown");
     expect(animate).not.toHaveBeenCalled();
-    see(s.querySelector("[data-stamps]")!);
+    const tiles = [...s.querySelectorAll<HTMLElement>("[data-stamps] > li")];
+    // Until its tile is seen, an armed mark waits unshown (CSS hides it), so it never shows still and then stamps.
+    expect(tiles.filter((t) => t.hasAttribute("data-shown"))).toEqual([]);
+    see(...tiles);
+    expect(tiles.every((t) => t.hasAttribute("data-shown"))).toBe(true);
     expect(animate).toHaveBeenCalledTimes(DECISION_PAGES.length);
     animate.mock.calls.forEach(([frames, timing], i) => {
       expect(frames).toEqual(stampFrames(RECORD_TILES[i]!.kind));
@@ -399,6 +413,18 @@ describe("the second layer's one-shot motion", () => {
     expect(stampFrames("refused")[0]).toEqual({ opacity: 0, transform: "scale(1.14) rotate(-6deg)" });
     expect(stampFrames("allowed")[0]).toEqual({ opacity: 0, transform: "scale(1.14) rotate(4deg)" });
     expect(stampFrames("bill")[1]).toEqual({ opacity: 1, transform: "none" });
+  });
+
+  it("stamps each tile as it is seen, so a row that scrolls in later stamps then, its stagger counted from its own first", () => {
+    const { animate, see } = moving(5000);
+    render(<RecordSection />);
+    const tiles = [...section().querySelectorAll<HTMLElement>("[data-stamps] > li")];
+    see(...tiles.slice(0, 3));
+    expect(animate).toHaveBeenCalledTimes(3);
+    expect(tiles.slice(3).filter((t) => t.hasAttribute("data-shown"))).toEqual([]);
+    see(...tiles.slice(3, 6));
+    expect(animate).toHaveBeenCalledTimes(6);
+    expect(animate.mock.calls.slice(3).map(([, t]) => (t as KeyframeAnimationOptions).delay)).toEqual([0, 1, 2].map((k) => STAMP.delay + STAMP.stagger * k));
   });
 
   it("shows at once the parts already on screen and arms the rest, so a section that peeks above the fold still stamps", () => {
@@ -411,8 +437,18 @@ describe("the second layer's one-shot motion", () => {
     expect(reveals[0]!.matches("h2")).toBe(true);
     expect(reveals[0]).toHaveAttribute("data-shown");
     expect(reveals.slice(1).filter((r) => r.hasAttribute("data-shown"))).toEqual([]);
-    see(s.querySelector("[data-stamps]")!);
+    see(...s.querySelectorAll("[data-stamps] > li"));
     expect(animate).toHaveBeenCalledTimes(DECISION_PAGES.length);
+  });
+
+  it("keeps a tile already on screen at hydration in its final frame, and stamps only the tiles below the screen", () => {
+    // A phone's first tile peeks above the fold; the rest start below it.
+    const { animate, see } = moving((el) => (el.matches("li:first-child") ? 600 : 5000));
+    render(<RecordSection />);
+    const tiles = [...section().querySelectorAll<HTMLElement>("[data-stamps] > li")];
+    expect(tiles[0]).toHaveAttribute("data-shown");
+    see(...tiles);
+    expect(animate).toHaveBeenCalledTimes(DECISION_PAGES.length - 1);
   });
 
   it("arms nothing for a section already on screen, under reduced motion, or with no IntersectionObserver", () => {
