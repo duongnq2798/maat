@@ -207,8 +207,10 @@ export function Simulator({ vaultDeps }: { vaultDeps?: RealVaultDeps } = {}) {
   }
 
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,440px),1fr))] items-start gap-6">
-      <div className="card flex flex-col gap-7 p-[22px]">
+    // From lg the root steps aside (display: contents) so /try's layout places the two cards in its own grid, with the
+    // notes under the controls and the result beside both: the columns then end together (owner's rule of 4 Dec).
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,440px),1fr))] items-start gap-6 lg:contents">
+      <div className="card flex flex-col gap-7 p-[22px] lg:col-start-1 lg:row-start-1">
         <fieldset className={FIELDSET}>
           <legend className={LEGEND}>Token to buy</legend>
           <div className="flex flex-wrap gap-2">
@@ -330,7 +332,7 @@ export function Simulator({ vaultDeps }: { vaultDeps?: RealVaultDeps } = {}) {
         </fieldset>
       </div>
 
-      <div className="card overflow-hidden">
+      <div className="card overflow-hidden lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface-head px-5 py-4">
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs font-semibold">Simulator</span>

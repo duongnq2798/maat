@@ -723,10 +723,263 @@ const RULES = String.raw`
     color: var(--color-ink-2);
   }
 
+  /* Readouts whose value carries a small unit line under it ("1,136" / "bad trades"). */
+  .ps-readout dd small {
+    display: block;
+    margin-top: 3px;
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--color-ink-2);
+  }
+  .rh-readout,
+  .yt-readout {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .rh-readout > div + div,
+  .yt-readout > div + div {
+    padding-left: 14px;
+    border-left: 1px solid var(--color-line);
+  }
+
+  /* 05 #rehearsal: the source line at the text column's foot; the readout, the sieve on the vault's line and its key. */
+  .rh-src {
+    margin: 0;
+    max-width: 56em;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: var(--color-ink-2);
+  }
+  .rh-fig {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+    margin: 0;
+  }
+  .rh-sv {
+    margin-top: auto;
+    padding-top: 22px;
+  }
+  .rh-sieve {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .rh-e,
+  .rh-g {
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .rh-e {
+    stroke: var(--color-refuse);
+  }
+  .rh-g {
+    stroke: var(--color-ink-3);
+  }
+  .rh-line {
+    stroke: var(--color-accent);
+    stroke-width: 4;
+  }
+  .rh-key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 18px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--color-ink-2);
+  }
+  .rh-key > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .rh-key i {
+    width: 3px;
+    height: 12px;
+    border-radius: 2px;
+  }
+  .rh-key [data-k="reasoned"] {
+    background: var(--color-refuse);
+  }
+  .rh-key [data-k="reverted"] {
+    background: var(--color-ink-3);
+  }
+  .rh-key [data-k="vault"] {
+    width: 16px;
+    height: 4px;
+    background: var(--color-accent);
+  }
+  .ps[data-armed] [data-drop]:not([data-shown]) .rh-marks {
+    opacity: 0;
+  }
+
+  /* 06 #ask: one centred column, so no column stands half empty. */
+  .yt {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 26px;
+    margin-top: clamp(28px, 4vh, 48px);
+    text-align: center;
+  }
+  .yt-h2 {
+    max-width: 15em;
+    font-size: clamp(38px, 5vw, 88px);
+  }
+  .yt-briefs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    max-width: 980px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .yt-briefs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 999px;
+    font-size: 14.5px;
+    color: var(--color-ink);
+    text-decoration: none;
+    transition:
+      border-color 280ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .yt-briefs a::before {
+    content: "\201C";
+    margin-right: 2px;
+    color: var(--color-ink-3);
+  }
+  .yt-briefs a::after {
+    content: "\201D";
+    margin-left: 2px;
+    color: var(--color-ink-3);
+  }
+  .yt-briefs a:hover {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+  .yt-ctas {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+  }
+  .yt-fine {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font-size: 14px;
+    color: var(--color-ink-2);
+  }
+  .yt-limits {
+    width: 100%;
+    max-width: 980px;
+    text-align: left;
+  }
+  .yt-limits-k {
+    margin: 0 0 10px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .yt-limits-k a {
+    color: var(--color-ink);
+    text-decoration: underline;
+    text-decoration-color: var(--color-line-strong);
+    text-underline-offset: 3px;
+  }
+  .yt-readout dd {
+    font-size: 22px;
+  }
+
+  /* The landing's footer: the tagline and the project links side by side, the disclosure and disclaimer under both. */
+  .lf {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+    column-gap: clamp(32px, 4vw, 72px);
+    row-gap: 18px;
+    width: 100%;
+    max-width: 1568px;
+    margin: clamp(24px, 5vh, 48px) auto 0;
+    padding: 22px clamp(16px, 4.45vw, 64px) 72px;
+    border-top: 1px solid var(--color-line);
+  }
+  .lf-tag {
+    margin: 0;
+    font-size: clamp(28px, 2.6vw, 42px);
+    font-weight: 650;
+    line-height: 1;
+    letter-spacing: -0.045em;
+    color: var(--color-ink);
+  }
+  .lf-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    column-gap: 22px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 14px;
+  }
+  .lf-links a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    color: var(--color-ink-2);
+    text-decoration: none;
+  }
+  .lf-links a:hover {
+    color: var(--color-ink);
+  }
+  .lf-fine {
+    grid-column: 1 / -1;
+    max-width: 76em;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--color-ink-2);
+  }
+  .lf-fine b {
+    font-weight: 560;
+    color: var(--color-ink);
+  }
+
   @media (max-width: 960px) {
     .ps-grid {
       grid-template-columns: minmax(0, 1fr);
       row-gap: 32px;
+    }
+    .rh-readout,
+    .yt-readout {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .rh-readout > div:nth-child(odd),
+    .yt-readout > div:nth-child(odd) {
+      padding-left: 0;
+      border-left: 0;
+    }
+    .lf {
+      grid-template-columns: minmax(0, 1fr);
+      padding-bottom: 120px;
     }
     /* One column: the heading and the lede, then the checks, then Claude's words under them. */
     .hw-grid {

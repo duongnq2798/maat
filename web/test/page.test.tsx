@@ -1,10 +1,14 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import GapIndexPage from "@/app/(site)/gap-index/page";
 import Page from "@/app/(site)/page";
+import TryPage, { metadata as tryMetadata } from "@/app/(site)/try/page";
+import { OG_IMAGE } from "@/lib/og-image";
+import { LANDING_LINKS } from "@/components/sections/LandingFooter";
 import { ProofEngine } from "@/components/sections/ProofEngine";
 import { recordedRows } from "@/components/sections/vault-rows";
-import { ASK_CTA } from "@/content/hero";
+import { ASK_CTA, OLD_ANCHORS, OLD_ANCHORS_SCRIPT } from "@/content/hero";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
 import { SITE } from "@/lib/site";
 
@@ -29,9 +33,10 @@ describe("landing page", () => {
     // hero's and the sections' own links. The footer's "Watch the film" opens the film band (spec 2026-11-27 section 2).
     // Since the paper redesign (PLAN sections 2 and 3) the hero's second CTA opens the record under it, and the audience
     // line and the Weighbook, whose rows opened the looks and the rehearsal, left the first screen.
-    // The record's simulator link left with the night band (PLAN PR 4); the simulator's own section keeps its #try.
-    // The agent section's link to the nineteen refusals left with them for /docs (PLAN PR 5).
-    expect([...ids].sort()).toEqual(["film", "main", "record", "top"]);
+    // The record's simulator link left with the night band (PLAN PR 4); the agent section's link to the nineteen
+    // refusals left with them for /docs (PLAN PR 5). Since PLAN PR 7 the footer is the paper one, whose links are pages,
+    // so the film band keeps no in-page link; it is section 02, under the record.
+    expect([...ids].sort()).toEqual(["main", "record", "top"]);
     for (const id of ids) expect(c.querySelector(`#${id}`), `#${id}`).not.toBeNull();
   });
 
@@ -41,7 +46,7 @@ describe("landing page", () => {
     let text = "";
     const walker = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (n.parentElement?.closest("[hidden], noscript")) continue;
+      if (n.parentElement?.closest("[hidden], noscript, script")) continue;
       text += `${n.textContent} `;
     }
     const at = text.search(/\bmandate\b/i);
@@ -49,29 +54,45 @@ describe("landing page", () => {
     expect(text.slice(at)).toMatch(/^mandate \(the vault's public rule set\)/);
   });
 
-  // Spec 2026-11-27, landing "explain in 10 seconds", section 3: what Maat is, the film, why it matters, how it works and
-  // who can reuse it, then the simulator. Since the paper redesign (PLAN PR 4) the treasury loop's heading is folded
-  // into #record and its stack moved to /docs; since PR 5 the reference (the refusals and the rulebook) is /docs's too,
-  // so the simulator closes the page above the footer.
-  // Spec 2026-11-28, landing "a calmer first screen", section 2: the vault's real answers sit between the hero and the film.
-  it("orders the sections to explain before they prove, the vault's real answers and then the film band under the hero", () => {
+  // The paper redesign's final order (PLAN section 2, PR 7): the hero, then six numbered sections: the vault's real
+  // answers (01 #record, folding in the treasury loop's heading, ruling R1), the film, the agent's journal, how it weighs,
+  // the rehearsal and the visitor's turn, which closes the page above the footer. The problem cards, the builders'
+  // section and the simulator left for /gap-index, the docs and /try (PLAN section 3).
+  it("orders the sections the paper redesign's way, the vault's real answers and then the film band under the hero", () => {
     const c = setup();
     const main = c.querySelector("main")!;
     const order = [...main.children].map((el) => el.id || el.getAttribute("aria-labelledby") || el.getAttribute("aria-label"));
-    expect(order).toEqual([
-      "top",
-      "record",
-      "film",
-      "looks",
-      "problem-title",
-      "how",
-      "rehearsal",
-      "agents",
-      "try",
-    ]);
+    expect(order).toEqual(["top", "record", "film", "looks", "how", "rehearsal", "ask"]);
     expect(c.querySelector("#top")!.nextElementSibling).toBe(c.querySelector("#record"));
     expect(c.querySelector("#record")!.nextElementSibling).toBe(c.querySelector("#film"));
     expect(main.nextElementSibling!.tagName).toBe("FOOTER");
+    expect(c.querySelector("#try, #agents, section[aria-labelledby=problem-title]")).toBeNull();
+  });
+
+  // PLAN section 3, "Old anchors": a link to a section that left sends the visitor on, before the page paints.
+  it("sends the old anchors of the sections that left to their new homes, #try with its query", () => {
+    const c = setup();
+    const scripts = [...c.querySelectorAll("script")];
+    expect(scripts.map((x) => x.textContent)).toEqual([OLD_ANCHORS_SCRIPT]);
+    expect(OLD_ANCHORS).toEqual({
+      "#try": "/try",
+      "#agents": "/docs/concepts/agent-checklist#ask-the-vault-before-you-trade",
+      "#reasons": "/docs/concepts/refusal-codes",
+      "#mandate": "/docs/concepts/mandate#rulebook",
+    });
+    // Run against a fake location: each old anchor replaces itself with its home; any other hash stays.
+    const visit = (hash: string, search = "") => {
+      const went: string[] = [];
+      new Function("location", OLD_ANCHORS_SCRIPT.replace(/,location\)$/, ",arguments[0])"))({ hash, search, replace: (u: string) => went.push(u) });
+      return went;
+    };
+    expect(visit("#try", "?day=2026-11-26&at=1030&buy=GOOGLc-10")).toEqual(["/try?day=2026-11-26&at=1030&buy=GOOGLc-10#try"]);
+    expect(visit("#agents")).toEqual(["/docs/concepts/agent-checklist#ask-the-vault-before-you-trade"]);
+    expect(visit("#reasons")).toEqual(["/docs/concepts/refusal-codes"]);
+    expect(visit("#mandate")).toEqual(["/docs/concepts/mandate#rulebook"]);
+    for (const stay of ["", "#film", "#looks", "#how", "#rehearsal", "#record", "#ask", "#top"]) expect(visit(stay), stay).toEqual([]);
+    // The script is small: the plan's 300 B for the map and its one line.
+    expect(OLD_ANCHORS_SCRIPT.length).toBeLessThanOrEqual(300);
   });
 
   it("leaves the fork run's ledger to /ledger: no ledger section, table or fork rows on the landing", () => {
@@ -86,8 +107,9 @@ describe("landing page", () => {
   // Spec 2026-11-27 section 3: every number of the fork test or the simulator carries a badge, "fork · 5-7 Nov" or
   // "simulated", in the Problem charts and the simulator too. The engine card, whose fork replay carries its own badge
   // and whose mainnet face carries none, moved to /proof with the paper redesign (PLAN section 3): it is weighed there.
+  // Since PLAN PR 7 the problem cards are on /gap-index and the simulator is /try, so the landing carries no badge.
   it(
-    "badges every fork or simulated number: the Problem's premiums and multiplier, the replay and the simulator",
+    "badges every fork or simulated number: the Problem's premiums and multiplier on /gap-index, the replay and the simulator on /try",
     { timeout: 15_000 },
     async () => {
       const engine = render(<ProofEngine />).container;
@@ -101,13 +123,15 @@ describe("landing page", () => {
       expect(engine.querySelector("#engine-panel-mainnet [data-badge]")).toBeNull();
       const c = setup();
       expect(c.querySelector("[data-hero-card], [role='tab']")).toBeNull();
-      const problem = c.querySelector('section[aria-labelledby="problem-title"]')!;
-      const sim = c.querySelector("#try")!;
+      expect(c.querySelector("[data-badge]")).toBeNull();
+      const gap = render(<GapIndexPage />).container;
+      const problem = gap.querySelector('section[aria-labelledby="problem-title"]')!;
       const [week, premium, multiplier] = [...problem.querySelectorAll("article")];
       expect(badges(premium!, "fork")).toEqual(["fork · 5-7 Nov"]);
       expect(badges(multiplier!, "fork")).toEqual(["fork · 5-7 Nov"]);
       // The week chart draws the contract's calendar, not a fork reading: no badge.
       expect(week!.querySelector("[data-badge]")).toBeNull();
+      const sim = render(<TryPage />).container.querySelector("#try")!;
       expect(badges(sim, "simulated")).toEqual(["simulated", "simulated"]);
       const fixed = [...sim.querySelectorAll("li[data-fixed]")];
       expect(fixed.length).toBeGreaterThan(0);
@@ -120,17 +144,21 @@ describe("landing page", () => {
         ["Fixed at fork values", ["fork · 5-7 Nov"]],
         ["Starting point", ["fork · 5-7 Nov"]],
       ]);
-      // Every badge sits on a number of the fork test or the simulator: none elsewhere on the page.
-      const elsewhere = [...c.querySelectorAll("[data-badge]")].filter((b) => !problem.contains(b) && !sim.contains(b));
-      expect(elsewhere).toEqual([]);
-      for (const b of c.querySelectorAll("[data-badge]")) expect(b).toHaveAttribute("title");
+      for (const b of sim.querySelectorAll("[data-badge]")) expect(b).toHaveAttribute("title");
     },
   );
 
-  it("lets a visitor try the mandate, labeled as a simulation of the default one with the live vault cap", () => {
-    const c = setup();
-    const section = c.querySelector("#try") as HTMLElement;
-    expect(within(section).getByRole("heading", { level: 2 })).toHaveTextContent("Try to make it say no.");
+  it("gives /try its own title and canonical, and the landing's link preview image, since its openGraph replaces the layout's", () => {
+    expect(tryMetadata.title).toBe(`Simulator · ${SITE.name}`);
+    expect(tryMetadata.alternates?.canonical).toBe("/try");
+    expect(tryMetadata.openGraph?.images).toEqual([OG_IMAGE]);
+    expect(tryMetadata.twitter?.images).toEqual([OG_IMAGE]);
+  });
+
+  it("lets a visitor try the mandate on /try, labeled as a simulation of the default one with the live vault cap", () => {
+    const section = render(<TryPage />).container.querySelector("#try") as HTMLElement;
+    // The section is the page: its title is the page's one h1.
+    expect(within(section).getByRole("heading", { level: 1 })).toHaveTextContent("Try to make it say no.");
     expect(section).toHaveTextContent("A simulation of the default mandate, with the live vault's 25% cap per stock, running in your browser.");
     expect(section).toHaveTextContent("The contract is the source of truth.");
     expect(within(section).getByText("default mandate, live 25% cap · not the contract")).toBeInTheDocument();
@@ -181,32 +209,35 @@ describe("landing page", () => {
     expect(c.querySelector("#record")!.textContent).not.toMatch(/armed|Equities Hub|health factor|lending|x402|fork only/i);
   });
 
-  it("closes with the CTA, disclaimer and tagline verbatim", () => {
-    setup();
-    // Spec 2026-11-30 (landing "brief the agent first"): /ask leads the hero's CTAs and the footer's. Since the paper
-    // redesign (PLAN section 2) the hero's says /ask's dare in /ask's own words.
+  it("closes with the visitor's turn, then the paper footer: the tagline, the project links and the disclosure", () => {
+    const c = setup();
+    // Spec 2026-11-30 (landing "brief the agent first"): /ask leads the hero's CTAs. Since the paper redesign (PLAN
+    // section 2) the hero's says /ask's dare in /ask's own words, and 06 #ask, the last section, ends on "Brief the agent".
     const ask = (name: string) =>
-      screen.getAllByRole("link", { name }).map((a) => [a.closest("header, footer")!.tagName, a.getAttribute("href")]);
-    expect(ask(ASK_CTA.label)).toEqual([["HEADER", "/ask"]]);
-    expect(ask("Brief the agent")).toEqual([["FOOTER", "/ask"]]);
-    expect(screen.getByRole("link", { name: "Follow @maatonbase" })).toHaveAttribute("href", SITE.xUrl);
-    // Spec 2026-11-27 section 2: "Watch it say no." gains the film, in the page on the landing.
-    expect(screen.getByRole("link", { name: "Watch the film" })).toHaveAttribute("href", "#film");
-    expect(screen.getByRole("link", { name: "Read the code" })).toHaveAttribute("href", SITE.repoUrl);
-    const links = within(screen.getByRole("list", { name: "Project links" }))
+      screen.getAllByRole("link", { name }).map((a) => [a.closest("header, section")!.id, a.getAttribute("href")]);
+    expect(ask(ASK_CTA.label)).toEqual([["top", "/ask"]]);
+    expect(ask("Brief the agent")).toEqual([["ask", "/ask"]]);
+    expect(ask("No wallet? Try the simulator")).toEqual([["ask", "/try"]]);
+    const footer = c.querySelector("footer")!;
+    expect(within(footer).queryByRole("heading")).toBeNull();
+    const links = within(within(footer).getByRole("list", { name: "Project links" }))
       .getAllByRole("link")
       .map((a) => [a.textContent, a.getAttribute("href")]);
     expect(links).toEqual([
-      ["Mainnet ledger", "/ledger"],
+      ["Ledger", "/ledger"],
+      ["Proof", "/proof"],
       ["Docs", SITE.docsUrl],
-      ["Source on GitHub", SITE.repoUrl],
-      ["Run the tests in 5 minutes", SITE.quickstartUrl],
-      ["Fork evidence", SITE.forkEvidenceUrl],
-      ["MIT License", SITE.licenseUrl],
-      [SITE.xHandle, SITE.xUrl],
+      ["Gap Index", "/gap-index"],
+      ["Simulator", "/try"],
+      ["Agent skill", "/skill.md"],
+      ["GitHub", SITE.repoUrl],
+      [`X ${SITE.xHandle}`, SITE.xUrl],
     ]);
-    expect(screen.getByText(SITE.disclaimer)).toBeInTheDocument();
-    expect(screen.getByText(SITE.tagline)).toBeInTheDocument();
+    expect(links).toEqual(LANDING_LINKS.map((l) => [l.label, l.href]));
+    // The disclosure the first screen opens its fine print with, in bold, then the disclaimer, word for word.
+    expect(within(footer).getByText(SITE.footerLine).tagName).toBe("B");
+    expect(footer).toHaveTextContent(`${SITE.footerLine} ${SITE.disclaimer}`);
+    expect(within(footer).getByText(SITE.tagline)).toBeInTheDocument();
   });
 
   it("never shows a made-up hash, and leaves the decoded event to the Decision's own page (story plan P0-9)", () => {

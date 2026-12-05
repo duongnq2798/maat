@@ -490,8 +490,8 @@ describe("the lexicon's plain words", () => {
 
 /**
  * Section 5.3, item 5: the landing's sections and the hero's words name no code a newcomer has not met: no "oracle",
- * "TWAP", "calldata" or "keccak256" in prose, and no value in bps alone ("1% (100 bps)" is fine). AgentBuilders, the
- * section for developers, and the docs are out of scope.
+ * "TWAP", "calldata" or "keccak256" in prose, and no value in bps alone ("1% (100 bps)" is fine). The docs, where the
+ * section for developers now lives (PLAN PR 7), are out of scope.
  */
 const JARGON: readonly RegExp[] = [/\boracle\b/gi, /\bTWAP\b/gi, /\bcalldata\b/gi, /\bkeccak256\b(?!\))/g, /(?<!%[^()]{0,16}\([^()]{0,12})\bbps\b/g];
 
@@ -505,7 +505,7 @@ const PENDING_PLAIN_LANES: readonly string[] = ["web/components/sections/Problem
 const landingFiles = () =>
   execFileSync("git", ["ls-files", "--", "web/components/sections", "web/content/hero.ts"], { cwd: REPO_ROOT, encoding: "utf8" })
     .split("\n")
-    .filter((p) => p !== "" && /\.tsx?$/.test(p) && !p.endsWith("/AgentBuilders.tsx"));
+    .filter((p) => p !== "" && /\.tsx?$/.test(p));
 
 function jargonHits(path: string): string[] {
   const source = lf(path);

@@ -21,7 +21,7 @@ export const HERO_DEFINITION =
 export const HERO_AUDIENCE = {
   before: "For ",
   link: "agent builders",
-  href: "#agents",
+  href: "/docs/concepts/agent-checklist#ask-the-vault-before-you-trade",
   after: ", not investors: only the owner can fund the vault.",
 } as const;
 
@@ -66,10 +66,10 @@ export function heroCtas(askOpen: boolean = ASK_OPEN): readonly HeroCta[] {
 }
 
 /**
- * The simulator (`#try`): a CTA until H3, a text link under the strip until the paper redesign. It runs a simulation of
- * the default mandate in the browser, not the vault, so the link says where it goes.
+ * The simulator: a CTA until H3, a text link under the strip until the paper redesign, its own page /try since PLAN PR 7.
+ * It runs a simulation of the default mandate in the browser, not the vault, so the link says where it goes.
  */
-export const TRY_LINK: HeroCta = { label: "Try to make it say no in the simulator", href: "#try", arrow: "↓" };
+export const TRY_LINK: HeroCta = { label: "Try to make it say no in the simulator", href: "/try", arrow: "→" };
 
 /**
  * The ThumbBar's link while the owner's switch keeps /ask closed: the simulator, in words short enough for the bar at
@@ -82,3 +82,21 @@ export const THUMB_TRY: { label: string; href: string } = { label: "Try the simu
  * paper redesign it heads /proof, beside the engine card whose figures it keys (PLAN section 3).
  */
 export const HERO_KEY_LEAD = "Every number on this page says where it comes from.";
+
+/**
+ * The landing's anchors whose sections left it (paper redesign, PLAN section 3, "Old anchors"), each with its new home.
+ * #try keeps the visitor's query and its hash, so a simulator link shared before the move (/?day=…&buy=…#try) still
+ * reproduces its moment on /try. #film, #looks, #how, #rehearsal and #record stay on the landing.
+ */
+export const OLD_ANCHORS: Readonly<Record<string, string>> = {
+  "#try": "/try",
+  "#agents": HERO_AUDIENCE.href,
+  "#reasons": "/docs/concepts/refusal-codes",
+  "#mandate": "/docs/concepts/mandate#rulebook",
+};
+
+/**
+ * The landing's one inline script, run before the page paints: a visit to an old anchor (OLD_ANCHORS) replaces itself
+ * with the new home, so the back button skips the landing. Any other hash, or none, does nothing.
+ */
+export const OLD_ANCHORS_SCRIPT = `(function(m,l){var t=m[l.hash];if(t)l.replace(l.hash=="#try"?t+l.search+l.hash:t)})(${JSON.stringify(OLD_ANCHORS)},location)`;

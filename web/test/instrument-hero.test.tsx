@@ -83,8 +83,8 @@ describe("the hero (paper redesign, PLAN sections 1 and 2)", () => {
     expect(ctas[1]!.querySelector('[aria-hidden="true"]')).toHaveTextContent("↓");
     // 50 px tall: past the 44 px target, on paper's pill.
     expect(rule(".hero-btn")).toContain("min-height: 50px");
-    // The simulator keeps its own words for the ThumbBar while /ask is closed.
-    expect(TRY_LINK.href).toBe("#try");
+    // The simulator keeps its own words for the ThumbBar while /ask is closed; its own page since PLAN PR 7.
+    expect(TRY_LINK.href).toBe("/try");
   });
 
   it("keeps the fine print on the first screen at every width: own treasury only, not offered to US persons", () => {

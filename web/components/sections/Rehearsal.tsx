@@ -1,5 +1,4 @@
 import type { CSSProperties } from "react";
-import { SectionHeading } from "@/components/ui/SectionHeading";
 import { EvidenceChip } from "@/components/ui/EvidenceChip";
 import { formatInt } from "@/content/format";
 import {
@@ -50,14 +49,15 @@ const Source = ({ surface, label }: { surface: "rehearsal-replay" | "rehearsal-f
 );
 
 /**
- * Rehearsal (Night Hall amendment 1, section 4 L8; chart C6 of section 5), on paper, one component on the landing
- * (#rehearsal, after How it works) and on /proof (story plan P1-6, above the counts): the replay's proposals as a sieve
+ * Rehearsal (Night Hall amendment 1, section 4 L8; chart C6 of section 5) on /proof (story plan P1-6, above the
+ * counts), the card: the replay's proposals as a sieve
  * of dots, the ones that would have broken a rule filled in the vault's refuse colour, then those that reached the
  * vault, then the big 0 it let through. Two tiles follow (the red-team runs, the hand-built breaches), then the fuzz
  * line and the footline. Every figure is computed (content/rehearsal.ts), every rehearsal figure carries its chip with
- * its file's label beside it, and the chart is static: no script.
+ * its file's label beside it, and the chart is static: no script. The landing's 05 #rehearsal is ./PaperRehearsal.tsx,
+ * kept apart so /proof ships none of the paper skeleton's motion.
  */
-export function Rehearsal({ page = "landing" }: { page?: "landing" | "proof" }) {
+export function Rehearsal() {
   const figure = (
     <figure data-rehearsal="" className="card m-0 flex min-w-0 flex-col gap-7 p-4 sm:gap-8 sm:p-8">
       <figcaption className="flex flex-col gap-3">
@@ -126,25 +126,15 @@ export function Rehearsal({ page = "landing" }: { page?: "landing" | "proof" }) 
       </p>
     </figure>
   );
-  if (page === "proof") {
-    return (
-      <section id={REHEARSAL_ID} aria-labelledby="rehearsal-title" className="flex flex-col gap-5">
-        <h2 id="rehearsal-title" className="m-0 max-w-[720px] text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink">
-          {REHEARSAL_TITLE}
-        </h2>
-        <p data-rehearsal-lead="" className="m-0 -mt-2 max-w-[72ch] text-pretty text-[16px] leading-[1.5] text-ink-body">
-          {REHEARSAL_LEAD}
-        </p>
-        {figure}
-      </section>
-    );
-  }
   return (
-    <section id={REHEARSAL_ID} aria-labelledby="rehearsal-title">
-      <div className="wrap flex flex-col gap-10 py-20 md:gap-14 md:py-32">
-        <SectionHeading id="rehearsal-title" layout="split" title={REHEARSAL_TITLE} lead={REHEARSAL_LEAD} />
-        {figure}
-      </div>
+    <section id={REHEARSAL_ID} aria-labelledby="rehearsal-title" className="flex flex-col gap-5">
+      <h2 id="rehearsal-title" className="m-0 max-w-[720px] text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink">
+        {REHEARSAL_TITLE}
+      </h2>
+      <p data-rehearsal-lead="" className="m-0 -mt-2 max-w-[72ch] text-pretty text-[16px] leading-[1.5] text-ink-body">
+        {REHEARSAL_LEAD}
+      </p>
+      {figure}
     </section>
   );
 }

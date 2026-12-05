@@ -58,4 +58,16 @@ Where the checks live decides what an agent can prove. Each pattern below can ru
 
 ## Ask the vault before you trade
 
-Any agent can ask the same contracts the same questions, read-only. `previewIntent` returns the reason `execute` would reach for an intent now, before it acts. It cannot predict a failure of the action itself: `SWAP_FAILED`, `TRANSFER_FAILED`, or a `CREDIT_FAILED`, `HEALTH_FACTOR_LOW` or `DERISK_WINDOW` from the credit call. The market-guard skill (<a href="/skill.md">/skill.md</a>) wraps it and the calendar in a Node script with no dependencies. <a href="/reasons.json">/reasons.json</a> lists every reason with its id, meaning, group, the check above and each line that returns it, so a tool can decode a `Decision` without reading the contracts.
+Any agent can ask the same contracts the same questions, read-only. `previewIntent` returns the reason `execute` would reach for an intent now, before it acts. It cannot predict a failure of the action itself: `SWAP_FAILED`, `TRANSFER_FAILED`, or a `CREDIT_FAILED`, `HEALTH_FACTOR_LOW` or `DERISK_WINDOW` from the credit call. The market-guard skill (<a href="/skill.md">/skill.md</a>, [source](https://github.com/duongnq2798/maat/tree/main/skills/maat-market-guard)) wraps it and the calendar in a Node script with no dependencies or key. <a href="/reasons.json">/reasons.json</a> lists every reason with its id, meaning, group, the check above and each line that returns it, so a tool can decode a `Decision` without reading the contracts.
+
+Both checks are plain `eth_call` reads: no key, no wallet, no transaction. `market` asks whether the NYSE session is open now, on the calendar the vault checks, with its weekends, holidays and early closes:
+
+```sh
+node scripts/check.mjs market
+```
+
+`preview` asks whether the live vault would accept this intent now:
+
+```sh
+node scripts/check.mjs preview --action BUY --token NVDAc --amount 5
+```

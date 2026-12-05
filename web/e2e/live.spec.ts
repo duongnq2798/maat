@@ -327,7 +327,7 @@ test("the simulator's Now chip says the fork rows are not now, and links /now", 
   // The chip is offered when the visitor's clock falls on a day of the calendar's window: the weekend reading's day.
   await clockAfter(page, WEEKEND_TS);
   await routeLiveRpc(page, "weekend");
-  await page.goto("/#try");
+  await page.goto("/try");
   const sim = page.locator("#try");
   // Hydrated: Post on X carries the absolute share link only once the simulator runs, so the click below lands.
   await expect(sim.getByRole("link", { name: "Post on X" })).toHaveAttribute("href", /&url=/);

@@ -11,15 +11,18 @@ interface Props {
   /** "split": eyebrow and title left, lead right (stacks when narrow). "stack": all in one column. */
   layout?: "split" | "stack";
   id?: string;
+  /** The title's heading level: 2 in a page's section, 1 where the section is the page (/try). */
+  level?: 1 | 2;
 }
 
-export function SectionHeading({ eyebrow, title, lead, layout = "stack", id }: Props) {
+export function SectionHeading({ eyebrow, title, lead, layout = "stack", id, level = 2 }: Props) {
+  const Heading = level === 1 ? "h1" : "h2";
   const head = (
     <>
       {eyebrow ? <span className="eyebrow">{eyebrow}</span> : null}
-      <h2 id={id} className="h2">
+      <Heading id={id} className="h2">
         {title}
-      </h2>
+      </Heading>
     </>
   );
   if (layout === "split") {

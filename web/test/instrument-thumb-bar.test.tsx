@@ -72,7 +72,7 @@ afterEach(() => {
   FakeIO.all = [];
 });
 
-/** The landing's parts the bar knows: both CTAs, the strip, #try, the footer, then the bar, on one provider. */
+/** The landing's parts the bar knows: both CTAs, the strip, #ask, the footer, then the bar, on one provider. */
 function Landing({ reader, bar = <ThumbBar /> }: { reader: LiveReader; bar?: ReactNode }) {
   return (
     <LiveSnapshotProvider reader={reader}>
@@ -83,7 +83,7 @@ function Landing({ reader, bar = <ThumbBar /> }: { reader: LiveReader; bar?: Rea
         Watch the film (1:40)
       </a>
       <LiveStrip />
-      <section id="try" />
+      <section id="ask" />
       <footer />
       {bar}
     </LiveSnapshotProvider>
@@ -102,11 +102,11 @@ async function mount(first: Answer = { timestamp: SAT }, wallSec = SAT + 14, obs
     unmount,
     /** The observer that watches the CTAs. */
     io: () => FakeIO.all.find((o) => o.targets.some((t) => t.hasAttribute("data-hero-cta")))!,
-    /** The observer that watches #try (and the footer). */
-    pageIo: () => FakeIO.all.find((o) => o.targets.some((t) => t.id === "try"))!,
+    /** The observer that watches #ask (and the footer). */
+    pageIo: () => FakeIO.all.find((o) => o.targets.some((t) => t.id === "ask"))!,
     brief: brief!,
     film: film!,
-    section: container.querySelector("#try")!,
+    section: container.querySelector("#ask")!,
     footer: container.querySelector("footer")!,
     bar: () => container.querySelector<HTMLElement>("[data-thumb-bar]"),
   };
@@ -119,11 +119,11 @@ function scrollPast(ui: Awaited<ReturnType<typeof mount>>) {
 }
 
 describe("the ThumbBar (spec 2026-11-23 sections 6.2 and 11 item 12)", () => {
-  it("shows only while neither CTA is on screen and neither #try nor the footer is in view", () => {
-    expect(thumbShown({ ctasAway: true, tryInView: false, footerInView: false })).toBe(true);
-    expect(thumbShown({ ctasAway: false, tryInView: false, footerInView: false })).toBe(false);
-    expect(thumbShown({ ctasAway: true, tryInView: true, footerInView: false })).toBe(false);
-    expect(thumbShown({ ctasAway: true, tryInView: false, footerInView: true })).toBe(false);
+  it("shows only while neither CTA is on screen and neither #ask nor the footer is in view", () => {
+    expect(thumbShown({ ctasAway: true, askInView: false, footerInView: false })).toBe(true);
+    expect(thumbShown({ ctasAway: false, askInView: false, footerInView: false })).toBe(false);
+    expect(thumbShown({ ctasAway: true, askInView: true, footerInView: false })).toBe(false);
+    expect(thumbShown({ ctasAway: true, askInView: false, footerInView: true })).toBe(false);
   });
 
   it("lights its lamp from a live reading only: PASS when the basket passes, REFUSE otherwise", () => {
@@ -175,7 +175,8 @@ describe("the ThumbBar (spec 2026-11-23 sections 6.2 and 11 item 12)", () => {
     const ui = await mount({ timestamp: SAT }, SAT + 14, true, <ThumbBar {...THUMB_TRY} />);
     scrollPast(ui);
     const link = ui.bar()!.querySelector("a")!;
-    expect(link).toHaveAttribute("href", "#try");
+    // The simulator's own page since PLAN PR 7.
+    expect(link).toHaveAttribute("href", "/try");
     // The hero's simulator link, in words short enough for the bar, that still say it is the simulator, not the vault.
     expect(THUMB_TRY.href).toBe(TRY_LINK.href);
     expect(TRY_LINK.label).toMatch(/simulator/);
@@ -223,7 +224,7 @@ describe("the ThumbBar (spec 2026-11-23 sections 6.2 and 11 item 12)", () => {
     expect(ui.bar()).toHaveAttribute("data-thumb-bar", "shown");
   });
 
-  it("watches the CTAs, #try and the footer on the screen itself", async () => {
+  it("watches the CTAs, #ask and the footer on the screen itself", async () => {
     const ui = await mount();
     expect(ui.io().targets).toEqual([ui.brief, ui.film]);
     expect(ui.io().options?.rootMargin).toBeUndefined();
@@ -255,7 +256,7 @@ describe("the ThumbBar (spec 2026-11-23 sections 6.2 and 11 item 12)", () => {
     expect(ui.bar()).toHaveAttribute("data-thumb-bar", "shown");
   });
 
-  it("hides, inert, while #try or the footer is in view, and comes back after", async () => {
+  it("hides, inert, while #ask or the footer is in view, and comes back after", async () => {
     const ui = await mount();
     scrollPast(ui);
     ui.pageIo().report(ui.section, true);

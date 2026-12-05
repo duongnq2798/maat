@@ -64,6 +64,15 @@ for (const width of WIDTHS) {
 
     expect(errors).toEqual([]);
 
+    // /try, the simulator's own page since the paper redesign (PLAN PR 7).
+    await page.goto("/try", { waitUntil: "networkidle" });
+    await page.evaluate(() => document.fonts.ready);
+    const sim = await measureFit(page);
+    expect(sim.overflow).toBeLessThanOrEqual(0);
+    expect(sim.clipped).toEqual([]);
+    await page.screenshot({ path: `test-results/screens/try-${width}.png`, fullPage: true, animations: "disabled" });
+    expect(errors).toEqual([]);
+
     // /proof, with the engine card on its mainnet face.
     await page.goto("/proof");
     await page.evaluate(() => document.fonts.ready);
@@ -173,11 +182,11 @@ for (const width of [1280, 375]) {
 
 // Each problem card's header holds the eyebrow on the left and the trap's label over its code on the right. When the two
 // do not fit side by side, the tag drops under the eyebrow, so neither breaks mid-phrase. 375: a phone. 1440: three
-// columns, where card 03's eyebrow and label are both long.
+// columns, where card 03's eyebrow and label are both long. On /gap-index since the paper redesign (PLAN PR 7).
 for (const width of [375, 1440]) {
   test(`each problem card keeps its eyebrow and its label on one line, the tag flush right, at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
+    await page.goto("/gap-index");
     await page.evaluate(() => document.fonts.ready);
     const cards = page.locator('section[aria-labelledby="problem-title"] article');
     await expect(cards).toHaveCount(3);
@@ -221,10 +230,11 @@ test("reduced motion shows the final state at once", async ({ page }) => {
   expect(opacities.every((o) => o === "1")).toBe(true);
 });
 
-// The same check as e2e/docs-a11y.spec.ts, on the landing. The landing has one theme (no dark variant), so it runs
-// once. Its default state holds the vault card's recorded Decisions and the simulator's allowed verdict on accent
-// (verdict), the problem cards (refuse) with their fork badges, the simulator's badges and #how's refusal; the hero's
-// fork replay adds its refused verdict on ink and its fork badge, and #how's other pick the next morning's yes.
+// The same check as e2e/docs-a11y.spec.ts, on the landing and on /try. The landing has one theme (no dark variant), so
+// it runs once. Its default state holds the stage's recorded refusal, #how's refusal, 05 #rehearsal's sieve and 06
+// #ask's chips and limits; #how's other pick adds the next morning's yes. /try holds the simulator's allowed verdict on
+// accent with its badges, and /gap-index the problem cards (refuse) with their fork badges. The hero's fork replay, on
+// /proof, adds its refused verdict on ink and its fork badge.
 //
 // The fork replay is scanned on a fresh load of the page. Since WOW plan V1 its panel mounts from a chunk on click.
 // Once it has mounted, Playwright's Firefox crashes its content process when axe-core runs a rule outside the card in
@@ -234,10 +244,15 @@ test("reduced motion shows the final state at once", async ({ page }) => {
 test("the landing has no serious or critical axe violations", async ({ page, browserName }) => {
   // Reduced motion shows the hero's intro in its final state at once, so axe never measures a row mid-fade.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/", { waitUntil: "networkidle" });
+  await page.goto("/try", { waitUntil: "networkidle" });
   await page.evaluate(() => document.fonts.ready);
   // Hydrated: Post on X carries the absolute share link only once the simulator has read the page's address.
   await expect(page.locator("#try").getByRole("link", { name: "Post on X" })).toHaveAttribute("href", /&url=/);
+  const simulator = await new AxeBuilder({ page }).analyze();
+  await page.goto("/gap-index", { waitUntil: "networkidle" });
+  const problems = await new AxeBuilder({ page }).include('section[aria-labelledby="problem-title"]').analyze();
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.evaluate(() => document.fonts.ready);
   const { violations } = await new AxeBuilder({ page }).analyze();
   await page.locator("#how label.hw-opt").nth(1).click();
   await expect(page.locator('#how [data-hw-panel="1"]')).toBeVisible();
@@ -273,18 +288,19 @@ test("the landing has no serious or critical axe violations", async ({ page, bro
     await openForkReplay(page);
     replay.violations = (await new AxeBuilder({ page }).include("[data-proof-engine]").analyze()).violations;
   }
-  const blocking = [...violations, ...replay.violations, ...refusals.violations]
+  const blocking = [...violations, ...simulator.violations, ...problems.violations, ...replay.violations, ...refusals.violations]
     .filter((v) => v.impact === "serious" || v.impact === "critical")
     // Each node with axe's own reading (its colours and ratio, for color-contrast), so a failure says what it measured.
     .map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => `${n.target.join(" ")}: ${n.any.map((a) => a.message).join("; ")}`).slice(0, 5) }));
   expect(blocking).toEqual([]);
 });
 
-// On a phone every label must wrap inside its own box: the default page holds #how's checks and the mandate's cells,
-// the three problem cards and their badges, the hero and simulator verdicts and the decoded event. The page never scrolls
-// sideways, the simulator's verdict tag stays flush right, and the decoded reason's "//" (on Decision 3's page since
-// story P0-9) stays on the line of the label after it. The problem cards and the hero verdict have their own tests at this width above.
-test("at 375 px the landing does not scroll sideways, and the simulator verdict and the decoded note stay whole", async ({
+// On a phone every label must wrap inside its own box: the landing holds #how's checks and the mandate's cells, the
+// stage's verdict, 05 #rehearsal's readout and 06 #ask's chips and limits; /try the simulator's verdict (on /try since PLAN
+// PR 7); Decision 3's page the decoded event. No page scrolls sideways, the simulator's verdict tag stays flush right, and
+// the decoded reason's "//" (on Decision 3's page since story P0-9) stays on the line of the label after it. The problem
+// cards (on /gap-index) and the hero verdict have their own tests at this width above.
+test("at 375 px the landing and /try do not scroll sideways, and the simulator verdict and the decoded note stay whole", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -296,6 +312,10 @@ test("at 375 px the landing does not scroll sideways, and the simulator verdict 
     innerWidth: window.innerWidth,
   }));
   expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
+
+  await page.goto("/try");
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
   // The simulator verdict: the tag ends at the box's content edge, and its label and code end together, on the default
   // yes and on a Saturday no.

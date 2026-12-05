@@ -193,7 +193,8 @@ describe("hero", () => {
     expect(HERO_AUDIENCE).toEqual({
       before: "For ",
       link: "agent builders",
-      href: "#agents",
+      // The builders' section is the docs' agent checklist's since PLAN PR 7.
+      href: "/docs/concepts/agent-checklist#ask-the-vault-before-you-trade",
       after: ", not investors: only the owner can fund the vault.",
     });
     expect(screen.getByText(SITE.footerLine, { exact: false })).toHaveAttribute("data-fine");

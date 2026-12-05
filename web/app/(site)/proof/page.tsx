@@ -47,7 +47,7 @@ export default function ProofPage() {
           }
           summary={<ProofSummary />}
           engine={<ProofEngine />}
-          rehearsal={<Rehearsal page="proof" />}
+          rehearsal={<Rehearsal />}
         />
       </main>
       <Footer />

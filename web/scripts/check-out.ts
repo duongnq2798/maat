@@ -19,6 +19,7 @@ import {
   checkProofPage,
   checkSearchIndex,
   checkTextFiles,
+  checkTryPage,
   docsLocalhostUrls,
   SEARCH_INDEX_GZIP_BUDGET,
   shipsPublicly,
@@ -56,6 +57,7 @@ const REQUIRED = [
   "docs.html",
   "ledger.html",
   "proof.html",
+  "try.html",
   "ask.html",
   "og/ask.png",
   "og/now.png",
@@ -121,6 +123,13 @@ if (existsSync(join(OUT, "gap-index.html"))) problems.push(...checkGapIndexPage(
 const gapUrl = new URL("/gap-index", siteUrl()).href;
 if (existsSync(join(OUT, "sitemap.xml")) && !read("sitemap.xml").includes(`<loc>${gapUrl}</loc>`)) {
   problems.push(`sitemap.xml does not list ${gapUrl}`);
+}
+
+// /try, the simulator's own page since the paper redesign (PLAN PR 7): its default verdict is in the HTML. The sitemap lists it.
+if (existsSync(join(OUT, "try.html"))) problems.push(...checkTryPage(read("try.html")));
+const tryUrl = new URL("/try", siteUrl()).href;
+if (existsSync(join(OUT, "sitemap.xml")) && !read("sitemap.xml").includes(`<loc>${tryUrl}</loc>`)) {
+  problems.push(`sitemap.xml does not list ${tryUrl}`);
 }
 
 // /proof is public: its static state follows the deployments table the build read, and the sitemap lists it.

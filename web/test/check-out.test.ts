@@ -15,10 +15,12 @@ import {
   checkOgImage,
   checkSearchIndex,
   checkTextFiles,
+  checkTryPage,
   SEARCH_INDEX_GZIP_BUDGET,
   shipsPublicly,
 } from "@/lib/check-out";
 import { formatHours, PUBLISHED } from "@/content/gap-index";
+import { OLD_ANCHORS_SCRIPT } from "@/content/hero";
 import { STAGE, STAGE_POSED, stageWords } from "@/content/hero-stage";
 import { SITE } from "@/lib/site";
 
@@ -42,16 +44,47 @@ const GOOD = [
   `<meta name="twitter:site" content="${SITE.xHandle}"/>`,
   '<script src="/_next/static/chunks/main.js" async=""></script>',
   "</head><body>",
+  `<script>${OLD_ANCHORS_SCRIPT}</script>`,
   TOP,
   '<a href="#ledger">Open the ledger</a>',
-  '<section id="try"><div role="status" aria-live="polite" aria-atomic="true" class="s">',
-  '<div data-verdict="allowed" data-reason="OK" class="v"></div></div></section>',
   '<section id="ledger"></section>',
+  // The second layer (PLAN section 2): 05 #rehearsal's readout over its sieve, 06 #ask's limits, the paper footer.
+  '<section id="rehearsal" class="ps"><dl><div><dt>Got through</dt><dd>0</dd></div></dl><svg class="rh-sieve"></svg></section>',
+  '<section id="ask" class="ps"><p class="yt-limits-k"><a href="/docs/security/not-claimed">What this does not prove</a></p></section>',
   '<section id="film"><video controls="" preload="none" playsInline=""',
   ' src="/film/maat-film-720p.mp4" width="1280" height="720"><track kind="captions" src="/film/maat-film.en.vtt" srcLang="en"/>',
   "</video></section>",
+  `<footer class="lf"><p class="lf-fine"><b>${SITE.footerLine}</b> ${SITE.disclaimer}</p></footer>`,
   "</body></html>",
 ].join("");
+
+/** /try as the export writes it (PLAN PR 7): the simulator's own page, its default verdict in the HTML. */
+const TRY = [
+  '<!DOCTYPE html><html lang="en"><head>',
+  '<meta name="description" content="Try to make Maat&#x27;s mandate say no: pick a stock, an amount and a moment, and see which check refuses it."/>',
+  '<meta property="og:image" content="https://maat.example/opengraph-image.png?x"/>',
+  '</head><body><a href="#main">Skip</a><main id="main">',
+  '<section id="try" aria-labelledby="try-title"><h1 id="try-title" class="h2">Try to make it say no.</h1>',
+  '<div role="status" aria-live="polite" aria-atomic="true" class="s"><div data-verdict="allowed" data-reason="OK" class="v"></div></div></section>',
+  "</main></body></html>",
+].join("");
+
+describe("checkTryPage", () => {
+  it("accepts the simulator's page as the export writes it", () => {
+    expect(checkTryPage(TRY)).toEqual([]);
+  });
+
+  it.each([
+    ["no simulator section", TRY.replace('id="try"', 'id="trial"'), /#try is missing/],
+    ["the wrong simulator verdict", TRY.replace('data-verdict="allowed" data-reason="OK"', 'data-verdict="refused" data-reason="OK"'), /simulator's default verdict/],
+    ["another h1", TRY.replace("Try to make it say no.</h1>", "Simulator</h1>"), /its h1/],
+    ["no description", TRY.replace(/<meta name="description"[^>]*>/, ""), /meta description is missing/],
+    ["a link without a target", TRY.replace('href="#main"', 'href="#nowhere"'), /#nowhere/],
+  ])("flags %s", (_, html, problem) => {
+    const problems = checkTryPage(html);
+    expect(problems.some((p) => problem.test(p) && p.startsWith("out/try.html: ")), problems.join(" | ")).toBe(true);
+  });
+});
 
 describe("checkExport", () => {
   it("accepts a page that is ready to ship", () => {
@@ -75,12 +108,15 @@ describe("checkExport", () => {
     ["a tape short of a Decision", GOOD.replace('<li class="rt-cell" data-n="1"></li>', ""), /tape/],
     ["fine print without the disclosure", GOOD.replace(SITE.footerLine, "Small on purpose."), /fine print/],
     ["a wrong title", GOOD.replace(SITE.title, "Maat"), /title/],
-    ["no simulator section", GOOD.replace('id="try"', 'id="trial"'), /#try is missing/],
-    [
-      "the wrong simulator verdict",
-      GOOD.replace('data-verdict="allowed" data-reason="OK"', 'data-verdict="refused" data-reason="OK"'),
-      /simulator's default verdict/,
-    ],
+    // PLAN PR 7: the simulator is /try's (checkTryPage); the landing's last layer is #rehearsal and #ask.
+    ["the simulator still on the landing", GOOD.replace('<section id="ledger">', '<section id="try">'), /still on the landing/],
+    ["no anchor script", GOOD.replace(`<script>${OLD_ANCHORS_SCRIPT}</script>`, ""), /old anchors/],
+    ["no rehearsal section", GOOD.replace('id="rehearsal"', 'id="rehearsals"'), /#rehearsal is missing/],
+    ["a readout that does not say what got through", GOOD.replace("<dt>Got through</dt><dd>0</dd>", ""), /how many got through/],
+    ["no sieve", GOOD.replace('<svg class="rh-sieve"></svg>', ""), /sieve/],
+    ["no #ask", GOOD.replace('id="ask"', 'id="turn"'), /#ask is missing/],
+    ["an #ask without its limits", GOOD.replace("What this does not prove", "Limits"), /does not prove/],
+    ["a footer without the disclosure in bold", GOOD.replace(`<b>${SITE.footerLine}</b>`, SITE.footerLine), /footerLine in bold/],
     ["a baked preview of the vault", GOOD.replace("</h1>", "</h1><span>eth_call at block 64,040,426</span>"), /preview of the vault/],
     ["a baked LIVE pill", GOOD.replace("</h1>", '</h1><span class="p"><span aria-hidden="true"></span>LIVE</span>'), /LIVE pill/],
     [
@@ -106,7 +142,8 @@ describe("checkExport", () => {
     ["captions from another host", GOOD.replace('src="/film/maat-film.en.vtt"', 'src="https://cdn.example/x.vtt"'), /src loads from outside/],
     [
       "an embedded player",
-      GOOD.replace("</section></body>", '<iframe src="https://www.youtube-nocookie.com/embed/x"></iframe></section></body>'),
+      // In the film band, which the paper footer now follows (PLAN PR 7).
+      GOOD.replace("</video></section>", '</video><iframe src="https://www.youtube-nocookie.com/embed/x"></iframe></section>'),
       /embeds an iframe/,
     ],
   ])("flags %s", (_name, html, problem) => {

@@ -39,17 +39,18 @@ export function thumbWord(state: LiveState | undefined): string | null {
 export interface ThumbView {
   /** No hero CTA is in the viewport: the page has scrolled past them, or has not reached them yet. */
   ctasAway: boolean;
-  tryInView: boolean;
+  /** 06 #ask, the landing's last section, whose own CTAs the bar repeats, is in view (it was #try until PLAN PR 7). */
+  askInView: boolean;
   footerInView: boolean;
 }
 
 /**
- * The bar shows while neither hero CTA is on screen, and never over #try or the footer (spec 6.2 and 11 item 12).
+ * The bar shows while neither hero CTA is on screen, and never over #ask or the footer (spec 6.2 and 11 item 12).
  * Since the Night Hall's amendment 1 (ruling A3, section 4 L1) a phone's first screen holds the hero's finding and the
  * CTAs follow it, so the bar carries "Brief the agent" from the first screen on: a way to start is always on screen.
  */
 export function thumbShown(v: ThumbView): boolean {
-  return v.ctasAway && !v.tryInView && !v.footerInView;
+  return v.ctasAway && !v.askInView && !v.footerInView;
 }
 
 type Mode = "none" | "shown" | "hidden";
@@ -63,8 +64,8 @@ type Mode = "none" | "shown" | "hidden";
  * the words wrap, so "Refused for NVDAc and GOOGLc" stays inside it at 320 px (review of PR #120). It renders nothing
  * until the page has hydrated and its observer has said where the [data-hero-cta] links are, so the static HTML never
  * holds it; then it slides up while neither CTA is on screen (above it, or below it, as in a phone's first screen since
- * amendment 1), and back down (inert) while a CTA, #try or the footer is in view. Two IntersectionObservers of its own
- * watch them on the screen: one for the CTAs and one for #try and the footer. Where there is none, the bar never shows.
+ * amendment 1), and back down (inert) while a CTA, #ask or the footer is in view. Two IntersectionObservers of its own
+ * watch them on the screen: one for the CTAs and one for #ask and the footer. Where there is none, the bar never shows.
  * Below xl only: below xl the finding comes before the hero CTAs, so a tablet's first screen (768x1024, 1024x768) holds
  * no CTA either, and the bar carries one there as on a phone (review of PR #229).
  * Mounted from app/(site)/page.tsx, never from the Hero.
@@ -77,14 +78,14 @@ export function ThumbBar({ href = "/ask", label = "Brief the agent", arrow }: { 
     if (typeof IntersectionObserver === "undefined") return;
     const ctas = [...document.querySelectorAll("[data-hero-cta]")];
     if (ctas.length === 0) return;
-    const tryIt = document.getElementById("try");
+    const turn = document.getElementById("ask");
     const footer = document.querySelector("footer");
     const away = new Map<Element, boolean>(ctas.map((el) => [el, false]));
-    const view = { tryInView: false, footerInView: false };
+    const view = { askInView: false, footerInView: false };
     const onEntries = (entries: IntersectionObserverEntry[]) => {
       for (const e of entries) {
         if (away.has(e.target)) away.set(e.target, !e.isIntersecting);
-        else if (e.target === tryIt) view.tryInView = e.isIntersecting;
+        else if (e.target === turn) view.askInView = e.isIntersecting;
         else if (e.target === footer) view.footerInView = e.isIntersecting;
       }
       const shown = thumbShown({ ctasAway: [...away.values()].every(Boolean), ...view });
@@ -93,7 +94,7 @@ export function ThumbBar({ href = "/ask", label = "Brief the agent", arrow }: { 
     const ctaIo = new IntersectionObserver(onEntries);
     const io = new IntersectionObserver(onEntries);
     for (const el of ctas) ctaIo.observe(el);
-    if (tryIt !== null) io.observe(tryIt);
+    if (turn !== null) io.observe(turn);
     if (footer !== null) io.observe(footer);
     return () => {
       ctaIo.disconnect();

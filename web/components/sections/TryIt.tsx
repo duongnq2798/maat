@@ -9,6 +9,10 @@ import { andList, clockLabel, dayLabel, formatInt, pctText } from "@/content/for
 import { FEED_AGE_TOKEN, SIM_MAX_WEIGHT_BPS } from "@/content/simulator";
 import { repoFileUrl } from "@/lib/site";
 
+/**
+ * The simulator section, #try: its own page, /try, since the paper redesign (PLAN section 3 and PR 7), where its title is
+ * the page's h1. 06 #ask on the landing links it for a visitor with no wallet.
+ */
 export function TryIt() {
   const { holidays, earlyCloses } = FACTS.calendar.value;
   const lastListed = isoOfDay(WINDOW.last);
@@ -38,12 +42,13 @@ export function TryIt() {
   ];
 
   return (
-    // The landing's last section since the rulebook moved to /docs (PLAN PR 5), so it ends on a shorter padding and the
-    // footer's own (spec 2026-11-27 section 4: no empty band above "Watch it say no.").
-    <section id="try" aria-labelledby="try-title" className="border-y border-line bg-surface-soft">
-      <div className="wrap flex flex-col gap-12 pt-20 pb-16 md:pt-32">
+    // The page's one section, so it ends on a shorter padding and the footer's own (spec 2026-11-27 section 4: no empty
+    // band above "Watch it say no.").
+    <section id="try" aria-labelledby="try-title" className="border-b border-line bg-surface-soft">
+      <div className="wrap flex flex-col gap-12 pt-12 pb-16 sm:pt-16 md:pt-20">
         <SectionHeading
           id="try-title"
+          level={1}
           layout="split"
           title="Try to make it say no."
           // The evidence key's chip (story plan of 2026-12-03, P0-6) heads the lead, on a line of its own: nothing here is
@@ -56,25 +61,29 @@ export function TryIt() {
             </>
           }
         />
-        <Simulator />
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-x-10 gap-y-5 text-sm leading-relaxed text-ink-2">
-          {notes.map((n) => (
-            <p key={n.title} data-try-note={n.title} className="m-0">
-              <strong className="font-medium text-ink">{n.title}.</strong>{" "}
-              {n.fork ? (
-                <>
-                  <DataBadge kind="fork" className="align-[1px]" />{" "}
-                </>
-              ) : null}
-              {n.body}
+        {/* From lg one grid holds the simulator's two cards and the notes: the notes sit under the controls, beside the
+            taller result, so the two columns end together instead of leaving a blank band under the controls. */}
+        <div data-try-layout="" className="flex flex-col gap-12 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-6">
+          <Simulator />
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-x-10 gap-y-5 text-sm leading-relaxed text-ink-2 lg:col-start-1 lg:row-start-2 lg:grid-cols-1 lg:gap-y-6 lg:pt-4 lg:text-[15px]">
+            {notes.map((n) => (
+              <p key={n.title} data-try-note={n.title} className="m-0">
+                <strong className="font-medium text-ink">{n.title}.</strong>{" "}
+                {n.fork ? (
+                  <>
+                    <DataBadge kind="fork" className="align-[1px]" />{" "}
+                  </>
+                ) : null}
+                {n.body}
+              </p>
+            ))}
+            {/* Medium weight: inside ink-2 text the accent colour alone does not set a link apart (axe link-in-text-block). */}
+            <p className="m-0">
+              <strong className="font-medium text-ink">Source of truth.</strong> The contracts decide, not this page. Read{" "}
+              <a className="font-medium" href={repoFileUrl("contracts/src/MarketCalendar.sol")}>MarketCalendar.sol</a> and{" "}
+              <a className="font-medium" href={repoFileUrl("contracts/src/MandateVault.sol")}>MandateVault.sol</a>.
             </p>
-          ))}
-          {/* Medium weight: inside ink-2 text the accent colour alone does not set a link apart (axe link-in-text-block). */}
-          <p className="m-0">
-            <strong className="font-medium text-ink">Source of truth.</strong> The contracts decide, not this page. Read{" "}
-            <a className="font-medium" href={repoFileUrl("contracts/src/MarketCalendar.sol")}>MarketCalendar.sol</a> and{" "}
-            <a className="font-medium" href={repoFileUrl("contracts/src/MandateVault.sol")}>MandateVault.sol</a>.
-          </p>
+          </div>
         </div>
       </div>
     </section>

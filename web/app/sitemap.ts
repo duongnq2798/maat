@@ -35,6 +35,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly",
       priority: 0.8,
     },
+    // The simulator: it runs in the browser, and changes only with the calendar or the mandate it simulates.
+    { url: new URL("/try", base).href, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },
     // The counting rule and the outside briefs, counted from the inbox's logs on every visit.
     { url: new URL("/proof", base).href, lastModified: new Date(), changeFrequency: "daily", priority: 0.7 },
     // /ask, listed once it is open (the owner's switch, content/ask-open.ts, with the inbox recorded): its feed reads the inbox's logs on every visit.

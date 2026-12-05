@@ -7,6 +7,7 @@ import { BlockLink, INLINE_LINK } from "@/components/gap/WindowTable";
 import { DockedPlate } from "@/components/instrument/DockedPlate";
 import { Footer } from "@/components/sections/Footer";
 import { Nav } from "@/components/sections/Nav";
+import { Problem } from "@/components/sections/Problem";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { B20_DECIMALS, NAV_TOKENS } from "@/content/b20-nav";
 import { formatInt } from "@/content/format";
@@ -323,6 +324,11 @@ export default function GapIndexPage() {
         {PUBLISHED.map((e) => (
           <Edition key={e.edition} e={e} />
         ))}
+        {/* Why the stretch matters to an agent: the three traps of a stock token's price and the rules that stop them, on
+            this page since the paper redesign took them off the landing (PLAN section 3). */}
+        <div className="border-t border-line">
+          <Problem onGapIndex />
+        </div>
         <Method />
       </main>
       <Footer />

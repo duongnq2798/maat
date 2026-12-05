@@ -36,7 +36,7 @@ import { recordedScenario } from "./recorded-chain";
  */
 const RECORD_MAX_PHONE = 680 + 118 * DECISION_PAGES.length;
 /**
- * The tallest everything above the Problem but the record and the looks may be on a phone (the paper hero,
+ * The tallest everything above 04 #how's H2 (the Problem's, until PLAN PR 7) but the record and the looks may be on a phone (the paper hero,
  * PLAN PR 2, and the film band): 1,663 px at 390 (Chromium on Windows, production build of feat/landing-hero-paper),
  * and the bound keeps about 5% of room, like RECORD_MAX_PHONE. It was 3,200 px plus the Weighbook's 760 and the
  * finding's 610 before the paper hero.
@@ -342,25 +342,28 @@ for (const vp of VIEWPORTS) {
   });
 }
 
-/** The gap between the last line of the last section and the footer's heading, "Watch it say no.", in px. */
+/**
+ * The gap between the last line of the last section (06 #ask's limits strip, PLAN PR 7) and the footer's first line,
+ * its tagline, in px.
+ */
 function gapAboveFooter(page: Page) {
   return page.evaluate(() => {
     const sections = document.querySelectorAll("#main > section");
-    const last = sections[sections.length - 1]!.firstElementChild!.lastElementChild!;
-    const heading = document.querySelector("footer h2")!;
-    return heading.getBoundingClientRect().top - last.getBoundingClientRect().bottom;
+    const last = sections[sections.length - 1]!.lastElementChild!.previousElementSibling!.lastElementChild!;
+    const tagline = document.querySelector("footer .lf-tag")!;
+    return tagline.getBoundingClientRect().top - last.getBoundingClientRect().bottom;
   });
 }
 
 for (const vp of VIEWPORTS) {
-  test(`at ${vp.width}x${vp.height} no empty band opens above "Watch it say no."`, async ({ page }) => {
+  test(`at ${vp.width}x${vp.height} no empty band opens above the footer`, async ({ page }) => {
     await page.setViewportSize(vp);
     await page.goto("/");
-    await page.locator("footer h2").scrollIntoViewIfNeeded();
+    await page.locator("footer").scrollIntoViewIfNeeded();
     // Spec 2026-11-27 section 4: the last section ends on the footer's own padding, not on a section's full one too.
     const gap = await gapAboveFooter(page);
     expect(gap).toBeGreaterThan(0);
-    expect(gap).toBeLessThan(140);
+    expect(gap).toBeLessThan(160);
   });
 }
 
@@ -376,10 +379,11 @@ for (const vp of VIEWPORTS) {
     await page.locator("#how label.hw-opt").nth(1).click();
     await expect(page.locator("#how [data-hero-reason]")).toBeVisible();
     if (vp.width >= 640) return;
-    // A phone reader reaches the problem soon: everything above it but the record and the looks keeps
-    // HERO_MAX_PHONE, and those two keep their own bounds, each measured once the fonts are in.
+    // A phone reader reaches how it weighs soon (the problem cards stood here until PLAN PR 7 took them to /gap-index):
+    // everything above it but the record and the looks keeps HERO_MAX_PHONE, and those two keep their own bounds, each
+    // measured once the fonts are in.
     await page.evaluate(() => document.fonts.ready);
-    const problem = page.getByRole("heading", { level: 2, name: "Tokenized stocks trade 24/7. Their prices don't." });
+    const problem = page.locator("#how h2");
     const problemTop = await problem.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
     const record = (await page.locator("#record").boundingBox())!.height;
     const looks = (await page.locator("#looks").boundingBox())!.height;
@@ -607,7 +611,7 @@ test(`at 390 px the Menu lists ${MENU_NAMES.slice(0, -1).join(", ")} and Docs, a
   await expect(page).toHaveURL(/\/gap-index$/);
 });
 
-test("at 1440 px the Menu gives way to the pages, and the problem section links the Gap Index", async ({ page }) => {
+test("at 1440 px the Menu gives way to the pages, and the footer links the Gap Index", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await routeLiveRpc(page, "weekend");
   await page.goto("/");
@@ -616,7 +620,8 @@ test("at 1440 px the Menu gives way to the pages, and the problem section links 
   const bar = nav.getByRole("link");
   await expect(bar).toHaveText(["maat", ...MENU_NAMES, "View on GitHub ↗"]);
   expect(await bar.evaluateAll((els) => els.slice(1, -1).map((el) => el.getAttribute("href")))).toEqual(MENU.map(([, href]) => href));
-  const gap = page.locator('section[aria-labelledby="problem-title"]').getByRole("link", { name: /^Weekend prices \(Gap Index\) · / });
+  // The problem cards, which linked it by its latest edition, are on /gap-index since PLAN PR 7.
+  const gap = page.locator("footer").getByRole("link", { name: "Gap Index", exact: true });
   await expect(gap).toBeVisible();
   await expect(gap).toHaveAttribute("href", "/gap-index");
 });
