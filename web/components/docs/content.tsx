@@ -1,6 +1,6 @@
 import { Children, type ComponentProps, isValidElement, type ReactNode } from "react";
 import { REASON_MEANING_DOCS } from "@/content/reason-docs";
-import { REASONS } from "@/content/reasons";
+import { REASON_LABEL, REASONS } from "@/content/reasons";
 import { decisionEventSource, forkLedger, GROUP_OF, mandateTable } from "@/lib/docs/content-data";
 import { forkEvalTable } from "@/lib/docs/fork-evals-table";
 import { type FuzzCell, type FuzzTableData, fuzzTable } from "@/lib/docs/fuzz-table";
@@ -65,7 +65,7 @@ export function MarkdownTable({ "data-table-index": index, "data-table-count": c
   );
 }
 
-/** Every refusal code with its enum id (OK is 0), its group and what it means. */
+/** Every refusal code with its enum id (OK is 0), its group, its plain label (the landing's until PLAN PR 5) and what it means. */
 export function ReasonTable() {
   return (
     <ScrollTable label="Refusal codes">
@@ -74,6 +74,7 @@ export function ReasonTable() {
           <th>Code</th>
           <th>Id</th>
           <th>Group</th>
+          <th>In plain words</th>
           <th>Meaning</th>
         </tr>
       </thead>
@@ -85,6 +86,7 @@ export function ReasonTable() {
             </td>
             <td>{i + 1}</td>
             <td>{GROUP_OF.get(code)}</td>
+            <td>{REASON_LABEL[code]}</td>
             <td>{REASON_MEANING_DOCS[code]}</td>
           </tr>
         ))}

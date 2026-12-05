@@ -7,7 +7,7 @@ import { namesQuery, SEARCH_INDEX_URL, SEARCH_PARAMS, SEARCH_START_PAGES, SEARCH
 import { docsSearch } from "@/lib/docs/search-client";
 import { componentText } from "@/lib/docs/component-text";
 import { docsTree } from "@/lib/docs/remark-component-text";
-import { searchStructure, sectionIndexLines, sigilFigureLines } from "@/lib/docs/search-index";
+import { rulebookLines, searchStructure, sectionIndexLines, sigilFigureLines } from "@/lib/docs/search-index";
 import { RECORDED_SIGILS } from "@/lib/sigil/record";
 import { DOCS_DIR, docsPages } from "./helpers/docs";
 
@@ -344,5 +344,19 @@ ${table}
 `, [], "/docs/concepts/sigils", sigilFigureLines());
     expect(data.contents.map((c) => c.content)).toEqual(["Every Decision is drawn as a sigil."]);
     for (const s of RECORDED_SIGILS) expect(JSON.stringify(data)).not.toContain(s.hash);
+  });
+});
+
+// The rulebook card moved to /docs/concepts/mandate#rulebook in the paper redesign (PLAN PR 5). Every rule it prints
+// in plain words names a field the same page's own sections already hold, so search finds the page by the field; the
+// card's lines would add a second record for the same words to the index every reader downloads.
+describe("the rulebook card is not search content", () => {
+  it("leaves out every line the rulebook prints, and keeps the section's prose", () => {
+    const card = componentText("Rulebook", {}, { exists: () => true });
+    const data = searchStructure(`Before the fields one by one, here are the rules they make.
+
+${card}
+`, [], "/docs/concepts/mandate", rulebookLines());
+    expect(data.contents.map((c) => c.content)).toEqual(["Before the fields one by one, here are the rules they make."]);
   });
 });

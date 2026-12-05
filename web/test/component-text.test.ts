@@ -254,12 +254,12 @@ describe("tables of shared data", () => {
     );
   });
 
-  it("ReasonTable lists every refusal with its id, its group and a link to its entry", () => {
+  it("ReasonTable lists every refusal with its id, its group, its plain words and a link to its entry", () => {
     const out = lines(text("ReasonTable"));
-    expect(out[0]).toBe("| Code | Id | Group | Meaning |");
+    expect(out[0]).toBe("| Code | Id | Group | In plain words | Meaning |");
     expect(out).toHaveLength(2 + REASONS.length);
     expect(out.find((l) => l.includes("MARKET_CLOSED"))).toMatch(
-      /^\| \[`MARKET_CLOSED`\]\(\/docs\/concepts\/refusal-codes#market_closed\) \| \d+ \| .+ \| .+ \|$/,
+      /^\| \[`MARKET_CLOSED`\]\(\/docs\/concepts\/refusal-codes#market_closed\) \| \d+ \| Market \| Market closed \| .+ \|$/,
     );
   });
 

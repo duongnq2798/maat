@@ -2,7 +2,6 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { WEIGH_LABEL } from "@/components/live/Weighing";
 import { Hero } from "@/components/sections/Hero";
-import { HeroReason } from "@/components/sections/HeroReason";
 import { Weighbook } from "@/components/sections/Weighbook";
 import { companyGloss, companyName, tickerCompany } from "@/content/b20-nav";
 import { parseIsoDay } from "@/content/calendar";
@@ -12,7 +11,6 @@ import { FACTS } from "@/content/facts";
 import { bpsText, durationText } from "@/content/format";
 import tally from "@/content/generated/journal-tally.json";
 import { HERO_SUB } from "@/content/hero";
-import { HERO_REASON_NEXT, HERO_REASON_TX } from "@/content/hero-reason";
 import { LIVE_CAP, mandateRows } from "@/content/mandate";
 import { REASON_MEANING_DOCS } from "@/content/reason-docs";
 import { REASON_LABEL, REASON_MEANING, REASONS } from "@/content/reasons";
@@ -160,20 +158,6 @@ describe("company names at first use (P0-4)", () => {
     expect(pickerLabel("GOOGLc")).toBe("Alphabet · GOOGLc");
     expect(pickerLabel("AAPLc")).toBe("Apple · AAPLc");
     expect(pickerLabel("OTHER")).toBe(tokenLabel("OTHER"));
-  });
-
-  it("HeroReason names both buys' companies", () => {
-    const { container } = render(<HeroReason />);
-    const fig = container.querySelector("[data-hero-reason]")!;
-    expect(text(fig)).toContain(`BUY ${HERO_REASON_TX.symbol} (${companyName(HERO_REASON_TX.symbol)}) ·`);
-    expect(text(fig)).toContain(`BUY ${HERO_REASON_NEXT.symbol} (${companyName(HERO_REASON_NEXT.symbol)}) ·`);
-  });
-
-  it("HeroReason calls the hash a fingerprint first, the code after it", () => {
-    const { container } = render(<HeroReason />);
-    const fig = text(container.querySelector("[data-hero-reason]")!);
-    expect(fig).toContain("fingerprint (keccak256)");
-    expect(fig).not.toMatch(/Their keccak256/);
   });
 
   it("each /ledger/n heading names the stock's company", () => {

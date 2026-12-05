@@ -75,19 +75,22 @@ const decision8 = (id, scroll) => decisionPage(8, id, scroll);
 const decision3 = (id, seconds) =>
   decisionPage(3, id, { to: '[data-decision-page="3"] #decision-facts', top: 40, tall: { top: 200 }, from: 0.2, until: Math.round((seconds - 0.2) * 10) / 10 });
 
-/** The vault's rulebook on the landing: the rule lines, the weight cap's read live under its line. */
+/**
+ * The vault's rulebook, on /docs since the paper redesign moved it off the landing (PLAN PR 5): the rule lines, the
+ * weight cap's read live under its line.
+ */
 const MANDATE = Object.freeze({
   id: "mandate-cap",
   kind: "page",
-  path: "/",
+  path: "/docs/concepts/mandate",
   label: "live read of the vault's mandate (the weight row's own plate says live)",
-  needs: '#mandate [data-weight-source]:text("live")',
-  frame: { tall: { scrollTo: "#mandate .card", top: 16 }, wide: { scrollTo: "#mandate .card", top: 16 } },
+  needs: '#rulebook-card [data-weight-source]:text("live")',
+  frame: { tall: { scrollTo: "#rulebook-card [data-rulebook]", top: 16 }, wide: { scrollTo: "#rulebook-card [data-rulebook]", top: 16 } },
   viewport: { wide: { width: 896, height: 504 } },
-  reads: "#mandate [data-weight-value]",
+  reads: "#rulebook-card [data-weight-value]",
   arm: "keep",
-  // In 9:16 the cap note stops just above the caption panel, so the section after the Mandate never comes into view.
-  scroll: { to: "#mandate [data-cap-note]", top: 240, tall: { top: 620 }, from: 0.3, until: 11.7 },
+  // In 9:16 the cap note stops just above the caption panel, so what follows the card never comes into view.
+  scroll: { to: "#rulebook-card [data-cap-note]", top: 240, tall: { top: 620 }, from: 0.3, until: 11.7 },
 });
 
 /** /proof's counts, read live when the shot is filmed. */

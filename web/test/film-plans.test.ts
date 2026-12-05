@@ -328,9 +328,12 @@ describe("the shared replay capture and its segments", () => {
 
   it("films pages whose selectors the site renders", () => {
     const page = (rel: string) => lf(rel);
-    expect(page("web/components/sections/Mandate.tsx")).toContain('id="mandate"');
-    expect(page("web/components/sections/Mandate.tsx")).toContain("data-cap-note");
-    expect(page("web/components/sections/WeightCap.tsx")).toContain("data-weight-source");
+    // The rulebook card moved off the landing to /docs/concepts/mandate (paper redesign, PLAN PR 5).
+    expect(page("web/components/docs/Rulebook.tsx")).toContain('id="rulebook-card"');
+    expect(page("web/components/docs/Rulebook.tsx")).toContain("data-cap-note");
+    expect(page("web/components/docs/Rulebook.tsx")).toContain("data-rulebook=");
+    expect(page("web/components/docs/RulebookCap.tsx")).toContain("data-weight-source");
+    expect(page("web/content/docs/concepts/mandate.mdx")).toContain("<Rulebook />");
     expect(page("web/components/sections/HowItWorks.tsx")).toContain('id="how-title"');
     // Since amendment 1 (section 4 L5) the section asks "How the vault weighs one trade."; its lead keeps the film's line.
     expect(page("web/content/how-it-weighs.ts")).toContain('"Claude proposes. The vault decides. ');
@@ -566,8 +569,8 @@ describe("the streamed terminal cards", () => {
 });
 
 describe("what the capture reads from the live pages", () => {
-  it("takes the cap from the Mandate card's weight row only while its plate says live", () => {
-    expect(CHAIN_CAPTURES.cap_pct.path).toBe("/");
+  it("takes the cap from the rulebook card's weight row only while its plate says live", () => {
+    expect(CHAIN_CAPTURES.cap_pct.path).toBe("/docs/concepts/mandate");
     expect(chainCapturedValue("cap_pct", "25% (2500 bps)", "live")).toBe("25");
     expect(() => chainCapturedValue("cap_pct", "40% (4000 bps)", "recorded")).toThrow(/did not read Base/);
     expect(() => chainCapturedValue("cap_pct", "loading", "live")).toThrow(/reads "loading"/);

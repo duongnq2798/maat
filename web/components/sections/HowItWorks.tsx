@@ -1,64 +1,55 @@
-import type { CSSProperties } from "react";
-import { SectionHeading } from "@/components/ui/SectionHeading";
-import { CHECK_WORD, HOW_CLOSING, HOW_INTRO, HOW_LEAD, HOW_STEPS, HOW_TRADES, type WeighedTrade } from "@/content/how-it-weighs";
-import { HeroReason } from "./HeroReason";
+import {
+  CHECK_WORD,
+  HOW_H2,
+  HOW_KICKER,
+  HOW_LEAD,
+  HOW_NUMBER,
+  HOW_PATH,
+  HOW_TRADES,
+  QUOTE_KICKER,
+  type WeighedTrade,
+} from "@/content/how-it-weighs";
+import { RULE_CELLS } from "@/content/rulebook";
 import { HowItWorksMotion } from "./HowItWorksMotion";
+import { PaperSection } from "./PaperSection";
 
-/** The verdict word's colour on paper: ember for no, Base Blue for yes (amendment 1, section 2.1). */
-const WORD = { Refused: "text-refuse", Allowed: "text-accent" } as const;
+/** A check's number as the strip and the lamps write it: 4 → "04". */
+const two = (n: number) => String(n).padStart(2, "0");
 
 /**
- * Chart C6b, the check bar: nine segments in CHECK_LABELS order, one per check. Blue for a check that passed, ember for
- * the one that failed, a dashed outline for one the vault never reached. Each segment's lit layer shows while
- * `--hw-lit` reaches its place (app/globals.css), so one WAAPI call lights them in turn (lib/motion/check-bar.ts); the
- * base style is the final frame. The list under it says the same in words, so the bar is hidden from screen readers.
+ * One worked trade's checks: nine lamps in a 3 x 3 grid of hairline cells, in CHECK_LABELS order, each with its
+ * number, its label and its answer in words ("yes", "no", "never ran"). A lamp that lit holds a dot: ink for a check a
+ * refusal passed on its way, Base Blue on a yes, ember for the check that said no; a check that never ran is an empty
+ * ring with no dot, so its shape says so as well as its word. Then the line that says what the checks came to and what
+ * the page does not claim, with the way to the Decision's raw record.
  */
-function CheckBar({ trade }: { trade: WeighedTrade }) {
+function Panel({ trade, i }: { trade: WeighedTrade; i: number }) {
   return (
-    <div data-hw-bar="" data-lit={trade.lit} aria-hidden="true" className="hw-bar">
-      {trade.checks.map((c, i) => (
-        <span key={c.label} data-c={c.state} className="hw-seg" style={{ "--i": i + 1 } as CSSProperties} />
-      ))}
-    </div>
-  );
-}
-
-/** One worked trade: what Claude asked, the bar, the nine checks in words, and the Decision written down. */
-function Trade({ trade, i }: { trade: WeighedTrade; i: number }) {
-  return (
-    <div data-hw-panel={i} data-decision={trade.n} className="flex flex-col gap-5">
-      <p data-hw-request="" className="m-0 text-balance text-[20px] font-medium leading-[1.3] tracking-[-0.02em] text-ink sm:text-[24px]">
-        {trade.request.lead} <span className="font-mono text-[15px] font-normal tracking-normal text-ink-2 sm:text-[17px]">{trade.request.symbol}</span>{" "}
-        {trade.request.tail}
-      </p>
-      <div className="flex flex-col gap-3">
-        <CheckBar trade={trade} />
-        <ol className="hw-checks">
-          {trade.checks.map((c, k) => (
-            <li key={c.label} data-c={c.state}>
-              <span aria-hidden="true" className="font-mono text-[12px] text-ink-2">
-                {k + 1}
+    <div data-hw-panel={i} data-hw-show={i} data-decision={trade.n} data-verdict={trade.verdict.word === "Allowed" ? "yes" : "no"} className="hw-panel">
+      <ol className="hw-checks" data-lit={trade.lit}>
+        {trade.checks.map((c, k) => (
+          <li key={c.label} data-c={c.state}>
+            <span aria-hidden="true" className="hw-lamp">
+              {c.state === "skip" ? null : <span data-lamp-dot="" className="hw-dot" />}
+            </span>
+            <span className="min-w-0">
+              <span className="hw-l">
+                <span aria-hidden="true" className="hw-n">
+                  {two(k + 1)}
+                </span>
+                {c.label}
               </span>
-              <span className="hw-label">{c.label}</span>
               <span className="hw-st">
                 <span className="sr-only">: </span>
                 {CHECK_WORD[c.state]}
               </span>
-            </li>
-          ))}
-        </ol>
-      </div>
-      {trade.note ? (
-        <p data-hw-note="" className="m-0 text-[15px] leading-[1.5] text-ink-2">
-          {trade.note}
-        </p>
-      ) : null}
-      <p className="m-0 flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line pt-4 text-[15px] leading-[1.5]">
-        <span data-hw-verdict="" className="font-medium text-ink">
-          <span className={WORD[trade.verdict.word]}>{`${trade.verdict.word} · ${trade.verdict.reason}`}</span>{" "}
-          <span className="font-mono text-[12px] font-normal text-ink-2">{trade.verdict.code}</span>
-        </span>
-        <a href={`${trade.href}#check-it-yourself`} className="tap font-medium">
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p data-hw-note="" className="hw-note">
+        {trade.note}{" "}
+        <a href={`${trade.href}#check-it-yourself`} className="tap">
           See the raw record<span aria-hidden="true"> →</span>
         </a>
       </p>
@@ -67,57 +58,99 @@ function Trade({ trade, i }: { trade: WeighedTrade; i: number }) {
 }
 
 /**
- * How the vault weighs one trade (Night Hall amendment 1, section 4 L5), on paper: the four steps in plain words, then
- * the steps worked on the record's own pair, Decision 3 on Thanksgiving night and Decision 4 the next morning. Two
- * radios choose the trade, both are in the static HTML, and CSS alone shows the chosen one (app/globals.css, [data-hw]):
- * the toggle works with no script. Only the check bar's one-shot light hydrates (HowItWorksMotion). The decoded event,
- * its rationale hash and Builder Code live on the Decision's own page, under "Check it yourself" (story P0-9). Its words
- * and numbers come from content/how-it-weighs.ts.
+ * Claude's words for one trade, as its transaction carries them: the kicker, the words as a text node (never markup),
+ * and the line under them. The yes's card is the landing's one copy of Claude's reason for its first allowed trade
+ * (paper redesign, PLAN section 3, "HeroReason → #how quote"), so it carries [data-hero-reason].
+ */
+function Quote({ trade, i }: { trade: WeighedTrade; i: number }) {
+  return (
+    <figure
+      data-hw-quote={i}
+      data-hw-show={i}
+      data-hero-reason={trade.verdict.word === "Allowed" ? "" : undefined}
+      className="hw-quote ps-push"
+      data-reveal=""
+    >
+      <figcaption className="hw-quote-k">{QUOTE_KICKER}</figcaption>
+      <blockquote>{`“${trade.quote.text}”`}</blockquote>
+      {trade.quote.gloss === null ? null : <p className="hw-quote-g">{trade.quote.gloss}</p>}
+    </figure>
+  );
+}
+
+/**
+ * 04 #how, how the vault weighs one trade (paper redesign, PLAN section 2, "04 #how"; Night Hall amendment 1, section 4
+ * L5, kept), on the second layer's skeleton. On the left, the H2, the lede that glosses the mandate where the page first
+ * names it, and Claude's words for the trade on show, at the column's foot so both columns end together. On the right,
+ * the record's own pair, Decision 3 on Thanksgiving night and Decision 4 the next morning, behind a two-way toggle, and
+ * the nine checks of the one on show. Under both, "The mandate, check by check": eight cells, each limit tagged with the
+ * check that enforces it.
+ *
+ * The toggle is two radios, both trades are in the static HTML, and CSS alone shows the chosen one's checks and words
+ * ([data-hw-show], ./section-css.ts): it works with no script. The one island, HowItWorksMotion, lights the lamps once
+ * when they are first seen, and again on each pick. Every word and number comes from content/how-it-weighs.ts and
+ * content/rulebook.ts; the full rulebook and the nineteen refusals are /docs's (PLAN section 3).
  */
 export function HowItWorks() {
   return (
-    <section id="how" aria-labelledby="how-title" className="border-y border-line bg-surface-soft">
-      <div className="wrap flex flex-col gap-10 py-20 md:gap-14 md:py-32">
-        <SectionHeading id="how-title" layout="split" title="How the vault weighs one trade." lead={HOW_LEAD} />
-        {/* Claude's reason for its first allowed trade (cold read of 2026-11-28, gap 6). Since the paper redesign it left the
-            hero (PLAN section 3), so this is the one place on the landing that shows it, at every width. Its round line
-            follows the attribution, so nothing comes between the verdict and Claude's words (review of PR #120). */}
-        <HeroReason className="bg-bg" roundLast />
-        <ol className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,250px),1fr))] gap-4 p-0">
-          {HOW_STEPS.map((s) => (
-            <li key={s.n} className="card flex flex-col gap-2.5 p-5 sm:gap-3 sm:p-6">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-semibold text-ink-2">{s.n}</span>
-                <span className="rounded-md bg-line-soft px-2 py-1 font-mono text-[11px] text-ink-2">{s.code}</span>
-              </div>
-              <h3 className="m-0 text-[20px] font-semibold leading-[1.25] tracking-[-0.02em]">{s.title}</h3>
-              <p className="m-0 text-[15px] leading-[1.55] text-ink-2">{s.body}</p>
-            </li>
+    <PaperSection id="how" n={HOW_NUMBER} kicker={HOW_KICKER} path={HOW_PATH}>
+      <div className="ps-grid hw-grid">
+        <div className="ps-text">
+          <h2 id="how-title" className="ps-h2" data-reveal="">
+            {HOW_H2.lead} <span data-tone="no">{HOW_H2.no}</span>
+          </h2>
+          <p className="ps-lede" data-reveal="">
+            {HOW_LEAD}
+          </p>
+          {HOW_TRADES.map((t, i) => (
+            <Quote key={t.n} trade={t} i={i} />
           ))}
-        </ol>
-        <figure data-hw="" className="card m-0 flex flex-col gap-6 p-5 sm:p-8">
-          <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0">
+        </div>
+        <figure data-hw="" className="hw-fig">
+          <fieldset className="hw-toggle">
             <legend className="sr-only">Which trade to weigh</legend>
             {HOW_TRADES.map((t, i) => (
               <label key={t.n} className="hw-opt">
                 <input type="radio" name="hw-trade" value={t.n} data-hw-pick={i} defaultChecked={i === 0} className="sr-only" />
-                {t.pick}
+                {/* A screen reader hears the Decision's number in words; the eye reads it as "№ 3". */}
+                <span className="sr-only">{`${t.pick} (Decision ${t.n})`}</span>
+                <span aria-hidden="true">
+                  {t.pick}
+                  <span className="hw-opt-n">{`№ ${t.n}`}</span>
+                </span>
               </label>
             ))}
           </fieldset>
-          <p data-hw-intro="" className="m-0 -mt-2 text-[15px] leading-[1.5] text-ink-2">
-            {HOW_INTRO}
-          </p>
           {HOW_TRADES.map((t, i) => (
-            <Trade key={t.n} trade={t} i={i} />
+            <Panel key={t.n} trade={t} i={i} />
           ))}
           <HowItWorksMotion />
-          {/* The figure's caption is its conclusion, so it comes last, after both trades. */}
-          <figcaption data-hw-closing="" className="text-pretty text-[17px] leading-[1.5] text-ink-body sm:text-[19px]">
-            <strong className="font-semibold text-ink">{HOW_CLOSING.lead}</strong> {HOW_CLOSING.rest}
-          </figcaption>
         </figure>
       </div>
-    </section>
+      <div className="hw-rules" data-reveal="">
+        <p id="how-rules-k" className="hw-rules-k">
+          The mandate, check by check
+        </p>
+        <dl aria-labelledby="how-rules-k" data-rule-cells="">
+          {RULE_CELLS.map((c) => (
+            <div key={`${c.check ?? "rulebook"}-${c.value}`} data-check={c.check ?? undefined}>
+              <dt>
+                <span className="hw-rc" data-none={c.check === null ? "" : undefined}>
+                  {c.check === null ? "The rulebook" : `Check ${two(c.check)}`}
+                </span>{" "}
+                {c.href ? (
+                  <a href={c.href} className="tap">
+                    {c.text}
+                  </a>
+                ) : (
+                  c.text
+                )}
+              </dt>
+              <dd>{c.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </PaperSection>
   );
 }

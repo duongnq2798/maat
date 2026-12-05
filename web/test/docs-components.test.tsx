@@ -17,7 +17,7 @@ import { getDecisions } from "@/content/decisions";
 import { FACTS } from "@/content/facts";
 import { mandateRows } from "@/content/mandate";
 import { REASON_MEANING_DOCS } from "@/content/reason-docs";
-import { REASON_MEANING, REASONS } from "@/content/reasons";
+import { REASON_LABEL, REASON_MEANING, REASONS } from "@/content/reasons";
 import { DOCS_IA } from "@/lib/docs/ia";
 import { docsSlug, urlSlug } from "@/lib/docs/links";
 import { docsTree } from "@/lib/docs/remark-component-text";
@@ -33,6 +33,15 @@ describe("data tables", () => {
     expect(closed.closest("tr")).toHaveTextContent(`MARKET_CLOSED${REASONS.indexOf("MARKET_CLOSED") + 1}Market`);
     expect(closed.closest("tr")).toHaveTextContent(REASON_MEANING_DOCS.MARKET_CLOSED);
     expect(closed.closest("tr")).not.toHaveTextContent(REASON_MEANING.MARKET_CLOSED);
+    // Each code's plain label, the words the landing's refusal groups used until they moved here (paper redesign, PLAN PR 5).
+    expect(within(screen.getByRole("region", { name: "Refusal codes" })).getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
+      "Code",
+      "Id",
+      "Group",
+      "In plain words",
+      "Meaning",
+    ]);
+    for (const code of REASONS) expect(screen.getByRole("link", { name: code }).closest("tr")).toHaveTextContent(REASON_LABEL[code]);
   });
 
   it("MandateTable shows the landing page's mandate rows", () => {

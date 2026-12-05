@@ -20,6 +20,7 @@ export const DATA_COMPONENTS = [
   "FactTable",
   "ReasonTable",
   "MandateTable",
+  "Rulebook",
   "EventSignature",
   "ForkLedger",
   "FuzzTable",

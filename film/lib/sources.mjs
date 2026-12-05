@@ -272,12 +272,12 @@ export function planFileSources(root, exists) {
 
 /**
  * The CHAIN values the capture reads from the live pages, each from a cell the page drew from Base, never typed:
- * - cap_pct: the landing rulebook's cap line, only while its plate says "live" (not the recorded fallback);
+ * - cap_pct: the rulebook's cap line on /docs/concepts/mandate, only while its plate says "live" (not the recorded fallback);
  * - outside_wallets: /proof's count of outside wallets that have briefed the agent, once read.
  * `guard` is a cell that must say `says` before the value counts.
  */
 export const CHAIN_CAPTURES = Object.freeze({
-  cap_pct: Object.freeze({ path: "/", selector: "#mandate [data-weight-value]", pattern: /(\d+(?:\.\d+)?)% \(\d+ bps\)/, guard: Object.freeze({ selector: "#mandate [data-weight-source]", says: "live" }) }),
+  cap_pct: Object.freeze({ path: "/docs/concepts/mandate", selector: "#rulebook-card [data-weight-value]", pattern: /(\d+(?:\.\d+)?)% \(\d+ bps\)/, guard: Object.freeze({ selector: "#rulebook-card [data-weight-source]", says: "live" }) }),
   outside_wallets: Object.freeze({ path: "/proof", selector: '[data-proof-state="read"] [data-testid="proof-outside-wallets"]', pattern: /^\s*(\d[\d,]*)\s*$/ }),
 });
 

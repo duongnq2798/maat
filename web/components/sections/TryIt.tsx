@@ -38,8 +38,10 @@ export function TryIt() {
   ];
 
   return (
+    // The landing's last section since the rulebook moved to /docs (PLAN PR 5), so it ends on a shorter padding and the
+    // footer's own (spec 2026-11-27 section 4: no empty band above "Watch it say no.").
     <section id="try" aria-labelledby="try-title" className="border-y border-line bg-surface-soft">
-      <div className="wrap flex flex-col gap-12 py-20 md:py-32">
+      <div className="wrap flex flex-col gap-12 pt-20 pb-16 md:pt-32">
         <SectionHeading
           id="try-title"
           layout="split"

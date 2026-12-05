@@ -204,78 +204,8 @@ test("the fork ledger filters, on /ledger", async ({ page }) => {
   await expect(rows).toHaveCount(3);
 });
 
-// Spec 2026-11-27 section 3: the five groups show their plain labels by default, and "Show all 19" opens the codes;
-// MARKET_CLOSED, the refusal the vault recorded, is the one label filled in red in both views.
-test("the Refusals section fills only the recorded refusal's label in red, in the groups and in all 19", async ({ page }) => {
-  await page.goto("/");
-  const section = page.locator("#reasons");
-  const chip = section.locator('li[data-label][data-hot="true"]');
-  await expect(chip).toHaveText("Market closed");
-  await expect(chip).toBeVisible();
-  // --color-refuse #C2410C, white text on it.
-  await expect(chip).toHaveCSS("background-color", "rgb(194, 65, 12)");
-  await expect(chip).toHaveCSS("color", "rgb(255, 255, 255)");
-  await expect(section.locator('li[data-label="FEED_STALE"]')).not.toHaveCSS("background-color", "rgb(194, 65, 12)");
-  await expect(section.locator("li[data-code]").first()).toBeHidden();
-
-  await section.getByRole("button", { name: "Show all 19" }).click();
-  await expect(section.locator("li[data-code]")).toHaveCount(19);
-  for (const li of await section.locator("li[data-code]").all()) await expect(li).toBeVisible();
-  await expect(chip).toBeHidden();
-  const hot = section.locator('li[data-hot] [data-reason-tag="MARKET_CLOSED"]');
-  const label = hot.locator("> :first-child");
-  await expect(label).toHaveText("Market closed");
-  await expect(label).toHaveCSS("background-color", "rgb(194, 65, 12)");
-  await expect(label).toHaveCSS("color", "rgb(255, 255, 255)");
-  // The code beside it stays a muted tag: --color-ink-2 #5A6170, nothing filled.
-  await expect(hot.locator("> :last-child")).toHaveCSS("color", "rgb(90, 97, 112)");
-  await expect(hot.locator("> :last-child")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  // Any other refusal's label has no fill.
-  await expect(section.locator('li[data-code="FEED_STALE"] [data-reason-tag] > :first-child')).toHaveCSS(
-    "background-color",
-    "rgba(0, 0, 0, 0)",
-  );
-  await section.getByRole("button", { name: "Show the groups only" }).click();
-  await expect(section.locator("li[data-code]").first()).toBeHidden();
-  await expect(chip).toBeVisible();
-  // Closing the long list keeps its toggle on screen, so the reader does not lose their place.
-  await expect(section.getByRole("button", { name: "Show all 19" })).toBeInViewport();
-});
-
-// On a phone "Show all 19" opens the codes where the reader is (review of PR #116): its toggle sits above the groups,
-// and tapped from low on the screen it moves to the top, so the toggle stays on screen and MARKET_CLOSED, the first
-// code, shows under it, above the thumb bar. Tapped from the middle of the screen, nothing needs to move.
-for (const [where, at] of [
-  ["the middle", 0.5],
-  ["low on the screen", 0.88],
-] as const) {
-  test(`at 390 px Show all 19, tapped from ${where}, opens the codes on screen from MARKET_CLOSED down`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/");
-    await page.evaluate(() => document.fonts.ready);
-    const section = page.locator("#reasons");
-    const open = section.getByRole("button", { name: "Show all 19" });
-    await open.evaluate((el, at) => {
-      const box = el.getBoundingClientRect();
-      window.scrollBy({ top: box.top + box.height / 2 - window.innerHeight * at, behavior: "instant" });
-    }, at);
-    await open.click();
-    const close = section.getByRole("button", { name: "Show the groups only" });
-    await expect(close).toHaveAttribute("aria-expanded", "true");
-    await expect(close).toBeInViewport({ ratio: 1 });
-    const code = section.locator('li[data-code="MARKET_CLOSED"]');
-    await expect(code).toBeInViewport({ ratio: 1 });
-    // Whole above the thumb bar, once any scroll has settled.
-    await expect
-      .poll(() =>
-        code.evaluate((el) => {
-          const bar = document.querySelector('[data-thumb-bar="shown"]');
-          return el.getBoundingClientRect().bottom <= (bar ? bar.getBoundingClientRect().top : window.innerHeight);
-        }),
-      )
-      .toBe(true);
-  });
-}
+// The Refusals section's groups and its "Show all 19" left the landing with the refusals (paper redesign, PLAN PR 5):
+// /docs/concepts/refusal-codes lists every code with its plain words (e2e/docs.spec.ts scans the docs pages).
 
 test("reduced motion shows the final state at once", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -293,8 +223,8 @@ test("reduced motion shows the final state at once", async ({ page }) => {
 
 // The same check as e2e/docs-a11y.spec.ts, on the landing. The landing has one theme (no dark variant), so it runs
 // once. Its default state holds the vault card's recorded Decisions and the simulator's allowed verdict on accent
-// (verdict), the problem cards (refuse) with their fork badges, the simulator's badges and the Refusals groups; the
-// hero's fork replay adds its refused verdict on ink and its fork badge, and "Show all 19" the nineteen codes.
+// (verdict), the problem cards (refuse) with their fork badges, the simulator's badges and #how's refusal; the hero's
+// fork replay adds its refused verdict on ink and its fork badge, and #how's other pick the next morning's yes.
 //
 // The fork replay is scanned on a fresh load of the page. Since WOW plan V1 its panel mounts from a chunk on click.
 // Once it has mounted, Playwright's Firefox crashes its content process when axe-core runs a rule outside the card in
@@ -309,9 +239,9 @@ test("the landing has no serious or critical axe violations", async ({ page, bro
   // Hydrated: Post on X carries the absolute share link only once the simulator has read the page's address.
   await expect(page.locator("#try").getByRole("link", { name: "Post on X" })).toHaveAttribute("href", /&url=/);
   const { violations } = await new AxeBuilder({ page }).analyze();
-  await page.locator("#reasons").getByRole("button", { name: "Show all 19" }).click();
-  await expect(page.locator('#reasons li[data-code="MARKET_CLOSED"]')).toBeVisible();
-  const refusals = await new AxeBuilder({ page }).include("#reasons").analyze();
+  await page.locator("#how label.hw-opt").nth(1).click();
+  await expect(page.locator('#how [data-hw-panel="1"]')).toBeVisible();
+  const refusals = await new AxeBuilder({ page }).include("#how").analyze();
   // The fork replay is on /proof since the paper redesign (PLAN PR 2), a document of its own. Firefox's content process
   // crashes when axe-core scans the mounted replay there too (on the landing it held while the scan stayed inside
   // #top), so the replay's scan runs in Chromium and WebKit; e2e/proof.spec.ts scans the rest of /proof.
@@ -328,8 +258,8 @@ test("the landing has no serious or critical axe violations", async ({ page, bro
   expect(blocking).toEqual([]);
 });
 
-// On a phone every label must wrap inside its own box: the default page holds all nineteen refusal labels in the
-// Refusals groups, the three problem cards and their badges, the hero and simulator verdicts and the decoded event. The page never scrolls
+// On a phone every label must wrap inside its own box: the default page holds #how's checks and the mandate's cells,
+// the three problem cards and their badges, the hero and simulator verdicts and the decoded event. The page never scrolls
 // sideways, the simulator's verdict tag stays flush right, and the decoded reason's "//" (on Decision 3's page since
 // story P0-9) stays on the line of the label after it. The problem cards and the hero verdict have their own tests at this width above.
 test("at 375 px the landing does not scroll sideways, and the simulator verdict and the decoded note stay whole", async ({

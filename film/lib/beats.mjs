@@ -132,7 +132,9 @@ export const BEATS = Object.freeze([
           path: "/",
           continue: true,
           duration: 5,
-          steps: [{ wait: "#reasons" }, { scroll: "#reasons-title", over: 1.5, top: TOP }],
+          // Since the refusals moved to /docs (paper redesign, PLAN PR 5), the same page goes on down #how to the
+          // mandate's cells, where the nineteen typed refusals are counted.
+          steps: [{ wait: "#how [data-rule-cells]" }, { scroll: "#how-rules-k", over: 1.5, top: TOP }],
           captions: [{ id: "decides-log", at: 0 }],
         },
       },

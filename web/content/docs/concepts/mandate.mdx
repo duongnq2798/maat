@@ -19,6 +19,12 @@ next: [concepts/nine-checks, guides/configure-a-mandate, concepts/timelock-and-r
 
 The [mandate](/docs/help/glossary#mandate) is the rule set the [vault](/docs/help/glossary#vault) enforces on every action. This page goes through every field of it: what it limits, its unit, its default value, and which check reads it. The defaults are the values the deploy script sets. The owner deployed Maat's vault on [Base](/docs/help/glossary#base) mainnet with them ([Status and roadmap](/docs/get-started/status#next-mainnet) has its address), and they have been exercised on a fork of Base mainnet.
 
+## The rulebook, in plain words [#rulebook]
+
+The rules the fields make, in plain words, each followed in grey by the names its code gives it. The cap per stock is read from the live vault once the page loads; until then, or if Base does not answer, it shows the value recorded at build time.
+
+<Rulebook />
+
 ## What the mandate is
 
 The mandate is a struct, `Mandate`, stored in the vault. It holds the limits that apply to every action: the trading session, the price tolerances, the size caps, and the addresses of the calendar and the two adapters. USD amounts in it are in USDC units (<Fact name="usdcDecimals" />).
