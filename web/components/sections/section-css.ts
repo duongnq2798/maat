@@ -328,6 +328,7 @@ const RULES = String.raw`
     font-size: 14.5px;
     font-weight: 560;
     white-space: nowrap;
+    background: var(--color-bg);
     color: var(--color-ink-2);
     cursor: pointer;
     transition:

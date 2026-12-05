@@ -259,7 +259,8 @@ test("the landing has no serious or critical axe violations", async ({ page, bro
   }
   const blocking = [...violations, ...replay.violations, ...refusals.violations]
     .filter((v) => v.impact === "serious" || v.impact === "critical")
-    .map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target.join(" ")).slice(0, 5) }));
+    // Each node with axe's own reading (its colours and ratio, for color-contrast), so a failure says what it measured.
+    .map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => `${n.target.join(" ")}: ${n.any.map((a) => a.message).join("; ")}`).slice(0, 5) }));
   expect(blocking).toEqual([]);
 });
 
