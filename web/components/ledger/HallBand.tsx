@@ -38,7 +38,7 @@ const GLOW: Readonly<Record<RecordedSigil["kind"], { colour: string; opacity: nu
   bill: { colour: "var(--color-lcd-2)", opacity: 0.12 },
 };
 
-/** The verdict word's lit colour on night, as the wall's tiles set it (SigilWall WORD_COLOUR); "Paid" stays plain. */
+/** The verdict word's lit colour on night, as the night wall's tiles set it; "Paid" stays plain. */
 const WORD: Readonly<Record<RecordedSigil["kind"], string>> = {
   refused: "text-refuse-lit",
   allowed: "text-pass-lit",

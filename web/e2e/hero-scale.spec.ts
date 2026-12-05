@@ -7,13 +7,13 @@ import { routeLiveRpc } from "./fake-live-rpc";
 import { RPC_HOSTS } from "./fake-rpc";
 import { collectErrors } from "./helpers";
 
-// The hero's replay (paper redesign, PLAN PR 3 and section 5; it ports e2e/hall-scale.spec.ts to the paper stage while
-// the night band's scale still stands on /, until PR 4). The page paints posed on the pair's refusal, Decision 3; 1.5 s
+// The hero's replay (paper redesign, PLAN PR 3 and section 5; it ported the night band's e2e/hall-scale.spec.ts to the
+// paper stage, and since PR 4 it is the landing's only scale). The page paints posed on the pair's refusal, Decision 3; 1.5 s
 // after load it weighs Decision 4, and its "Yes." lands at about 3.3 s; then the pair alternates every 6.4 s. It holds
 // off-screen, on a hidden tab and under its Pause key, shows the still frame under reduced motion, weighs a pick from the
 // tape (announced), and costs one chunk of 4 KB at most, which a phone runs too. e2e/fake-live-rpc.ts answers every read.
 
-/** The motion's own chunk, gzip -9 (PLAN ruling M7): the hall's scale holds the same cap. */
+/** The motion's own chunk, gzip -9 (PLAN ruling M7). */
 const CHUNK_MAX = 4_096;
 /** A string only the hero's motion chunk holds: the selector it finds the beam by. */
 const CHUNK_MARK = "[data-stage-beam]";

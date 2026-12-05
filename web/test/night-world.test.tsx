@@ -88,22 +88,15 @@ describe("the night world, scoped to the band (spec 2026-12-03 section 2.2; amen
     expect(css.split('@custom-variant night (&:where([data-world="night"] *));')).toHaveLength(2);
   });
 
-  it("puts exactly one night world on the landing, the #record band, with the rest of the page on paper around it", () => {
+  it("puts no night world on the landing: it is paper only, #record included (amendment 2, ruling M1)", () => {
     vi.stubGlobal("IntersectionObserver", ScrolledPastIO);
     const { container } = render(<Page />);
-    const worlds = container.querySelectorAll("[data-world]");
-    expect(worlds).toHaveLength(1);
-    const band = worlds[0]!;
-    expect(band).toHaveAttribute("data-world", "night");
-    expect(band.tagName).toBe("SECTION");
-    expect(band.id).toBe("record");
-    // The skip link leads the page, and the nav, the hero, the film, the sections after the band, the footer and the
-    // ThumbBar all sit outside the band (section 1.3).
+    expect(container.querySelectorAll("[data-world]")).toHaveLength(0);
+    // The skip link leads the page, and the record under the hero is a paper section like the rest.
     expect(container.firstElementChild).toHaveClass("skip-link");
-    for (const sel of ["[data-nav-bar]", "#top", "#film", "#reasons", "footer", "[data-thumb-bar]"]) {
-      const el = container.querySelector(sel);
-      expect(el, sel).not.toBeNull();
-      expect(el!.closest("[data-world]"), sel).toBeNull();
+    expect(container.querySelector("#record")).toHaveAttribute("data-paper-section");
+    for (const sel of ["[data-nav-bar]", "#top", "#record", "#film", "#reasons", "footer", "[data-thumb-bar]"]) {
+      expect(container.querySelector(sel), sel).not.toBeNull();
     }
   });
 
@@ -112,24 +105,10 @@ describe("the night world, scoped to the band (spec 2026-12-03 section 2.2; amen
     expect(readFileSync("app/(site)/layout.tsx", "utf8")).toContain('export const viewport: Viewport = { themeColor: "white" };');
   });
 
-  it("leaves the hero's light tick ruler shown, and draws a ruler inside a night world in the hall's line", () => {
-    expect(night).not.toContain("#top > [data-ruler]");
-    expect(night).toMatch(/\[data-world="night"\] \[data-ruler\]\s*\{\s*--color-tick:\s*var\(--color-night-line\);\s*\}/);
-  });
-
-  it("draws every Balance on the night landing as the inverse tone does: lcd strokes and dark unlit ticks", () => {
-    expect(night).toMatch(/\[data-world="night"\] \.balance\s*\{\s*--tick-off:\s*var\(--color-chassis-line\);\s*\}/);
-    expect(night).toMatch(/\[data-world="night"\] \.balance > path,[\s\S]*?\{\s*stroke:\s*var\(--color-lcd\);\s*\}/);
-    expect(night).toMatch(/\[data-world="night"\] \.balance rect\s*\{\s*fill:\s*var\(--color-lcd\);\s*\}/);
-  });
-
-  it("shades the time slider's NYSE session in lamp-pass over a night-line track, never night-2 under night-line", () => {
-    for (const track of ["::-webkit-slider-runnable-track", "::-moz-range-track"]) {
-      const rule = new RegExp(`\\[data-world="night"\\] \\.time-range${track}\\s*\\{([^}]*)\\}`).exec(night);
-      expect(rule, track).not.toBeNull();
-      expect(rule![1]!.replace(/\s+/g, " ")).toContain(
-        "background: linear-gradient( to right, var(--color-night-line) var(--open), var(--color-lamp-pass) var(--open) var(--close), var(--color-night-line) var(--close) );",
-      );
-    }
+  it("keeps no rule for a part only the landing's night band drew: a ruler, a Balance, the slider, the tiles or the hall", () => {
+    // /ledger's hall bands draw marks and words only (components/ledger/HallBand.tsx), so the remap above is all they use.
+    expect(night).not.toMatch(/\[data-world="night"\] (?:\[data-ruler\]|\.balance|\.time-range)/);
+    expect(night).not.toMatch(/\.wall-tile|\.hall-glow|\[data-featured-line\]|\.hs-/);
+    expect(readFileSync("components/ledger/HallBand.tsx", "utf8")).not.toMatch(/Balance|data-ruler|time-range/);
   });
 });

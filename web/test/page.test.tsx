@@ -30,7 +30,8 @@ describe("landing page", () => {
     // hero's and the sections' own links. The footer's "Watch the film" opens the film band (spec 2026-11-27 section 2).
     // Since the paper redesign (PLAN sections 2 and 3) the hero's second CTA opens the record under it, and the audience
     // line and the Weighbook, whose rows opened the looks and the rehearsal, left the first screen.
-    expect([...ids].sort()).toEqual(["film", "main", "reasons", "record", "top", "try"]);
+    // The record's simulator link left with the night band (PLAN PR 4); the simulator's own section keeps its #try.
+    expect([...ids].sort()).toEqual(["film", "main", "reasons", "record", "top"]);
     for (const id of ids) expect(c.querySelector(`#${id}`), `#${id}`).not.toBeNull();
   });
 
@@ -49,8 +50,8 @@ describe("landing page", () => {
   });
 
   // Spec 2026-11-27, landing "explain in 10 seconds", section 3: what Maat is, the film, why it matters, how it works and
-  // who can reuse it, then the simulator and the reference; the stack it is built on closes the treasury loop's section,
-  // the last above the footer (redesign "One balance", Q8).
+  // who can reuse it, then the simulator and the reference. Since the paper redesign (PLAN PR 4) the treasury loop's
+  // heading is folded into #record and its stack moved to /docs, so the mandate closes the page above the footer.
   // Spec 2026-11-28, landing "a calmer first screen", section 2: the vault's real answers sit between the hero and the film.
   it("orders the sections to explain before they prove, the vault's real answers and then the film band under the hero", () => {
     const c = setup();
@@ -68,7 +69,6 @@ describe("landing page", () => {
       "try",
       "reasons",
       "mandate",
-      "loop-title",
     ]);
     expect(c.querySelector("#top")!.nextElementSibling).toBe(c.querySelector("#record"));
     expect(c.querySelector("#record")!.nextElementSibling).toBe(c.querySelector("#film"));
@@ -216,32 +216,18 @@ describe("landing page", () => {
     expect(within(section).getByText("Any rule change waits 24 hours in public, even for the owner.")).toBeInTheDocument();
   });
 
-  it("explains the treasury loop with fact-backed numbers and where each step stands", () => {
-    setup();
-    // Story plan P0-2, ruling R1: the vault paid its first bill, so the heading says so.
-    expect(screen.getByRole("heading", { level: 2, name: "Buying is live. Its first bill is paid." })).toBeInTheDocument();
-    const section = document.querySelector("section[aria-labelledby=loop-title]")!;
-    // DEFAULT_POLICY.driftBps is 500: a stock's weight 5 percentage points off its target, not 5% of it.
-    expect(within(section as HTMLElement).getByText(/rebalanced past a 5-point drift/)).toBeInTheDocument();
-    expect(section.textContent).not.toMatch(/% drift/);
-    expect(readFileSync("../agent/src/policy.ts", "utf8")).toContain("driftBps: 500,");
-    // Only buying and paying are live, so only they are steps. The vault's Decisions say when the one bill was paid:
-    // exactly one PAY_EXPENSE, allowed, on Tue 1 Dec in New York (and in UTC).
-    const labels = [...section.querySelectorAll("ol > li > span")].map((el) => el.textContent);
-    expect(labels).toEqual(["01 · Buy · live", "02 · Pay · paid once, Tue 1 Dec"]);
-    const bills = recordedRows(MAINNET_DECISIONS.value).filter((r) => r.action === "PAY_EXPENSE");
-    expect(bills).toHaveLength(1);
-    expect(bills[0]!.allowed).toBe(true);
-    expect(bills[0]!.timeLabel).toMatch(/^Tue 1 Dec \d\d:\d\d$/);
-    expect(new Date(bills[0]!.timestamp! * 1000).toISOString().slice(0, 10)).toBe("2026-12-01");
-    expect(screen.queryByText(/pays its own way/)).toBeNull();
-    // Lending is one line, not three steps: built, tested on a fork of Base, and off for the agent. The vault records no
-    // credit Decision on Base mainnet, and the agent's policy keeps credit actions off by default.
-    expect(within(section as HTMLElement).getByText("Lending: built and tested on a copy of Base, not switched on for the agent.")).toBeInTheDocument();
+  it("folds the treasury loop's heading into #record, under its H2, and keeps no loop section (amendment 2, ruling R1)", () => {
+    const c = setup();
+    // Story plan P0-2, ruling R1: the vault paid its first bill, so the heading says so; test/record.test.tsx holds it
+    // to the vault's Decisions. The loop's steps and its lending line are /docs's now (test/top.test.tsx, "built on").
+    const h3 = screen.getByRole("heading", { level: 3, name: "Buying is live. Its first bill is paid." });
+    expect(h3.closest("section")!.id).toBe("record");
+    expect(c.querySelector("section[aria-labelledby=loop-title]")).toBeNull();
+    // Lending stays off the record: the vault holds no credit Decision on Base mainnet, and the agent's policy keeps
+    // credit actions off by default.
     expect(recordedRows(MAINNET_DECISIONS.value).filter((r) => ["SUPPLY", "WITHDRAW_COLLATERAL", "BORROW", "REPAY"].includes(r.action))).toEqual([]);
     expect(readFileSync("../agent/src/policy.ts", "utf8")).toContain("creditActions: false };");
-    expect(readFileSync("../contracts/test/fork/MandateVaultCreditFork.t.sol", "utf8")).toContain("function test_creditLoopInSession()");
-    expect(section.textContent).not.toMatch(/armed|Equities Hub|health factor|x402|fork only/i);
+    expect(c.querySelector("#record")!.textContent).not.toMatch(/armed|Equities Hub|health factor|lending|x402|fork only/i);
   });
 
   it("closes with the CTA, disclaimer and tagline verbatim", () => {

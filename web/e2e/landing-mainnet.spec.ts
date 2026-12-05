@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 import { encodeFunctionData, getAddress, keccak256, toBytes, toHex, type Address, type Hex } from "viem";
 import { ASK_OPEN } from "../content/ask-open";
+import { DECISION_PAGES } from "../content/decision-pages";
 import { NAV_TOKENS } from "../content/b20-nav";
 import { FACTS } from "../content/facts";
 import { bpsText } from "../content/format";
@@ -25,16 +26,17 @@ import { collectErrors, expectTapTargets } from "./helpers";
 import { recordedScenario } from "./recorded-chain";
 
 /**
- * The tallest the "On the record" block may be on a phone. Since spec 2026-12-03 (the Night Hall, section 4.2) it is
- * the wall of marks, the featured line with Claude's words, the reserved row, the links and the spec plate. Since the
- * Night Hall's amendment 1 (section 1.5) it is the landing's one night band, and a band, not a second cover: 1,350 px
- * at most at 390, which e2e/theme-split.spec.ts holds too. It measures 1,289 px at 390 (Chromium on Windows, production
- * build of feat/paper-landing), so the bound keeps about 5% of room for the engines and fonts CI lays out wider. It was
- * 1,715 for the taller tiles of the whole-night landing, which measured 1,631 px.
+ * The tallest 01 #record may be on a phone. Since the paper redesign's PR 4 (PLAN section 2, "01 #record") it is the
+ * record on paper: the H2, the legend, the 2 x 2 sender readout, the treasury loop's heading and note (ruling R1), then
+ * one tile per recorded Decision, one a row, as the prototype's phone layout draws it. With nine Decisions it measures
+ * 1,656 px at 390 (Chromium on Windows, production build of feat/landing-record-paper): 648 px of text and 112 px a
+ * tile. The bound grows with the record, as the looks' does, and keeps about 5% of room for the engines and fonts CI
+ * lays out wider. It was 1,350 for the night band's wall of marks (1,289 px), which drew the marks four a row and left
+ * the decisions' words to /ledger; the paper tiles give each Decision its line, words and sender.
  */
-const RECORD_MAX_PHONE = 1350;
+const RECORD_MAX_PHONE = 680 + 118 * DECISION_PAGES.length;
 /**
- * The tallest everything above the Problem but the record's night band and the looks may be on a phone (the paper hero,
+ * The tallest everything above the Problem but the record and the looks may be on a phone (the paper hero,
  * PLAN PR 2, and the film band): 1,663 px at 390 (Chromium on Windows, production build of feat/landing-hero-paper),
  * and the bound keeps about 5% of room, like RECORD_MAX_PHONE. It was 3,200 px plus the Weighbook's 760 and the
  * finding's 610 before the paper hero.
@@ -368,7 +370,7 @@ for (const vp of VIEWPORTS) {
     await expect(page.locator("#how [data-hero-reason]")).toBeVisible();
     await expect(page.locator("[data-hero-reason]")).toHaveCount(1);
     if (vp.width >= 640) return;
-    // A phone reader reaches the problem soon: everything above it but the record's night band and the looks keeps
+    // A phone reader reaches the problem soon: everything above it but the record and the looks keeps
     // HERO_MAX_PHONE, and those two keep their own bounds, each measured once the fonts are in.
     await page.evaluate(() => document.fonts.ready);
     const problem = page.getByRole("heading", { level: 2, name: "Tokenized stocks trade 24/7. Their prices don't." });

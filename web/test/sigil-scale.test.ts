@@ -1,6 +1,4 @@
-import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { SigilWall } from "@/components/sections/SigilWall";
 import { holidayName, localTime, parseIsoDay, sessionWindow } from "@/content/calendar";
 import { DECISION_PAGES, decisionLine } from "@/content/decision-pages";
 import { recordWhen } from "@/content/record";
@@ -21,8 +19,10 @@ import { RECORDED_SIGILS, SENDER_PHRASE } from "@/lib/sigil/record";
 import { marketPhrase, SCALE_ROWS, STILL_ROW, ticksOf } from "@/lib/sigil/scale";
 import { FEATURED, WALL_TILES } from "@/lib/sigil/wall";
 
-// The band's living scale (the Night Hall's living band, PR 2b): it weighs the real record. Every row is built from the
-// repo's modules at build time; these tests hold each field to its source, never to a typed copy.
+// The scale's record and spring (lib/sigil/scale.ts, lib/motion/scale-spring.ts). The night band's living scale that
+// first drew them left the landing with the paper redesign (PLAN PR 4); the hero's stage (content/hero-stage.ts) still
+// words its market and lamps with marketPhrase and ticksOf, and its replay (lib/motion/hero-scale.ts) runs the spring.
+// Every row is built from the repo's modules at build time; these tests hold each field to its source.
 
 describe("the record the scale weighs", () => {
   it("has one row per recorded Decision, in Decision order, each one a tile of the wall (the wall's tiles are its lanterns)", () => {
@@ -136,54 +136,5 @@ describe("the scale's spring and clock", () => {
 
   it("binds a caption's words so a line breaks only after a ' · '", () => {
     expect(glue("Recorded № 3 · Thu 26 Nov 21:14 ET")).toBe("Recorded № 3 · Thu 26 Nov 21:14 ET");
-  });
-});
-
-describe("the still frame in the static HTML", () => {
-  const stage = () => {
-    render(<SigilWall />);
-    return document.querySelector<HTMLElement>("#record [data-hs]")!;
-  };
-
-  it("stands inside the band, beside its heading, and is not shown below md", () => {
-    const s = stage();
-    expect(s).not.toBeNull();
-    expect(s.closest("#record")).not.toBeNull();
-    expect(s.className.split(" ")).toEqual(expect.arrayContaining(["hidden", "md:block"]));
-    expect(document.querySelectorAll("[data-hs]")).toHaveLength(1);
-  });
-
-  it("poses the still Decision fully: its answer, its lamps, its minute, its session, its order and its words", () => {
-    const s = stage();
-    const r = STILL_ROW;
-    expect(s.dataset.n).toBe(String(r.n));
-    expect(s.dataset.weigh).toBe(r.kind);
-    expect([...s.querySelectorAll<HTMLElement>("[data-hs-lamp]")].map((l) => l.dataset.t).join("")).toBe(r.ticks);
-    expect(s.querySelector<HTMLElement>("[data-hs-hand]")!.style.rotate).toBe(`${minuteAngle(r.minute)}deg`);
-    const arc = s.querySelector<SVGElement>("[data-hs-arc]")!;
-    expect(arc.style.strokeDasharray.replace(/px/g, "").replace(/,/g, "")).toBe(sessionDash(r.session).array);
-    expect(s.querySelector("[data-hs-chip]")!.textContent).toBe(r.chip);
-    expect(s.querySelector("[data-hs-said]")!.textContent).toBe(glue(r.said));
-    expect(s.querySelector("[data-hs-answer]")!.textContent).toBe(glue(r.answer));
-    expect(s.querySelector("[data-hs-market]")!.textContent).toBe(`${glue(r.market)} `);
-    // The "·" before the answer is the verdict's, so it fades in with the answer and the line never ends on it.
-    expect(s.querySelector("[data-hs-verdict]")!.textContent).toBe(`· ${glue(r.answer)}`);
-    expect(s.querySelector<HTMLElement>("[data-hs-beam]")!.style.transform).toBe(beamTransform(restState(r.kind === "refused")));
-  });
-
-  it("labels itself a replay, keeps its Pause key hidden until the motion runs, and hides its drawing from assistive tech", () => {
-    const s = stage();
-    expect(s.textContent).toContain("Replay of the record");
-    const pause = s.querySelector<HTMLButtonElement>("[data-hs-pause]")!;
-    expect(pause.hidden).toBe(true);
-    expect(pause.type).toBe("button");
-    for (const art of s.querySelectorAll(".hs-scene, .hs-flood")) expect(art).toHaveAttribute("aria-hidden", "true");
-  });
-
-  it("marks every tile with its Decision, and the still Decision's tile as the one being weighed", () => {
-    stage();
-    const tiles = [...document.querySelectorAll<HTMLElement>("[data-sigil-tile]")];
-    expect(tiles.map((t) => Number(t.dataset.n))).toEqual(SCALE_ROWS.map((r) => r.n));
-    expect(tiles.filter((t) => t.hasAttribute("data-weighed")).map((t) => Number(t.dataset.n))).toEqual([STILL_ROW.n]);
   });
 });

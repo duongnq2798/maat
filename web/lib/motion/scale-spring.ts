@@ -1,7 +1,7 @@
 /**
  * The scale's geometry and its spring (the Night Hall's living band, PR 2b; the winning prototype's "Spec 6.2 draft",
- * sections 6.2.3 and 6.2.7). Shared by the server, which poses the still frame in the static HTML, and by the band's
- * motion (lib/motion/hall-scale.ts), which plays a weighing on the compositor. Pure numbers, no DOM.
+ * sections 6.2.3 and 6.2.7). The band's scale left / in the paper redesign's PR 4; the hero's replay
+ * (lib/motion/hero-scale.ts) still plays its weighings on this spring. Pure numbers, no DOM.
  *
  * Every length is in the scene's base pixels: the scene is SCENE.w wide and SCENE.h tall at scale 1, and CSS scales the
  * whole scene to its column (app/globals.css, .hs-scene), so one set of numbers serves every width.
