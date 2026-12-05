@@ -130,11 +130,12 @@ const OUT = fileURLToPath(new URL("../out/", import.meta.url));
  * (components/live/live-context.ts, lib/live/verdict-words.ts), so the provider's reader, the RPC client, the vault's
  * checks, the facts and the calendar no longer ride along; the dead meter rules left the stylesheet. On a local build
  * against a local build of main at 53806177 (same machine, same modules) the landing loses 13,894 B: HTML -56, JS
- * -13,750 and CSS -88. So it should weigh about 348,440 B on CI (JS 140,521, CSS 15,015), and each gate is that plus
- * 1%, rounded up to the next 100 B: 352,000 in all, JS 142,000 and CSS 15,200. The journal refreshes before the freeze
- * (about +0.5 KB of HTML each) fit inside it.
+ * -13,750 and CSS -88, so about 348,440 B on CI. CI weighed the PR's first push (merged with main at 53806177) at
+ * 348,977 B (HTML 52,116, JS 141,070, CSS 15,005, fonts 140,786), and each gate is that plus 1%, rounded up to the next
+ * 100 B: 352,500 in all, JS 142,500 and CSS 15,200. The journal refreshes before the freeze (about +0.5 KB of HTML
+ * each) fit inside it.
  */
-const BUDGET = { total: 352_000, js: 142_000, css: 15_200 } as const;
+const BUDGET = { total: 352_500, js: 142_500, css: 15_200 } as const;
 /** The two Geist woff2 files the landing preloads, gzipped, measured at P-1 (main at 66bd0d0 gives 140,786). */
 const FONT_BASELINE = 140_786;
 const FONT_TOLERANCE = 1_000;
