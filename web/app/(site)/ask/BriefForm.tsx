@@ -110,8 +110,8 @@ export const LATE_SEND = "Base may still include the first one: sending again se
  * What the wallets' row says while no browser wallet has announced itself (EIP-6963): what to do instead, in plain
  * words. It keeps within the row's pill height from 320 px up (three lines at most), so a wallet that announces itself
  * late moves nothing (e2e/ask.spec.ts). It names no wallet app's own browser: the page falls back to window.ethereum
- * there (lib/wallet/eip6963.ts), but "open it in the Base App" waits for the owner's test in those browsers (traction
- * plan P0-11).
+ * there (lib/wallet/eip6963.ts), but "open it in Coinbase Wallet (formerly the Base App)" waits for the owner's test in
+ * those browsers (traction plan P0-11; /ask?diag=1, app/(site)/ask/WalletDiag.tsx, reads what such a browser injects).
  */
 export const NO_WALLET = "No wallet in this browser. Use Base Account below: it signs in with a passkey, no extension needed.";
 
