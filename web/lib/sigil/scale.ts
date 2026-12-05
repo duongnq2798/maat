@@ -33,20 +33,21 @@ export interface ScaleRow {
 
 /**
  * Where the market stood at a minute of an ET day, in words, from calendar.ts's session window. "Early" is written when
- * the session closes before 16:00.
+ * the session closes before 16:00. `clock` writes a minute of the day: the band's 24 h "13:00" by default, the hero's
+ * "1:00 pm" (content/hero-stage.ts).
  */
-export function marketPhrase(etDay: number, minute: number): string {
+export function marketPhrase(etDay: number, minute: number, clock: (minute: number) => string = clockLabel): string {
   const holiday = holidayName(etDay);
   if (holiday !== undefined) return `NYSE closed for ${holiday}`;
   const s = sessionWindow(etDay);
   if (s === undefined) return "NYSE closed, weekend";
   const { openMin: o, closeMin: c } = s;
   const early = c < 960 ? " early" : "";
-  if (minute < o) return o - minute < 60 ? `${o - minute} min before the ${clockLabel(o)} open` : `before the ${clockLabel(o)} open`;
+  if (minute < o) return o - minute < 60 ? `${o - minute} min before the ${clock(o)} open` : `before the ${clock(o)} open`;
   const after = minute - c;
-  if (after === 0) return `at the ${clockLabel(c)}${early} close`;
-  if (after > 0) return after < 60 ? `${after} min after the ${clockLabel(c)}${early} close` : `after the ${clockLabel(c)}${early} close`;
-  if (c - minute <= 30) return `${c - minute} min before the ${clockLabel(c)}${early} close`;
+  if (after === 0) return `at the ${clock(c)}${early} close`;
+  if (after > 0) return after < 60 ? `${after} min after the ${clock(c)}${early} close` : `after the ${clock(c)}${early} close`;
+  if (c - minute <= 30) return `${c - minute} min before the ${clock(c)}${early} close`;
   return "NYSE open";
 }
 

@@ -11,18 +11,18 @@ describe("the docked plate, unlit (spec 2026-11-23 section 7.5, amendment A6)", 
   // plate is a way to the live readings, so it ends on an arrow, with no lamp.
   it("links /now in the spec's words, an arrow after them, and no lamp", () => {
     render(<DockedPlate />);
-    const plate = screen.getByRole("link", { name: "Live on / and /now" });
+    const plate = screen.getByRole("link", { name: "Live on /now" });
     expect(plate).toHaveAttribute("href", "/now");
     expect(plate).toHaveAttribute("data-docked-plate", "unlit");
     expect(classes(plate)).toEqual(expect.arrayContaining(["inline-flex", "min-h-11", "text-label"]));
     expect(plate.querySelector("[data-lamp]")).toBeNull();
-    expect(plate.textContent).toBe("Live on / and /now→");
+    expect(plate.textContent).toBe("Live on /now→");
     expect(plate.lastElementChild).toHaveAttribute("aria-hidden", "true");
   });
 
   it("takes the display classes it is given in place of inline-flex", () => {
     render(<DockedPlate className="mr-2 hidden md:inline-flex" />);
-    const c = classes(screen.getByRole("link", { name: "Live on / and /now" }));
+    const c = classes(screen.getByRole("link", { name: "Live on /now" }));
     expect(c).toEqual(expect.arrayContaining(["mr-2", "hidden", "md:inline-flex"]));
     expect(c).not.toContain("inline-flex");
   });

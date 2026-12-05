@@ -240,7 +240,9 @@ for (const vp of VIEWPORTS) {
     const tuesday = day(page, "2026-11-24");
     const ticks = tuesday.locator("[data-tick]");
     await expect(ticks).toHaveCount(2);
-    await expect(page.locator("[data-tick]")).toHaveCount(IN_ORDER.length);
+    // Only the week's ticks: since the paper redesign (PLAN PR 2) the live strip's Balance, with ticks of its own, is
+    // on /now too.
+    await expect(page.locator("[data-tick]:not(.balance-tick)")).toHaveCount(IN_ORDER.length);
     await expect(friday.locator("[data-tick]")).toHaveCount(4);
     const thursday = day(page, "2026-11-26");
     await expect(thursday.locator("[data-tick]")).toHaveAttribute("data-verdict", "refused");

@@ -1,52 +1,36 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { routeLiveRpc } from "./fake-live-rpc";
+import { SITE } from "../lib/site";
 import { collectErrors, expectTapTargets, measureFit } from "./helpers";
 
-// The bar over the landing's nav (components/sections/AnnouncementBar.tsx). Below sm (640 px) it shows its short line,
-// "Live on Base · Unaudited · Follow →", on one row; from sm, its long line. Both lines are in the HTML and CSS picks
-// one, so the row is right at first paint (PR #123 review, finding 37: three rows at 360 px before).
-const PHRASES = [
-  ["Live on Base", "Live on Base mainnet"],
-  ["Unaudited", "Unaudited · small treasury on purpose"],
-  ["Follow →", "Follow the build"],
-] as const;
-
+// The bar over the landing's nav (components/sections/AnnouncementBar.tsx) left the landing with the paper redesign
+// (PLAN section 2 and the inventory's AnnouncementBar row): each of its three facts has a home on the first screen or
+// in the footer. "Live on Base mainnet" is the stage's evidence chip, "Unaudited · small treasury on purpose" is the
+// hero's fine print, and "Follow the build" is the footer's link to the build's X account.
 for (const width of [360, 390, 768, 1440]) {
-  const phone = width < 640;
-  test(`at ${width} px the bar shows its ${phone ? "short line on one row" : "long line"}, with no sideways scroll and passes axe`, async ({ page }) => {
+  test(`at ${width} px the landing has no announcement bar, and each of its facts is on the page`, async ({ page }) => {
     const errors = collectErrors(page);
     await page.setViewportSize({ width, height: 900 });
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await routeLiveRpc(page, "weekend");
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator("[data-announcement-bar]")).toHaveCount(0);
 
-    const bar = page.locator("[data-announcement-bar]");
-    for (const [short, long] of PHRASES) {
-      const [shown, hidden] = phone ? [short, long] : [long, short];
-      await expect(bar.getByText(shown, { exact: true })).toBeVisible();
-      // The other line is in the page too, hidden by CSS alone.
-      await expect(bar.getByText(hidden, { exact: true })).toHaveCount(1);
-      await expect(bar.getByText(hidden, { exact: true })).toBeHidden();
-    }
-
-    const link = bar.getByRole("link", { name: "Follow the build" });
-    await expect(link).toHaveAttribute("href", "https://x.com/maatonbase");
-    await expectTapTargets([link]);
-
-    if (phone) {
-      // One row: every shown item on one centre line, and the bar no taller than one line and its padding.
-      const items = [bar.getByText("Live on Base", { exact: true }), bar.getByText("Unaudited", { exact: true }), link];
-      const centres = await Promise.all(items.map(async (el) => ((b) => b.y + b.height / 2)((await el.boundingBox())!)));
-      for (const c of centres) expect(Math.abs(c - centres[0]!)).toBeLessThan(1);
-      expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(40);
-    }
+    // Live on Base: the stage's chip, on the first screen.
+    const chip = page.locator("#top [data-stage-chip]");
+    await expect(chip).toBeVisible();
+    await expect(chip).toContainText("Real");
+    expect((await chip.boundingBox())!.y).toBeLessThan(900);
+    // Unaudited, small on purpose: the fine print, whose second sentence a phone drops for the first's sake.
+    const fine = page.locator("#top [data-fine]");
+    await expect(fine).toBeVisible();
+    await expect(fine).toContainText(SITE.footerLine);
+    if (width >= 640) await expect(fine).toContainText("Unaudited, small on purpose.");
+    // Follow the build: the footer's link to the X account.
+    const follow = page.locator("footer").locator(`a[href="${SITE.xUrl}"]`).first();
+    await expect(follow).toBeAttached();
+    await follow.scrollIntoViewIfNeeded();
+    await expectTapTargets([follow]);
 
     expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
-    expect(await bar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-    const { violations } = await new AxeBuilder({ page }).include("[data-announcement-bar]").analyze();
-    expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id}: ${v.help}`)).toEqual([]);
     expect(errors).toEqual([]);
   });
 }

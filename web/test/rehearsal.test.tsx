@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import ProofPage from "@/app/(site)/proof/page";
-import { Hero, WEIGHBOOK_DOWN } from "@/components/sections/Hero";
 import { Rehearsal, REHEARSAL_DOWN } from "@/components/sections/Rehearsal";
 import { REASON_LABEL } from "@/content/reasons";
 import { FUZZ_LABEL, REPLAY_LABEL, SIEVE, SIEVE_SENTENCE, TILES } from "@/content/rehearsal";
@@ -163,15 +162,11 @@ describe("where the rehearsal stands", () => {
     expect(at).toBeLessThan(page.indexOf("<AgentBuilders />"));
   });
 
-  it("links the Weighbook's rows 3 and 4 down to it, on the landing and on /proof", () => {
-    expect(WEIGHBOOK_DOWN["red-team"]).toEqual({ href: "#rehearsal", label: "In rehearsal" });
-    expect(WEIGHBOOK_DOWN.fuzz).toEqual({ href: "#rehearsal", label: "In rehearsal" });
-    const hero = render(<Hero />).container;
-    for (const row of ["red-team", "fuzz"]) {
-      const down = hero.querySelector<HTMLAnchorElement>(`[data-wb-row="${row}"] a[data-wb-down]`)!;
-      expect(down.getAttribute("href")).toBe("#rehearsal");
-      expect(down).toHaveAccessibleName("In rehearsal");
-    }
+  it("links the Weighbook's rows 3 and 4 down to it on /proof, where the Weighbook stands since the paper redesign", () => {
+    expect(REHEARSAL_DOWN).toEqual({
+      "red-team": { href: "#rehearsal", label: "In rehearsal" },
+      fuzz: { href: "#rehearsal", label: "In rehearsal" },
+    });
     const proof = render(<ProofPage />).container;
     expect(proof.querySelectorAll("#rehearsal")).toHaveLength(1);
     const downs = [...proof.querySelectorAll<HTMLAnchorElement>("[data-weighbook] a[data-wb-down]")];
@@ -179,7 +174,6 @@ describe("where the rehearsal stands", () => {
       ["red-team", "#rehearsal"],
       ["fuzz", "#rehearsal"],
     ]);
-    expect(REHEARSAL_DOWN).toEqual({ "red-team": WEIGHBOOK_DOWN["red-team"], fuzz: WEIGHBOOK_DOWN.fuzz });
   });
 
   it("stands on /proof between the lead and the counts, with the small heading of the page's sections", () => {

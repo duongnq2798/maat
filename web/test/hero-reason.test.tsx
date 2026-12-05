@@ -120,24 +120,11 @@ describe("Claude's reason in the hero (content/hero-reason.ts)", () => {
     expect(reasonGloss("GOOGLc is at 0% against a 23.3% target.")).toBeNull();
   });
 
-  it("shows the trade, its verdict, the round, the quote and its three links, in a row under both hero columns from sm, under the live strip from xl", () => {
+  it("shows the trade, its verdict, the round, the quote and its three links, the round line in its caption by default", () => {
+    // Since the paper redesign (PLAN section 3) the hero holds no copy of it: How it works shows it, round line last.
     render(<Hero />);
-    const grid = document.querySelector("#top [data-hero-card]")!.parentElement!.parentElement!;
-    const fig = grid.lastElementChild as HTMLElement;
-    expect(fig).toHaveAttribute("data-hero-reason");
-    expect(fig.tagName).toBe("FIGURE");
-    // Below sm it shows in How it works instead (cold read of 2026-11-28, gap 6). From xl (since 2026-12-02) it fills
-    // the left column beside the engine card; since amendment 1 (section 4 L1) under the live strip, in the hero's second
-    // row, beside the Weighbook. Since 2026-12-04 it is stacked from xl, its caption over the quote, and ends that
-    // column level with the Weighbook, so it spans no row the engine card holds (the hero's last, full-width row).
-    const cls = fig.getAttribute("class")!.split(" ");
-    expect(cls).toEqual(
-      expect.arrayContaining(["col-span-full", "max-sm:hidden", "xl:col-span-1", "xl:col-start-1", "xl:row-start-2", "xl:grid-cols-1"]),
-    );
-    expect(cls).not.toContain("xl:row-span-2");
-    // The hero's second row (its own grid since amendment 1): the Weighbook, the strip, the engine card and this quote.
-    expect(grid).toHaveAttribute("data-hero-row", "second");
-    expect(grid.children).toHaveLength(4);
+    expect(document.querySelector("#top [data-hero-reason]")).toBeNull();
+    const fig = render(<HeroReason />).container.querySelector<HTMLElement>("figure[data-hero-reason]")!;
     expect(within(fig).getByText(/^Why Maat's agent made its first allowed trade · Fri 27 Nov 10:15 ET$/)).toBeInTheDocument();
     expect(fig).toHaveTextContent("BUY GOOGLc (Alphabet) · $4.64");
     expect(fig).toHaveTextContent("Allowed · All checks passed OK");
@@ -157,12 +144,13 @@ describe("Claude's reason in the hero (content/hero-reason.ts)", () => {
     expect(fig.querySelector("[data-hero-reason-round] a")).toHaveAttribute("aria-label", "0xdd01…ff69 on Basescan");
   });
 
-  it("shows below sm in How it works, between its heading and its four steps", () => {
+  it("shows in How it works at every width, between its heading and its four steps (PLAN section 3: the #how quote)", () => {
     const { container } = render(<HowItWorks />);
     const figures = container.querySelectorAll("[data-hero-reason]");
     expect(figures).toHaveLength(1);
     const fig = figures[0]!;
-    expect(fig.getAttribute("class")!.split(" ")).toEqual(expect.arrayContaining(["sm:hidden", "bg-bg"]));
+    expect(fig.getAttribute("class")!.split(" ")).toContain("bg-bg");
+    expect(fig.getAttribute("class")!.split(" ")).not.toContain("sm:hidden");
     expect(fig.previousElementSibling!.querySelector("#how-title")).not.toBeNull();
     expect(fig.nextElementSibling!.tagName).toBe("OL");
     expect(fig.querySelector("blockquote")!.textContent).toBe(`“${heroReason().text}”`);

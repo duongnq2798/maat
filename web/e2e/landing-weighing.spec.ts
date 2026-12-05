@@ -19,20 +19,20 @@ import {
 } from "./fake-live-rpc";
 import { collectErrors, expectTapTargets } from "./helpers";
 
-// The Weighing (WOW plan V1) end to end, against the fake RPC of e2e/fake-live-rpc.ts: the landing's live window
-// weighs BUY NVDAc $1 on MandateVault.previewIntent at the reading's block. Each test sets the browser's clock 5 s
+// The Weighing (WOW plan V1) end to end, against the fake RPC of e2e/fake-live-rpc.ts: the live window, on /now since
+// the paper redesign (PLAN PR 2), weighs BUY NVDAc $1 on MandateVault.previewIntent at the reading's block. Each test sets the browser's clock 5 s
 // after the weekend block, so the reading is LIVE and the vault answers MARKET_CLOSED.
 
-const strip = (page: Page) => page.locator("#top [data-live-strip]");
+const strip = (page: Page) => page.locator("[data-now-weigh] [data-live-strip]");
 const figure = (page: Page) => strip(page).locator("[data-weigh-figure]");
 const caption = (page: Page) => strip(page).locator("[data-weigh-caption]");
 const plate = (block: bigint) => `PREVIEW · eth_call at block ${formatBlock(block)} · not a Decision`;
 
-async function weekend(page: Page, width: number, height: number, opts: { hold?: boolean } = {}): Promise<LiveRpc> {
+async function weekend(page: Page, width: number, height: number, opts: { hold?: boolean; path?: string } = {}): Promise<LiveRpc> {
   await page.setViewportSize({ width, height });
   await page.clock.install({ time: (WEEKEND_TS + 5) * 1000 });
-  const rpc = await routeLiveRpc(page, "weekend", opts);
-  await page.goto("/");
+  const rpc = await routeLiveRpc(page, "weekend", { hold: opts.hold });
+  await page.goto(opts.path ?? "/now");
   return rpc;
 }
 
@@ -48,9 +48,8 @@ async function expectNoVerdict(page: Page) {
   await expect(figure(page)).not.toHaveClass(/\bweighing\b/);
 }
 
-// Since 2026-12-02 (plan "First glance", PR C) a phone's first screen holds the Weighbook under the CTAs; the Balance
-// follows it, whole in the screen the strip opens, with its verdict.
-test("at 390x844 the Balance and its verdict follow the Weighbook in one screen, and no verdict shows before the vault answers", async ({ page }) => {
+// The Balance is whole in the screen the strip opens, with its verdict.
+test("at 390x844 the Balance and its verdict are in one screen, and no verdict shows before the vault answers", async ({ page }) => {
   const errors = collectErrors(page);
   const rpc = await weekend(page, 390, 844, { hold: true });
   await expectNoVerdict(page);
@@ -61,9 +60,6 @@ test("at 390x844 the Balance and its verdict follow the Weighbook in one screen,
   await expect(caption(page).locator("[data-weigh-opens]")).toHaveText("opens Mon 09:30 ET");
   await expect(caption(page).locator("[data-weigh-plate]")).toHaveText(plate(FIXTURE_BLOCK));
   await page.evaluate(() => document.fonts.ready);
-  expect(await strip(page).evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(
-    await page.locator("#top [data-weighbook]").evaluate((el) => el.getBoundingClientRect().bottom),
-  );
   await strip(page).evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 16));
   const box = (await figure(page).locator("svg.balance").boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
@@ -194,13 +190,10 @@ for (const [width, height] of [
       ),
     );
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    // What moved, by element. A shift of the engine card's column is left out: the vault card reads the vault on its
-    // own (its footer says so), and on this fake, which answers no log query, that read fails and its footer grows a
-    // line. A node gone by now cannot be placed: it counts unless the shift it is part of moved that column.
+    // What moved in the Weighing's section, by element: /now's board under it fills its rows from the same reading, and
+    // e2e/live.spec.ts holds its stillness. A node gone by now cannot be placed, so it is left out.
     const moved = await page.evaluate((n) => {
-      const strip = document.querySelector("#top [data-live-strip]")!;
-      let column: Element = document.querySelector("#top [data-vault-card]")!;
-      while (column.parentElement !== null && !column.parentElement.contains(strip)) column = column.parentElement;
+      const weigh = document.querySelector("[data-now-weigh]")!;
       const name = (node: Node | null) => {
         const el = node instanceof Element ? node : (node?.parentElement ?? null);
         if (el === null) return "a removed node";
@@ -209,10 +202,7 @@ for (const [width, height] of [
       };
       return (window as unknown as { __shifts: (Node | null)[][] }).__shifts
         .slice(n)
-        .flatMap((nodes) => {
-          const card = nodes.some((node) => node !== null && column.contains(node));
-          return nodes.filter((node) => (node === null ? !card : !column.contains(node)));
-        })
+        .flatMap((nodes) => nodes.filter((node) => node !== null && weigh.contains(node)))
         .map(name);
     }, before);
     expect(moved).toEqual([]);
@@ -241,7 +231,7 @@ test("in session the vault can refuse past the market checks, and the caption sa
     results = withFeed(results, symbol, twapOf(results, symbol, FACTS.mandate.value.twapWindowSec), SESSION_TS - 10);
   }
   await routeLiveRpc(page, { results, open: true, preview: "CONCENTRATION" });
-  await page.goto("/");
+  await page.goto("/now");
   await expect(caption(page)).toHaveAttribute("data-weigh", "CONCENTRATION");
   await expect(caption(page).locator("[data-weigh-verdict]")).toHaveText("Refused · CONCENTRATION");
   await expect(caption(page).locator("[data-weigh-why]")).toHaveText(REASON_LABEL.CONCENTRATION);
@@ -262,8 +252,9 @@ test("in session the vault can refuse past the market checks, and the caption sa
 for (const width of [320, 360, 1440] as const) {
   test(`at ${width} px the card's latest Decision keeps its line whole, with its Balance ${width < 640 ? "under" : "beside"} it`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await weekend(page, width, 900);
-    const card = page.locator("#top [data-vault-card]");
+    // The card is on /proof since the paper redesign (PLAN PR 2).
+    await weekend(page, width, 900, { path: "/proof" });
+    const card = page.locator("[data-proof-engine] [data-vault-card]");
     const line = card.locator("[data-latest-line]");
     await expect(line).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
@@ -289,11 +280,11 @@ for (const [width, height] of [
   [390, 844],
   [1440, 900],
 ] as const) {
-  test(`at ${width}x${height} the weighed hero has no serious or critical axe violations`, async ({ page }) => {
+  test(`at ${width}x${height} /now's weighed strip has no serious or critical axe violations`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await weekend(page, width, height);
     await expect(caption(page)).toHaveAttribute("data-weigh", "MARKET_CLOSED");
-    const { violations } = await new AxeBuilder({ page }).include("#top").analyze();
+    const { violations } = await new AxeBuilder({ page }).include("[data-now-weigh]").analyze();
     expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
   });
 }

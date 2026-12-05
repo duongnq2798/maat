@@ -1,6 +1,6 @@
 /**
- * Small helpers the band's scale shares between the server's still frame (components/sections/HallScale.tsx) and its
- * motion (lib/motion/hall-scale.ts), so both write the same caption and draw the same session arc.
+ * Small helpers the night band's scale shared between its still frame and its motion, so both wrote the same caption
+ * and drew the same session arc. The band's scale left / in the paper redesign's PR 4; PR 8 removes what no page uses.
  */
 
 /** Binds every space that does not follow a "·" with a no-break space, so a caption line breaks only after " · ". */

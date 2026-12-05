@@ -4,8 +4,8 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import DecisionPageView from "@/app/(site)/ledger/[n]/page";
 import ProofPage from "@/app/(site)/proof/page";
-import { HERO_EVIDENCE } from "@/components/sections/Hero";
 import { HeroCard } from "@/components/sections/HeroCard";
+import { HERO_EVIDENCE } from "@/components/sections/ProofEngine";
 import { TryIt } from "@/components/sections/TryIt";
 import { Weighbook } from "@/components/sections/Weighbook";
 import { EvidenceChip } from "@/components/ui/EvidenceChip";
@@ -38,7 +38,7 @@ describe("the evidence key (story plan P0-6): one source of truth for which surf
       "weighbook-fuzz": "rehearsal",
       "hero-key-real": "real",
       "hero-key-rehearsal": "rehearsal",
-      "hero-finding": "real",
+      "hero-stage": "real",
       "hero-mainnet": "real",
       "hero-fork": "rehearsal",
       try: "simulation",
@@ -75,8 +75,8 @@ describe("the evidence key (story plan P0-6): one source of truth for which surf
   it("is used by every surface it maps, and nowhere writes a kind by hand", () => {
     const files = [
       "components/sections/Weighbook.tsx",
-      "components/sections/Hero.tsx",
-      "components/sections/HeroFinding.tsx",
+      "components/sections/ProofEngine.tsx",
+      "components/sections/HeroStage.tsx",
       "components/sections/TryIt.tsx",
       "components/sections/Rehearsal.tsx",
       "app/(site)/proof/ProofApp.tsx",

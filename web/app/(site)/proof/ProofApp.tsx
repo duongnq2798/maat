@@ -248,6 +248,7 @@ export function ProofApp({
   askOpen = ASK_OPEN,
   top,
   summary,
+  engine,
   rehearsal,
 }: {
   initial: ProofConfig;
@@ -260,6 +261,11 @@ export function ProofApp({
    * proven and what is not, in plain words.
    */
   summary?: ReactNode;
+  /**
+   * What follows the summary, rendered on the server (page.tsx gives it ProofEngine): the engine card and its evidence
+   * key, which left the landing's first screen with the paper redesign (PLAN section 3).
+   */
+  engine?: ReactNode;
   /**
    * What follows the lead, before the counts, rendered on the server (page.tsx gives it the Rehearsal's sieve, story
    * plan P1-6): what the vault did on a copy of Base, each figure with its REHEARSAL chip.
@@ -314,6 +320,8 @@ export function ProofApp({
       </div>
 
       {summary}
+
+      {engine}
 
       {rehearsal}
 

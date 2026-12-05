@@ -112,33 +112,5 @@ const company = companyName(NO.row.symbol)!;
 /** The finding, in three plain sentences (amendment 1, section 4 L1). */
 export const FINDING_SENTENCE = `On ${HOLIDAY} night, Claude asked to buy ${NO.row.amountLabel} of ${company}. The vault said no. The next morning it asked for ${YES.row.amountLabel}, and the vault said yes.`;
 
-/** The caption under the time bar. "Nearly the same amount" is the spec's word for D3/D4, never "the same". */
+/** The pair line under the hero stage. "Nearly the same amount" is the spec's word for D3/D4, never "the same". */
 export const FINDING_CAPTION = "Same stock, nearly the same amount. Market closed: no. Market open: yes.";
-
-/** The finding's way to the whole story: the refused Decision's own page. */
-export const FINDING_LINK = { label: "Read the whole night", href: decisionPath(NO.n), arrow: "→" } as const;
-
-/**
- * Chart C2, the pair's time bar: from the whole hour before the refusal to the whole hour after the allowed Decision,
- * New York time (Thu 26 Nov 8:00 pm to Fri 27 Nov 11:00 am). Positions are fractions of the span, 0 to 1, so the bar
- * draws at any width with no script.
- */
-const start = { day: noAt.etDay, min: Math.floor(noAt.minuteOfDay / 60) * 60 - 60 };
-const end = { day: yesAt.etDay, min: Math.ceil((yesAt.minuteOfDay + 1) / 60) * 60 };
-const at = (day: number, min: number) => (day - start.day) * 1440 + min - start.min;
-const span = at(end.day, end.min);
-const frac = (day: number, min: number) => at(day, min) / span;
-
-export const FINDING_BAR = {
-  /** Where NYSE opens on the allowed Decision's day: everything before it on the bar is closed. */
-  bell: frac(yesAt.etDay, OPEN.openMin),
-  bellLabel: `${clock12(OPEN.openMin)}, the bell`,
-  closedWide: `NYSE closed: ${HOLIDAY}, then night`,
-  closedNarrow: "NYSE closed",
-  pins: [
-    { kind: "refused" as const, at: frac(noAt.etDay, noAt.minuteOfDay), label: `${etDay(NO.log.blockTime).split(" ")[0]} ${clock12(noAt.minuteOfDay)}` },
-    { kind: "allowed" as const, at: frac(yesAt.etDay, yesAt.minuteOfDay), label: `${etDay(YES.log.blockTime).split(" ")[0]} ${clock12(yesAt.minuteOfDay)}` },
-  ],
-  /** The bar for a screen reader: its span, the closed hours, the bell and both Decisions, in words. */
-  label: `Time bar, New York time, from ${etDay(NO.log.blockTime)} ${clock12(start.min)} to ${etDay(YES.log.blockTime)} ${clock12(end.min)}. NYSE was closed for ${HOLIDAY}, then the night, until the bell at ${clock12(OPEN.openMin)}. Decision ${NO.n}, refused, at ${clock12(noAt.minuteOfDay)} on ${etDay(NO.log.blockTime)}, while the market was closed. Decision ${YES.n}, allowed, at ${clock12(yesAt.minuteOfDay)} on ${etDay(YES.log.blockTime)}, after the bell.`,
-} as const;

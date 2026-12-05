@@ -11,7 +11,7 @@ import { CHECK_LABELS, MOMENTS } from "@/content/engine";
 import { FACTS } from "@/content/facts";
 import { bpsText, durationText } from "@/content/format";
 import tally from "@/content/generated/journal-tally.json";
-import { HERO_DEFINITION, HERO_PLAIN } from "@/content/hero";
+import { HERO_SUB } from "@/content/hero";
 import { HERO_REASON_NEXT, HERO_REASON_TX } from "@/content/hero-reason";
 import { LIVE_CAP, mandateRows } from "@/content/mandate";
 import { REASON_MEANING_DOCS } from "@/content/reason-docs";
@@ -194,19 +194,17 @@ describe("the Basescan note (lib/live/basescan.ts)", () => {
   });
 });
 
-describe("the hero's plain line (ruling R4)", () => {
-  it("is the ruling's text, right under the H1 on a phone and under the definition from xl (amendment 1, A3)", () => {
-    expect(HERO_PLAIN).toBe(
-      "In plain words: Claude suggests stock trades; a public rulebook it can't change says yes or no; every answer stays on Base for anyone to check.",
+describe("the hero's plain line (ruling R4; amendment 2, ruling M4)", () => {
+  it("is the ruling's text without its prefix, in three sentences, right under the H1 at every width", () => {
+    expect(HERO_SUB).toBe(
+      "Claude suggests stock trades. A public rulebook it can't change says yes or no. Every answer stays on Base for anyone to check.",
     );
     const { container } = render(<Hero />);
-    const def = container.querySelector("[data-hero-definition]")!;
-    const plain = container.querySelector("[data-hero-plain]")!;
-    expect(text(def)).toBe(HERO_DEFINITION);
-    expect(text(plain)).toBe(HERO_PLAIN);
-    expect(container.querySelector("h1")!.nextElementSibling).toBe(plain);
-    expect(def.className.split(" ")).toContain("xl:row-start-2");
-    expect(plain.className.split(" ")).toContain("xl:row-start-3");
+    const sub = container.querySelector("[data-hero-sub]")!;
+    expect(text(sub)).toBe(HERO_SUB);
+    // The H1, then the block that opens with the subline.
+    expect(container.querySelector("h1")!.nextElementSibling!.firstElementChild).toBe(sub);
+    expect(container.querySelector("[data-hero-definition]")).toBeNull();
   });
 });
 

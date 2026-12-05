@@ -1,7 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { FILM } from "../content/film";
-import { FILM_CTA } from "../content/hero";
 import { LIVE_RPCS } from "../lib/live/rpc";
 import { routeLiveRpc } from "./fake-live-rpc";
 import { collectErrors, expectTapTargets, JOURNAL_RAW_URL, serveEmptyJournal } from "./helpers";
@@ -32,7 +31,7 @@ function requests(page: Page): string[] {
 /** The site's own origin, then the hosts the landing reads Base and the agent's journal from. */
 const allowedOrigins = (site: string) => [new URL(site).origin, ...LIVE_RPCS, new URL(JOURNAL_RAW_URL).origin];
 
-test("the hero's film CTA opens the band, which loads no byte of the cut before play, and the cut plays from the site", async ({
+test("the footer's film link opens the band, which loads no byte of the cut before play, and the cut plays from the site", async ({
   page,
   baseURL,
 }) => {
@@ -42,9 +41,8 @@ test("the hero's film CTA opens the band, which loads no byte of the cut before 
   await page.goto("/", { waitUntil: "networkidle" });
 
   // A real click: it opens the band, and it is the visitor's gesture that lets the page start the cut below.
-  // Since spec 2026-11-30 (landing "brief the agent first") the film is the hero's second CTA, after "Brief the agent".
-  const cta = page.locator("[data-hero-cta]").nth(1);
-  await expect(cta).toHaveText(FILM_CTA.label);
+  // Since the paper redesign (PLAN section 2) the hero's CTAs are the dare and the record; the footer opens the film.
+  const cta = page.locator("footer").getByRole("link", { name: "Watch the film" });
   await cta.click();
   await expect(page).toHaveURL(/#film$/);
   const video = page.locator("#film video");
@@ -166,10 +164,10 @@ test("nothing scrolls sideways at 360 px with the band in view", async ({ page }
 });
 
 // 2026-11-30, "the film poster on view": the poster, 52 KB, was the one image the landing fetched on arrival. Now the
-// first screen fetches none of it; the player gets it once it is within a screen of view (FilmPoster's rootMargin), and
-// once. Until then the player is an ink box, the body text's colour, never a white one.
+// first screen fetches none of it; the player gets it once it is within half a screen of view (FilmPoster's rootMargin,
+// one screen until the paper record of redesign PR 4 brought the band up), and once. Until then the player is an ink box, the body text's colour, never a white one.
 for (const vp of VIEWPORTS) {
-  test(`at ${vp.width}x${vp.height} the poster waits until the player is within a screen of view, then loads once`, async ({
+  test(`at ${vp.width}x${vp.height} the poster waits until the player is within half a screen of view, then loads once`, async ({
     page,
     baseURL,
   }) => {
@@ -195,10 +193,10 @@ for (const vp of VIEWPORTS) {
         window.scrollTo({ top: top - (1 + s) * window.innerHeight, behavior: "instant" });
       }, screens);
     const twoFrames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    await placeBelow(1.25);
+    await placeBelow(0.75);
     await twoFrames();
     await expect(video).not.toHaveAttribute("poster");
-    await placeBelow(0.75);
+    await placeBelow(0.25);
     await expect(video).toHaveAttribute("poster", FILM.poster);
     await expect.poll(() => urls.filter((u) => u === poster).length).toBe(1);
     // In view, and back up and down again: never a second request.

@@ -8,8 +8,9 @@ import { type RecordedSigil, sigilOf } from "./record";
 /**
  * The wall of marks (spec 2026-12-03, the Night Hall, section 4.2): one tile per recorded Decision, mapped over
  * DECISION_PAGES and never a typed count. Each tile's words come from its sigil (lib/sigil/record.ts), so the mark, its
- * accessible name and the tile never disagree. The record that ships is the committed snapshot; newer Decisions stay
- * live-only, in the reserved row (components/sections/WallNewer.tsx).
+ * accessible name and the tile never disagree. The record that ships is the committed snapshot. Since the paper
+ * redesign's PR 4 the landing draws its record from content/record-section.ts; /ledger's hall band and countWords
+ * still read this file, and PR 8 removes what no page uses.
  */
 
 /** Who sent a Decision, in the tile's word or two: the weighbook's sender kinds. */

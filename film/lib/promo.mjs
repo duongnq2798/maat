@@ -69,18 +69,19 @@ export const PROMO_SHOTS = Object.freeze([
         id: "record",
         kind: "page",
         path: "/",
-        label: "the landing's On the record, Thanksgiving: Decision 3's featured line under the wall of marks, from the committed record",
-        needs: '#record-featured-holiday [data-record-verdict="refused"]',
-        // Since the wall of marks (spec 2026-12-03 section 4.2) the shot opens on Decision 3's featured line, which is
-        // drawn at once, and pushes toward Decision 3's outlined tile. 16:9 films the desktop layout at 1024x576 CSS px,
-        // a 1.875x close-up of the 1920 px page, so the verdict's words read at X's desktop timeline size. The posted
-        // film is not re-cut by this change; a new cut re-checks the framing.
-        frame: { tall: { scrollTo: "#record-featured-holiday", top: 14 }, wide: { scrollTo: "#record-featured-holiday", top: 16 } },
+        label: "the landing's 01 The record, Thanksgiving: Decision 3's tile on paper, from the committed record",
+        needs: '#record [data-tile][data-n="3"] [data-tile-line][data-tone="no"]',
+        // Since the paper redesign (PLAN PR 4) the night band's featured line is gone: 01 #record draws every Decision as
+        // a tile on paper, and the shot opens on Decision 3's, whose mark stamps in as it comes on screen, and pushes
+        // toward it. 16:9 films the desktop layout at 1024x576 CSS px, a 1.875x close-up of the 1920 px page, so the
+        // tile's "No: market closed" reads at X's desktop timeline size. The posted film is not re-cut by this change; a
+        // new cut re-checks the framing.
+        frame: { tall: { scrollTo: '#record [data-tile][data-n="3"]', top: 14 }, wide: { scrollTo: '#record [data-tile][data-n="3"]', top: 16 } },
         viewport: { wide: { width: 1024, height: 576 } },
-        reads: '#record-featured-holiday [data-record-verdict="refused"] .font-semibold, #record-featured-holiday [data-record-verdict="refused"] .font-medium',
+        reads: '#record [data-tile][data-n="3"] [data-tile-line]',
         arm: "restart",
         openAt: 160,
-        push: { from: 0.3, to: 3 * BAR_SECONDS, zoom: { tall: 1.04, wide: 1.04 }, focus: '#record [data-feature="holiday"]' },
+        push: { from: 0.3, to: 3 * BAR_SECONDS, zoom: { tall: 1.04, wide: 1.04 }, focus: '#record [data-tile][data-n="3"]' },
       },
     ],
   },

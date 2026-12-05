@@ -30,13 +30,28 @@ test.beforeEach(async ({ page }) => {
   await routeLiveRpc(page, "weekend");
 });
 
-test("the landing's small links are 44 px targets, its strip has no blank band, and the Menu leads to /ledger", async ({ page }) => {
+test("the landing's small links are 44 px targets, and the Menu leads to /ledger", async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto("/");
-  const strip = page.locator("#top [data-live-strip]");
+  await page.evaluate(() => document.fonts.ready);
+  // Since the paper redesign (PLAN PR 2) the landing's first screen reads nothing: its small links are the record tape's
+  // nine Decisions and the footer's project links; the live strip's are on /now (below).
+  await expectTapTargets([
+    ...(await page.locator("#top [data-tape]").getByRole("link").all()),
+    ...(await page.getByRole("list", { name: "Project links" }).getByRole("link").all()),
+  ]);
+  const ledger = await menuToLedger(page);
+  await expect(ledger).toHaveAttribute("href", "/ledger");
+  expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
+});
+
+test("/now's strip has no blank band, and its small links are 44 px targets", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto("/now");
+  const strip = page.locator("[data-now-weigh] [data-live-strip]");
   await expect(strip).toHaveAttribute("data-live-strip", "live");
   await page.evaluate(() => document.fonts.ready);
-
   // m5: the line and its keys sit together, whatever room the reserve leaves. Since redesign H2 the keys come first,
   // right over the line, so a reading that grows the line never moves them; the room left is under the line.
   const keys = (await strip.locator("[data-readout-keys]").boundingBox())!;
@@ -44,22 +59,7 @@ test("the landing's small links are 44 px targets, its strip has no blank band, 
   expect(line.y - (keys.y + keys.height)).toBeGreaterThanOrEqual(0);
   expect(line.y - (keys.y + keys.height)).toBeLessThan(16);
   await strip.screenshot({ path: "test-results/screens/phone-strip-390.png" });
-
-  await expectTapTargets([
-    page.getByRole("link", { name: "Follow the build" }),
-    strip.getByRole("link", { name: /^All \d+ tokenized stocks/ }),
-    strip.getByRole("link", { name: /^Base block/ }),
-    page.locator("#top [data-hero-audience]").getByRole("link", { name: "agent builders" }),
-    page.locator("#top").getByRole("link", { name: "Run the tests in 5 minutes" }),
-    page.locator("[data-vault-card]").getByRole("link", { name: /Open the ledger/ }),
-    ...(await page.locator("[data-vault-card]").getByRole("link", { name: /on Basescan$/ }).all()),
-    ...(await page.getByRole("list", { name: "Project links" }).getByRole("link").all()),
-  ]);
-  await expect(page.locator("#top").getByRole("link", { name: "Run the tests in 5 minutes" })).toHaveAttribute("href", "/docs/get-started/quickstart");
-
-  const ledger = await menuToLedger(page);
-  await expect(ledger).toHaveAttribute("href", "/ledger");
-  expect((await measureFit(page)).overflow).toBeLessThanOrEqual(0);
+  await expectTapTargets([strip.getByRole("link", { name: /^Base block/ })]);
   expect(errors).toEqual([]);
 });
 

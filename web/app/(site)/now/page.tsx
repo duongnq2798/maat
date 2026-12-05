@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { LiveSnapshotProvider } from "@/components/live/LiveSnapshotProvider";
+import { LiveStrip } from "@/components/live/LiveStrip";
 import { NowBoard } from "@/components/live/NowBoard";
 import { Footer } from "@/components/sections/Footer";
 import { Nav } from "@/components/sections/Nav";
@@ -141,9 +143,10 @@ function Method() {
           <div className="flex min-w-0 flex-col gap-14">
             <Part title="One multicall at one block">
               <p className="m-0">
-                Every refresh is one <Code>eth_call</Code> to Multicall3 (<Address address={MULTICALL3} />){" "}
-                <Code>aggregate3</Code> at the latest block. Each call in it has <Code>allowFailure = true</Code>, so a call
-                that fails comes back as a failure and is judged as the contract judges it, never dropped.
+                Every refresh is one <Code>eth_call</Code> to Multicall3 (
+                <Address address={MULTICALL3} />) <Code>aggregate3</Code> at the latest block. Each call in it has{" "}
+                <Code>allowFailure = true</Code>, so a call that fails comes back as a failure and is judged as the contract judges it,
+                never dropped.
               </p>
               <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5">
                 <li>
@@ -345,7 +348,16 @@ export default function NowPage() {
               Read from Base mainnet in your browser, one block at a time. Nothing is signed, and this site has no server.
             </p>
           </div>
-          <NowBoard />
+          {/* The live strip left the landing's first screen with the paper redesign (PLAN section 3) for this page: what
+            the vault's mandate answers to a buy of each basket stock right now, and the vault's own preview of one buy at
+            the block it read (the Weighing). It and the board share the page's one reading, so one loop reads Base. It
+            spans the board's width, so the two end together and leave no white band beside the strip. */}
+          <LiveSnapshotProvider>
+            <section data-now-weigh="" aria-label="A buy right now">
+              <LiveStrip />
+            </section>
+            <NowBoard />
+          </LiveSnapshotProvider>
         </div>
         <Method />
       </main>

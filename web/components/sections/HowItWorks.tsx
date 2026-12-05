@@ -79,10 +79,10 @@ export function HowItWorks() {
     <section id="how" aria-labelledby="how-title" className="border-y border-line bg-surface-soft">
       <div className="wrap flex flex-col gap-10 py-20 md:gap-14 md:py-32">
         <SectionHeading id="how-title" layout="split" title="How the vault weighs one trade." lead={HOW_LEAD} />
-        {/* Below sm, Claude's reason for its first allowed trade shows here, not at the foot of the hero, so a phone
-            reader reaches the "why" sooner (cold read of 2026-11-28, gap 6). From sm it stays in the hero. Here its round
-            line follows the attribution, so nothing comes between the verdict and Claude's words (review of PR #120). */}
-        <HeroReason className="bg-bg sm:hidden" roundLast />
+        {/* Claude's reason for its first allowed trade (cold read of 2026-11-28, gap 6). Since the paper redesign it left the
+            hero (PLAN section 3), so this is the one place on the landing that shows it, at every width. Its round line
+            follows the attribution, so nothing comes between the verdict and Claude's words (review of PR #120). */}
+        <HeroReason className="bg-bg" roundLast />
         <ol className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,250px),1fr))] gap-4 p-0">
           {HOW_STEPS.map((s) => (
             <li key={s.n} className="card flex flex-col gap-2.5 p-5 sm:gap-3 sm:p-6">

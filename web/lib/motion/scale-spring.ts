@@ -1,7 +1,7 @@
 /**
  * The scale's geometry and its spring (the Night Hall's living band, PR 2b; the winning prototype's "Spec 6.2 draft",
- * sections 6.2.3 and 6.2.7). Shared by the server, which poses the still frame in the static HTML, and by the band's
- * motion (lib/motion/hall-scale.ts), which plays a weighing on the compositor. Pure numbers, no DOM.
+ * sections 6.2.3 and 6.2.7). The band's scale left / in the paper redesign's PR 4; the hero's replay
+ * (lib/motion/hero-scale.ts) still plays its weighings on this spring. Pure numbers, no DOM.
  *
  * Every length is in the scene's base pixels: the scene is SCENE.w wide and SCENE.h tall at scale 1, and CSS scales the
  * whole scene to its column (app/globals.css, .hs-scene), so one set of numbers serves every width.
@@ -68,32 +68,51 @@ export function panTransform(q: ScaleState, side: 0 | 1): string {
   return `translate(${dx.toFixed(2)}px,${dy.toFixed(2)}px) rotate(${(-q.u[side]).toFixed(4)}rad)`;
 }
 
+/** How a scene tunes the one spring: the hall's band uses the defaults, the paper hero (lib/motion/hero-scale.ts) its own. */
+export interface SpringTune {
+  /** When the order lands, in ms from the weighing's start. */
+  land?: number;
+  /** The chains' length in the scene's units (the pans' pendulum length is chain / 260). */
+  chain?: number;
+  /** Keep one state every `every` steps of 1/240 s: 16 is 15 Hz, 8 is 30 Hz. */
+  every?: number;
+  /** The landing's kick to the beam's speed and to the order pan's swing, in rad/s. */
+  kick?: readonly [number, number];
+  /** Until the order lands, the beam holds the pose it starts in (true), or aims level (false). */
+  hold?: boolean;
+  /** The beam's rest under a refusal, in radians. */
+  tilt?: number;
+}
+
 /**
  * The spring, simulated once per weighing at 240 Hz and kept at 15 Hz as keyframes (one every 66.7 ms), from `from`
  * until `end` ms. The beam (k 14, damping 2.25) aims level until the order lands, then a little down under its weight,
  * then at the tip level or tipped back for a refusal. Each pan is a pendulum on its chains (g 9.8, length chain/260,
- * damping 1.2) that the beam's speed drives with a coupling of 0.35. The landing kicks the beam by 0.14 rad/s.
+ * damping 1.2) that the beam's speed drives with a coupling of 0.35. The landing kicks the beam by 0.14 rad/s. A scene
+ * may tune the landing's time, the chains, the rate it keeps, the kick, the hold before the landing and the refusal's
+ * rest (SpringTune).
  */
-export function simulate(from: ScaleState, refused: boolean, tip: number, end: number): ScaleState[] {
+export function simulate(from: ScaleState, refused: boolean, tip: number, end: number, tune: SpringTune = {}): ScaleState[] {
+  const { land = LAND, chain = SCENE.chain, every = 16, kick = [0.14, 0.22], hold = false, tilt = REFUSED_TILT } = tune;
   const q: ScaleState = { th: from.th, tv: from.tv, u: [...from.u], v: [...from.v] };
   const out: ScaleState[] = [];
   const h = 1 / 240;
-  const g = 9.8 / (SCENE.chain / 260);
+  const g = 9.8 / (chain / 260);
   let landed = false;
   for (let i = 0; i * h * 1000 <= end; i++) {
     const t = i * h * 1000;
-    if (i % 16 === 0) out.push({ th: q.th, tv: q.tv, u: [q.u[0], q.u[1]], v: [q.v[0], q.v[1]] });
-    const aim = t < LAND ? 0 : t < tip ? LOADED_TILT : refused ? REFUSED_TILT : 0;
+    if (i % every === 0) out.push({ th: q.th, tv: q.tv, u: [q.u[0], q.u[1]], v: [q.v[0], q.v[1]] });
+    const aim = t < land ? (hold ? from.th : 0) : t < tip ? LOADED_TILT : refused ? tilt : 0;
     q.tv += (-14 * (q.th - aim) - 2.25 * q.tv) * h;
     q.th += q.tv * h;
     for (const k of [0, 1] as const) {
       q.v[k] += (-g * q.u[k] - 1.2 * q.v[k] - (k ? -1 : 1) * q.tv * 0.35) * h;
       q.u[k] += q.v[k] * h;
     }
-    if (!landed && t >= LAND) {
+    if (!landed && t >= land) {
       landed = true;
-      q.tv += 0.14;
-      q.v[1] += 0.22;
+      q.tv += kick[0];
+      q.v[1] += kick[1];
     }
   }
   return out;

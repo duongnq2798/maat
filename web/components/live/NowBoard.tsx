@@ -18,6 +18,7 @@ import { sessionLine } from "@/lib/live/week";
 import { AgentNote } from "./AgentNote";
 import { BlockLink, FAILED, isFresh, LiveAnnouncer, LivePill, NotLiveWhy, READING, ReadButton, Sep, type ShownState, useRetry } from "./LiveStatus";
 import { MarketWeek, type SessionLineView, type WeekDecisionsView } from "./MarketWeek";
+import { useLiveIfAny } from "./LiveSnapshotProvider";
 import { useLiveSnapshot } from "./useLiveSnapshot";
 import { TONE, VerdictLine, type VerdictTone } from "./VerdictLine";
 
@@ -289,7 +290,11 @@ export interface NowBoardProps {
  * time and no note is ever baked in.
  */
 export function NowBoard({ reader, ledger, journal, clock }: NowBoardProps) {
-  const { state, refresh, refreshing } = useLiveSnapshot({ reader });
+  // Under the page's LiveSnapshotProvider (/now since the paper redesign, which moved the landing's live strip here) the
+  // board shows the page's one reading and runs no loop of its own; alone (a test) it reads with `reader`.
+  const shared = useLiveIfAny();
+  const own = useLiveSnapshot({ reader, active: shared === null });
+  const { state, refresh, refreshing } = shared ?? own;
   const { box, onRetry } = useRetry(state, refreshing, refresh);
   const shown: ShownState | undefined = state.status === "reading" || state.status === "error" ? undefined : state;
   const tone: VerdictTone = shown === undefined || shown.status === "live" ? "ink" : "muted";
@@ -306,9 +311,10 @@ export function NowBoard({ reader, ledger, journal, clock }: NowBoardProps) {
   const line: SessionLineView | null = session === null || shown === undefined ? null : { ...session, live: shown.status === "live" };
 
   return (
-    <div data-now-board={state.status} className="flex flex-col gap-12">
+    <div id="now-board" data-now-board={state.status} className="flex flex-col gap-12">
       <div ref={box} tabIndex={-1} className={`card flex ${RESERVE} flex-col gap-4 p-5 text-[13px] leading-5 text-ink-2 sm:p-6`}>
-        <LiveAnnouncer state={state} />
+        {/* The strip's announcer is the page's one live region when the board shares its reading. */}
+        {shared === null ? <LiveAnnouncer state={state} /> : null}
         <Status state={state} refreshing={refreshing} onRetry={onRetry} onRefresh={onRefresh} />
         {shown ? (
           <p className="m-0 text-[17px] leading-7">

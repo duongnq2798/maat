@@ -110,11 +110,14 @@ function CapBar() {
  * content/rulebook.ts, which computes it from its source. From lg the lines run down two columns of the card, and the
  * chart and the band stand side by side under it, ending together (owner rule: no white gaps). Its links are plain anchors, as the landing's others are:
  * next/link would add a router chunk of about 3.3 KB gzip to the page.
+ *
+ * Since the treasury loop folded into 01 #record (paper redesign PR 4) it is the landing's last section, so it ends on
+ * a shorter padding and the footer's own (spec 2026-11-27 section 4: no empty band above "Watch it say no.").
  */
 export function Mandate() {
   return (
     <section id="mandate" aria-labelledby="mandate-title" className="border-y border-line bg-surface-soft">
-      <div className="wrap flex flex-col gap-10 py-20 md:gap-14 md:py-32">
+      <div className="wrap flex flex-col gap-10 pt-20 pb-16 md:gap-14 md:pt-32">
         <SectionHeading
           id="mandate-title"
           layout="split"

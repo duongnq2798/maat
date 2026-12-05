@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import Page from "@/app/(site)/page";
 import { AnnouncementBar } from "@/components/sections/AnnouncementBar";
 import { Hero } from "@/components/sections/Hero";
 import { Nav } from "@/components/sections/Nav";
-import { STACK, TreasuryLoop } from "@/components/sections/TreasuryLoop";
 import { ASK_OPEN } from "@/content/ask-open";
-import { HERO_AUDIENCE, HERO_DEFINITION } from "@/content/hero";
+import { ASK_CTA, HERO_AUDIENCE, HERO_DEFINITION, HERO_SUB } from "@/content/hero";
 import { SITE } from "@/lib/site";
 
 /** The bar's [short, long] phrases: CSS shows the short one below sm and the long one from sm. */
@@ -131,6 +131,20 @@ describe("nav", () => {
     for (const a of navlinks) expect(a.className).toBe("navlink max-[800px]:hidden");
   });
 
+  // On the landing the bar sits in the hero's 1568 px frame, so the mark lines up with the H1 at every width (review of
+  // PR #246: in the 1240 px wrap it sat 68 px in from the H1 at 1440 and 132 px at 1920). Other pages keep the wrap their
+  // own content uses.
+  it("shares the hero's frame on the landing and the page wrap everywhere else", () => {
+    const bar = () => screen.getByRole("navigation", { name: "Main" });
+    render(<Nav askOpen={false} />);
+    expect(bar().classList.contains("frame")).toBe(true);
+    expect(bar().classList.contains("wrap")).toBe(false);
+    cleanup();
+    render(<Nav onLanding={false} askOpen={false} />);
+    expect(bar().classList.contains("wrap")).toBe(true);
+    expect(bar().classList.contains("frame")).toBe(false);
+  });
+
   it("points its home link at the landing from any other page, and every page link as it is", () => {
     render(<Nav onLanding={false} askOpen={false} />);
     const hrefs = navLinks().all.map((a) => a.getAttribute("href"));
@@ -167,51 +181,43 @@ describe("nav", () => {
 });
 
 describe("hero", () => {
-  it("states the pitch, what Maat is, who it is for, the Weighbook and the three stats from facts", () => {
+  it("states the pitch, the plain subline, the dare and the record, with one focal point and no live reading", () => {
     render(<Hero />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("The AI agent that knows when not to trade.");
-    // Spec 2026-11-27 section 1, word for word.
+    // Spec 2026-11-27 section 1, word for word, kept for /docs (PLAN section 3): the first screen no longer prints it.
     expect(HERO_DEFINITION).toBe(
       "Maat is a vault on Base. Maat's agent proposes trades in tokenized US stocks; the vault checks each one against public rules and records yes or no onchain.",
     );
-    expect(screen.getByText(HERO_DEFINITION)).toBeInTheDocument();
-    // Cold read of 2026-11-28, gap 1, word for word: who Maat is for.
+    expect(screen.queryByText(HERO_DEFINITION)).toBeNull();
+    // Cold read of 2026-11-28, gap 1, word for word: who Maat is for. The fine print says it in short on the first screen.
     expect(HERO_AUDIENCE).toEqual({
       before: "For ",
       link: "agent builders",
       href: "#agents",
       after: ", not investors: only the owner can fund the vault.",
     });
-    expect(`${HERO_AUDIENCE.before}${HERO_AUDIENCE.link}${HERO_AUDIENCE.after}`).toBe(
-      "For agent builders, not investors: only the owner can fund the vault.",
-    );
-    expect(screen.getByRole("link", { name: "agent builders" })).toHaveAttribute("href", "#agents");
-    // Since 2026-12-02 (plan "First glance", PR C) the Weighbook replaces the three steps, which How it works keeps.
+    expect(screen.getByText(SITE.footerLine, { exact: false })).toHaveAttribute("data-fine");
+    expect(document.querySelector("[data-hero-sub]")).toHaveTextContent(HERO_SUB);
+    // The paper redesign (PLAN section 3): the Weighbook, the engine card and the live strip left the first screen.
+    expect(document.querySelector("#top [data-weighbook]")).toBeNull();
+    expect(document.querySelector("#top [data-hero-card]")).toBeNull();
+    expect(document.querySelector("#top [data-live-strip]")).toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.queryByRole("list", { name: "How a trade is weighed" })).toBeNull();
-    expect(document.querySelector("#top [data-weighbook]")).not.toBeNull();
     // The site's description is the page's meta description, no longer a line in the hero.
     expect(screen.queryByText(SITE.description)).toBeNull();
-    // Spec 2026-11-28 section 1: the spec plate left the hero for the foot of "On the record" (test/sigil-wall.test.tsx).
     expect(screen.queryByText("CHECKS PER TRADE")).toBeNull();
-    // Spec 2026-11-30 (landing "brief the agent first"): /ask first, then the film (its band follows "On the record"
-    // under the hero, spec 2026-11-28 section 2); the simulator is a text link under the steps.
+    // The dare first, in /ask's own words, then the record under the hero.
     const ctas = [...document.querySelectorAll<HTMLAnchorElement>("[data-hero-cta]")].map((a) => [a.textContent, a.getAttribute("href")]);
     expect(ctas).toEqual([
-      ["Brief the agent→", "/ask"],
-      ["Watch the film (1:40)", "#film"],
+      [`${ASK_CTA.label} →`, "/ask"],
+      ["See the record ↓", "#record"],
     ]);
-    expect(screen.getByRole("link", { name: "Try to make it say no in the simulator" })).toHaveAttribute("href", "#try");
-    expect(screen.queryByRole("link", { name: "See the vault's last decision" })).toBeNull();
-    // The vault card opens the ledger instead.
-    expect(screen.getByRole("link", { name: "Open the ledger" })).toHaveAttribute("href", "/ledger");
-    expect(screen.getByRole("link", { name: "Run the tests in 5 minutes" })).toHaveAttribute("href", SITE.quickstartUrl);
-    // The engine card opens on the mainnet vault; the fork replay is the other tab, its panel empty until it is chosen
-    // (WOW plan V1: the replay renders on click).
-    expect(screen.getByRole("tab", { name: "Base mainnet" })).toHaveAttribute("aria-selected", "true");
-    // Spec 2026-11-27 section 3: the replay's tab says when it ran and what it was.
-    expect(screen.getByRole("tab", { name: "Before mainnet (fork test)" })).toHaveAttribute("aria-selected", "false");
-    expect(screen.queryByRole("group", { name: "Choose a moment", hidden: true })).toBeNull();
-    expect(document.getElementById("engine-panel-fork")).toBeEmptyDOMElement();
+    // The stage's mono line opens the Decision it weighs.
+    expect(screen.getByRole("link", { name: "№ 3 · Thu 26 Nov, 9:14 pm New York · proposed by Claude" })).toHaveAttribute(
+      "href",
+      "/ledger/3",
+    );
     expect(document.getElementById("top")).not.toBeNull();
   });
 
@@ -225,15 +231,32 @@ describe("hero", () => {
 });
 
 describe("built on", () => {
-  // Since the landing's second pass (redesign "One balance", Q8) the stack closes the treasury loop's section instead of
-  // a band of its own: a list named "Built on", whose visible label a screen reader does not count as a name.
-  it("names the stack in text only, as a list at the foot of the treasury loop", () => {
-    render(<TreasuryLoop />);
-    const section = screen.getByRole("region", { name: "Buying is live. Its first bill is paid." });
-    const list = within(section).getByRole("list", { name: "Built on" });
-    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual([...STACK]);
-    expect(STACK).toEqual(["Base", "B20 stocks", "Chainlink", "Aerodrome", "Aave V4", "Coinbase CDP", "Claude"]);
-    expect(list.querySelectorAll("img, svg")).toHaveLength(0);
-    expect(screen.queryByRole("region", { name: "Built with" })).toBeNull();
+  // The stack closed the landing's treasury loop until the paper redesign (PLAN section 3, PR 4): the loop's heading
+  // folded into 01 #record, and the stack's home is /docs, where "How each integration was exercised" on the Base
+  // addresses page already names each one with the code that calls it and the test that exercised it. The loop's steps
+  // and its lending line are /docs/concepts/treasury-loop's.
+  const STACK = ["Base", "B20 stocks", "Chainlink", "Aerodrome", "Aave V4", "Coinbase CDP", "Claude"] as const;
+  /** How each name of the stack heads its row of that table. */
+  const ROW: Readonly<Record<(typeof STACK)[number], RegExp>> = {
+    Base: /^title: Base addresses$/m,
+    "B20 stocks": /^\| \[B20\]\([^)]+\) stocks \|/m,
+    Chainlink: /^\| \[Chainlink equity feeds\]/m,
+    Aerodrome: /^\| \[Aerodrome Slipstream\]/m,
+    "Aave V4": /^\| \[Aave V4\]/m,
+    "Coinbase CDP": /^\| \[CDP Server Wallet\]/m,
+    Claude: /^\| Claude API \|/m,
+  };
+
+  it("names every part of the stack on /docs, each with its code and test, and no longer on /", () => {
+    const docs = readFileSync("content/docs/reference/base-addresses.mdx", "utf8").split("\r\n").join("\n");
+    const table = docs.slice(docs.indexOf("\n## How each integration was exercised\n"));
+    expect(table.length).toBeLessThan(docs.length);
+    for (const name of STACK) expect(name === "Base" ? docs : table, name).toMatch(ROW[name]);
+    // Lending is built and fork-tested, and the agent's credit actions are off by default, as the loop's line said.
+    expect(readFileSync("content/docs/concepts/treasury-loop.mdx", "utf8")).toContain("Credit actions are off by default.");
+    expect(readFileSync("../agent/src/policy.ts", "utf8")).toContain("creditActions: false");
+    render(<Page />);
+    expect(screen.queryByRole("list", { name: "Built on" })).toBeNull();
+    expect(document.querySelector("section[aria-labelledby=loop-title]")).toBeNull();
   });
 });

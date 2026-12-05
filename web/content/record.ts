@@ -4,9 +4,10 @@ import { clockLabel, dayLabel } from "./format";
 import type { ReasonCode } from "./reasons";
 
 /**
- * The landing's "On the record" block. Since spec 2026-12-03 (the Night Hall, section 4.2) it is a wall of marks, one
- * per recorded Decision (components/sections/SigilWall.tsx), and these three real Decisions of the mainnet vault are the
- * stories its featured line tells (spec 2026-11-28, landing "a calmer first screen", section 2, chose them). Nothing in
+ * The record's three moments: real Decisions of the mainnet vault that the site's stories tell (spec 2026-11-28, landing
+ * "a calmer first screen", section 2, chose them; the banners and the story sentence read them). Until the paper
+ * redesign (PLAN PR 4) they were the featured line of the landing's night band; 01 #record now draws every Decision as
+ * a tile (components/sections/Record.tsx), and Claude's words of the first move to #how (PLAN PR 5). Nothing in
  * them is simulated, and nothing in them is a reading of Base. test/sigil-wall.test.tsx holds each field to a source:
  * - tx, block, intent, amount, verdict and reason to the moment's Decision log in the committed snapshot
  *   (content/generated/decisions-snapshot.json), read with the site's own decoder;
@@ -42,9 +43,8 @@ export interface RecordMoment {
 }
 
 export const RECORD_EYEBROW = "On the record";
-export const RECORD_TITLE = "Every Decision leaves a mark.";
 /**
- * The lead around its two counts, which SigilWall writes in words and marks (lib/sigil/wall.ts WALL_LEAD):
+ * The lead around its two counts, which /ledger's hall band writes in words and marks (lib/sigil/wall.ts WALL_LEAD):
  * "{N}" + afterN + "{R}" + end, as in "Nine Decisions on Base mainnet, each drawn from its own transaction hash. The
  * vault refused three."
  */
@@ -105,11 +105,11 @@ export const RECORD_MOMENTS: readonly [RecordMoment, RecordMoment, RecordMoment]
   },
 ];
 
-/** The links under the wall: every Decision on /ledger, and the other checks in the simulator. */
-export const RECORD_LINKS = [
-  { label: "Every Decision, on the ledger", href: "/ledger", arrow: "→" },
-  { label: "Price, size and the other checks: try the simulator", href: "#try", arrow: "↓" },
-] as const;
+/**
+ * The record's links: every Decision on /ledger, the path link on the right of 01 #record's rule (paper redesign, PLAN
+ * section 2). The simulator's link left the record with the night band; it moves to #ask with the simulator (PLAN PR 7).
+ */
+export const RECORD_LINKS = [{ label: "Every Decision, on the ledger", href: "/ledger", arrow: "→" }] as const;
 
 /** NYSE's regular day, from MarketCalendar.sol OPEN_MIN and CLOSE_MIN: the span the moment's day bar draws. */
 export const REGULAR_DAY = FACTS.nyseSessionMin.value;

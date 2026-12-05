@@ -78,7 +78,9 @@ import {
   validatePromo,
 } from "../../film/lib/promo.mjs";
 import { STEP_FPS, clockStep, frameMs } from "../../film/lib/stepper.mjs";
+import { DECISION_PAGES } from "../content/decision-pages";
 import { FILM } from "../content/film";
+import { RECORD_MOMENTS } from "../content/record";
 import { REPO_ROOT, readRepo } from "./helpers/solidity";
 
 // The promo's tools (film/promo/*.mjs and the libs they use), checked in CI where there is no ffmpeg, browser, network
@@ -133,14 +135,14 @@ describe("the promo's plan", () => {
     expect(first.id).toBe("thanksgiving");
     expect(WORDS.lines[first.line]).toBe("Thanksgiving. Claude proposed a buy, expecting a no. The vault said no.");
     const record = first.screens.find((s) => s.id === "record");
-    expect(record).toMatchObject({ kind: "page", path: "/", needs: '#record-featured-holiday [data-record-verdict="refused"]' });
-    // The selector names what the landing renders: the holiday moment's featured line and its verdict, and the push
-    // ends on Decision 3's tile on the wall (spec 2026-12-03 section 4.2).
-    const source = lf("web/components/sections/SigilWall.tsx");
-    expect(source).toContain("id={`record-featured-${moment.id}`}");
-    expect(source).toContain('data-record-verdict={refused ? "refused" : "allowed"}');
-    expect(source).toContain("data-feature={tile.feature ?? undefined}");
-    expect(record?.push?.focus).toBe('#record [data-feature="holiday"]');
+    expect(record).toMatchObject({ kind: "page", path: "/", needs: '#record [data-tile][data-n="3"] [data-tile-line][data-tone="no"]' });
+    // The selector names what the landing renders: 01 #record's tile of Decision 3, the Thanksgiving refusal, with its
+    // line in ember, and the push ends on that tile (paper redesign, PLAN PR 4).
+    const source = lf("web/components/sections/Record.tsx");
+    expect(source).toContain('data-tile="" data-n={tile.n} data-kind={tile.kind}');
+    expect(source).toContain('data-tile-line="" data-tone={tile.tone}');
+    expect(record?.push?.focus).toBe('#record [data-tile][data-n="3"]');
+    expect(DECISION_PAGES.find((p) => p.n === 3)?.log.transactionHash).toBe(RECORD_MOMENTS[0].txHash);
     expect(lf("web/content/record.ts")).toMatch(/id: "holiday"/);
   });
 
@@ -204,12 +206,9 @@ describe("the promo's plan", () => {
 
 describe("the size a shot is filmed at", () => {
   const record = (PROMO_SHOTS[0] as Shot).screens.find((s) => s.id === "record") as Shot["screens"][number];
-  /** SigilWall's source from its featured line on: the tiles' smaller captions come before it. */
-  const wall = lf("web/components/sections/SigilWall.tsx");
-  const source = wall.slice(wall.indexOf("function FeaturedLine"));
-  /** The CSS font size of the verdict's word and of its reason, as the featured line sets them below and from `sm`. */
-  const px = (cls: string) => Number(new RegExp(String.raw`text-\[(\d+)px\] ${cls}`).exec(source)?.[1]);
-  const smPx = Number(/font-semibold tracking-\[-0\.03em\] sm:text-\[(\d+)px\]/.exec(source)?.[1]);
+  /** The size of the tile's line, as 01 #record's rules set it at every width (components/sections/section-css.ts). */
+  const css = lf("web/components/sections/section-css.ts");
+  const line = Number(/\.rc-v \{[^}]*font-size: (\d+)px;/.exec(css)?.[1]);
 
   it("films 16:9's Thanksgiving card at a smaller viewport of the 16:9 shape, at a pixel ratio that keeps its pixels", () => {
     expect(screenViewport(record, "tall")).toEqual(FORMATS.tall.viewport);
@@ -223,22 +222,19 @@ describe("the size a shot is filmed at", () => {
     expect(screenScale(record, "wide")).toBe(FORMATS.wide.width / vp.width);
   });
 
-  it("reads the verdict's words at the size each cut is watched at, which 16:9 at its own viewport could not", () => {
-    expect(record.reads).toContain('[data-record-verdict="refused"] .font-semibold');
-    expect(record.reads).toContain('[data-record-verdict="refused"] .font-medium');
-    const word = px("font-semibold tracking-\\[-0\\.03em\\]");
-    const reason = px("font-medium");
-    expect(word > 0 && reason > 0 && smPx > 0).toBe(true);
-    // The phone layout (9:16 is 540 CSS px across, under `sm`) and the desktop one (16:9's close-up) both read.
-    const tall = [{ text: "Refused", px: word * screenScale(record, "tall") }, { text: "Market closed", px: reason * screenScale(record, "tall") }];
-    const wide = [{ text: "Refused", px: smPx * screenScale(record, "wide") }, { text: "Market closed", px: reason * screenScale(record, "wide") }];
+  it("reads the tile's words at the size each cut is watched at, which 16:9 at its own viewport could not", () => {
+    expect(record.reads).toBe('#record [data-tile][data-n="3"] [data-tile-line]');
+    expect(line).toBeGreaterThan(0);
+    // The tile's line keeps its size on a phone (9:16 is 540 CSS px across) and in 16:9's desktop close-up.
+    const tall = [{ text: "No: market closed", px: line * screenScale(record, "tall") }];
+    const wide = [{ text: "No: market closed", px: line * screenScale(record, "wide") }];
     expect(legibilityProblems({ sizes: tall, format: "tall" })).toEqual([]);
     expect(legibilityProblems({ sizes: wide, format: "wide" })).toEqual([]);
-    // At 16:9's own 1920 px viewport the reason is too small, and a push, capped at MAX_PUSH, cannot make up for it.
-    const own = reason * (FORMATS.wide.width / FORMATS.wide.viewport.width);
+    // At 16:9's own 1920 px viewport the line is too small, and a push, capped at MAX_PUSH, cannot make up for it.
+    const own = line * (FORMATS.wide.width / FORMATS.wide.viewport.width);
     expect(own * MAX_PUSH).toBeLessThan(MIN_READ_PX.wide);
-    expect(legibilityProblems({ sizes: [{ text: "Market closed", px: own }], format: "wide" })).toEqual([
-      `"Market closed" is ${own} px tall in the frame, under the ${MIN_READ_PX.wide} px it needs to read`,
+    expect(legibilityProblems({ sizes: [{ text: "No: market closed", px: own }], format: "wide" })).toEqual([
+      `"No: market closed" is ${own} px tall in the frame, under the ${MIN_READ_PX.wide} px it needs to read`,
     ]);
     expect(legibilityProblems({ sizes: [], format: "tall" })).toEqual(["the words the shot is about (reads) are not on the page"]);
   });

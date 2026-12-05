@@ -10,7 +10,7 @@ import { BUY_LEAD, buyLineText, OTHER_CHECKS, PASS_LEAD, VAULT_NOT_RUN } from ".
 import { fixtureResults, routeLiveRpc, SESSION_TS, twapOf, WEEKEND_TS, withFeed } from "./fake-live-rpc";
 import { collectErrors, measureFit, serveEmptyJournal } from "./helpers";
 
-// The live strip under the landing H1 and /now, end to end against the fake RPC of e2e/fake-live-rpc.ts: no test here
+// The live strip on /now (its home since the paper redesign, PLAN section 3; it was under the landing H1) and /now's board, end to end against the fake RPC of e2e/fake-live-rpc.ts: no test here
 // touches the network. A reading shows as LIVE only while its block is at most 120 s behind the visitor's clock, so
 // each test that expects LIVE sets the browser's clock a few seconds after the block it serves, before the page loads.
 // The clock then runs on in real time: the hook's 30 s refresh, its 8 s fetch timeout and the age of a reading behave
@@ -24,7 +24,7 @@ async function clockAfter(page: Page, blockTs: number) {
   await page.clock.install({ time: (blockTs + 5) * 1000 });
 }
 
-const strip = (page: Page) => page.locator("#top [data-live-strip]");
+const strip = (page: Page) => page.locator("[data-now-weigh] [data-live-strip]");
 
 // /now also reads the agent-journal branch for the agent's latest note; here it holds none, and GitHub is never asked.
 test.beforeEach(async ({ page }) => serveEmptyJournal(page));
@@ -56,11 +56,13 @@ async function withoutVaultRead(page: Page) {
   );
 }
 
-test("the landing's live line reads a weekend block as LIVE, says a buy would be refused with Market closed, and links /now", async ({ page }) => {
+test("/now's live strip reads a weekend block as LIVE, says a buy would be refused with Market closed, and links the board", async ({
+  page,
+}) => {
   const errors = collectErrors(page);
   await clockAfter(page, WEEKEND_TS);
   const rpc = await routeLiveRpc(page, "weekend");
-  await page.goto("/");
+  await page.goto("/now");
 
   const s = strip(page);
   await expect(s).toHaveAttribute("data-live-strip", "live");
@@ -75,11 +77,18 @@ test("the landing's live line reads a weekend block as LIVE, says a buy would be
   expect(rpc.calls()).toBeGreaterThanOrEqual(1);
 
   const all = s.getByRole("link", { name: `All ${NAV_TOKENS.length} tokenized stocks` });
-  await expect(all).toHaveAttribute("href", "/now");
+  await expect(all).toHaveAttribute("href", "#now-board");
+  // The strip lives on /now itself since the paper redesign, so its link goes down to the board, not to the page it is on.
   await all.click();
-  await expect(page).toHaveURL(/\/now$/);
+  await expect(page).toHaveURL(/\/now\/?#now-board$/);
+  await expect(page.locator("#now-board")).toBeInViewport();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Right now on Base");
   await expect(board(page)).toHaveAttribute("data-now-board", "live");
+  // The strip spans the board's width, so the two end together with no white band beside the strip (owner, 4 Dec).
+  const edges = (sel: string) => page.locator(sel).evaluate((el) => [el.getBoundingClientRect().left, el.getBoundingClientRect().right]);
+  const [weigh, all13] = [await edges("[data-now-weigh]"), await edges("[data-now-board]")];
+  expect(Math.abs(weigh[0]! - all13[0]!)).toBeLessThanOrEqual(1);
+  expect(Math.abs(weigh[1]! - all13[1]!)).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
 });
 
@@ -101,7 +110,7 @@ test("in session the live line passes the market checks for two basket tokens an
   }
   await clockAfter(page, SESSION_TS);
   await routeLiveRpc(page, { results, open: true });
-  await page.goto("/");
+  await page.goto("/now");
 
   const s = strip(page);
   await expect(s).toHaveAttribute("data-live-strip", "live");
@@ -131,7 +140,7 @@ test("in session with every market check passing, the live line names what passe
   for (const symbol of FACTS.basket.value) results = withFeed(results, symbol, twapOf(results, symbol, twapWindowSec), SESSION_TS - 10);
   await clockAfter(page, SESSION_TS);
   await routeLiveRpc(page, { results, open: true });
-  await page.goto("/");
+  await page.goto("/now");
 
   const s = strip(page);
   await expect(s).toHaveAttribute("data-live-strip", "live");
@@ -153,7 +162,7 @@ test("in session with every market check passing, the live line names what passe
   const [tokens, row] = await Promise.all([line.locator("[data-ticker-gloss]").boundingBox(), method.boundingBox()]);
   expect(row!.y).toBeGreaterThan(tokens!.y);
   expect(await method.evaluate((el) => getComputedStyle(el).fontSize)).toBe("13px");
-  const { violations } = await new AxeBuilder({ page }).include("#top").analyze();
+  const { violations } = await new AxeBuilder({ page }).include("[data-now-weigh]").analyze();
   expect(violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target.join(" ")).slice(0, 5) }))).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -163,7 +172,7 @@ test("the strip says so when both RPCs fail, and reads again on Retry", async ({
   await withoutVaultRead(page);
   await clockAfter(page, WEEKEND_TS);
   const rpc = await routeLiveRpc(page, "down");
-  await page.goto("/");
+  await page.goto("/now");
 
   const s = strip(page);
   await expect(s).toHaveAttribute("data-live-strip", "error");
@@ -193,7 +202,7 @@ test("on the page's clock the strip reads again every 30 s, and says NOT LIVE wh
   await withoutVaultRead(page);
   await clockAfter(page, WEEKEND_TS);
   const rpc = await routeLiveRpc(page, "weekend");
-  await page.goto("/");
+  await page.goto("/now");
   const s = strip(page);
   await expect(s).toHaveAttribute("data-live-strip", "live");
   expect(rpc.calls()).toBe(1);
@@ -219,7 +228,7 @@ test("the strip gives up on an RPC that does not answer in 8 s, tries the next, 
   const errors = collectErrors(page);
   await clockAfter(page, WEEKEND_TS);
   const rpc = await routeLiveRpc(page, "weekend", { hold: true });
-  await page.goto("/");
+  await page.goto("/now");
   const s = strip(page);
   await expect.poll(() => rpc.calls()).toBe(1);
 
@@ -333,8 +342,8 @@ test("the simulator's Now chip says the fork rows are not now, and links /now", 
   expect(errors).toEqual([]);
 });
 
-// Spec 5: the strip reserves its height, so the landing does not move when the reading arrives. The fake holds the
-// answer until the hero's CTAs, the first thing under the line, have been measured in the reading state. The weekend line is the shortest common one;
+// Spec 5: the strip reserves its height, so /now does not move when the reading arrives. The fake holds the answer
+// until the board, the first thing under the strip, has been measured in the reading state. The weekend line is the shortest common one;
 // the in-session line, which passes the market checks for the three basket tokens, is the tallest common one.
 for (const { scenario, name, blockTs, kind } of [
   { scenario: "weekend", name: "a weekend", blockTs: WEEKEND_TS, kind: "refuse-all" },
@@ -344,22 +353,20 @@ for (const { scenario, name, blockTs, kind } of [
     { width: 375, height: 812 },
     { width: 1280, height: 800 },
   ]) {
-    test(`the landing does not move when ${name} reading arrives, at ${width} × ${height}`, async ({ page }) => {
+    test(`/now does not move when ${name} reading arrives, at ${width} × ${height}`, async ({ page }) => {
       const errors = collectErrors(page);
       await page.setViewportSize({ width, height });
       // Reduced motion shows the hero's intro in its final state at once, so nothing but the strip can move the CTAs.
       await page.emulateMedia({ reducedMotion: "reduce" });
       await clockAfter(page, blockTs);
       const rpc = await routeLiveRpc(page, scenario, { hold: true });
-      await page.goto("/");
+      await page.goto("/now");
       await page.evaluate(() => document.fonts.ready);
 
       const s = strip(page);
-      // Spec 2026-11-30 (landing "brief the agent first"): the CTAs sit above the strip, since 2026-12-02 with the
-      // Weighbook between them, and the text links right under it, so the links are what a reading that changed the
+      // The board follows the strip's section (app/(site)/now/page.tsx), so it is what a reading that changed the
       // strip's height would move.
-      await expect(page.locator("#top [data-weighbook] + div > [data-live-strip]:first-child")).toHaveCount(1);
-      const steps = page.locator("#top [data-live-strip] + div:has(> a[href='#try'])");
+      const steps = page.locator("[data-now-weigh] + [data-now-board]");
       await expect(steps).toHaveCount(1);
       const top = () => steps.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
 
