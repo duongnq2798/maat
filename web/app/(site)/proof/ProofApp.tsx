@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ASK_OPEN } from "@/content/ask-open";
+import { ASK_OPEN, ASK_PAYMASTER } from "@/content/ask-open";
 import { HIDDEN_BRIEFS } from "@/content/ask-hidden";
 import { PROOF_SENDS } from "@/content/proof-sends";
 import { PROOF_STOPS } from "@/content/proof-stops";
@@ -15,7 +15,8 @@ import { EvidenceChip } from "@/components/ui/EvidenceChip";
 import { RpcErrorCard } from "@/components/ui/RpcErrorCard";
 import { fetchProofConfig, sameProofConfig, type ProofConfig } from "./config";
 import { countBriefs, formatCount, type ProofLists } from "./count";
-import { readProof, type ProofClient, type ProofRead } from "./load";
+import type { ProofClient, ProofRead } from "./load";
+import { readProofPaid, SPONSOR_NOTE, type PaidProofRead } from "./paid";
 import { ProofCounts } from "./ProofCounts";
 import { ProofLampContext, READING_LAMP, type ProofLampRead } from "./ProofLamp";
 import { RuleText } from "./RuleText";
@@ -64,7 +65,7 @@ function Section({ id, title, lead, children }: { id: string; title: string; lea
   );
 }
 
-type Read = { state: "reading" } | { state: "read"; proof: ProofRead } | ({ state: "error" } & RpcFailure);
+type Read = { state: "reading" } | { state: "read"; proof: PaidProofRead } | ({ state: "error" } & RpcFailure);
 
 /**
  * The counts of a recorded inbox, read from its Brief logs and the team trace in the browser; nothing is shown that
@@ -79,7 +80,10 @@ function RecordedCounts({
   fetchBriefsSnapshot,
   storage,
   onLamp,
+  paidNote,
 }: {
+  /** Printed under the fee line while Maat sponsors briefs (SPONSOR_NOTE), or null. */
+  paidNote: string | null;
   /** Row 2's lamp in the Weighbook above: what this read made of the vault's Decision logs. */
   onLamp: (lamp: ProofLampRead) => void;
   inbox: InboxDeployment;
@@ -98,7 +102,7 @@ function RecordedCounts({
     setRead({ state: "reading" });
     onLamp(READING_LAMP);
     // The snapshots are fetched while the head is read: the Brief read waits for its own, the trace for the vault's.
-    readProof(client, { inbox, deployments }, lists, controller.signal, { snapshot: fetchSnapshot(), briefs: fetchBriefsSnapshot(), storage })
+    readProofPaid(client, { inbox, deployments }, lists, controller.signal, { snapshot: fetchSnapshot(), briefs: fetchBriefsSnapshot(), storage })
       .then((proof) => {
         setRead({ state: "read", proof });
         // Every Decision log of the vault to the block the trace read, the ones the Decision lines below count.
@@ -144,7 +148,7 @@ function RecordedCounts({
           />
         )}
         {/* A failed read shows "—" on every line, never a "…" that waits for nothing. */}
-        <ProofCounts key="counts" count={null} verified={null} state={read.state === "reading" ? "reading" : "unread"} />
+        <ProofCounts key="counts" count={null} verified={null} state={read.state === "reading" ? "reading" : "unread"} paidNote={paidNote} />
       </div>
     );
   }
@@ -207,13 +211,15 @@ function RecordedCounts({
         state={proof.complete ? "counted" : "incomplete"}
         team={proof.team}
         decisions={proof.decisions}
+        paid={proof.paid}
+        paidNote={paidNote}
       />
     </div>
   );
 }
 
 /** Before deployments/README.md records the inbox: no brief exists to count, so every brief line says not deployed. */
-function NotRecorded({ lists }: { lists: ProofLists }) {
+function NotRecorded({ lists, paidNote }: { lists: ProofLists; paidNote: string | null }) {
   return (
     <div data-proof-state="not-recorded" className="flex flex-col gap-5">
       <div className="card flex flex-col gap-2 p-5 sm:p-6">
@@ -223,7 +229,7 @@ function NotRecorded({ lists }: { lists: ProofLists }) {
           is no brief to count, and every brief line below says not deployed.
         </p>
       </div>
-      <ProofCounts count={countBriefs([], lists)} verified={new Map()} state="not-deployed" />
+      <ProofCounts count={countBriefs([], lists)} verified={new Map()} state="not-deployed" paidNote={paidNote} />
     </div>
   );
 }
@@ -246,6 +252,7 @@ export function ProofApp({
   initial,
   deps = {},
   askOpen = ASK_OPEN,
+  paymaster = ASK_PAYMASTER,
   top,
   summary,
   engine,
@@ -254,6 +261,8 @@ export function ProofApp({
   initial: ProofConfig;
   deps?: ProofDeps;
   askOpen?: boolean;
+  /** content/ask-open.ts ASK_PAYMASTER: while it is set, the fee line says who sponsors /ask's briefs. */
+  paymaster?: string | null;
   /** What the page shows right under its H1, rendered on the server (page.tsx gives it the Weighbook). */
   top?: ReactNode;
   /**
@@ -280,6 +289,7 @@ export function ProofApp({
   const [fetchBriefsSnapshot] = useState(() => deps.fetchBriefsSnapshot ?? (() => fetchBriefsSnapshotJson()));
   const [storage] = useState(() => (deps.storage === undefined ? browserStorage() : deps.storage));
   const lists = deps.lists ?? LISTS;
+  const paidNote = paymaster ? SPONSOR_NOTE : null;
   // Row 2's lamp in the Weighbook under the H1, from the count's own read of the vault. With no inbox recorded nothing is
   // read, and the lamp says the counts are this build's.
   const [lamp, setLamp] = useState<ProofLampRead>(READING_LAMP);
@@ -349,9 +359,10 @@ export function ProofApp({
             fetchBriefsSnapshot={fetchBriefsSnapshot}
             storage={storage}
             onLamp={setLamp}
+            paidNote={paidNote}
           />
         ) : (
-          <NotRecorded lists={lists} />
+          <NotRecorded lists={lists} paidNote={paidNote} />
         )}
       </Section>
 

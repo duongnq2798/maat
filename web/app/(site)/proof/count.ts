@@ -234,9 +234,9 @@ export function lineText(l: ProofLine, state: LinesState): string {
 }
 
 /**
- * The report as text, one line each: the nine lines, then every Decision with its label; when counted, every outside
- * wallet with its Verified Account, every team wallet and every hidden brief; and the traced team set, when there is
- * one. scripts/recount.mjs prints exactly these lines.
+ * The report as text, one line each: the nine lines, then every Decision with its label; then `fee`, the fee line
+ * (paid.ts feeLines), when it was read; when counted, every outside wallet with its Verified Account, every team wallet
+ * and every hidden brief; and the traced team set, when there is one. scripts/recount.mjs prints exactly these lines.
  */
 export function reportLines(
   count: ProofCount,
@@ -244,11 +244,13 @@ export function reportLines(
   state: LinesState = "counted",
   team?: TeamTrace,
   decisions: DecisionCount | null = null,
+  fee: readonly string[] = [],
 ): string[] {
   const counted = state === "counted";
   return [
     ...proofLines(count, verified, decisions).map((l) => `${l.label}: ${lineText(l, state)}`),
     ...(decisions?.rows ?? []).map(decisionRowText),
+    ...fee,
     ...(counted ? count.outsideWallets : []).map((w) => {
       const uid = verifiedText(verified, w.address);
       const va = uid === "none" ? "no Verified Account" : uid === "not read" ? "Verified Account not read" : `Verified Account ${uid}`;
