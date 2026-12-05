@@ -87,17 +87,11 @@ Once the brief is on Base, its receipt follows it in the agent's public journal.
 
 ## Send with no ETH (Base Account)
 
-Since 2026-12-05 Maat pays the Base network fee of a brief sent from `/ask` with Base Account, a passkey wallet that needs no app or extension, so you need no ETH. A [paymaster](/docs/help/glossary#paymaster) is a contract that pays a smart account's fee in its place. Maat's is Coinbase Developer Platform's paymaster on Base mainnet, reached through a small proxy on Cloudflare's free plan, [`ops/paymaster-proxy`](https://github.com/duongnq2798/maat/blob/main/ops/paymaster-proxy/README.md), which holds the paymaster's key so the page never does. The brief is still your own transaction, signed by your wallet: Maat pays its fee, and nobody is paid for sending it.
+Since 2026-12-05 Maat pays the Base network fee of a brief sent from `/ask` with Base Account, a passkey wallet, so you need no ETH. A [paymaster](/docs/help/glossary#paymaster) pays the fee: Coinbase Developer Platform's, reached through a proxy on Cloudflare's free plan, [`ops/paymaster-proxy`](https://github.com/duongnq2798/maat/blob/main/ops/paymaster-proxy/README.md), which holds its key. The brief is still your own transaction, and nobody is paid for sending it.
 
-The proxy signs for one call only: `brief(text)` on `MaatInbox`, with no ether, from a Coinbase Smart Wallet. That is an account made by Coinbase's smart wallet factories, or a Base Account delegated by EIP-7702 to Coinbase's `EIP7702Proxy`, either way running Coinbase's own wallet code. The caps stack:
+The proxy signs only `brief(text)` on `MaatInbox`, with no ether, from a Coinbase Smart Wallet, including a Base Account delegated by EIP-7702 to Coinbase's `EIP7702Proxy`. It signs at most 3 times per account and 15 in all per UTC day; the paymaster pays at most 5 cents a brief, 10 cents per account a day and $3 in all. When a cap or the budget runs out, the page says so and your own wallet pays the next fee. Other wallets send as before. Setting `ASK_PAYMASTER` in `web/content/ask-open.ts` back to `null` switches it off.
 
-- the proxy signs at most 3 times per account and 15 times in all per UTC day;
-- the paymaster's policy pays at most 5 cents a brief, 10 cents per account a day and $3 in all;
-- Claude still sees at most 2 briefs per wallet a day and 20 in all, whoever paid the fee.
-
-When a cap is hit, the budget runs out or the owner switches sponsorship off, the page says so, and the next send pays the fee from your own wallet, under $0.02. A browser wallet that cannot use a paymaster sends exactly as before. The owner can switch sponsorship off at the paymaster, at the proxy, or by setting `ASK_PAYMASTER` in `web/content/ask-open.ts` back to `null`. While it is set, `/proof` says under its fee line who sponsors briefs, and counts how many briefs had their fee paid by a paymaster.
-
-On 2026-12-05 the proxy returned the paymaster's signature for a brief from the owner's new Base Account, which holds no ETH. That check sent no transaction. These docs record no sponsored brief on Base mainnet yet, so the first one is the first test of the whole path.
+On 2026-12-05 the proxy returned the paymaster's signature for a brief from the owner's new Base Account, which holds no ETH, without sending it. These docs record no sponsored brief on Base mainnet yet.
 
 ## Send one without /ask
 
