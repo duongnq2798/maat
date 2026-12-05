@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { FILM } from "../content/film";
 import { LIVE_RPCS } from "../lib/live/rpc";
 import { routeLiveRpc } from "./fake-live-rpc";
-import { collectErrors, expectTapTargets, JOURNAL_RAW_URL, serveEmptyJournal } from "./helpers";
+import { collectErrors, JOURNAL_RAW_URL, serveEmptyJournal } from "./helpers";
 
 // The film band, #film, under the hero after "On the record" (spec 2026-11-27, landing "explain in 10 seconds",
 // section 2, amended by spec 2026-11-28 section 2). The site
@@ -31,7 +31,7 @@ function requests(page: Page): string[] {
 /** The site's own origin, then the hosts the landing reads Base and the agent's journal from. */
 const allowedOrigins = (site: string) => [new URL(site).origin, ...LIVE_RPCS, new URL(JOURNAL_RAW_URL).origin];
 
-test("the footer's film link opens the band, which loads no byte of the cut before play, and the cut plays from the site", async ({
+test("the film band loads no byte of the cut before play, and the cut plays from the site", async ({
   page,
   baseURL,
 }) => {
@@ -40,11 +40,10 @@ test("the footer's film link opens the band, which loads no byte of the cut befo
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/", { waitUntil: "networkidle" });
 
-  // A real click: it opens the band, and it is the visitor's gesture that lets the page start the cut below.
-  // Since the paper redesign (PLAN section 2) the hero's CTAs are the dare and the record; the footer opens the film.
-  const cta = page.locator("footer").getByRole("link", { name: "Watch the film" });
-  await cta.click();
-  await expect(page).toHaveURL(/#film$/);
+  // The visitor scrolls to the band, 02 under the record, and clicks its title: a real gesture, which lets the page start
+  // the cut below. Since the paper redesign's PR 7 the landing's paper footer lists pages, so no link opens the band.
+  await page.locator("#film").scrollIntoViewIfNeeded();
+  await page.locator("#film-title").click();
   const video = page.locator("#film video");
   await expect(video).toBeInViewport();
   await page.waitForLoadState("networkidle");
@@ -141,10 +140,8 @@ for (const vp of VIEWPORTS) {
     // FILM.youtubeUrl is null until the owner uploads the film, so the band links nothing.
     await expect(band.getByRole("link")).toHaveCount(0);
 
-    // The footer's way back to the band.
-    const footerLink = page.locator("footer").getByRole("link", { name: "Watch the film" });
-    await expect(footerLink).toHaveAttribute("href", "#film");
-    await expectTapTargets([footerLink]);
+    // The landing's paper footer (PLAN PR 7) lists pages; the site footer of every other page keeps "Watch the film",
+    // to /#film (test/footer.test.tsx).
 
     const { violations } = await new AxeBuilder({ page }).include("#film").analyze();
     expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);

@@ -35,7 +35,7 @@ test("a visitor makes it say no, by mouse and keyboard", async ({ page }) => {
   // 329 key presses, each one a render.
   test.slow();
   const errors = collectErrors(page);
-  await page.goto("/#try");
+  await page.goto("/try");
   const ui = sim(page);
   await expect(ui.verdict).toHaveAttribute("data-verdict", "allowed");
 
@@ -102,7 +102,7 @@ async function routeVault(page: Page, opts: { preview: AskChain["preview"] } | {
 test("asking the real vault shows its typed reason beside the simulation's, from one free previewIntent", async ({ page }) => {
   const errors = collectErrors(page);
   const seen = await routeVault(page, { preview: 6 }); // MARKET_CLOSED
-  await page.goto("/#try");
+  await page.goto("/try");
   const ui = sim(page);
   // Hydrated: Post on X carries the absolute share link only once the simulator runs, so the click below lands.
   await expect(ui.root.getByRole("link", { name: "Post on X" })).toHaveAttribute("href", /&url=/);
@@ -133,7 +133,7 @@ test("asking the real vault shows its typed reason beside the simulation's, from
 test("asking the real vault fails closed with a clear line when the RPCs are down", async ({ page }) => {
   const errors = collectErrors(page);
   await routeVault(page, { down: true });
-  await page.goto("/#try");
+  await page.goto("/try");
   const ui = sim(page);
   await expect(ui.root.getByRole("link", { name: "Post on X" })).toHaveAttribute("href", /&url=/);
   const panel = ui.root.locator("[data-real-vault]");
@@ -149,7 +149,10 @@ test("asking the real vault fails closed with a clear line when the RPCs are dow
 
 test("a share link reproduces its refusal, and a broken one falls back", async ({ page }) => {
   const errors = collectErrors(page);
+  // A link shared before the simulator moved to /try (PLAN PR 7) opens the landing at #try: the landing sends it on to
+  // /try with its query, so it still reproduces its moment.
   await page.goto("/?day=2026-11-26&at=1030&buy=GOOGLc-10#try");
+  await expect(page).toHaveURL(/\/try\?day=2026-11-26&at=1030&buy=GOOGLc-10#try$/);
   const ui = sim(page);
   await expect(ui.verdict).toHaveAttribute("data-reason", "MARKET_CLOSED");
   await expect(ui.checks.nth(3)).toContainText("Thanksgiving · NYSE closed");
@@ -157,9 +160,9 @@ test("a share link reproduces its refusal, and a broken one falls back", async (
   expect(post.searchParams.get("text")).toBe(
     "I tried to buy $10 of GOOGLc on Thu 26 Nov at 10:30 ET. Maat's simulator said no: Market closed (MARKET_CLOSED).",
   );
-  expect(post.searchParams.get("url")).toBe(`${new URL(page.url()).origin}/?day=2026-11-26&at=1030&buy=GOOGLc-10#try`);
+  expect(post.searchParams.get("url")).toBe(`${new URL(page.url()).origin}/try?day=2026-11-26&at=1030&buy=GOOGLc-10#try`);
 
-  await page.goto("/?day=1999-01-01&at=9999&buy=TSLA-x&tape=junk#try");
+  await page.goto("/try?day=1999-01-01&at=9999&buy=TSLA-x&tape=junk#try");
   // The static HTML already says allowed. Only once hydrated does Post on X carry the share link, and by then the
   // broken query has been decoded, so the checks below test the fallback rather than the page before it.
   await expect(ui.root.getByRole("link", { name: "Post on X" })).toHaveAttribute("href", /&url=/);
@@ -171,7 +174,7 @@ test("a share link reproduces its refusal, and a broken one falls back", async (
 
 test("a date typed on the keyboard lands on the day", async ({ page }) => {
   const errors = collectErrors(page);
-  await page.goto("/#try");
+  await page.goto("/try");
   const ui = sim(page);
   const day = ui.root.locator("#sim-day");
   // Chromium's en-US date field has the segments month, day, year; every keystroke is a change event, and
@@ -192,7 +195,7 @@ for (const width of [360, 1024]) {
     });
     await page.setViewportSize({ width, height: 900 });
     await routeVault(page, { preview: REASONS.indexOf(LONGEST) + 1 });
-    await page.goto("/?day=2026-11-05&at=1030&buy=NVDAc-999999999.99#try");
+    await page.goto("/try?day=2026-11-05&at=1030&buy=NVDAc-999999999.99#try");
     // Widths depend on the web fonts.
     await page.evaluate(() => document.fonts.ready);
     const ui = sim(page);

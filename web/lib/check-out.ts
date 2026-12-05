@@ -6,6 +6,9 @@ import { DATA_COMPONENTS } from "./docs/data-components";
 import { INDEX_NOTE_START, markdownLines, markdownUrl } from "./docs/markdown";
 import { OG_IMAGE_SIZE, ogImageUrl } from "./docs/og";
 import { STAGE, STAGE_POSED, stageWords } from "../content/hero-stage";
+import { OLD_ANCHORS_SCRIPT } from "../content/hero";
+import { DIRECT } from "../content/rehearsal";
+import { TURN_LIMITS_TITLE } from "../content/your-turn";
 import { SITE } from "./site";
 
 /** Problems with the exported landing page; an empty list means it is ready to ship. */
@@ -34,18 +37,19 @@ export function checkExport(html: string): string[] {
   need((top.match(/class="rt-cell"/g) ?? []).length === STAGE.length, `the tape does not hold all ${STAGE.length} recorded Decisions`);
   need(top.includes(`data-fine="" class="hero-fine">${SITE.footerLine}`), "the hero's fine print does not open with SITE.footerLine");
 
-  // The simulator opens on the fork's allowed BUY; no-JS readers see that verdict in its own live region.
-  const sim = evaluate(replay(DEFAULT_SCENARIO.etDay, DEFAULT_SCENARIO.tape), DEFAULT_SCENARIO.intent);
-  const simVerdict = sim.allowed ? "allowed" : "refused";
-  const tryAt = html.indexOf(' id="try"');
-  need(tryAt >= 0, "the simulator section #try is missing");
-  need(
-    tryAt >= 0 &&
-      new RegExp(`role="status"[^>]*><div[^>]*\\sdata-verdict="${simVerdict}"[^>]*\\sdata-reason="${sim.reason}"`).test(
-        html.slice(tryAt),
-      ),
-    `the simulator's default verdict (${simVerdict} · ${sim.reason}) is not in the exported HTML`,
-  );
+  // The second layer (PLAN section 2): 05 #rehearsal's readout says in words that none got through, over its sieve, and
+  // 06 #ask closes the page with the starter briefs and what this does not prove. The simulator is /try's since PLAN PR 7
+  // (checkTryPage), and the landing sends its old anchors there, and to the docs, before it paints.
+  const rehearsal = /<section id="rehearsal"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+  need(rehearsal !== "", "the rehearsal section #rehearsal is missing");
+  need(rehearsal.includes(`<dt>Got through</dt><dd>${DIRECT.through}`), "the rehearsal's readout does not say how many got through");
+  need(rehearsal.includes('class="rh-sieve"'), "the rehearsal's sieve is not in the exported HTML");
+  const turn = /<section id="ask"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+  need(turn !== "", "the last section #ask is missing");
+  need(turn.includes(TURN_LIMITS_TITLE), `#ask does not say "${TURN_LIMITS_TITLE}"`);
+  need(!html.includes(' id="try"'), "the simulator #try is still on the landing; it is /try's");
+  need(html.includes(OLD_ANCHORS_SCRIPT), "the landing does not send its old anchors (#try, #agents, #reasons, #mandate) to their new homes");
+  need(html.includes(`<b>${SITE.footerLine}</b>`), "the footer does not open its disclaimer with SITE.footerLine in bold");
 
   // The live strip and the engine card left the landing (PLAN section 3: checkNowPage and checkProofPage hold their first
   // frames now), and no reading of Base is ever baked into the page: no live pill, no block, no verdict line.
@@ -100,6 +104,31 @@ function needDescriptionAndOgImage(html: string, need: Need): void {
   need(length >= 50 && length <= 160, `meta description is ${description === undefined ? "missing" : `${length} characters`}, want 50 to 160`);
   const og = /<meta property="og:image" content="([^"]+)"/.exec(html)?.[1];
   need(og !== undefined && /^https?:\/\//.test(og), "og:image is missing or not an absolute URL");
+}
+
+/**
+ * Problems with the exported /try page (out/try.html), the simulator's own page since PLAN PR 7: its h1, its search and
+ * link preview tags, and the simulator's default verdict, which no-JS readers see in its own live region.
+ */
+export function checkTryPage(html: string): string[] {
+  const problems: string[] = [];
+  const need = (ok: boolean, problem: string) => {
+    if (!ok) problems.push(`out/try.html: ${problem}`);
+  };
+  needDescriptionAndOgImage(html, need);
+  need(/<h1 id="try-title"[^>]*>Try to make it say no\.<\/h1>/.test(html), "its h1 is not \"Try to make it say no.\"");
+  // The simulator opens on the fork's allowed BUY; no-JS readers see that verdict in its own live region.
+  const sim = evaluate(replay(DEFAULT_SCENARIO.etDay, DEFAULT_SCENARIO.tape), DEFAULT_SCENARIO.intent);
+  const simVerdict = sim.allowed ? "allowed" : "refused";
+  const tryAt = html.indexOf(' id="try"');
+  need(tryAt >= 0, "the simulator section #try is missing");
+  need(
+    tryAt >= 0 &&
+      new RegExp(`role="status"[^>]*><div[^>]*\\sdata-verdict="${simVerdict}"[^>]*\\sdata-reason="${sim.reason}"`).test(html.slice(tryAt)),
+    `the simulator's default verdict (${simVerdict} · ${sim.reason}) is not in the exported HTML`,
+  );
+  for (const [, id] of html.matchAll(/<a[^>]*\shref="#([^"]+)"/g)) need(html.includes(` id="${id}"`), `link #${id} has no target`);
+  return problems;
 }
 
 /** The /now page's h1; its title is this, then the site's name. */

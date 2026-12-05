@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import GapIndexPage from "@/app/(site)/gap-index/page";
 import { describe, expect, it } from "vitest";
 import { PremiumChart } from "@/components/charts/PremiumChart";
 import { WeekChart } from "@/components/charts/WeekChart";
@@ -82,6 +83,18 @@ describe("Problem", () => {
     const latest = [...PUBLISHED].sort((a, b) => b.edition - a.edition)[0]!;
     const link = screen.getByRole("link", { name: `Weekend prices (Gap Index) · ${latest.title}` });
     expect(link).toHaveAttribute("href", "/gap-index");
+  });
+
+  // PLAN section 3 and PR 7: the problem cards left the landing for /gap-index, between the editions and the method,
+  // where a link to the index would point at the page it stands on.
+  it("stands on /gap-index, between the editions and the method, with no link to the page it stands on", () => {
+    const page = render(<GapIndexPage />).container;
+    const problem = page.querySelector<HTMLElement>('section[aria-labelledby="problem-title"]')!;
+    expect(problem).not.toBeNull();
+    expect(problem.querySelectorAll("article")).toHaveLength(3);
+    expect(within(problem).queryByRole("link", { name: /^Weekend prices \(Gap Index\)/ })).toBeNull();
+    const sections = [...page.querySelectorAll("main section[aria-labelledby]")].map((el) => el.getAttribute("aria-labelledby"));
+    expect(sections.indexOf("problem-title")).toBe(sections.indexOf("method-title") - 1);
   });
 });
 

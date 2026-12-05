@@ -9,6 +9,10 @@ import { andList, clockLabel, dayLabel, formatInt, pctText } from "@/content/for
 import { FEED_AGE_TOKEN, SIM_MAX_WEIGHT_BPS } from "@/content/simulator";
 import { repoFileUrl } from "@/lib/site";
 
+/**
+ * The simulator section, #try: its own page, /try, since the paper redesign (PLAN section 3 and PR 7), where its title is
+ * the page's h1. 06 #ask on the landing links it for a visitor with no wallet.
+ */
 export function TryIt() {
   const { holidays, earlyCloses } = FACTS.calendar.value;
   const lastListed = isoOfDay(WINDOW.last);
@@ -38,12 +42,13 @@ export function TryIt() {
   ];
 
   return (
-    // The landing's last section since the rulebook moved to /docs (PLAN PR 5), so it ends on a shorter padding and the
-    // footer's own (spec 2026-11-27 section 4: no empty band above "Watch it say no.").
-    <section id="try" aria-labelledby="try-title" className="border-y border-line bg-surface-soft">
-      <div className="wrap flex flex-col gap-12 pt-20 pb-16 md:pt-32">
+    // The page's one section, so it ends on a shorter padding and the footer's own (spec 2026-11-27 section 4: no empty
+    // band above "Watch it say no.").
+    <section id="try" aria-labelledby="try-title" className="border-b border-line bg-surface-soft">
+      <div className="wrap flex flex-col gap-12 pt-12 pb-16 sm:pt-16 md:pt-20">
         <SectionHeading
           id="try-title"
+          level={1}
           layout="split"
           title="Try to make it say no."
           // The evidence key's chip (story plan of 2026-12-03, P0-6) heads the lead, on a line of its own: nothing here is

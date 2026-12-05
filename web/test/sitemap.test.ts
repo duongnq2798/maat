@@ -27,10 +27,17 @@ describe("the sitemap", () => {
       ...DECISION_PAGES.map((p) => new URL(`/ledger/${p.n}`, base).href),
       new URL("/now", base).href,
       new URL("/gap-index", base).href,
+      new URL("/try", base).href,
       new URL("/proof", base).href,
       ...(ASK_OPEN ? [new URL("/ask", base).href] : []),
       new URL("/docs/overview", base).href,
     ]);
+  });
+
+  it("lists /try, the simulator's own page since the paper redesign (PLAN PR 7)", () => {
+    const sim = entries.filter((e) => new URL(e.url).pathname === "/try");
+    expect(sim).toHaveLength(1);
+    expect(sim[0]?.changeFrequency).toBe("monthly");
   });
 
   it("lists /proof, a public page whose counts are read from the inbox's logs on every visit", () => {

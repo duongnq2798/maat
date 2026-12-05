@@ -150,12 +150,13 @@ test("#top holds no live region, and after the page has read Base its still fram
   expect(drawn).toBe(served);
 });
 
-test("on a phone the ThumbBar carries the dare from the first screen, and steps aside over #try and the footer", async ({ page }) => {
+test("on a phone the ThumbBar carries the dare from the first screen, and steps aside over #ask and the footer", async ({ page }) => {
   await landing(page, 390, 844);
   const bar = page.locator("[data-thumb-bar]");
   await expect(bar).toHaveAttribute("data-thumb-bar", "shown");
   await expect(bar.getByRole("link", { name: ASK_CTA.label })).toHaveAttribute("href", ASK_CTA.href);
-  await scrollTo(page, "#try");
+  // 06 #ask holds the bar's own CTAs (PLAN PR 7; the simulator's #try stood here before it moved to /try).
+  await scrollTo(page, "#ask");
   await expect(bar).toHaveAttribute("data-thumb-bar", "hidden");
   await expect(bar).toHaveAttribute("inert", "");
   await scrollTo(page, "#how");

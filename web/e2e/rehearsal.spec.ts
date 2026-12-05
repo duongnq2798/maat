@@ -4,10 +4,11 @@ import { SIEVE } from "../content/rehearsal";
 import { routeLiveRpc } from "./fake-live-rpc";
 import { collectErrors } from "./helpers";
 
-// Rehearsal (Night Hall amendment 1, section 4 L8; chart C6 of section 5): the sieve's grid is 11 dots a row at 320 and
-// 390 and 17 at 768 and 1440, its 5 filled dots share the bottom row, every stage stays inside the card, the page never
-// scrolls sideways, the pipes stay level with that bottom row from md, and the tiles' columns end together (owner rule:
-// no white gaps). The same component stands on /proof.
+// Rehearsal (Night Hall amendment 1, section 4 L8; chart C6 of section 5), on /proof: the sieve's grid is 11 dots a row
+// at 390 and 17 at 768 and 1440, its 5 filled dots share the bottom row, every stage stays inside the card, the page
+// never scrolls sideways, the pipes stay level with that bottom row from md, and the tiles' columns end together (owner
+// rule: no white gaps). On the landing, 05 #rehearsal on paper (PLAN section 2 and PR 7): the readout over the sieve,
+// whose ticks span the figure on the vault's line, both columns ending together from 961 px.
 
 const rehearsal = (page: Page) => page.locator("#rehearsal");
 
@@ -36,16 +37,55 @@ const measure = (page: Page) =>
     };
   });
 
+for (const [width, height] of [
+  [320, 700],
+  [390, 844],
+  [768, 1024],
+  [1280, 800],
+  [1440, 900],
+  [1920, 1080],
+] as const) {
+  test(`/ at ${width} px: 05 #rehearsal's readout and sieve fit, and its columns end together`, async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    await rehearsal(page).scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const m = await rehearsal(page).evaluate((root) => {
+      const box = (sel: string) => root.querySelector(sel)!.getBoundingClientRect();
+      const cells = [...root.querySelectorAll("[data-rehearsal-readout] > div")].map((d) => d.getBoundingClientRect());
+      return {
+        text: box(".ps-text"),
+        source: box("[data-rehearsal-source]"),
+        fig: box(".rh-fig"),
+        key: box(".rh-key"),
+        sieve: box(".rh-sieve"),
+        rows: new Set(cells.map((c) => Math.round(c.top))).size,
+        cellsRight: Math.max(...cells.map((c) => c.right)),
+      };
+    });
+    // The sieve spans the figure, and nothing leaves it.
+    expect(Math.abs(m.sieve.width - m.fig.width)).toBeLessThanOrEqual(1);
+    expect(m.cellsRight).toBeLessThanOrEqual(m.fig.right + 1);
+    // Four cells in a row from 961 px, two rows of two below.
+    expect(m.rows).toBe(width >= 961 ? 1 : 2);
+    if (width >= 961) {
+      // Owner rule (no white gaps): the source line and the key end level, within 24 px, and the sieve rests on the key.
+      expect(Math.abs(m.source.bottom - m.key.bottom)).toBeLessThanOrEqual(24);
+      expect(m.key.top - m.sieve.bottom).toBeLessThanOrEqual(24);
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
 for (const [path, width, height, cols] of [
-  ["/", 320, 700, 11],
-  ["/", 390, 844, 11],
-  ["/", 768, 1024, 17],
-  ["/", 1440, 900, 17],
   ["/proof", 390, 844, 11],
   ["/proof", 768, 1024, 17],
   ["/proof", 1440, 900, 17],
 ] as const) {
-  test(`${path} at ${width} px: the sieve has ${cols} dots a row and fits`, async ({ page }) => {
+  test(`${path} at ${width} px: the card's sieve has ${cols} dots a row and fits`, async ({ page }) => {
     const errors = collectErrors(page);
     await page.setViewportSize({ width, height });
     await routeLiveRpc(page, "weekend");

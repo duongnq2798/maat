@@ -1,55 +1,40 @@
-import { render, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import Page from "@/app/(site)/page";
-import { AgentBuilders } from "@/components/sections/AgentBuilders";
+import { OLD_ANCHORS } from "@/content/hero";
 import { USAGE } from "../../skills/maat-market-guard/scripts/check.mjs";
-import { SITE } from "@/lib/site";
 
-// The landing's "For agent builders" section points other agents at the market-guard skill: /skill.md, the typed
-// reasons on this page and the skill's folder on GitHub. Its two commands are the skill's own.
+// "For agent builders" points other agents at the market-guard skill: its two chain checks, /skill.md and the skill's
+// folder on GitHub. Since the paper redesign (PLAN section 3 and PR 7) it is the docs' agent checklist's own section,
+// "Ask the vault before you trade", and the landing's old #agents anchor leads there.
 
-describe("the For agent builders section", () => {
-  // Spec 2026-11-27, landing "explain in 10 seconds", section 3: the builder section moves up from the end of the page
-  // to right after How it works, before the simulator. Since amendment 1 (section 4 L8) the rehearsal's sieve stands
-  // between How it works and this section.
-  it("follows How it works and the rehearsal in the landing's main, before the simulator", () => {
+const mdx = readFileSync(join(__dirname, "../content/docs/concepts/agent-checklist.mdx"), "utf8");
+/** The checklist's "Ask the vault before you trade" section, to the next heading or the end. */
+const section = mdx.slice(mdx.indexOf("## Ask the vault before you trade"));
+
+describe("the builders' section, on the docs' agent checklist", () => {
+  it("leaves the landing, whose old #agents anchor leads to the section's heading", () => {
     const main = render(<Page />).container.querySelector("main")!;
-    const agents = main.querySelector(":scope > #agents")!;
-    expect(agents.previousElementSibling?.id).toBe("rehearsal");
-    expect(agents.previousElementSibling?.previousElementSibling?.id).toBe("how");
-    expect(agents.nextElementSibling?.id).toBe("try");
+    expect(main.querySelector("#agents")).toBeNull();
+    expect(OLD_ANCHORS["#agents"]).toBe("/docs/concepts/agent-checklist#ask-the-vault-before-you-trade");
+    expect(section.startsWith("## Ask the vault before you trade\n")).toBe(true);
+    expect(section.slice(3).includes("\n## ")).toBe(false);
   });
 
-  it("points its link to the refusals at the docs page that lists every one, since they left the landing (PLAN PR 5)", () => {
-    const main = render(<Page />).container.querySelector("main")!;
-    expect(main.querySelector("#reasons")).toBeNull();
-    const agents = main.querySelector(":scope > #agents")!;
-    const link = within(agents as HTMLElement).getByRole("link", { name: /See the nineteen refusals/ });
-    expect(link).toHaveAttribute("href", "/docs/concepts/refusal-codes");
-    expect(link.querySelector('[aria-hidden="true"]')?.textContent).toBe(" →");
-  });
-
-  it("names the skill, says it is read-only, and links /skill.md, the reasons and the source", () => {
-    const section = render(<AgentBuilders />).container.querySelector("#agents") as HTMLElement;
-    expect(within(section).getByRole("heading", { level: 2 })).toHaveTextContent("Ask the vault before you trade.");
-    expect(section).toHaveTextContent("For agent builders");
-    expect(section).toHaveTextContent("maat-market-guard");
-    expect(section).toHaveTextContent("No key, no wallet, no transaction");
-    expect(section).toHaveTextContent("OK or one of nineteen typed refusals");
-    expect(within(section).getByRole("link", { name: /Read \/skill\.md/ })).toHaveAttribute("href", "/skill.md");
-    expect(within(section).getByRole("link", { name: /See the nineteen refusals/ })).toHaveAttribute("href", "/docs/concepts/refusal-codes");
-    expect(within(section).getByRole("link", { name: /The skill on GitHub/ })).toHaveAttribute(
-      "href",
-      `${SITE.repoUrl}/tree/main/skills/maat-market-guard`,
-    );
+  it("says the checks are read-only and need no key, and links /skill.md and the skill's source", () => {
+    // The search index was 74 B under its gzipped budget (lib/check-out.ts) before the move, so it adds words, not a paragraph.
+    expect(section).toContain("read-only");
+    expect(section).toContain("with no dependencies or key");
+    expect(section).toContain('<a href="/skill.md">/skill.md</a>');
+    expect(section).toContain("[source](https://github.com/duongnq2798/maat/tree/main/skills/maat-market-guard)");
   });
 
   it("shows the two checks with commands the skill's usage gives", () => {
-    const section = render(<AgentBuilders />).container.querySelector("#agents") as HTMLElement;
-    const commands = [...section.querySelectorAll("code")].map((c) => c.textContent ?? "");
+    const commands = [...section.matchAll(/```sh\n([^\n]+)\n\s*```/g)].map((m) => m[1]!.trim());
     expect(commands).toEqual(["node scripts/check.mjs market", "node scripts/check.mjs preview --action BUY --token NVDAc --amount 5"]);
     expect(USAGE).toContain("node scripts/check.mjs market");
     expect(USAGE).toContain("node scripts/check.mjs preview --action");
-    expect(section.querySelectorAll("li.card")).toHaveLength(2);
   });
 });

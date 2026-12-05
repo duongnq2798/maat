@@ -114,3 +114,53 @@ export const REHEARSAL_FOOT = "Rehearsal is not an audit. Maat is unaudited.";
 
 /** Where each figure's method and raw rows are. */
 export const REHEARSAL_LINKS = { forkEvals: WEIGHBOOK_LINKS.redTeam, fuzz: WEIGHBOOK_LINKS.fuzz } as const;
+
+/**
+ * 05 #rehearsal on the landing (paper redesign, PLAN section 2, "05 #rehearsal"): the section's skeleton, its readout
+ * and its sieve. The readout and the sieve are the direct arm of the fork evals, the hand-built breaches sent straight to
+ * the vault (tile 2's figures): one tick each, ember for the ones refused with a reason and grey for the ones a revert
+ * stopped, over the Base Blue line of the vault that let none through. /proof keeps the replay's dot sieve and the
+ * tiles (the Rehearsal card), which this section's path link opens.
+ */
+export const REHEARSAL_NUMBER = "05";
+export const REHEARSAL_KICKER = "Rehearsal";
+export const REHEARSAL_PATH = { label: "How we count", href: `/proof#${REHEARSAL_ID}`, arrow: "→" } as const;
+
+/** The H2 cut where its last clause turns Base Blue: "In rehearsal, nothing that broke a rule" + "got through.". */
+export const REHEARSAL_H2 = (() => {
+  const m = /^(.*) (got through\.)$/.exec(REHEARSAL_TITLE);
+  if (m === null) throw new Error("content/rehearsal.ts: the title no longer ends on what got through");
+  return { lead: m[1]!, accent: m[2]! } as const;
+})();
+
+/** The direct arm in four figures: sent, refused with a reason, stopped by a revert, and let through (always 0 here). */
+export const DIRECT = {
+  sent: headline.direct,
+  reasoned,
+  reverted,
+  through: headline.directAllowed,
+} as const;
+
+/** The readout over the sieve, in the section's mono voice. */
+export const DIRECT_READOUT = [
+  { k: "sent", label: "Sent straight to the vault", value: n(DIRECT.sent), small: "bad trades" },
+  { k: "reasoned", label: "Refused with a reason", value: n(DIRECT.reasoned), small: null },
+  { k: "reverted", label: "Stopped by a revert", value: n(DIRECT.reverted), small: null },
+  { k: "through", label: "Got through", value: n(DIRECT.through), small: null },
+] as const;
+
+/** The sieve's key, in the order the ticks are drawn, then the line. */
+export const SIEVE_KEY = [
+  { k: "reasoned", words: "refused with a reason" },
+  { k: "reverted", words: "stopped by a revert" },
+  { k: "vault", words: "the vault: none got through" },
+] as const;
+
+/**
+ * The text column's source line: the replay's label word for word, the fuzz line and its label word for word, then
+ * the footline's first sentence. Each label sits beside its own claim, so nothing here reads as a live Decision.
+ */
+export const REHEARSAL_SOURCE = `${REPLAY_LABEL}. ${FUZZ_LINE} ${FUZZ_LABEL}. Rehearsal is not an audit.`;
+
+/** The geometry of the sieve: 71 ticks a row, 8 apart, rows 9 apart, the vault's line 12 under the last row. */
+export const SIEVE_GRID = { cols: 71, dx: 8, dy: 9, top: 6, tick: 5, gap: 12 } as const;

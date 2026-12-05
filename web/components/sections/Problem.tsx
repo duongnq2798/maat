@@ -42,7 +42,13 @@ export function splitMultiplierText(value: string): string {
   return `${m.toFixed(4)} (${pct < 0 ? "" : "+"}${pct.toFixed(2)}%)`;
 }
 
-export function Problem() {
+/**
+ * The three traps of a stock token's price, each with the rule that stops it. On /gap-index since the paper redesign
+ * (PLAN section 3 and PR 7), between the editions and the method: the index measures the first trap on Base, so the
+ * section's own link to the index, which it carried on the landing, would point at the page it stands on, and is left out
+ * there (`onGapIndex`).
+ */
+export function Problem({ onGapIndex = false }: { onGapIndex?: boolean } = {}) {
   const m = FACTS.mandate.value;
   const cooldownH = m.multiplierCooldownSec / 3600;
   return (
@@ -106,11 +112,13 @@ export function Problem() {
         </ProblemCard>
       </div>
       {/* The weekends measured on Base mainnet: the latest Gap Index edition, by its own title. The Gap Index keeps its
-          name, glossed at this first use on the landing (story plan of 2026-12-03, ruling R7). */}
-      <a href="/gap-index" className="-mt-6 self-start text-[15px] font-medium">
-        Weekend prices (Gap Index) · {PUBLISHED[0]!.title}
-        <span aria-hidden="true"> →</span>
-      </a>
+          name, glossed at this first use (story plan of 2026-12-03, ruling R7). */}
+      {onGapIndex ? null : (
+        <a href="/gap-index" className="-mt-6 self-start text-[15px] font-medium">
+          Weekend prices (Gap Index) · {PUBLISHED[0]!.title}
+          <span aria-hidden="true"> →</span>
+        </a>
+      )}
     </section>
   );
 }
