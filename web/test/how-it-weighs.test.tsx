@@ -272,8 +272,4 @@ describe("the checks' one-shot light", () => {
     expect(SECTION_CSS).toContain("[data-hw][data-hw-armed] [data-lamp-dot]{opacity:0}");
     const { container } = render(<HowItWorks />);
     expect(container.querySelector("[data-hw-armed]")).toBeNull();
-  });
-  it("switches the toggle's pills at once under reduced motion: their ink changes with no fade", () => {
-    expect(SECTION_CSS).toContain("@media (prefers-reduced-motion:reduce){.hw-opt{transition:none}}");
-  });
-});
+  });});

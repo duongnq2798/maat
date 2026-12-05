@@ -559,12 +559,6 @@ const RULES = String.raw`
       font-size: 13.5px;
     }
   }
-  /* Reduced motion: the toggle's pills change their ink at once, with no fade. */
-  @media (prefers-reduced-motion: reduce) {
-    .hw-opt {
-      transition: none;
-    }
-  }
   /* Where both picks with their numbers would not fit one row, the numbers go; each pick's name still says it. */
   @media (max-width: 379.98px) {
     .hw-opt-n {

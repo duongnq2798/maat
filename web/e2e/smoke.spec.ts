@@ -241,9 +241,9 @@ test("the landing has no serious or critical axe violations", async ({ page, bro
   const { violations } = await new AxeBuilder({ page }).analyze();
   await page.locator("#how label.hw-opt").nth(1).click();
   await expect(page.locator('#how [data-hw-panel="1"]')).toBeVisible();
-  // Axe reads the pills' colours once they have settled on the second pick, never mid-fade: the picked pill on ink,
-  // the other on paper. (Under reduced motion they switch at once; this holds wherever the emulation does not reach.)
-  // Both the fill and the words: WebKit on the runner settled the fill first and read the words mid-fade.
+  // Axe reads the pills' colours once they have settled on the second pick: the picked pill on ink, the other on
+  // paper. Under reduced motion every element crossfades its own colour over the 120 ms tick (app/globals.css, M5), so
+  // a pill's words and its number settle after the pill itself: the wait is on each, down to the number.
   const opts = page.locator("#how label.hw-opt");
   const [ink, paper, ink2] = await page.evaluate(() => {
     const probe = document.createElement("i");
@@ -254,9 +254,14 @@ test("the landing has no serious or critical axe violations", async ({ page, bro
     return [getComputedStyle(document.body).color, getComputedStyle(document.body).backgroundColor, muted];
   });
   await expect(opts.nth(1)).toHaveCSS("background-color", ink!);
-  await expect(opts.nth(1)).toHaveCSS("color", paper!);
   await expect(opts.nth(0)).toHaveCSS("background-color", paper!);
-  await expect(opts.nth(0)).toHaveCSS("color", ink2!);
+  for (const [i, words] of [
+    [1, paper!],
+    [0, ink2!],
+  ] as const) {
+    for (const part of [opts.nth(i), opts.nth(i).locator('span[aria-hidden="true"]'), opts.nth(i).locator(".hw-opt-n")])
+      await expect(part).toHaveCSS("color", words);
+  }
   const refusals = await new AxeBuilder({ page }).include("#how").analyze();
   // The fork replay is on /proof since the paper redesign (PLAN PR 2), a document of its own. Firefox's content process
   // crashes when axe-core scans the mounted replay there too (on the landing it held while the scan stayed inside
