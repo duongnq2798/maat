@@ -126,6 +126,31 @@ test.describe("at 1440 x 900", () => {
   });
 });
 
+// The figure box always stretches to the text column, so the test above cannot see a white band inside it: this one
+// measures what is drawn, the shown trade's note under the lamps against the foot of Claude's words, for both picks.
+for (const [width, height] of [
+  [1024, 768],
+  [1280, 800],
+  [1440, 900],
+  [1920, 1080],
+] as const) {
+  test(`at ${width}: the checks' note ends level with Claude's words for both trades`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    for (const i of [0, 1]) {
+      await pick(page, i).click();
+      const gap = await page.evaluate((k) => {
+        const q = document.querySelector(`#how [data-hw-quote="${k}"]`)!.getBoundingClientRect();
+        const n = document.querySelector(`#how [data-hw-panel="${k}"] [data-hw-note]`)!.getBoundingClientRect();
+        return Math.round(q.bottom - n.bottom);
+      }, i);
+      expect(Math.abs(gap), `trade ${i}: the note ends ${gap} px above Claude's words`).toBeLessThanOrEqual(24);
+    }
+  });
+}
+
 for (const [width, height] of [
   [320, 700],
   [390, 844],

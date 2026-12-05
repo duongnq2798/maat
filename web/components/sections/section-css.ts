@@ -352,14 +352,19 @@ const RULES = String.raw`
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
+  /* Two columns: the shown trade fills the figure, which stretches to the text column, and its three rows share the
+     extra height, so the note under the lamps ends level with Claude's words and no white band opens under it. */
   .hw-panel {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     gap: 14px;
   }
   .hw-checks {
     display: grid;
+    flex: 1 1 auto;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -529,6 +534,9 @@ const RULES = String.raw`
     .hw-grid > .hw-fig {
       order: 3;
       margin-top: 14px;
+    }
+    .hw-checks {
+      grid-auto-rows: auto;
     }
     .hw-grid > .ps-text > .hw-quote {
       order: 4;
