@@ -1,6 +1,6 @@
 import { checkAccount } from "./account.js";
 import { callCounter, utcDay, type DayCounterNamespace, type Limits } from "./caps.js";
-import { ConfigError, MAX_BODY_BYTES, readConfig, type ProxyConfig, type ProxyEnv } from "./config.js";
+import { BASE_RPC_FALLBACK_URL, ConfigError, MAX_BODY_BYTES, readConfig, type ProxyConfig, type ProxyEnv } from "./config.js";
 import { INVALID_PARAMS, validateRpc, type JsonRpcId } from "./validate.js";
 
 export interface Env extends ProxyEnv {
@@ -133,8 +133,12 @@ async function rpc(request: Request, env: Env, deps: Deps): Promise<Response> {
 
   // An account that already exists must be a Coinbase Smart Wallet (src/account.ts), read before any slot is taken.
   if (!checked.deploys) {
-    const account = await checkAccount(checked.sender, config.rpc, config.implementations, deps.fetch);
-    if (account === "unavailable") return rpcError(checked.id, UNAVAILABLE, UNAVAILABLE_MESSAGE);
+    const rpcs = config.rpc === BASE_RPC_FALLBACK_URL ? [config.rpc] : [config.rpc, BASE_RPC_FALLBACK_URL];
+    const account = await checkAccount(checked.sender, rpcs, config.implementations, deps.fetch);
+    if (account === "unavailable") {
+      console.error("unavailable: no Base RPC could be read for the account check");
+      return rpcError(checked.id, UNAVAILABLE, UNAVAILABLE_MESSAGE);
+    }
     if (account === "other-account") {
       return rpcError(checked.id, INVALID_PARAMS, "Only a Coinbase Smart Wallet is sponsored: this sender is another kind of account.");
     }
@@ -147,7 +151,8 @@ async function rpc(request: Request, env: Env, deps: Deps): Promise<Response> {
     let taken;
     try {
       taken = await callCounter(env.DAY_COUNTER, day, "take", checked.sender, config);
-    } catch {
+    } catch (error) {
+      console.error(`unavailable: the day counter failed: ${error instanceof Error ? error.message : "unknown"}`);
       return rpcError(checked.id, UNAVAILABLE, UNAVAILABLE_MESSAGE);
     }
     if (!taken.ok) return rpcError(checked.id, INVALID_PARAMS, capMessage((taken as { reason: string }).reason, config));
@@ -162,6 +167,7 @@ async function rpc(request: Request, env: Env, deps: Deps): Promise<Response> {
   };
 
   let answer: unknown;
+  let upstreamStatus = 0;
   try {
     const response = await deps.fetch(upstream, {
       method: "POST",
@@ -169,9 +175,11 @@ async function rpc(request: Request, env: Env, deps: Deps): Promise<Response> {
       body: JSON.stringify(checked.request),
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
+    upstreamStatus = response.status;
     answer = JSON.parse(await response.text());
-  } catch {
-    // A network error's message can name the URL, so none of it is passed on.
+  } catch (error) {
+    // A network error's message can name the URL, so none of it is passed on or logged: only its kind and the status.
+    console.error(`unavailable: upstream ${checked.method} gave no JSON (HTTP ${upstreamStatus || "none"}, ${error instanceof Error ? error.name : "unknown"})`);
     await giveBack();
     return rpcError(checked.id, UNAVAILABLE, UNAVAILABLE_MESSAGE);
   }
@@ -194,6 +202,7 @@ async function rpc(request: Request, env: Env, deps: Deps): Promise<Response> {
   const out = { jsonrpc: "2.0", id: checked.id, result };
   const serialized = JSON.stringify(out);
   if (leaks(serialized, upstream)) {
+    console.error(`unavailable: the upstream's ${checked.method} answer held part of its URL, so it was withheld`);
     await giveBack();
     return rpcError(checked.id, UNAVAILABLE, UNAVAILABLE_MESSAGE);
   }
