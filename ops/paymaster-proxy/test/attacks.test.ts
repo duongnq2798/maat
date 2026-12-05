@@ -5,7 +5,8 @@
  */
 import { encodeFunctionData, parseAbi, type Address, type Hex } from "viem";
 import { describe, expect, it } from "vitest";
-import { ENTRY_POINT_V07, MAAT_INBOX } from "../src/config.js";
+import { COINBASE_DELEGATION_CODE } from "../src/account.js";
+import { ENTRY_POINT_V07, MAAT_INBOX, SMART_WALLET_IMPLEMENTATION_V1, SMART_WALLET_IMPLEMENTATION_V1_1 } from "../src/config.js";
 import { handle, UNAVAILABLE } from "../src/handler.js";
 import { INVALID_PARAMS } from "../src/validate.js";
 import {
@@ -62,8 +63,26 @@ describe("a signature for anything but a brief from a Coinbase Smart Wallet", ()
     expect(ctx.upstream.calls).toHaveLength(0);
   });
 
-  it("is refused for an EIP-7702 account and for an address with no code and no factory", async () => {
-    const delegated = { code: `0xef0100${"44".repeat(20)}` as Hex, slot: `0x${"0".repeat(64)}` as Hex };
+  it("is accepted for a Base Account that delegates to Coinbase's EIP7702Proxy and runs Coinbase's implementation", async () => {
+    for (const implementation of [SMART_WALLET_IMPLEMENTATION_V1, SMART_WALLET_IMPLEMENTATION_V1_1]) {
+      const account = { code: COINBASE_DELEGATION_CODE as Hex, slot: smartWalletAccount(implementation).slot };
+      const ctx = setup({ chain: fakeChain({ accounts: { [SENDER.toLowerCase()]: account } }) });
+      expect((await call(ctx, brief())).json.result).toBeDefined();
+      expect(ctx.upstream.calls).toHaveLength(1);
+    }
+  });
+
+  it("is refused for a Base Account delegated to Coinbase's EIP7702Proxy but pointed at an implementation that is not Coinbase's", async () => {
+    for (const slot of [smartWalletAccount(ROGUE_IMPLEMENTATION).slot, `0x${"0".repeat(64)}` as Hex]) {
+      const account = { code: COINBASE_DELEGATION_CODE as Hex, slot };
+      const ctx = setup({ chain: fakeChain({ accounts: { [SENDER.toLowerCase()]: account } }) });
+      expect((await call(ctx, brief())).json.error.message).toMatch(/Only a Coinbase Smart Wallet is sponsored/);
+      expect(ctx.upstream.calls).toHaveLength(0);
+    }
+  });
+
+  it("is refused for an EIP-7702 account delegated anywhere else and for an address with no code and no factory", async () => {
+    const delegated = { code: `0xef0100${"44".repeat(20)}` as Hex, slot: smartWalletAccount().slot };
     const empty = { code: "0x" as Hex, slot: `0x${"0".repeat(64)}` as Hex };
     for (const account of [delegated, empty]) {
       const ctx = setup({ chain: fakeChain({ accounts: { [SENDER.toLowerCase()]: account } }) });
