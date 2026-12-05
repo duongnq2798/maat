@@ -24,11 +24,16 @@ describe("the builders' section, on the docs' agent checklist", () => {
   });
 
   it("says the checks are read-only and need no key, and links /skill.md and the skill's source", () => {
-    // The search index was 74 B under its gzipped budget (lib/check-out.ts) before the move, so it adds words, not a paragraph.
     expect(section).toContain("read-only");
+    expect(section).toContain("plain `eth_call` reads: no key, no wallet, no transaction");
     expect(section).toContain("with no dependencies or key");
     expect(section).toContain('<a href="/skill.md">/skill.md</a>');
     expect(section).toContain("[source](https://github.com/duongnq2798/maat/tree/main/skills/maat-market-guard)");
+  });
+
+  it("says what each check asks, as the landing's cards did, before its command", () => {
+    expect(section).toMatch(/`market` asks whether the NYSE session is open now, on the calendar the vault checks[^`]*:\n\n```sh\nnode scripts\/check\.mjs market\n/);
+    expect(section).toMatch(/`preview` asks whether the live vault would accept this intent now:\n\n```sh\nnode scripts\/check\.mjs preview /);
   });
 
   it("shows the two checks with commands the skill's usage gives", () => {

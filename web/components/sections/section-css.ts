@@ -941,6 +941,7 @@ const RULES = String.raw`
   .lf-links a {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     min-width: 44px;
     min-height: 44px;
     color: var(--color-ink-2);
