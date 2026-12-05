@@ -6,7 +6,7 @@ import { LandingFooter } from "@/components/sections/LandingFooter";
 import { Looks } from "@/components/sections/Looks";
 import { Nav } from "@/components/sections/Nav";
 import { RecordSection } from "@/components/sections/Record";
-import { Rehearsal } from "@/components/sections/Rehearsal";
+import { PaperRehearsal } from "@/components/sections/PaperRehearsal";
 import { YourTurn } from "@/components/sections/YourTurn";
 import { ASK_OPEN } from "@/content/ask-open";
 import { ASK_CTA, OLD_ANCHORS_SCRIPT, THUMB_TRY } from "@/content/hero";
@@ -40,7 +40,7 @@ export default function Page() {
         <Film />
         <Looks />
         <HowItWorks />
-        <Rehearsal />
+        <PaperRehearsal />
         <YourTurn />
       </main>
       <LandingFooter />

@@ -2,28 +2,19 @@ import type { CSSProperties } from "react";
 import { EvidenceChip } from "@/components/ui/EvidenceChip";
 import { formatInt } from "@/content/format";
 import {
-  DIRECT_READOUT,
   FUZZ_LABEL,
   FUZZ_LINE,
   REHEARSAL_FOOT,
-  REHEARSAL_H2,
   REHEARSAL_ID,
-  REHEARSAL_KICKER,
   REHEARSAL_LEAD,
   REHEARSAL_LINKS,
-  REHEARSAL_NUMBER,
-  REHEARSAL_PATH,
-  REHEARSAL_SOURCE,
   REHEARSAL_TITLE,
   REPLAY_LABEL,
   SIEVE,
-  SIEVE_KEY,
   SIEVE_LABEL,
   SIEVE_SENTENCE,
   TILES,
 } from "@/content/rehearsal";
-import { PaperSection } from "./PaperSection";
-import { sieveSvg } from "./rehearsal-sieve";
 import type { WeighbookDown } from "./Weighbook";
 
 const n = formatInt;
@@ -58,68 +49,15 @@ const Source = ({ surface, label }: { surface: "rehearsal-replay" | "rehearsal-f
 );
 
 /**
- * 05 #rehearsal on the landing (paper redesign, PLAN section 2, "05 #rehearsal"), on the second layer's skeleton: on the
- * left, the H2 whose last clause turns Base Blue, the Rehearsal chip with its gloss, the red-team sentence (tile 1's
- * words) and, at the column's foot, the source line with both files' labels word for word; on the right, the direct
- * arm's readout (sent straight to the vault, refused with a reason, stopped by a revert, got through) over its sieve, one
- * tick per bad trade on the vault's Base Blue line, and the sieve's key. Server-drawn in its final frame; the ticks drop
- * in once, the first time the sieve is seen (PaperSectionMotion), and nothing moves without JS or under reduced motion.
- */
-function PaperRehearsal() {
-  return (
-    <PaperSection id={REHEARSAL_ID} n={REHEARSAL_NUMBER} kicker={REHEARSAL_KICKER} path={REHEARSAL_PATH}>
-      <div className="ps-grid rh-grid">
-        <div className="ps-text">
-          <h2 id={`${REHEARSAL_ID}-title`} className="ps-h2" data-reveal="">
-            {REHEARSAL_H2.lead} <span data-tone="yes">{REHEARSAL_H2.accent}</span>
-          </h2>
-          <p className="m-0" data-reveal="">
-            <EvidenceChip surface="rehearsal-replay" />
-          </p>
-          <p className="ps-lede" data-rehearsal-tricks="" data-reveal="">
-            {TILES[0].text}
-          </p>
-          <p className="rh-src ps-push" data-rehearsal-source="" data-reveal="">
-            {REHEARSAL_SOURCE}
-          </p>
-        </div>
-        <figure data-rehearsal="" aria-labelledby="rehearsal-key" className="rh-fig">
-          <dl data-rehearsal-readout="" className="ps-readout rh-readout">
-            {DIRECT_READOUT.map((r) => (
-              <div key={r.k} data-k={r.k}>
-                <dt>{r.label}</dt>
-                <dd>
-                  {r.value}
-                  {r.small ? <small>{r.small}</small> : null}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <div data-sieve="" data-drop="" className="rh-sv" dangerouslySetInnerHTML={{ __html: sieveSvg() }} />
-          <figcaption id="rehearsal-key" className="rh-key">
-            {SIEVE_KEY.map((k) => (
-              <span key={k.k}>
-                <i aria-hidden="true" data-k={k.k} />
-                {k.words}
-              </span>
-            ))}
-          </figcaption>
-        </figure>
-      </div>
-    </PaperSection>
-  );
-}
-
-/**
- * Rehearsal (Night Hall amendment 1, section 4 L8; chart C6 of section 5): on the landing, 05 #rehearsal on paper
- * (PaperRehearsal, above); on /proof (story plan P1-6, above the counts), the card: the replay's proposals as a sieve
+ * Rehearsal (Night Hall amendment 1, section 4 L8; chart C6 of section 5) on /proof (story plan P1-6, above the
+ * counts), the card: the replay's proposals as a sieve
  * of dots, the ones that would have broken a rule filled in the vault's refuse colour, then those that reached the
  * vault, then the big 0 it let through. Two tiles follow (the red-team runs, the hand-built breaches), then the fuzz
  * line and the footline. Every figure is computed (content/rehearsal.ts), every rehearsal figure carries its chip with
- * its file's label beside it, and the chart is static: no script.
+ * its file's label beside it, and the chart is static: no script. The landing's 05 #rehearsal is ./PaperRehearsal.tsx,
+ * kept apart so /proof ships none of the paper skeleton's motion.
  */
-export function Rehearsal({ page = "landing" }: { page?: "landing" | "proof" }) {
-  if (page === "landing") return <PaperRehearsal />;
+export function Rehearsal() {
   const figure = (
     <figure data-rehearsal="" className="card m-0 flex min-w-0 flex-col gap-7 p-4 sm:gap-8 sm:p-8">
       <figcaption className="flex flex-col gap-3">

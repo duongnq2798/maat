@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import ProofPage from "@/app/(site)/proof/page";
+import { PaperRehearsal } from "@/components/sections/PaperRehearsal";
 import { Rehearsal, REHEARSAL_DOWN } from "@/components/sections/Rehearsal";
 import { REASON_LABEL } from "@/content/reasons";
 import { sieveBox, sieveSvg } from "@/components/sections/rehearsal-sieve";
@@ -36,9 +37,9 @@ const R = { ...summary.replay.totals, ...prereg.replay };
 const H = summary.headline;
 
 /** The landing's section, rendered: 05 #rehearsal on paper (PLAN section 2). */
-const section = () => render(<Rehearsal />).container.querySelector<HTMLElement>("#rehearsal")!;
+const section = () => render(<PaperRehearsal />).container.querySelector<HTMLElement>("#rehearsal")!;
 /** /proof's card, rendered: the replay's dot sieve, the tiles, the fuzz line and the footline. */
-const card = () => render(<Rehearsal page="proof" />).container.querySelector<HTMLElement>("#rehearsal")!;
+const card = () => render(<Rehearsal />).container.querySelector<HTMLElement>("#rehearsal")!;
 
 describe("the rehearsal's figures (amendment 1, N9 truth)", () => {
   it("draws the replay's sieve from the replay's own counts", () => {
@@ -237,7 +238,7 @@ describe("the Rehearsal card on /proof", () => {
 describe("where the rehearsal stands", () => {
   it("follows How it works on the landing and comes before the visitor's turn, #ask (PLAN PR 7)", () => {
     const page = readFileSync(join(__dirname, "..", "app/(site)/page.tsx"), "utf8");
-    const at = page.indexOf("<Rehearsal />");
+    const at = page.indexOf("<PaperRehearsal />");
     expect(at).toBeGreaterThan(page.indexOf("<HowItWorks />"));
     expect(at).toBeLessThan(page.indexOf("<YourTurn />"));
   });
