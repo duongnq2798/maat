@@ -56,20 +56,20 @@ describe("with no paymaster set, every wallet call /ask makes is today's, byte f
     expect(JSON.stringify(requests)).toBe(BASE_ACCOUNT_NO_CODE);
   });
 
-  it("a paymaster set to null, as content/ask-open.ts ships it, changes no byte of either Base Account request", async () => {
-    expect(ASK_PAYMASTER).toBeNull();
+  it("a paymaster set to null, as the kill switch sets content/ask-open.ts, changes no byte of either Base Account request", async () => {
     for (const [suffix, recorded] of [
       [AGENT_TEST_SUFFIX, BASE_ACCOUNT],
       [null, BASE_ACCOUNT_NO_CODE],
     ] as const) {
       const { provider, requests } = recorder();
-      await sendBriefCalls({ provider, account: ACCOUNT, inbox: INBOX, text: "hi", suffix, paymaster: ASK_PAYMASTER });
+      await sendBriefCalls({ provider, account: ACCOUNT, inbox: INBOX, text: "hi", suffix, paymaster: null });
       expect(JSON.stringify(requests)).toBe(recorded);
     }
   });
 
-  it("is what askConfig hands the page by default, so the page sends these same requests (test/ask-sponsor-send.test.tsx)", () => {
-    expect(askConfig(docsData.deployments).paymaster).toBeNull();
+  it("is what askConfig hands the page once the kill switch sets null, so the page sends these same requests (test/ask-sponsor-send.test.tsx)", () => {
+    expect(askConfig(docsData.deployments, true, null).paymaster).toBeNull();
+    expect(askConfig(docsData.deployments).paymaster).toBe(ASK_PAYMASTER);
   });
 
   it("no send path asks for capabilities or names a paymaster", () => {

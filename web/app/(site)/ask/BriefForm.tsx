@@ -5,6 +5,7 @@ import type { Address, Hash } from "viem";
 import { Balance } from "@/components/instrument/Balance";
 import { Lamp, type LampState } from "@/components/instrument/Lamp";
 import { BRIEF_PRIVATE, CAPS_LINE, GAS_LINE, GAS_LINE_SPONSORED, STARTER_BRIEFS } from "@/content/ask-dare";
+import { OWN_FEE, SPONSOR_REFUSED, SPONSOR_SAY, type OwnFeeReason } from "@/content/ask-sponsor";
 import { formatInt } from "@/content/format";
 import { basescanTx } from "@/lib/chain/basescan";
 import { briefFromFragment, briefIdsIn, checkBrief, MAX_BRIEF_BYTES, waitForReceipt, type InboxDeployment, type ReceiptWait } from "@/lib/chain/inbox";
@@ -209,7 +210,7 @@ function StatusPlace({ name, sponsor = [] }: { name: string; sponsor?: readonly 
     SAY.checking(name),
     SAY.confirm(name),
     SAY.bundled(name),
-    // While a paymaster is set: what the paymaster module says on the way (lib/wallet/sponsor.ts), once it has loaded.
+    // While a paymaster is set: what the paymaster module says on the way (lib/wallet/sponsor.ts).
     ...sponsor,
     walletErrorText({ code: 4001 }),
     <>
@@ -247,12 +248,16 @@ export interface BriefFormDeps {
 type Sponsor = typeof import("@/lib/wallet/sponsor");
 const loadSponsor = () => import("@/lib/wallet/sponsor");
 
-/** Every line the paymaster module can put in the status line for a wallet named `name`, for its place. */
-const sponsorLines = (m: Sponsor, name: string) => [
-  m.SPONSOR_SAY.checking(name),
-  m.SPONSOR_SAY.sponsored(name),
-  ...(Object.keys(m.OWN_FEE) as (keyof Sponsor["OWN_FEE"])[]).map((why) => m.SPONSOR_SAY.ownFee(name, why)),
-  m.SPONSOR_REFUSED,
+/**
+ * Every line the paymaster module can put in the status line for a wallet named `name`, for its place. The words are
+ * imported here, not read from the loaded module, so the place holds them from the first paint: added once the module
+ * loaded, the longest of them grew the place and moved what is under it (CLS above 0 at 768 px, e2e/ask.spec.ts).
+ */
+const sponsorLines = (name: string) => [
+  SPONSOR_SAY.checking(name),
+  SPONSOR_SAY.sponsored(name),
+  ...(Object.keys(OWN_FEE) as OwnFeeReason[]).map((why) => SPONSOR_SAY.ownFee(name, why)),
+  SPONSOR_REFUSED,
 ];
 
 function TxLink({ hash }: { hash: Hash }) {
@@ -444,18 +449,13 @@ export function BriefForm({
   // Said in the status line, under the Send buttons, so the note moves neither the brief nor the buttons when it appears.
   const fillNote = status.step === "idle" && filledFrom !== null && text !== "" ? filledFrom : null;
   const handedOver = useRef(0);
-  // The paymaster module, once loaded, for the status line's place; and whether the next send skips the paymaster,
-  // after the wallet said it refused one (no second prompt: the reader clicks again).
-  const [sponsor, setSponsor] = useState<Sponsor | null>(null);
+  // Whether the next send skips the paymaster, after the wallet said it refused one (no second prompt: the reader
+  // clicks again).
   const skipSponsor = useRef(false);
 
+  // While a paymaster is set, the paymaster module is fetched early, so a click does not wait for it.
   useEffect(() => {
-    if (!paymaster) return;
-    let live = true;
-    void loadSponsor().then((m) => live && setSponsor(m), () => {});
-    return () => {
-      live = false;
-    };
+    if (paymaster) void loadSponsor().catch(() => {});
   }, [paymaster]);
 
   useEffect(() => {
@@ -770,7 +770,7 @@ export function BriefForm({
               </p>
             ) : null}
           </div>
-          {held === null ? null : <StatusPlace name={held} sponsor={paymaster && sponsor ? sponsorLines(sponsor, held) : undefined} />}
+          {held === null ? null : <StatusPlace name={held} sponsor={paymaster ? sponsorLines(held) : undefined} />}
         </div>
       </div>
       {status.step === "done" && status.time && receiptOpen ? <BriefReceipt included={status.included} time={status.time} onClose={closeReceipt} follow={follow} onFollowAgain={follow.again} /> : null}

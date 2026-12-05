@@ -8,9 +8,9 @@ export const ASK_OPEN: boolean = true;
 
 /**
  * The paymaster proxy that pays a brief's network fee for a wallet that can use one (gasless plan §2.3, ERC-7677's
- * paymasterService), or null for no sponsorship. Null until the owner deploys ops/paymaster-proxy and turns it on in its
- * own pull request (plan PR-7); a kill switch sets it back to null. With null, every wallet call /ask makes is today's,
- * byte for byte (test/ask-send-unchanged.test.ts). When set, it is the proxy's public https URL: it holds no key. The
- * build serves it at /data/ask.json, beside the switch.
+ * paymasterService), or null for no sponsorship. The owner deployed ops/paymaster-proxy on Cloudflare's free plan on
+ * 2026-12-05 and turned it on in its own pull request (plan PR-7); a kill switch sets it back to null. With null, every
+ * wallet call /ask makes is today's, byte for byte (test/ask-send-unchanged.test.ts). Set, it is the proxy's public
+ * https URL: it holds no key. The build serves it at /data/ask.json, beside the switch.
  */
-export const ASK_PAYMASTER: string | null = null;
+export const ASK_PAYMASTER: string | null = "https://maat-paymaster.maatonbase.workers.dev";

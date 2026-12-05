@@ -4,7 +4,7 @@ description: Send Maat's agent a public brief through MaatInbox, from /ask, Base
 type: guide
 audience: [watcher, evaluator]
 status: fork-tested
-lastReviewed: 2026-12-03
+lastReviewed: 2026-12-05
 sources:
   - contracts/src/MaatInbox.sol
   - contracts/script/DeployMaatInbox.s.sol
@@ -22,6 +22,8 @@ sources:
   - skills/maat-market-guard/scripts/mcp.mjs
   - web/content/ask-hidden.ts
   - web/content/ask-open.ts
+  - ops/paymaster-proxy/README.md
+  - ops/paymaster-proxy/src/account.ts
   - web/components/sections/Nav.tsx
   - web/content/proof-team.ts
   - web/content/proof-sends.ts
@@ -82,6 +84,14 @@ Once the brief is on Base, its receipt follows it in the agent's public journal.
 </Step>
 
 </Steps>
+
+## Send with no ETH (Base Account)
+
+Since 2026-12-05 Maat pays the Base network fee of a brief sent from `/ask` with Base Account, a passkey wallet, so you need no ETH. A [paymaster](/docs/help/glossary#paymaster) pays the fee: Coinbase Developer Platform's, reached through a proxy on Cloudflare's free plan, [`ops/paymaster-proxy`](https://github.com/duongnq2798/maat/blob/main/ops/paymaster-proxy/README.md), which holds its key. The brief is still your own transaction, and nobody is paid for sending it.
+
+The proxy signs only `brief(text)` on `MaatInbox`, with no ether, from a Coinbase Smart Wallet, including a Base Account delegated by EIP-7702 to Coinbase's `EIP7702Proxy`. It signs at most 3 times per account and 15 in all per UTC day; the paymaster pays at most 5 cents a brief, 10 cents per account a day and $3 in all. When a cap or the budget runs out, the page says so and your own wallet pays the next fee. Other wallets send as before. Setting `ASK_PAYMASTER` in `web/content/ask-open.ts` back to `null` switches it off.
+
+On 2026-12-05 the proxy returned the paymaster's signature for a brief from the owner's new Base Account, which holds no ETH, without sending it. These docs record no sponsored brief on Base mainnet yet.
 
 ## Send one without /ask
 

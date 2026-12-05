@@ -18,7 +18,8 @@ DAILY_MAX = "15"
 ENTRY_POINTS = ""
 FACTORIES = ""
 IMPLEMENTATIONS = ""
-# The Base mainnet RPC read for an existing sender's code. Empty means Base's public RPC (src/config.ts).
+# The Base mainnet RPC read first for an existing sender's code. Empty means PublicNode's (src/config.ts); Base's own
+# public RPC is read when the first fails.
 BASE_RPC_URL = ""
 
 # One Durable Object per UTC day holds that day's counts. SQLite-backed, the kind the free plan offers.

@@ -131,7 +131,7 @@ describe("the owner's switch: /ask opens only when it is on and the inbox and th
   });
 
   it("takes a runtime config with the same switch, addresses and rows, in any hex case, as the same config", () => {
-    const c = askConfig(rows(true), true);
+    const c = askConfig(rows(true), true, null);
     expect(sameAskConfig(c, structuredClone(c))).toBe(true);
     expect(sameAskConfig(c, { ...c, inbox: { inbox: INBOX.toLowerCase() as Address, deployTx: c.inbox!.deployTx } })).toBe(true);
     expect(sameAskConfig(c, { ...c, open: false })).toBe(false);
@@ -147,9 +147,10 @@ describe("the owner's switch: /ask opens only when it is on and the inbox and th
     expect(await GET_ASK().json()).toEqual({ open: ASK_OPEN, paymaster: ASK_PAYMASTER });
   });
 
-  it("ships with no paymaster: ASK_PAYMASTER is null until the owner turns sponsorship on in its own pull request", () => {
-    expect(ASK_PAYMASTER).toBeNull();
-    expect(askConfig(rows(true)).paymaster).toBeNull();
+  it("ships with Maat's paymaster proxy, an https URL that holds no key, and askConfig hands it to the page", () => {
+    expect(ASK_PAYMASTER).toBe("https://maat-paymaster.maatonbase.workers.dev");
+    expect(askConfig(rows(true)).paymaster).toBe(ASK_PAYMASTER);
+    expect(askConfig(rows(true), true, null).paymaster).toBeNull();
   });
 
   it("reads the paymaster at runtime from /data/ask.json: https only, and none when the file leaves it out", async () => {

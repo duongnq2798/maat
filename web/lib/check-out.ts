@@ -501,10 +501,13 @@ export function docsLocalhostUrls(mdx: Iterable<string>): Set<string> {
  * on main before it, so it is now that plus about 10%. Main at 7ca02049 measured 1,046,565, 435 B under it; the branch
  * that adds `npm run verify:brief` (traction plan T7), whose reference page needs its two headings, measured 1,047,100
  * on CI with its entry cut to one line, so under the owner's rule (a gate may rise by the measured need plus at most
- * 2%, with this comment) it is now 1,048,000, the need plus 0.09%. A bigger index is a choice to make here, not an
- * accident: every reader downloads it before their first result, often on a phone.
+ * 2%, with this comment) it was 1,048,000, the need plus 0.09%. The branch that turns on /ask's paymaster (gasless plan
+ * PR-7, feat/ask-sponsor-on), whose Brief the agent section and glossary entry for "paymaster" are meant to be found,
+ * measured 1,050,631 on CI with a longer section, since cut, so under the same rule it is now 1,051,000, that need
+ * plus 0.04%. A bigger index is a choice to make here, not an accident: every reader downloads it before their first
+ * result, often on a phone.
  */
-export const SEARCH_INDEX_GZIP_BUDGET = 1_048_000;
+export const SEARCH_INDEX_GZIP_BUDGET = 1_051_000;
 
 /**
  * Problems with the exported search index (out/api/search.json): over its gzipped budget, empty, or with a result

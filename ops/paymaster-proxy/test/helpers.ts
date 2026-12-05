@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { encodeFunctionData, parseAbi, toHex, type Address, type Hex } from "viem";
 import { DayCounter, type DayCounterNamespace, type SqlLike } from "../src/caps.js";
 import {
+  BASE_RPC_FALLBACK_URL,
   BASE_RPC_URL,
   ENTRY_POINT_V06,
   ENTRY_POINT_V07,
@@ -209,7 +210,7 @@ export function setup({
   const rpc = new URL(fullEnv.BASE_RPC_URL?.trim() || BASE_RPC_URL).toString();
   const deps: Deps = {
     now: () => clock.now,
-    fetch: (url, init) => (url === rpc ? chain.fetch(url, init) : upstream.fetch(url, init)),
+    fetch: (url, init) => (url === rpc || url === BASE_RPC_FALLBACK_URL ? chain.fetch(url, init) : upstream.fetch(url, init)),
   };
   return { env: fullEnv, deps, clock, upstream, namespace, chain };
 }

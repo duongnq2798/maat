@@ -67,8 +67,10 @@ test.describe("the RPC error card", () => {
     // The nine lines of the rule: Maat offers no bounty, so there is no bounty line.
     await expect(lines).toHaveCount(9);
     for (const text of await lines.allTextContents()) expect(text).toBe("—not read");
-    // The fee line under them, a row of its own, shows the same dash.
-    await expect(page.getByTestId("proof-paid")).toHaveText("Briefs whose network fee a paymaster paid—not read");
+    // The fee line under them, a row of its own, shows the same dash, with who sponsors briefs while a paymaster is set.
+    await expect(page.getByTestId("proof-paid")).toHaveText(
+      "Briefs whose network fee a paymaster paid—not readMaat sponsors briefs sent from /ask through Coinbase Developer Platform.",
+    );
     await axeClean(page);
     await matrix(page, card, "proof");
 
