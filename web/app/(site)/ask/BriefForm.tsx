@@ -4,7 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type C
 import type { Address, Hash } from "viem";
 import { Balance } from "@/components/instrument/Balance";
 import { Lamp, type LampState } from "@/components/instrument/Lamp";
-import { BRIEF_PRIVATE, CAPS_LINE, GAS_LINE, STARTER_BRIEFS } from "@/content/ask-dare";
+import { BRIEF_PRIVATE, CAPS_LINE, GAS_LINE, GAS_LINE_SPONSORED, STARTER_BRIEFS } from "@/content/ask-dare";
 import { formatInt } from "@/content/format";
 import { basescanTx } from "@/lib/chain/basescan";
 import { briefFromFragment, briefIdsIn, checkBrief, MAX_BRIEF_BYTES, waitForReceipt, type InboxDeployment, type ReceiptWait } from "@/lib/chain/inbox";
@@ -14,7 +14,8 @@ import { weighMarks } from "@/lib/live/weigh";
 import { readBuilderCode, type BuilderCodeRead } from "@/lib/wallet/builder-code";
 import { watchWallets, type Eip1193Provider, type InjectedWallet } from "@/lib/wallet/eip6963";
 import { suffixIn } from "@/lib/wallet/suffix";
-import { bundleTxHash, declinedInWallet, ensureBase, requestAccount, sendBriefBaseAccount, sendBriefInjected, walletErrorText } from "@/lib/wallet/send";
+import { bundleTxHash, declinedInWallet, ensureBase, requestAccount, sendBriefCalls, sendBriefInjected, walletErrorText } from "@/lib/wallet/send";
+import type { SponsorPlan } from "@/lib/wallet/sponsor";
 import type { JournalRead } from "@/lib/chain/ledger";
 import { BriefReceipt, type BlockTime, type IncludedBrief } from "./BriefReceipt";
 import { CHECK_FIRST, FROM_CHECK } from "./handoff";
@@ -98,7 +99,7 @@ const SAY = {
   connecting: (name: string) => `Connecting to ${name}…`,
   checking: (name: string) => `Checking that ${name} is on Base…`,
   confirm: (name: string) => `Confirm the brief in ${name}.`,
-  bundled: "Base Account took the call. Waiting for its transaction…",
+  bundled: (name: string) => `${name} took the call. Waiting for its transaction…`,
   signed: (name: string) => `${name} signed it. Waiting for Base to include it…`,
   onBase: (brief: number, block: bigint) => `Brief #${brief} is on Base, in block ${formatInt(Number(block))}.`,
 } as const;
@@ -202,12 +203,14 @@ const TX_WORDS = <span className="font-mono text-[13px]">View the transaction on
  * (Base reverting it, no Brief log, a wait that stopped checking, a wallet's own error) can say more, and then the line
  * grows.
  */
-function StatusPlace({ name }: { name: string }) {
+function StatusPlace({ name, sponsor = [] }: { name: string; sponsor?: readonly string[] }) {
   const lines = [
     SAY.connecting(name),
     SAY.checking(name),
     SAY.confirm(name),
-    SAY.bundled,
+    SAY.bundled(name),
+    // While a paymaster is set: what the paymaster module says on the way (lib/wallet/sponsor.ts), once it has loaded.
+    ...sponsor,
     walletErrorText({ code: 4001 }),
     <>
       {SAY.signed(name)} {TX_WORDS}
@@ -236,7 +239,21 @@ export interface BriefFormDeps {
   journal?: () => Promise<JournalRead>;
   /** The follow-up's timing; FOLLOW_EVERY_MS and FOLLOW_FOR_MS by default. Only tests set it. */
   follow?: Pick<FollowOptions, "everyMs" | "forMs">;
+  /** Asks the paymaster proxy for its status; fetch by default. Only tests set it. */
+  sponsorFetch?: typeof fetch;
 }
+
+/** The paymaster module (lib/wallet/sponsor.ts): loaded with import() only while a paymaster is set. */
+type Sponsor = typeof import("@/lib/wallet/sponsor");
+const loadSponsor = () => import("@/lib/wallet/sponsor");
+
+/** Every line the paymaster module can put in the status line for a wallet named `name`, for its place. */
+const sponsorLines = (m: Sponsor, name: string) => [
+  m.SPONSOR_SAY.checking(name),
+  m.SPONSOR_SAY.sponsored(name),
+  ...(Object.keys(m.OWN_FEE) as (keyof Sponsor["OWN_FEE"])[]).map((why) => m.SPONSOR_SAY.ownFee(name, why)),
+  m.SPONSOR_REFUSED,
+];
 
 function TxLink({ hash }: { hash: Hash }) {
   return (
@@ -372,6 +389,7 @@ export function BriefForm({
   onAccount,
   onWeighed,
   handoff = null,
+  paymaster = null,
   deps = {},
 }: {
   inbox: InboxDeployment;
@@ -388,6 +406,11 @@ export function BriefForm({
    * box, to edit, and focuses it. It sends nothing. While a wallet has a brief, it waits until the box is the reader's again.
    */
   handoff?: { text: string; n: number } | null;
+  /**
+   * The paymaster proxy (content/ask-open.ts, ASK_PAYMASTER), or null. With null the send is today's, byte for byte;
+   * set, a wallet that says it can use a paymaster, while the proxy has room, sends with Maat's paymaster paying the fee.
+   */
+  paymaster?: string | null;
   deps?: BriefFormDeps;
 }) {
   const id = useId();
@@ -421,6 +444,19 @@ export function BriefForm({
   // Said in the status line, under the Send buttons, so the note moves neither the brief nor the buttons when it appears.
   const fillNote = status.step === "idle" && filledFrom !== null && text !== "" ? filledFrom : null;
   const handedOver = useRef(0);
+  // The paymaster module, once loaded, for the status line's place; and whether the next send skips the paymaster,
+  // after the wallet said it refused one (no second prompt: the reader clicks again).
+  const [sponsor, setSponsor] = useState<Sponsor | null>(null);
+  const skipSponsor = useRef(false);
+
+  useEffect(() => {
+    if (!paymaster) return;
+    let live = true;
+    void loadSponsor().then((m) => live && setSponsor(m), () => {});
+    return () => {
+      live = false;
+    };
+  }, [paymaster]);
 
   useEffect(() => {
     const watch = depsRef.current.watch ?? ((onChange) => watchWallets(window, onChange));
@@ -478,20 +514,46 @@ export function BriefForm({
       onAccount?.(account);
       const read = await (codeRead.current ?? Promise.resolve<BuilderCodeRead>({ state: "unavailable", why: "the read did not start" }));
       const suffix = read.state === "read" ? read.suffix : null;
-      let hash: Hash | null;
       if (via.kind === "injected") {
         setStatus({ step: "sign", text: SAY.checking(name) });
         await ensureBase(provider);
-        setStatus({ step: "sign", text: SAY.confirm(name) });
+      }
+      // With a paymaster set, and not just refused: ask the wallet, then the proxy (lib/wallet/sponsor.ts). With none,
+      // nothing here runs and the wallet gets today's requests.
+      const pm = paymaster && !skipSponsor.current ? paymaster : null;
+      skipSponsor.current = false;
+      const m = pm ? await loadSponsor() : null;
+      let plan: SponsorPlan | null = null;
+      if (m && pm) {
+        setStatus({ step: "sign", text: m.SPONSOR_SAY.checking(name) });
+        plan = await m.sponsorPlan(provider, account, pm, { fetchImpl: depsRef.current.sponsorFetch });
+      }
+      const sponsored = plan?.sponsored === true;
+      const ownFee = plan && !plan.sponsored && plan.why !== "wallet" ? plan.why : null;
+      setStatus({ step: "sign", text: m && sponsored ? m.SPONSOR_SAY.sponsored(name) : m && ownFee ? m.SPONSOR_SAY.ownFee(name, ownFee) : SAY.confirm(name) });
+      // A browser wallet that said it can use a paymaster speaks EIP-5792, so it sends with wallet_sendCalls, sponsored
+      // or not; any other keeps today's eth_sendTransaction.
+      const viaCalls = via.kind === "base-account" || (plan !== null && (plan.sponsored || plan.why !== "wallet"));
+      let hash: Hash | null;
+      if (!viaCalls) {
         hash = await sendBriefInjected({ provider, account, inbox: inbox.inbox, text: sent, suffix });
       } else {
-        setStatus({ step: "sign", text: SAY.confirm(name) });
-        const bundle = await sendBriefBaseAccount({ provider, account, inbox: inbox.inbox, text: sent, suffix });
+        let bundle: { id: string };
+        try {
+          bundle = await sendBriefCalls({ provider, account, inbox: inbox.inbox, text: sent, suffix, paymaster: sponsored ? pm : null });
+        } catch (e) {
+          // The paymaster did not pay: say so, and let the next click send with the reader's own fee. Never a second
+          // prompt now, and a decline in the wallet is never one of these.
+          if (!(m && sponsored && m.paymasterRefused(e))) throw e;
+          skipSponsor.current = true;
+          setStatus({ step: "error", at, stop: "failed", text: m.SPONSOR_REFUSED });
+          return;
+        }
         at = "base";
-        setStatus({ step: "base", text: SAY.bundled });
-        hash = await bundleTxHash(provider, bundle.id);
+        setStatus({ step: "base", text: SAY.bundled(name) });
+        hash = await bundleTxHash(provider, bundle.id, name);
         if (!hash) {
-          setStatus({ step: "error", at, stop: "failed", text: "Base Account did not report a transaction for the call. Check it in your wallet." });
+          setStatus({ step: "error", at, stop: "failed", text: `${name} did not report a transaction for the call. Check it in your wallet.` });
           return;
         }
       }
@@ -513,7 +575,9 @@ export function BriefForm({
         setStatus({ step: "error", at, stop: "failed", hash, text: `Included in block ${block}, but the transaction emitted no Brief from the inbox, so the brief is not in the feed.` });
         return;
       }
-      const included: IncludedBrief = { hash, block: receipt.blockNumber, brief: briefId };
+      // Sent through Maat's paymaster: Base's receipt says whether a paymaster paid (lib/chain/sponsored.ts).
+      const paid = sponsored ? await import("@/lib/chain/sponsored").then((c) => c.paymasterOf(receipt.logs, account) !== null, () => false) : false;
+      const included: IncludedBrief = { hash, block: receipt.blockNumber, brief: briefId, ...(paid ? { sponsored: true as const } : {}) };
       setStatus({ step: "done", included });
       setText((t) => (t === sent ? "" : t));
       onIncluded();
@@ -706,13 +770,13 @@ export function BriefForm({
               </p>
             ) : null}
           </div>
-          {held === null ? null : <StatusPlace name={held} />}
+          {held === null ? null : <StatusPlace name={held} sponsor={paymaster && sponsor ? sponsorLines(sponsor, held) : undefined} />}
         </div>
       </div>
       {status.step === "done" && status.time && receiptOpen ? <BriefReceipt included={status.included} time={status.time} onClose={closeReceipt} follow={follow} onFollowAgain={follow.again} /> : null}
       <div className="flex max-w-[720px] flex-col gap-1.5 border-t border-line pt-4 text-[13px] leading-relaxed">
         <p data-ask-gas="" className="m-0 text-ink-body">
-          {GAS_LINE}
+          {paymaster ? GAS_LINE_SPONSORED : GAS_LINE}
         </p>
         <p data-ask-caps="" className="m-0 text-ink-2">
           {CAPS_LINE}

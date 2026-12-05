@@ -31,6 +31,8 @@ export interface ProofRead {
   team: TeamTrace;
   /** The Decision lines, from the vault's Decision logs the trace read, or null when it read no vault. */
   decisions: DecisionCount | null;
+  /** Every Brief log read, in id order: the fee line (paid.ts) reads each one's receipt. */
+  briefs: BriefRead["briefs"];
 }
 
 /** Raw JSON-RPC over the page's client, for team.ts, which the recount runs over fetch. */
@@ -108,7 +110,7 @@ export async function readProof(
   const [read, team] = await Promise.all([scan, traceTeam(clientRpc(client), inputs, head, signal)]);
   const count = countBriefs(read.briefs, { ...lists, team: team.members });
   const problems = [...(read.complete ? [] : [SCAN_GAP]), ...team.gaps];
-  const base = { count, complete: problems.length === 0, problems, head: read.head, briefsFrom: read.fromSnapshot, team, decisions: countDecisions(team) };
+  const base = { count, complete: problems.length === 0, problems, head: read.head, briefsFrom: read.fromSnapshot, team, decisions: countDecisions(team), briefs: read.briefs };
   if (!base.complete || count.outsideWallets.length === 0) return { ...base, verified: new Map(), verifiedError: null };
   try {
     const block = await client.getBlock({ blockNumber: read.head });
