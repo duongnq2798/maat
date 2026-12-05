@@ -1,0 +1,31 @@
+# The paymaster proxy for /ask: a Cloudflare Worker on the free plan, deployed by the owner (README.md).
+# Vars only. The upstream paymaster URL holds a key: it is a secret set with `npx wrangler secret put`, never written here.
+# SPONSOR_OFF is not a var either: it is set and removed as a secret, so the kill switch needs no redeploy.
+name = "maat-paymaster"
+main = "src/index.ts"
+compatibility_date = "2026-11-15"
+workers_dev = true
+preview_urls = false
+# No usage telemetry from wrangler on the owner's machine.
+send_metrics = false
+
+[vars]
+# Paymaster signatures (pm_getPaymasterData) per sender per UTC day, and in total per UTC day.
+PER_SENDER_MAX = "3"
+DAILY_MAX = "15"
+# Optional comma-separated overrides of the defaults in src/config.ts. Empty means the defaults:
+# EntryPoint v0.6 and v0.7, Coinbase Smart Wallet factories v1.1 and v1, and their two implementations.
+ENTRY_POINTS = ""
+FACTORIES = ""
+IMPLEMENTATIONS = ""
+# The Base mainnet RPC read for an existing sender's code. Empty means Base's public RPC (src/config.ts).
+BASE_RPC_URL = ""
+
+# One Durable Object per UTC day holds that day's counts. SQLite-backed, the kind the free plan offers.
+[[durable_objects.bindings]]
+name = "DAY_COUNTER"
+class_name = "DayCounter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DayCounter"]
