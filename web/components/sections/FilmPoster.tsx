@@ -3,11 +3,13 @@
 import { useEffect } from "react";
 
 /**
- * Gives the film band's <video> its poster once the player is within a screen of view (2026-11-30, the redesign's trim
+ * Gives the film band's <video> its poster once the player is within half a screen of view (2026-11-30, the redesign's trim
  * "the film poster on view"). The poster, a 52 KB WebP, was the one image the landing fetched on arrival, at about
  * 208 ms in the audit, though the band sits screens below the first one; the static HTML now names no poster, so the
- * first paint fetches none. One IntersectionObserver watches the player, with a margin of one screen (rootMargin "100%";
- * only the top and bottom edges matter on a page that never scrolls sideways), and stops at the first hit. Every browser
+ * first paint fetches none. One IntersectionObserver watches the player, with a margin of half a screen (rootMargin
+ * "50%"; only the top and bottom edges matter on a page that never scrolls sideways), and stops at the first hit. It was
+ * one screen until the paper record (redesign PR 4) brought the band up to 0.81 screens below a 1440x900 fold and 0.59
+ * below a 1920x1080 one, where a whole screen of margin fetched the poster on arrival. Every browser
  * Next 16 builds for has one; where it is missing (jsdom), the player keeps its ink box, as it does before the poster
  * arrives, and still plays. Renders nothing.
  *
@@ -26,7 +28,7 @@ export function FilmPoster({ src }: { src: string }) {
           io.disconnect();
         }
       },
-      { rootMargin: "100%" },
+      { rootMargin: "50%" },
     );
     io.observe(video);
     return () => io.disconnect();

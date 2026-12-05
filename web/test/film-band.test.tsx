@@ -55,7 +55,8 @@ describe("the film band", () => {
     expect(band().querySelectorAll("iframe, embed, object, img")).toHaveLength(0);
   });
 
-  // 2026-11-30, "the film poster on view": the poster loads once the player is within a screen of view.
+  // 2026-11-30, "the film poster on view": the poster loads once the player is within half a screen of view (one screen
+  // until redesign PR 4).
   describe("the poster", () => {
     /** An IntersectionObserver the test drives: it records what it watches and reports what the test says. */
     class FakeIO {
@@ -92,7 +93,7 @@ describe("the film band", () => {
       expect(html).not.toContain(FILM.poster);
     });
 
-    it("is set once the player comes within a screen of view, and the observer stops there", () => {
+    it("is set once the player comes within half a screen of view, and the observer stops there", () => {
       vi.stubGlobal("IntersectionObserver", FakeIO);
       const { unmount } = render(<Film />);
       const video = band().querySelector("video")!;
@@ -100,8 +101,8 @@ describe("the film band", () => {
       const [io] = FakeIO.all;
       expect(FakeIO.all).toHaveLength(1);
       expect(io!.targets).toEqual([video]);
-      // One screen around the viewport: the e2e test holds the edges, 1.25 screens below and 0.75.
-      expect(io!.options).toEqual({ rootMargin: "100%" });
+      // Half a screen around the viewport: the e2e test holds the edges, 0.75 screens below and 0.25.
+      expect(io!.options).toEqual({ rootMargin: "50%" });
       io!.report(false);
       expect(video).not.toHaveAttribute("poster");
       io!.report(true);
