@@ -88,7 +88,8 @@ describe("the generator's packages", () => {
     // paper landing, which scopes the night to one band; 379,500 for the hero's finding (amendment 1, A3), under A4;
     // 384,000 for the band's living scale (PR 2b), under A4; 385,500 for How the vault weighs one trade (N5), under A4;
     // 391,000 (CSS 18,500) for the looks by day (N7), under A4; 394,500 (CSS 19,000) for the rehearsal's sieve (N9), under
-    // A4; 397,500 for the plain rulebook (N10), under A4 (e2e/weight.spec.ts says why); never for banners.
-    expect(spec).toContain("const BUDGET = { total: 397_500, js: 175_500, css: 19_000 } as const;");
+    // A4; 397,500 for the plain rulebook (N10), under A4; then down to 352,000 (JS 142,000, CSS 15,200), the measured
+    // landing plus 1%, by the paper redesign's ratchet (PLAN PR 8, ruling M7; e2e/weight.spec.ts says why); never for banners.
+    expect(spec).toContain("const BUDGET = { total: 352_000, js: 142_000, css: 15_200 } as const;");
   });
 });
