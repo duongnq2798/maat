@@ -4,6 +4,7 @@ import { FACTS, type MandateFacts } from "./facts";
 import { andList, formatInt, pctText } from "./format";
 import snapshot from "./generated/decisions-snapshot.json" with { type: "json" };
 import { LIVE_CAP, mandateRows } from "./mandate";
+import { REASON_AT, type RefusalCode } from "./reasons";
 import { DECISIONS } from "./weighbook";
 import type { CachedLog } from "@/lib/chain/cache";
 import { decodeVaultLogs, type VaultEvent } from "@/lib/chain/events";
@@ -129,6 +130,9 @@ export const RULE_LINES = ruleLines();
 /** The lending rows of the sheet: written into the mandate, built and tested on a copy of Base, not switched on. */
 export const LENDING_ROWS = mandateRows(FACTS.mandate.value).filter((r) => !RULE_LINES.some((l) => l.fields.includes(r.k)));
 
+/** The fold's summary over the lending rows. */
+export const LENDING_SUMMARY = "Lending rules: built and tested on a copy of Base, not switched on.";
+
 /** The chip under the lines (story plan section 2.10). */
 export const RULEBOOK_CHIP = "The agent's wallet can only ask; it can't change the rules.";
 
@@ -219,6 +223,7 @@ export const CAP_NOTE = `The plan: keep ${cashPct}% in cash and split the rest e
  * "What 'on the public record' means", moved to the end of the rulebook (amendment 1, L12; story plan P1-7): each line
  * with its figure, which the band sets large over it.
  */
+export const RECORD_LINES_TITLE = "What “on the public record” means";
 export const RECORD_LINES = [
   {
     figure: `${DECISIONS.hashMatched} of ${DECISIONS.claude}`,
@@ -232,3 +237,55 @@ export const RECORD_LINES = [
 ] as const;
 
 export const MANDATE_HASH_CHIP = mandateHashChip();
+
+/**
+ * One cell of "The mandate, check by check", the strip under 04 #how's checks (paper redesign, PLAN section 2, "04
+ * #how"): a limit the vault enforces, its value set large and the check that enforces it, or "The rulebook" for a rule
+ * that is not one of the nine checks. `check` is that check's number (1 to 9), from the refusal code it returns
+ * (REASON_AT), so a cell can never name a check that does not return its refusal; null for a rulebook cell.
+ */
+export interface RuleCell {
+  check: number | null;
+  value: string;
+  text: string;
+  /** Where the cell's words lead, when a page holds the rule in full. */
+  href?: string;
+}
+
+/** The check a refusal code stops at, from REASON_AT; throws for a code no check returns. */
+function checkOf(code: RefusalCode): number {
+  const at = REASON_AT[code];
+  if (!("check" in at)) throw new Error(`content/rulebook.ts: no check returns ${code}`);
+  return at.check;
+}
+
+/** A minute of the day as a dial reads it, without am or pm: 570 → "9:30", 960 → "4:00". */
+function dialTime(min: number): string {
+  return `${Math.floor(min / 60) % 12 || 12}:${String(min % 60).padStart(2, "0")}`;
+}
+
+/**
+ * The strip's eight cells: six limits, each from the deployed mandate (FACTS.mandate), the basket, the calendar or the
+ * live cap (LIVE_CAP), and tagged with the check that returns its refusal; then two rulebook cells, the typed refusals
+ * and the timelock. Values are computed here; none is typed.
+ */
+export function ruleCells(
+  m: MandateFacts = FACTS.mandate.value,
+  capBps: number = LIVE_CAP.bps,
+  basket: readonly string[] = FACTS.basket.value,
+  session: { open: number; close: number } = FACTS.nyseSessionMin.value,
+): RuleCell[] {
+  if (m.sessionMode !== "REGULAR") throw new Error(`sessionMode ${m.sessionMode}: "only while NYSE is open" no longer holds`);
+  return [
+    { check: checkOf("TOKEN_NOT_ALLOWED"), value: String(basket.length), text: `stocks only: ${basket.map(company).join(", ")}` },
+    { check: checkOf("MARKET_CLOSED"), value: `${dialTime(session.open)}–${dialTime(session.close)}`, text: "only while NYSE is open, New York time" },
+    { check: checkOf("FEED_STALE"), value: `${wholeHours(m.maxStalenessSec)} h`, text: "the official price must be younger than this" },
+    { check: checkOf("PREMIUM_TOO_HIGH"), value: pctText(m.maxPremiumBps), text: "trading price within this of the official price" },
+    { check: checkOf("SIZE_LIMIT"), value: `$${m.perTradeCapUsd}`, text: `at most a trade, and $${m.dailyCapUsd} a day` },
+    { check: checkOf("CONCENTRATION"), value: pctText(capBps), text: "no buy may take a stock past this of the vault" },
+    { check: null, value: String(FACTS.refusalCount.value), text: "typed ways to say no, each written down", href: "/docs/concepts/refusal-codes" },
+    { check: null, value: `${FACTS.timelockHours.value} h`, text: "a rule change waits in public before it counts" },
+  ];
+}
+
+export const RULE_CELLS = ruleCells();

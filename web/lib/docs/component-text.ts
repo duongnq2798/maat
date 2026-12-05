@@ -1,6 +1,20 @@
 import type { Root } from "fumadocs-core/page-tree";
 import { REASON_MEANING_DOCS } from "../../content/reason-docs";
-import { REASONS } from "../../content/reasons";
+import { REASON_LABEL, REASONS } from "../../content/reasons";
+import { LIVE_CAP } from "../../content/mandate";
+import {
+  CAP_NOTE,
+  CAP_SENTENCE,
+  CAP_BAR,
+  LENDING_ROWS,
+  LENDING_SUMMARY,
+  MANDATE_HASH_CHIP,
+  RECORD_LINES,
+  RECORD_LINES_TITLE,
+  RULE_LINES,
+  RULEBOOK_CHIP,
+} from "../../content/rulebook";
+import { bpsText } from "../../content/format";
 import { RECORDED_SIGILS } from "../sigil/record";
 import { SITE } from "../site";
 import { forkLedger, GROUP_OF, decisionEventSource, mandateTable } from "./content-data";
@@ -276,8 +290,35 @@ const factTableText: Render = (props) => {
 
 const reasonTable: Render = () =>
   mdTable(
-    ["Code", "Id", "Group", "Meaning"],
-    REASONS.map((c, i) => [link(code(c), `/docs/concepts/refusal-codes#${c.toLowerCase()}`), String(i + 1), GROUP_OF.get(c) ?? "", REASON_MEANING_DOCS[c]]),
+    ["Code", "Id", "Group", "In plain words", "Meaning"],
+    REASONS.map((c, i) => [
+      link(code(c), `/docs/concepts/refusal-codes#${c.toLowerCase()}`),
+      String(i + 1),
+      GROUP_OF.get(c) ?? "",
+      REASON_LABEL[c],
+      REASON_MEANING_DOCS[c],
+    ]),
+  );
+
+/**
+ * The rulebook card (components/docs/Rulebook.tsx): each rule in plain words with the names its code gives it, the
+ * lending rows the fold holds, the chip, chart C5 in words and what "on the public record" means. The cap line gives
+ * the committed keyless read, as the card does until its live read lands.
+ */
+const rulebookText: Render = () =>
+  blocks(
+    RULE_LINES.map((r) => `- ${r.text} ${code(r.fields.includes("maxWeightBps") ? `maxWeightBps · ${bpsText(LIVE_CAP.bps)}` : r.code)}`).join("\n"),
+    LENDING_SUMMARY,
+    mdTable(
+      ["Lending rule", "Field", "Value"],
+      LENDING_ROWS.map((r) => [r.label, code(r.k), r.v]),
+    ),
+    `${RULEBOOK_CHIP} ${code(MANDATE_HASH_CHIP)}`,
+    CAP_SENTENCE,
+    `The agent's plan: ${CAP_BAR.planPct}% per stock. Limit: no buy past ${CAP_BAR.capPct}%. Apple before Decision ${CAP_BAR.apple.decision}, by price moves; Claude's own count: ${CAP_BAR.apple.pct}%.`,
+    `${CAP_NOTE} (${link(`Decision ${CAP_BAR.apple.decision}`, `/ledger/${CAP_BAR.apple.decision}`)}).`,
+    `${RECORD_LINES_TITLE}:`,
+    RECORD_LINES.map((l) => `- ${l.text}`).join("\n"),
   );
 
 const sigilFigure: Render = () =>
@@ -390,6 +431,7 @@ export const COMPONENT_TEXT: Readonly<Record<DataComponent, Render>> = {
   ReasonTable: reasonTable,
   SigilFigure: sigilFigure,
   MandateTable: mandateTableText,
+  Rulebook: rulebookText,
   EventSignature: eventSignatureText,
   ForkLedger: forkLedgerText,
   FuzzTable: fuzzTableText,

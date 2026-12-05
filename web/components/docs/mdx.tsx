@@ -28,6 +28,7 @@ import {
   TypeEntry,
 } from "./reference";
 import { SectionIndex } from "./SectionIndex";
+import { Rulebook } from "./Rulebook";
 import { SigilFigure } from "./SigilFigure";
 import { StatusBadge } from "./StatusBadge";
 
@@ -143,6 +144,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     ReasonTable,
     SigilFigure,
     MandateTable,
+    Rulebook,
     EventSignature,
     ForkLedger,
     FuzzTable,

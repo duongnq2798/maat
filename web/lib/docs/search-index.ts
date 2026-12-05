@@ -62,3 +62,14 @@ export function sigilFigureLines(): ReadonlySet<string> {
   const lines = componentText("SigilFigure", {}, { exists: () => true }).split("\n");
   return new Set(lines.filter((line) => line !== ""));
 }
+
+/**
+ * Every line of the rulebook card on The mandate (the paper redesign moved it there from the landing, PLAN PR 5): each
+ * rule in plain words with its field names, the lending rows, the cap chart's words and what "on the public record"
+ * means. Each names a field the page's own sections already hold, so the page is found by those; the card would only
+ * add a second record for the same words to the index every reader downloads.
+ */
+export function rulebookLines(): ReadonlySet<string> {
+  const lines = componentText("Rulebook", {}, { exists: () => true }).split("\n");
+  return new Set(lines.filter((line) => line !== ""));
+}

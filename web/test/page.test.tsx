@@ -6,7 +6,6 @@ import { ProofEngine } from "@/components/sections/ProofEngine";
 import { recordedRows } from "@/components/sections/vault-rows";
 import { ASK_CTA } from "@/content/hero";
 import { MAINNET_DECISIONS } from "@/content/recorded-decisions";
-import { REASON_GROUPS, REASON_LABEL, REASON_MEANING, REASONS, type RefusalCode } from "@/content/reasons";
 import { SITE } from "@/lib/site";
 
 function setup() {
@@ -31,7 +30,8 @@ describe("landing page", () => {
     // Since the paper redesign (PLAN sections 2 and 3) the hero's second CTA opens the record under it, and the audience
     // line and the Weighbook, whose rows opened the looks and the rehearsal, left the first screen.
     // The record's simulator link left with the night band (PLAN PR 4); the simulator's own section keeps its #try.
-    expect([...ids].sort()).toEqual(["film", "main", "reasons", "record", "top"]);
+    // The agent section's link to the nineteen refusals left with them for /docs (PLAN PR 5).
+    expect([...ids].sort()).toEqual(["film", "main", "record", "top"]);
     for (const id of ids) expect(c.querySelector(`#${id}`), `#${id}`).not.toBeNull();
   });
 
@@ -50,8 +50,9 @@ describe("landing page", () => {
   });
 
   // Spec 2026-11-27, landing "explain in 10 seconds", section 3: what Maat is, the film, why it matters, how it works and
-  // who can reuse it, then the simulator and the reference. Since the paper redesign (PLAN PR 4) the treasury loop's
-  // heading is folded into #record and its stack moved to /docs, so the mandate closes the page above the footer.
+  // who can reuse it, then the simulator. Since the paper redesign (PLAN PR 4) the treasury loop's heading is folded
+  // into #record and its stack moved to /docs; since PR 5 the reference (the refusals and the rulebook) is /docs's too,
+  // so the simulator closes the page above the footer.
   // Spec 2026-11-28, landing "a calmer first screen", section 2: the vault's real answers sit between the hero and the film.
   it("orders the sections to explain before they prove, the vault's real answers and then the film band under the hero", () => {
     const c = setup();
@@ -67,8 +68,6 @@ describe("landing page", () => {
       "rehearsal",
       "agents",
       "try",
-      "reasons",
-      "mandate",
     ]);
     expect(c.querySelector("#top")!.nextElementSibling).toBe(c.querySelector("#record"));
     expect(c.querySelector("#record")!.nextElementSibling).toBe(c.querySelector("#film"));
@@ -128,56 +127,6 @@ describe("landing page", () => {
     },
   );
 
-  // Spec 2026-11-27 section 3: the five groups show by default with their counts and plain labels; "Show all 19" opens
-  // the codes; MARKET_CLOSED stays highlighted in both views.
-  it("shows the five refusal groups by default, with their counts and labels, and MARKET_CLOSED filled", () => {
-    const c = setup();
-    const section = c.querySelector("#reasons") as HTMLElement;
-    const groups = [...section.querySelectorAll<HTMLElement>("[data-group]")];
-    expect(groups.map((g) => [g.querySelector("h3")!.textContent, g.querySelector("h3")!.nextElementSibling!.textContent])).toEqual(
-      REASON_GROUPS.map((g) => [g.title, String(g.codes.length)]),
-    );
-    for (const [i, g] of groups.entries()) {
-      const labels = g.querySelector<HTMLElement>("ul[data-labels]")!;
-      expect(labels).not.toHaveAttribute("hidden");
-      expect([...labels.children].map((li) => li.textContent)).toEqual(REASON_GROUPS[i]!.codes.map((code) => REASON_LABEL[code]));
-      expect(g.querySelector("ul[id]")).toHaveAttribute("hidden");
-    }
-    expect([...section.querySelectorAll<HTMLElement>("li[data-label][data-hot]")].map((li) => li.dataset.label)).toEqual(["MARKET_CLOSED"]);
-    const toggle = within(section).getByRole("button", { name: "Show all 19" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(toggle.getAttribute("aria-controls")!.split(" ")).toEqual(groups.map((g) => g.querySelector("ul[id]")!.id));
-    // The toggle comes before the groups it opens, so opening them never moves it (e2e/smoke.spec.ts checks the screen).
-    for (const g of groups) expect(toggle.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("opens all nineteen refusals once on Show all 19, each titled by its plain label, and highlights only MARKET_CLOSED", () => {
-    const c = setup();
-    const section = c.querySelector("#reasons") as HTMLElement;
-    expect(within(section).getByRole("heading", { level: 2 })).toHaveTextContent("Nineteen typed ways to say no.");
-    fireEvent.click(within(section).getByRole("button", { name: "Show all 19" }));
-    const toggle = within(section).getByRole("button", { name: "Show the groups only" });
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    for (const list of section.querySelectorAll("ul[data-labels]")) expect(list).toHaveAttribute("hidden");
-    for (const list of section.querySelectorAll("ul[id]")) expect(list).not.toHaveAttribute("hidden");
-    const items = [...section.querySelectorAll<HTMLElement>("li[data-code]")];
-    expect(items.map((li) => li.dataset.code).sort()).toEqual([...REASONS].sort());
-    // Each item reads its plain label first, then its code as a tag, then the plain-English meaning.
-    for (const li of items) {
-      const code = li.dataset.code as RefusalCode;
-      expect(li.children).toHaveLength(2);
-      const [tag, meaning] = [...li.children];
-      expect(tag).toHaveAttribute("data-reason-tag", code);
-      expect(tag!.firstElementChild!.textContent).toBe(REASON_LABEL[code]);
-      expect(tag!.lastElementChild!.textContent).toBe(code);
-      expect(meaning!.textContent).toBe(REASON_MEANING[code]);
-    }
-    expect([...section.querySelectorAll<HTMLElement>("li[data-code][data-hot]")].map((li) => li.dataset.code)).toEqual(["MARKET_CLOSED"]);
-    fireEvent.click(toggle);
-    expect(within(section).getByRole("button", { name: "Show all 19" })).toHaveAttribute("aria-expanded", "false");
-    for (const list of section.querySelectorAll("ul[id]")) expect(list).toHaveAttribute("hidden");
-  });
-
   it("lets a visitor try the mandate, labeled as a simulation of the default one with the live vault cap", () => {
     const c = setup();
     const section = c.querySelector("#try") as HTMLElement;
@@ -204,16 +153,18 @@ describe("landing page", () => {
     );
   });
 
-  it("shows the rulebook on one card, with its public timelock", () => {
+  // Paper redesign, PLAN section 3 and PR 5: the rulebook card and the nineteen refusals moved to /docs, where
+  // test/rulebook.test.tsx and test/docs-components.test.tsx hold them; 04 #how sums the mandate up check by check and
+  // leads to both.
+  it("leaves the rulebook and the nineteen refusals to /docs, and sums the mandate up in How it works", () => {
     const c = setup();
-    const section = c.querySelector("#mandate") as HTMLElement;
-    // The rule lines, the chart and the band are content/rulebook.ts's, each from its source (test/rulebook.test.tsx).
-    // The chip is the vault's mandateHash(), shortened, from its last MandateApplied in the committed snapshot.
-    expect(within(section).getByRole("heading", { level: 2, name: "The rulebook fits on one card." })).toBeInTheDocument();
-    expect(section.querySelectorAll("[data-rules] > li").length).toBeGreaterThan(0);
-    expect(within(section).getByText("mandateHash 0x77a277…661b")).toBeInTheDocument();
-    expect(within(section).getByText("Base mainnet")).toBeInTheDocument();
-    expect(within(section).getByText("Any rule change waits 24 hours in public, even for the owner.")).toBeInTheDocument();
+    expect(c.querySelector("#mandate, #reasons, [data-rulebook]")).toBeNull();
+    const how = c.querySelector("#how") as HTMLElement;
+    expect(how.querySelectorAll("dl[data-rule-cells] > div")).toHaveLength(8);
+    expect(within(how).getByRole("link", { name: "The rulebook, in full" })).toHaveAttribute("href", "/docs/concepts/mandate#rulebook");
+    expect(within(how).getByRole("link", { name: "typed ways to say no, each written down" })).toHaveAttribute("href", "/docs/concepts/refusal-codes");
+    // No section reads the vault any more, so the landing mounts no reader of Base.
+    expect(c.querySelector("[data-weight-source]")).toBeNull();
   });
 
   it("folds the treasury loop's heading into #record, under its H2, and keeps no loop section (amendment 2, ruling R1)", () => {

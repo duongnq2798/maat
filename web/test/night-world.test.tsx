@@ -95,7 +95,7 @@ describe("the night world, scoped to the band (spec 2026-12-03 section 2.2; amen
     // The skip link leads the page, and the record under the hero is a paper section like the rest.
     expect(container.firstElementChild).toHaveClass("skip-link");
     expect(container.querySelector("#record")).toHaveAttribute("data-paper-section");
-    for (const sel of ["[data-nav-bar]", "#top", "#record", "#film", "#reasons", "footer", "[data-thumb-bar]"]) {
+    for (const sel of ["[data-nav-bar]", "#top", "#record", "#film", "#how", "footer", "[data-thumb-bar]"]) {
       expect(container.querySelector(sel), sel).not.toBeNull();
     }
   });

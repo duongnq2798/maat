@@ -365,10 +365,13 @@ for (const vp of VIEWPORTS) {
   test(`at ${vp.width}x${vp.height} Claude's reason shows once, in How it works`, async ({ page }) => {
     await page.setViewportSize(vp);
     await page.goto("/");
-    // Since the paper redesign (PLAN section 3) the hero holds no copy of it: How it works shows it at every width.
+    // Since the paper redesign (PLAN section 3) the hero holds no copy of it: How it works shows it at every width, as
+    // the words of its yes, Decision 4, which the toggle's second pick shows (PLAN PR 5).
     await expect(page.locator("#top [data-hero-reason]")).toHaveCount(0);
-    await expect(page.locator("#how [data-hero-reason]")).toBeVisible();
     await expect(page.locator("[data-hero-reason]")).toHaveCount(1);
+    await expect(page.locator("#how [data-hero-reason]")).toBeHidden();
+    await page.locator("#how label.hw-opt").nth(1).click();
+    await expect(page.locator("#how [data-hero-reason]")).toBeVisible();
     if (vp.width >= 640) return;
     // A phone reader reaches the problem soon: everything above it but the record and the looks keeps
     // HERO_MAX_PHONE, and those two keep their own bounds, each measured once the fonts are in.
@@ -552,15 +555,11 @@ for (const [width, height] of [
           },
         );
       await page.goto("/");
-      // Since the paper redesign the landing's first screen reads nothing (PLAN PR 2); the vault's read feeds the
-      // sections under it, the rulebook's cap line among them, which says "live" once it lands.
-      const plate = page.locator("#mandate [data-weight-source]");
-      if (read === "live") await expect(plate).toHaveText("live", { timeout: 60_000 });
-      else {
-        await expect.poll(() => failed, { timeout: 60_000 }).toBeGreaterThan(0);
-        await page.waitForLoadState("networkidle");
-        await expect(plate).toHaveText("recorded");
-      }
+      // Since the paper redesign the landing reads nothing from the vault: its first screen stopped in PLAN PR 2, and
+      // the rulebook's cap line, its last reader, left for /docs/concepts/mandate in PR 5. So whether Base answers or
+      // fails, no read of the vault's logs is even asked for, and nothing has to wait for one.
+      await page.waitForLoadState("networkidle");
+      expect(failed).toBe(0);
       // Every animation that ends has ended, then two frames.
       await page.evaluate(() =>
         Promise.all(
@@ -619,13 +618,13 @@ test("at 1440 px the Menu gives way to the pages, and the problem section links 
   await expect(gap).toHaveAttribute("href", "/gap-index");
 });
 
-// The rulebook's cap line (components/sections/WeightCap.tsx) on a production build: the committed keyless read,
-// "recorded", while Base does not answer; then the live vault's cap once the landing's one read of the vault lands,
-// "live", on a second load (the landing's Read again left with the Weighbook, PLAN PR 2), at the same height, so the
-// plate's words move nothing. The card is far below the first screen, where the CLS tests above cannot see a shift, so
-// its height is held here. The cap is test/fixtures/decision-txs.json's. At 360 the line is just too narrow for
-// "recorded" beside the cap but wide enough for "live", so the plate keeps the longer word's width (WeightCap.tsx) or
-// the line would lose a row when the read lands.
+// The rulebook's cap line (components/docs/RulebookCap.tsx), on /docs/concepts/mandate#rulebook since the paper
+// redesign (PLAN PR 5), on a production build: the committed keyless read, "recorded", while Base does not answer; then
+// the live vault's cap once the page's one read of the vault lands, "live", on a second load, at the same height, so
+// the plate's words move nothing. The card is below the docs page's first screen, so its height is held here. The cap
+// is test/fixtures/decision-txs.json's. At 360 the line is just too narrow for "recorded" beside the cap but wide
+// enough for "live", so the plate keeps the longer word's width (RulebookCap.tsx) or the line would lose a row when
+// the read lands.
 for (const vp of [
   { width: 360, height: 780 },
   { width: 390, height: 844 },
@@ -637,17 +636,16 @@ for (const vp of [
     await page.setViewportSize(vp);
     await page.clock.setFixedTime(NOW_MS);
     const rpc = await routeLiveRpc(page, "down");
-    await page.goto("/");
+    await page.goto("/docs/concepts/mandate");
     await page.waitForLoadState("networkidle");
-    const row = page.locator("#mandate [data-rules] > li").filter({ has: page.locator("[data-weight-source]") });
+    const row = page.locator("#rulebook-card [data-rules] > li").filter({ has: page.locator("[data-weight-source]") });
     const plate = row.locator("[data-weight-source]");
     await expect(row).toHaveCount(1);
     await expect(plate).toHaveText("recorded");
     await expect(row.locator("[data-weight-value]")).toHaveText(bpsText(txs.caps.after));
     const recorded = (await row.boundingBox())!.height;
 
-    // Since the paper redesign the landing has no Read again of its own (its lamp left with the Weighbook, PLAN PR 2):
-    // the same page, loaded again with Base answering.
+    // The page has no Read again of its own: the same page, loaded again with Base answering.
     rpc.set("weekend");
     await routeVault(page, recordedScenario());
     await page.reload();
@@ -655,6 +653,6 @@ for (const vp of [
     await expect(plate).toHaveAttribute("data-plate", "live");
     await expect(row.locator("[data-weight-value]")).toHaveText(bpsText(txs.caps.after));
     expect((await row.boundingBox())!.height).toBe(recorded);
-    await expect(page.locator("#mandate [data-record-band]")).toContainText(`went from ${txs.caps.before / 100}% to ${txs.caps.after / 100}% that way`);
+    await expect(page.locator("#rulebook-card [data-record-band]")).toContainText(`went from ${txs.caps.before / 100}% to ${txs.caps.after / 100}% that way`);
   });
 }

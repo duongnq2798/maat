@@ -2,10 +2,9 @@ import { render, waitFor, within } from "@testing-library/react";
 import { keccak256, toBytes } from "viem";
 import { describe, expect, it } from "vitest";
 import type { LedgerDeps } from "@/components/ledger/useLedger";
-import { Mandate } from "@/components/sections/Mandate";
-import { VaultCard } from "@/components/sections/Vault";
-import { RECORDED_VIEW, VaultDecisionsProvider, type VaultView } from "@/components/sections/VaultDecisions";
-import { WeightCap } from "@/components/sections/WeightCap";
+import { Rulebook } from "@/components/docs/Rulebook";
+import { RulebookCap } from "@/components/docs/RulebookCap";
+import { RECORDED_VIEW, type VaultView } from "@/components/sections/VaultDecisions";
 import { DECISION_PAGES } from "@/content/decision-pages";
 import { FACTS } from "@/content/facts";
 import deployments from "@/content/generated/deployments.json";
@@ -21,8 +20,8 @@ import { readFileSync } from "node:fs";
 import txs from "./fixtures/decision-txs.json";
 import { fakeLedgerClient, hash32, memoryStorage, type FakeChain } from "./helpers/fake-ledger";
 
-// The rulebook (Night Hall amendment 1, section 4 L12, chart C5; story plan P1-4 and P1-7). Every figure is worked out
-// here again from its committed source (the deployed mandate, the keyless reads, the agent's policy, the vault's logs
+// The rulebook (Night Hall amendment 1, section 4 L12, chart C5; story plan P1-4 and P1-7), on /docs/concepts/mandate
+// since the paper redesign (PLAN PR 5; components/docs/Rulebook.tsx). Every figure is worked out here again from its committed source (the deployed mandate, the keyless reads, the agent's policy, the vault's logs
 // in the snapshot and the Decisions' calldata), never copied from the page or the spec.
 
 // Read by path: Vitest runs in web/.
@@ -31,7 +30,7 @@ const m = FACTS.mandate.value;
 const caps = txs.caps;
 const pct = (bps: number) => `${bps / 100}%`;
 const events = decodeVaultLogs(snapshot.logs as readonly CachedLog[]);
-const section = () => render(<Mandate />).container.querySelector<HTMLElement>("#mandate")!;
+const section = () => render(<Rulebook />).container.querySelector<HTMLElement>("#rulebook-card")!;
 
 describe("the rule lines", () => {
   it("say the story plan's rules in plain words, each value from its source and the cap from the live vault", () => {
@@ -89,7 +88,6 @@ describe("the rule lines", () => {
 
   it("render on one card, each followed by its names in grey, with no count of rules typed", () => {
     const s = section();
-    expect(within(s).getByRole("heading", { level: 2 })).toHaveTextContent("The rulebook fits on one card.");
     // The rule lines, then the lending fold as the list's last item.
     const items = [...s.querySelectorAll("[data-rules] > li:not([data-lending-line])")];
     expect(items).toHaveLength(RULE_LINES.length);
@@ -161,7 +159,7 @@ describe("chart C5, the plan against the limit", () => {
     for (const i of marks) expect(i.className).toMatch(/\bflex-none\b/);
   });
 
-  it("draws the chart's marks with inline styles, so the stylesheet /ask and /ledger share carries none of them", () => {
+  it("draws the chart's marks with inline styles, so no stylesheet carries rules for them", () => {
     expect(readFileSync("app/globals.css", "utf8")).not.toMatch(/\.cb-/);
     const s = section();
     for (const mark of ["plan", "limit", "apple"]) {
@@ -229,7 +227,7 @@ describe("what 'on the public record' means", () => {
 
 describe("the cap line's live read", () => {
   const view = (cap: number | null): VaultView => ({ ...RECORDED_VIEW, status: cap === null ? "recorded" : "live", cap });
-  const row = (v: VaultView) => render(<WeightCap recorded={caps.after} view={v} />).container;
+  const row = (v: VaultView) => render(<RulebookCap recorded={caps.after} view={v} />).container;
 
   it("is the live read's when it has one, under a live plate", () => {
     for (const bps of [caps.after, 3000]) {
@@ -250,7 +248,7 @@ describe("the cap line's live read", () => {
   });
 });
 
-describe("the landing's one read of the vault", () => {
+describe("the docs page's one read of the vault", () => {
   const RECORDED = MAINNET_DECISIONS.value;
   const newest = RECORDED.reduce((a, b) => (BigInt(a.blockNumber) > BigInt(b.blockNumber) ? a : b));
   const head = BigInt(newest.blockNumber) + 1_000n;
@@ -274,28 +272,21 @@ describe("the landing's one read of the vault", () => {
     deployTx: { hash: hash32(42), block: 61_698_517n },
     maxWeightBps,
   });
-  const plate = (c: HTMLElement) => c.querySelector("#mandate [data-weight-source]");
+  const plate = (c: HTMLElement) => c.querySelector("#rulebook-card [data-weight-source]");
 
   it("gives the rulebook's cap line the stocks' cap from the vault's tokenConfig once it lands", async () => {
-    const { container } = render(
-      <VaultDecisionsProvider deps={deps(chain(3000))}>
-        <Mandate />
-      </VaultDecisionsProvider>,
-    );
+    const { container } = render(<Rulebook deps={deps(chain(3000))} />);
     expect(plate(container)).toHaveTextContent(/^recorded$/);
     await waitFor(() => expect(plate(container)).toHaveTextContent(/^live$/), { timeout: 15_000 });
-    expect(container.querySelector("#mandate [data-weight-value]")).toHaveTextContent("30% (3000 bps)");
+    expect(container.querySelector("#rulebook-card [data-weight-value]")).toHaveTextContent("30% (3000 bps)");
   }, 40_000);
 
   it("keeps the recorded cap, said so, when the read lists no stock to read a cap from", async () => {
-    const { container } = render(
-      <VaultDecisionsProvider deps={deps(chain())}>
-        <VaultCard />
-        <Mandate />
-      </VaultDecisionsProvider>,
-    );
-    await waitFor(() => expect(container.querySelector("[data-vault-card]")).toHaveAttribute("data-vault-card", "live"), { timeout: 15_000 });
+    const { container } = render(<Rulebook deps={deps(chain())} />);
+    const read = () => container.querySelector("#rulebook-card [data-weight-row]");
+    expect(read()).toHaveAttribute("data-vault-read", "reading");
+    await waitFor(() => expect(read()).toHaveAttribute("data-vault-read", "live"), { timeout: 15_000 });
     expect(plate(container)).toHaveTextContent(/^recorded$/);
-    expect(container.querySelector("#mandate [data-weight-value]")).toHaveTextContent(`${pct(caps.after)} (${caps.after} bps)`);
+    expect(container.querySelector("#rulebook-card [data-weight-value]")).toHaveTextContent(`${pct(caps.after)} (${caps.after} bps)`);
   }, 40_000);
 });

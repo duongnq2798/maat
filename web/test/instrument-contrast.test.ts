@@ -63,7 +63,7 @@ const PAIRS: readonly Pair[] = [
   { fg: "refuse-lit", bg: "ink", size: "small", use: "a lit refusal word on the chassis" },
   { fg: "refuse-lit", bg: "chassis-2", size: "small", use: "a lit refusal word in a raised window" },
   { fg: "label", bg: "bg", size: "small", use: "engraved labels, lamp words, plates and meter numbers on the white faceplate" },
-  { fg: "label", bg: "surface-soft", size: "small", use: "the same on the surface-soft faceplate of #reasons" },
+  { fg: "label", bg: "surface-soft", size: "small", use: "the same on a surface-soft faceplate" },
   { fg: "refuse-ink", bg: "refuse-tint", size: "text", use: "refusal text above 12 px on the refuse tint" },
   { fg: "ink", bg: "bg", size: "text", use: "a lamp's 13 px label words, the ThumbBar's verdict, on the white bar (review of PR #120)" },
   // The night landing (spec 2026-12-03 sections 2.1 and 2.2): the remap's text colours on its three grounds.

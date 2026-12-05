@@ -19,11 +19,9 @@ const PAPER = [
   "components/RealVault.tsx",
   "components/ui/CodePanel.tsx",
   "components/ui/DataBadge.tsx",
-  "components/sections/Mandate.tsx",
   "components/instrument/ThumbBar.tsx",
   "components/sections/Film.tsx",
   "components/sections/FilmPoster.tsx",
-  "components/sections/RefusalGroups.tsx",
   "components/charts/WeekChart.tsx",
   "components/live/NavDock.tsx",
   "components/sections/Nav.tsx",
@@ -52,11 +50,11 @@ describe("the theme split (spec 2026-12-03 amendment 1, section 1)", () => {
     }
   });
 
-  it("restores the light selected tab, the hot refusal chip, the feed bars, the event panel and the film's ink box", () => {
+  // The hot refusal chip left with the refusals for /docs (paper redesign, PLAN PR 5).
+  it("restores the light selected tab, the feed bars, the event panel and the film's ink box", () => {
     for (const file of ["components/sections/HeroCard.tsx", "components/DecisionEngine.tsx"]) {
       expect(src(file), file).toContain('? "bg-white text-ink shadow-[0_1px_2px_color-mix(in_srgb,var(--color-ink)_12%,transparent)]"');
     }
-    expect(src("components/sections/RefusalGroups.tsx")).toContain('hot ? "bg-refuse text-white" : "bg-line-soft text-ink"');
     expect(src("components/charts/WeekChart.tsx").match(/className="fill-accent-soft"/g)).toHaveLength(2);
     expect(src("components/ui/CodePanel.tsx")).toContain('className="overflow-x-auto rounded-[20px] bg-ink p-7 text-line"');
     expect(src("components/sections/Film.tsx")).toContain("rounded-[20px] border border-line bg-ink lg:col-start-2");

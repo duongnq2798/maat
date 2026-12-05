@@ -1,34 +1,35 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { lightBar } from "@/lib/motion/check-bar";
+import { lightChecks } from "@/lib/motion/check-bar";
 import { SEEN_ROOT_MARGIN } from "@/lib/motion/once-in-view";
 import { prefersReducedMotion } from "@/lib/motion/reduced-motion";
 
 /**
- * The check bar's one-shot motion (chart C6b, amendment 1, section 6), and nothing else: HowItWorks renders both
- * worked trades on the server, and CSS alone switches between them. A bar that sits wholly below the screen at
- * hydration is armed (dark) and lights once when it is seen; a bar already on screen stays on its final frame. Choosing
- * the other trade lights its bar again. Under reduced motion nothing is armed and nothing moves.
+ * The checks' one-shot light (PLAN section 5, "Second layer": the checks light 160 ms apart on first view and on each
+ * toggle), and nothing else: HowItWorks renders both worked trades on the server, and CSS alone switches between them.
+ * A list of checks that sits wholly below the screen at hydration is armed (its lamps unlit) and lights once when it is
+ * seen; a list already on screen stays on its final frame. Choosing the other trade lights its list. Under reduced
+ * motion nothing is armed and nothing moves.
  */
 export function HowItWorksMotion() {
   const mark = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const root = mark.current?.closest<HTMLElement>("[data-hw]");
     if (!root || prefersReducedMotion()) return;
-    // The bar on show: the other trade's is display: none, so it has no box.
-    const shown = () => [...root.querySelectorAll<HTMLElement>("[data-hw-bar]")].find((b) => b.getClientRects().length > 0);
+    // The list on show: the other trade's is display: none, so it has no box.
+    const shown = () => [...root.querySelectorAll<HTMLElement>(".hw-checks")].find((l) => l.getClientRects().length > 0);
     const play = () => {
-      root.removeAttribute("data-armed");
+      root.removeAttribute("data-hw-armed");
       root.setAttribute("data-seen", "");
-      const bar = shown();
-      if (bar) lightBar(bar);
+      const list = shown();
+      if (list) lightChecks(list);
     };
     root.addEventListener("change", play);
-    const bar = shown();
+    const list = shown();
     let io: IntersectionObserver | undefined;
-    if (bar && typeof IntersectionObserver !== "undefined" && bar.getBoundingClientRect().top >= innerHeight) {
-      root.setAttribute("data-armed", "");
+    if (list && typeof IntersectionObserver !== "undefined" && list.getBoundingClientRect().top >= innerHeight) {
+      root.setAttribute("data-hw-armed", "");
       io = new IntersectionObserver(
         (entries) => {
           if (!entries.some((e) => e.isIntersecting)) return;
@@ -37,12 +38,12 @@ export function HowItWorksMotion() {
         },
         { rootMargin: SEEN_ROOT_MARGIN },
       );
-      io.observe(bar);
+      io.observe(list);
     }
     return () => {
       root.removeEventListener("change", play);
       io?.disconnect();
-      root.removeAttribute("data-armed");
+      root.removeAttribute("data-hw-armed");
     };
   }, []);
   return <span ref={mark} hidden />;

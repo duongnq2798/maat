@@ -4,15 +4,17 @@ import { CAP_BAR, RULE_LINES } from "../content/rulebook";
 import { routeLiveRpc } from "./fake-live-rpc";
 import { collectErrors } from "./helpers";
 
-// The rulebook (Night Hall amendment 1, section 4 L12; chart C5 of section 5): every rule line on one card, the chart's
-// labels never overlapping, the marks inside the bar's width, the page never scrolling sideways, and, from lg, the
-// chart's card and the record band ending together (owner rule: no white gaps). Below lg the cards stack in one column.
+// The rulebook (Night Hall amendment 1, section 4 L12; chart C5 of section 5), on /docs/concepts/mandate#rulebook since
+// the paper redesign (PLAN PR 5): every rule line on one card, the chart's labels never overlapping, the marks inside
+// the bar's width, the page never scrolling sideways, and, from lg, the chart's card and the record band ending together
+// (owner rule: no white gaps). Below lg the cards stack in one column.
 
-const rulebook = (page: Page) => page.locator("#mandate");
+const PATH = "/docs/concepts/mandate";
+const rulebook = (page: Page) => page.locator("#rulebook-card");
 
 const measure = (page: Page) =>
   page.evaluate(() => {
-    const root = document.querySelector("#mandate")!;
+    const root = document.querySelector("#rulebook-card")!;
     const box = (el: Element) => el.getBoundingClientRect();
     const fig = root.querySelector("figure[data-cap-bar]")!;
     const labels = [...fig.querySelectorAll("[data-cap-axis], [data-cap-key] > li")].map((el) => {
@@ -42,7 +44,7 @@ for (const [width, height] of [
     const errors = collectErrors(page);
     await page.setViewportSize({ width, height });
     await routeLiveRpc(page, "weekend");
-    await page.goto("/");
+    await page.goto(PATH);
     await rulebook(page).scrollIntoViewIfNeeded();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await expect(rulebook(page).locator("[data-rules] > li:not([data-lending-line])")).toHaveCount(RULE_LINES.length);
@@ -69,7 +71,7 @@ for (const [width, height] of [
 test("the rulebook's numbers are in the page without JavaScript, and the section has no serious axe finding", async ({ browser }) => {
   const off = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
   const still = await off.newPage();
-  await still.goto("/");
+  await still.goto(PATH);
   await expect(rulebook(still).locator("figcaption")).toHaveText(
     `The agent aims for ${CAP_BAR.planPct}% per stock. The vault refuses any buy that would take a stock past ${CAP_BAR.capPct}%.`,
   );
@@ -79,9 +81,9 @@ test("the rulebook's numbers are in the page without JavaScript, and the section
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await routeLiveRpc(page, "weekend");
-  await page.goto("/");
+  await page.goto(PATH);
   await rulebook(page).scrollIntoViewIfNeeded();
-  const { violations } = await new AxeBuilder({ page }).include("#mandate").analyze();
+  const { violations } = await new AxeBuilder({ page }).include("#rulebook-card").analyze();
   expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
   await ctx.close();
 });

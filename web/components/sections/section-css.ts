@@ -270,10 +270,307 @@ const RULES = String.raw`
       border-left: 0;
     }
   }
+
+  /* 04 #how: Claude's words at the text column's foot, the toggle and the nine lamps, the mandate's eight cells. */
+  .hw-quote {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 18px 20px;
+    border-left: 3px solid var(--color-ink);
+    background: var(--color-surface-soft);
+  }
+  .hw-quote-k {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    line-height: 1.35;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--color-ink-2);
+  }
+  .hw-quote blockquote {
+    margin: 8px 0 0;
+    font-size: 18px;
+    line-height: 1.45;
+    letter-spacing: -0.012em;
+    color: var(--color-ink);
+    text-wrap: pretty;
+  }
+  .hw-quote-g {
+    margin: 6px 0 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--color-ink-2);
+  }
+  .hw-fig {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    margin: 0;
+  }
+  .hw-toggle {
+    display: inline-flex;
+    align-self: flex-start;
+    gap: 2px;
+    min-width: 0;
+    margin: 0;
+    padding: 3px;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 999px;
+  }
+  .hw-opt {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 999px;
+    font-size: 14.5px;
+    font-weight: 560;
+    white-space: nowrap;
+    background: var(--color-bg);
+    color: var(--color-ink-2);
+    cursor: pointer;
+    transition:
+      background-color 280ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .hw-opt:hover {
+    color: var(--color-ink);
+  }
+  .hw-opt-n {
+    margin-left: 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 400;
+  }
+  .hw-opt:has(:checked) {
+    background: var(--color-ink);
+    color: var(--color-bg);
+  }
+  .hw-opt:has(:focus-visible) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  /* Two columns: the shown trade fills the figure, which stretches to the text column, and its three rows share the
+     extra height, so the note under the lamps ends level with Claude's words and no white band opens under it. */
+  .hw-panel {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .hw-checks {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--color-line);
+  }
+  .hw-checks > li {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+    min-height: 64px;
+    padding: 12px 10px 12px 0;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .hw-lamp {
+    position: relative;
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid var(--color-line-strong);
+    border-radius: 50%;
+  }
+  .hw-dot {
+    position: absolute;
+    inset: 2.5px;
+    border-radius: 50%;
+    background: var(--color-ink);
+  }
+  [data-verdict="yes"] .hw-lamp {
+    border-color: var(--color-accent);
+  }
+  [data-verdict="yes"] .hw-dot {
+    background: var(--color-accent);
+  }
+  .hw-checks > li[data-c="fail"] .hw-lamp {
+    border-color: var(--color-refuse);
+  }
+  .hw-checks > li[data-c="fail"] .hw-dot {
+    background: var(--color-refuse);
+  }
+  .hw-l {
+    display: block;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--color-ink);
+  }
+  .hw-n {
+    margin-right: 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--color-ink-2);
+  }
+  .hw-st {
+    display: block;
+    margin-top: 2px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--color-ink-2);
+  }
+  .hw-checks > li[data-c="fail"] .hw-st {
+    font-weight: 600;
+    color: var(--color-refuse);
+  }
+  .hw-checks > li[data-c="skip"] .hw-l {
+    color: var(--color-ink-2);
+  }
+  .hw-note {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--color-ink-2);
+    text-wrap: pretty;
+  }
+  .hw-note a {
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  [data-hw][data-hw-armed] [data-lamp-dot] {
+    opacity: 0;
+  }
+  .hw-rules {
+    margin-top: clamp(28px, 4vh, 44px);
+  }
+  .hw-rules-k {
+    margin: 0 0 10px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-ink);
+  }
+  .hw-rules dl {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 0;
+    border-top: 1px solid var(--color-line);
+  }
+  .hw-rules dl > div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 4px;
+    padding: 12px 14px 12px 0;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .hw-rules dl > div:not(:nth-child(4n + 1)) {
+    padding-left: 14px;
+    border-left: 1px solid var(--color-line);
+  }
+  .hw-rules dt {
+    font-size: 13px;
+    line-height: 1.35;
+    color: var(--color-ink-body);
+  }
+  .hw-rules dt a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--color-line-strong);
+    text-underline-offset: 3px;
+  }
+  .hw-rules dt a:hover {
+    color: var(--color-accent);
+    text-decoration-color: currentColor;
+  }
+  .hw-rules dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 24px;
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink);
+  }
+  .hw-rc {
+    display: block;
+    margin-bottom: 2px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+  }
+  .hw-rc[data-none] {
+    color: var(--color-ink-2);
+  }
+
   @media (max-width: 960px) {
     .ps-grid {
       grid-template-columns: minmax(0, 1fr);
       row-gap: 32px;
+    }
+    /* One column: the heading and the lede, then the checks, then Claude's words under them. */
+    .hw-grid {
+      row-gap: 18px;
+    }
+    .hw-grid > .ps-text {
+      display: contents;
+    }
+    .hw-grid > .ps-text > .ps-h2 {
+      order: 1;
+    }
+    .hw-grid > .ps-text > .ps-lede {
+      order: 2;
+    }
+    .hw-grid > .hw-fig {
+      order: 3;
+      margin-top: 14px;
+    }
+    .hw-checks {
+      grid-auto-rows: auto;
+    }
+    .hw-grid > .ps-text > .hw-quote {
+      order: 4;
+      margin-top: 14px;
+    }
+    .hw-rules dl {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .hw-rules dl > div:not(:nth-child(4n + 1)) {
+      padding-left: 0;
+      border-left: 0;
+    }
+    .hw-rules dl > div:nth-child(even) {
+      padding-left: 14px;
+      border-left: 1px solid var(--color-line);
+    }
+  }
+  @media (max-width: 640px) {
+    .hw-checks {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .hw-checks > li {
+      min-height: 48px;
+      padding: 8px 0;
+    }
+    .hw-opt {
+      padding: 0 12px;
+      font-size: 13.5px;
+    }
+  }
+  /* Where both picks with their numbers would not fit one row, the numbers go; each pick's name still says it. */
+  @media (max-width: 379.98px) {
+    .hw-opt-n {
+      display: none;
     }
   }
   @media (max-width: 640px) {
@@ -289,6 +586,12 @@ const RULES = String.raw`
       height: 60px;
     }
   }
+}
+/* 04 #how's toggle, outside the layers so no display rule of a part wins over it: the second radio's :checked hides the
+   first trade's checks and words, its absence hides the second's. */
+#how:has([data-hw-pick="1"]:checked) [data-hw-show="0"],
+#how:not(:has([data-hw-pick="1"]:checked)) [data-hw-show="1"] {
+  display: none;
 }
 `;
 

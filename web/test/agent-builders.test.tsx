@@ -20,13 +20,13 @@ describe("the For agent builders section", () => {
     expect(agents.nextElementSibling?.id).toBe("try");
   });
 
-  it("points its link to the refusals the way they lie on the page: down, since they follow this section", () => {
+  it("points its link to the refusals at the docs page that lists every one, since they left the landing (PLAN PR 5)", () => {
     const main = render(<Page />).container.querySelector("main")!;
+    expect(main.querySelector("#reasons")).toBeNull();
     const agents = main.querySelector(":scope > #agents")!;
-    const reasons = main.querySelector(":scope > #reasons")!;
-    expect(agents.compareDocumentPosition(reasons) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const link = within(agents as HTMLElement).getByRole("link", { name: /See the nineteen refusals/ });
-    expect(link.querySelector('[aria-hidden="true"]')?.textContent).toBe(" ↓");
+    expect(link).toHaveAttribute("href", "/docs/concepts/refusal-codes");
+    expect(link.querySelector('[aria-hidden="true"]')?.textContent).toBe(" →");
   });
 
   it("names the skill, says it is read-only, and links /skill.md, the reasons and the source", () => {
@@ -37,7 +37,7 @@ describe("the For agent builders section", () => {
     expect(section).toHaveTextContent("No key, no wallet, no transaction");
     expect(section).toHaveTextContent("OK or one of nineteen typed refusals");
     expect(within(section).getByRole("link", { name: /Read \/skill\.md/ })).toHaveAttribute("href", "/skill.md");
-    expect(within(section).getByRole("link", { name: /See the nineteen refusals/ })).toHaveAttribute("href", "#reasons");
+    expect(within(section).getByRole("link", { name: /See the nineteen refusals/ })).toHaveAttribute("href", "/docs/concepts/refusal-codes");
     expect(within(section).getByRole("link", { name: /The skill on GitHub/ })).toHaveAttribute(
       "href",
       `${SITE.repoUrl}/tree/main/skills/maat-market-guard`,

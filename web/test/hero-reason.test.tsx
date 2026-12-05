@@ -1,8 +1,7 @@
-import { render, within } from "@testing-library/react";
+import { render } from "@testing-library/react";
 import { getAddress, hexToBigInt, type Hex } from "viem";
 import { describe, expect, it } from "vitest";
 import { Hero } from "@/components/sections/Hero";
-import { HeroReason } from "@/components/sections/HeroReason";
 import { HowItWorks } from "@/components/sections/HowItWorks";
 import { NAV_TOKENS } from "@/content/b20-nav";
 import { FACTS } from "@/content/facts";
@@ -13,13 +12,6 @@ import { basescanDecision } from "@/lib/live/basescan";
 
 /** keccak256("Decision(bytes32,uint8,address,uint256,bool,uint8,bytes32)"). */
 const DECISION_TOPIC = "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a33bfa2df322";
-
-/**
- * The line naming this trade's own hash and the other buy of the round (cold read of 2026-11-28, gap 3; review of PR
- * #120), word for word.
- */
-const ROUND_LINE =
-  "This trade, 0xff1f…c503, was the first of two buys the vault allowed in one round; the second was BUY AAPLc (Apple) · $4.64, 0xdd01…ff69 ↗";
 
 /** The Decision log of a transaction in the committed snapshot of the vault's logs, its data split in words. */
 function snapshotDecision(txHash: string = HERO_REASON_TX.txHash) {
@@ -120,58 +112,29 @@ describe("Claude's reason in the hero (content/hero-reason.ts)", () => {
     expect(reasonGloss("GOOGLc is at 0% against a 23.3% target.")).toBeNull();
   });
 
-  it("shows the trade, its verdict, the round, the quote and its three links, the round line in its caption by default", () => {
-    // Since the paper redesign (PLAN section 3) the hero holds no copy of it: How it works shows it, round line last.
+  it("shows in How it works, once, as the next morning's quote card, with its pp gloss (PLAN section 3: the #how quote)", () => {
+    // Since the paper redesign (PLAN section 3) the hero holds no copy of it, and since PR 5 its card is #how's quote on
+    // Decision 4, the trade it is the reason for: the round line and its hashes are that Decision's page's to show.
     render(<Hero />);
     expect(document.querySelector("#top [data-hero-reason]")).toBeNull();
-    const fig = render(<HeroReason />).container.querySelector<HTMLElement>("figure[data-hero-reason]")!;
-    expect(within(fig).getByText(/^Why Maat's agent made its first allowed trade · Fri 27 Nov 10:15 ET$/)).toBeInTheDocument();
-    expect(fig).toHaveTextContent("BUY GOOGLc (Alphabet) · $4.64");
-    expect(fig).toHaveTextContent("Allowed · All checks passed OK");
-    // The round line sits in the caption, under the verdict, and names this trade's own hash before the other's.
-    expect(fig.querySelector("figcaption > [data-hero-reason-round]")!.textContent).toBe(ROUND_LINE);
-    const blockquote = fig.querySelector("blockquote")!;
-    expect(blockquote).toHaveTextContent(`“${heroReason().text}”`);
-    const gloss = fig.querySelector("[data-hero-reason-gloss]")!;
-    expect(gloss.textContent).toBe(PP_GLOSS);
-    expect(blockquote.nextElementSibling).toBe(gloss);
-    const links = [...fig.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
-    expect(links).toEqual([
-      ["0xdd01…ff69 ↗", basescanDecision(HERO_REASON_NEXT.txHash)],
-      ["0xff1f…c503 on Basescan ↗", basescanDecision(HERO_REASON_TX.txHash)],
-      ["Check the hash on /ledger →", "/ledger"],
-    ]);
-    expect(fig.querySelector("[data-hero-reason-round] a")).toHaveAttribute("aria-label", "0xdd01…ff69 on Basescan");
-  });
-
-  it("shows in How it works at every width, between its heading and its four steps (PLAN section 3: the #how quote)", () => {
     const { container } = render(<HowItWorks />);
-    const figures = container.querySelectorAll("[data-hero-reason]");
+    const figures = container.querySelectorAll<HTMLElement>("[data-hero-reason]");
     expect(figures).toHaveLength(1);
     const fig = figures[0]!;
-    expect(fig.getAttribute("class")!.split(" ")).toContain("bg-bg");
-    expect(fig.getAttribute("class")!.split(" ")).not.toContain("sm:hidden");
-    expect(fig.previousElementSibling!.querySelector("#how-title")).not.toBeNull();
-    expect(fig.nextElementSibling!.tagName).toBe("OL");
-    expect(fig.querySelector("blockquote")!.textContent).toBe(`“${heroReason().text}”`);
-    // On a phone the round line follows the attribution, so nothing comes between the verdict and Claude's words
-    // (review of PR #120).
-    expect(fig.querySelector("figcaption [data-hero-reason-round]")).toBeNull();
-    const round = fig.querySelector("[data-hero-reason-round]")!;
-    expect(round.textContent).toBe(ROUND_LINE);
-    expect(round.parentElement!.lastElementChild).toBe(round);
-    expect(round.previousElementSibling!.textContent).toMatch(/Check the hash on \/ledger →$/);
-    expect(fig.querySelector("figcaption")!.nextElementSibling!.firstElementChild!.tagName).toBe("BLOCKQUOTE");
-    const links = [...fig.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
-    expect(links).toEqual([
-      ["0xff1f…c503 on Basescan ↗", basescanDecision(HERO_REASON_TX.txHash)],
-      ["Check the hash on /ledger →", "/ledger"],
-      ["0xdd01…ff69 ↗", basescanDecision(HERO_REASON_NEXT.txHash)],
-    ]);
+    expect(fig.tagName).toBe("FIGURE");
+    expect(fig.closest("#how")).not.toBeNull();
+    expect(fig).toHaveAttribute("data-hw-quote", "1");
+    const blockquote = fig.querySelector("blockquote")!;
+    expect(blockquote.textContent).toBe(`“${heroReason().text}”`);
+    expect(blockquote.nextElementSibling!.textContent).toBe(PP_GLOSS);
+    // The panel it sits beside is the Decision of HERO_REASON_TX.
+    const panel = container.querySelector('[data-hw-panel="1"]')!;
+    expect(panel.querySelector("a")!.getAttribute("href")).toMatch(/^\/ledger\/4#/);
+    expect(basescanDecision(HERO_REASON_TX.txHash)).toContain(HERO_REASON_TX.txHash);
   });
 
   it("puts the quote in as text, never markup", () => {
-    const { container } = render(<HeroReason />);
-    expect(container.querySelector("blockquote")!.children).toHaveLength(0);
+    const { container } = render(<HowItWorks />);
+    expect(container.querySelector("[data-hero-reason] blockquote")!.children).toHaveLength(0);
   });
 });
