@@ -37,7 +37,7 @@ error with a plain reason and never reaches the upstream:
 | 4 | The account already exists, or is deployed by Coinbase Smart Wallet factory v1.1 `0xBA5ED110eFDBa3D005bfC882d75358ACBbB85842` or v1 `0x0BA5ED0c6AA8c49038F819E587E2633c4A9F428a` (v0.6 `initCode` and v0.7 `factory` both read) | `src/validate.ts` |
 | 5 | `callData` is `execute(MaatInbox, 0, data)` or `executeBatch` with exactly that one call; `data` is `brief(string)` with 1 to 280 bytes of text in the plain ABI encoding; at most 128 bytes follow, room for our Builder Code and one the wallet may add | `src/validate.ts` |
 | 6 | `pm_getPaymasterData` only: this sender has had fewer than `PER_SENDER_MAX` (3) signatures today (UTC) and everyone fewer than `DAILY_MAX` (15). The count is taken atomically in the day's Durable Object before the call goes upstream, and given back if the upstream does not sign | `src/caps.ts` |
-| 7 | The request goes to `UPSTREAM_PAYMASTER_URL` exactly as validated. The stub answer gets `sponsor: { name: "Maat" }`. Any upstream error is passed on with every part of the URL and every link removed; a network error or a non-JSON answer becomes "unavailable" | `src/handler.ts` |
+| 7 | The request goes to `UPSTREAM_PAYMASTER_URL` exactly as validated. The stub answer gets `sponsor: { name: "Maat" }` and `isFinal: false`, so a wallet always comes back through `pm_getPaymasterData`, where the caps are counted. Any upstream error is passed on with every part of the URL and every link removed; a network error or a non-JSON answer becomes "unavailable" | `src/handler.ts` |
 
 Why 3 and 15: three signatures give one retry after a wallet decline, and the agent reads only 2 briefs per sender a
 day anyway. Fifteen in all keeps 5 of the agent's 20 daily reads for briefs people pay for themselves, even if someone
@@ -49,6 +49,10 @@ It also answers:
   it reports only the day's total and the switch. A malformed sender gets HTTP 400 and `"bad-sender"`.
 - `OPTIONS`: the CORS preflight. Every answer carries `Access-Control-Allow-Origin: *` and no credentials. CORS is not
   the guard here (the wallet calls from its own origin); the checks above are, and the key never leaves the Worker.
+
+The caps here bind wallets that follow ERC-7677. Someone who calls the proxy directly could try to use the stub's
+data without the second call; whether CDP's stub data would pass on chain is unconfirmed. CDP's own per-user and global
+limits in the policy below are the hard money cap either way.
 
 What it never does: hold a key in the repository, log a request body, forward a method other than the two above, or
 sign anything itself.

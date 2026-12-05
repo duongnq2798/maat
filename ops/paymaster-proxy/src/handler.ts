@@ -177,8 +177,9 @@ async function rpc(request: Request, env: Env, deps: Deps): Promise<Response> {
 
   let result = reply.result;
   if (!signs && typeof result === "object" && result !== null && !Array.isArray(result)) {
-    // ERC-7677 lets the stub name its sponsor, which the wallet can show.
-    result = { ...(result as Record<string, unknown>), sponsor: { name: "Maat" } };
+    // ERC-7677 lets the stub name its sponsor, which the wallet can show. isFinal is always false, so a wallet never
+    // treats stub data as final and always comes back through pm_getPaymasterData, where the caps are counted.
+    result = { ...(result as Record<string, unknown>), isFinal: false, sponsor: { name: "Maat" } };
   }
   const out = { jsonrpc: "2.0", id: checked.id, result };
   const serialized = JSON.stringify(out);

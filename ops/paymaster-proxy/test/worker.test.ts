@@ -53,6 +53,14 @@ describe("forwarding", () => {
     expect((await getStatus(ctx, `?sender=${SENDER}`)).json).toEqual({ ok: true });
   });
 
+  it("marks the stub as not final, so the wallet always comes back through the counted pm_getPaymasterData", async () => {
+    const ctx = setup({
+      upstream: fakeUpstream((body) => ({ jsonrpc: "2.0", id: body.id, result: { paymasterAndData: "0x12", isFinal: true } })),
+    });
+    const { json } = await call(ctx, brief(SENDER, "pm_getPaymasterStubData"));
+    expect(json.result).toEqual({ paymasterAndData: "0x12", isFinal: false, sponsor: { name: "Maat" } });
+  });
+
   it("never forwards a request that fails a check, nor any other method", async () => {
     const ctx = setup();
     const bad = [
