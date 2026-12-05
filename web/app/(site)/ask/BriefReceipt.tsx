@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent 
 import { createPortal } from "react-dom";
 import type { Hash } from "viem";
 import { Lamp } from "@/components/instrument/Lamp";
-import { CAPS, ORDINAL } from "@/content/ask-dare";
+import { CAPS, ORDINAL, SPONSORED_RECEIPT } from "@/content/ask-dare";
 import { DOCS_FACTS } from "@/content/docs-facts";
 import { FACTS } from "@/content/facts";
 import { formatInt } from "@/content/format";
@@ -32,6 +32,8 @@ export interface IncludedBrief {
   block: bigint;
   brief: number;
   suffix?: SuffixCheck;
+  /** Sent through Maat's paymaster, and Base's receipt shows a paymaster paid the fee (lib/chain/sponsored.ts). */
+  sponsored?: true;
 }
 
 /** Minutes after midnight as a clock: 570 is "9:30". */
@@ -286,7 +288,7 @@ export function BriefReceipt({
   const heading = useRef<HTMLHeadingElement>(null);
   // True once the link to the row is followed, so the close it causes hands the focus to the feed.
   const toFeed = useRef(false);
-  const { hash, block, brief, suffix } = included;
+  const { hash, block, brief, suffix, sponsored } = included;
 
   // Opens once, on the page's top layer, with the focus on the heading. jsdom has no showModal: there it is only open.
   useEffect(() => {
@@ -362,6 +364,11 @@ export function BriefReceipt({
         <p data-sent-tx={hash} className="m-0 text-[15px] text-ink">
           Included in block {formatInt(Number(block))} as brief #{brief}. It is in the Briefs feed on this page.
         </p>
+        {sponsored ? (
+          <p data-receipt-sponsored="" className="m-0 text-[15px] text-ink-body">
+            {SPONSORED_RECEIPT}
+          </p>
+        ) : null}
         <div data-receipt-permalink="" className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <a href={`#${anchor}`} onClick={goToRow} className="tap text-[15px] font-medium">
             Go to brief #{brief} in the feed

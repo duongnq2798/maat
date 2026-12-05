@@ -210,7 +210,7 @@ test.describe("/ask with the committed deployments table and the owner's switch 
     await expect(page.getByRole("button", { name: "Send with Fake Wallet" })).toBeDisabled();
     await expect(page.getByRole("heading", { name: "Briefs" })).toBeVisible();
     await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
-    expect(await (await page.request.get("/data/ask.json")).json()).toEqual({ open: true });
+    expect(await (await page.request.get("/data/ask.json")).json()).toEqual({ open: true, paymaster: null });
     await expect.poll(() => seen.logRequests.some((r) => r.address.toLowerCase() === recorded.toLowerCase())).toBe(true);
 
     const form = page.getByRole("form", { name: "Ask the real vault" });

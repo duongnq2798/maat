@@ -178,7 +178,7 @@ describe("the send's phases", () => {
       "Connecting to Fake Wallet…",
       "Checking that Fake Wallet is on Base…",
       "Confirm the brief in Fake Wallet.",
-      "Base Account took the call. Waiting for its transaction…",
+      "Fake Wallet took the call. Waiting for its transaction…",
       "You declined the request in your wallet.",
       "Fake Wallet signed it. Waiting for Base to include it… View the transaction on Basescan",
     ]);

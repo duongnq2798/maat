@@ -7,6 +7,7 @@ import { CountDigits, READING } from "@/components/instrument/CountDigits";
 import { ClaudeWords } from "@/components/ui/ClaudeWords";
 import { UntrustedText } from "@/components/ui/UntrustedText";
 import { decisionNumber, decisionPath } from "@/content/decision-numbers";
+import { SPONSORED_CHIP } from "@/content/ask-dare";
 import { FACTS } from "@/content/facts";
 import { briefAnchor, type CountValue, type JournalRef, type SealLine, type VerdictLine, type Weighing, type WeighingCounts, type WeighingLine } from "@/lib/chain/inbox";
 import { journalRowUrl } from "@/lib/chain/ledger";
@@ -194,6 +195,8 @@ function NoBrief() {
 const CHIP = "rounded-[6px] border px-1.5 py-px text-[11px] font-medium";
 const TEAM_CHIP = `${CHIP} border-line text-ink`;
 const YOURS_CHIP = `${CHIP} border-accent text-accent`;
+/** "fee paid by Maat": read from Base, so drawn in ink-2, as a fact about the transaction, not about the sender. */
+const SPONSORED_CHIP_LOOK = `${CHIP} border-line text-ink-2`;
 
 /** A row that prints in: the Tape's print (app/globals.css, .tape-row[data-fresh]), without the Tape's rule, which marks a verdict. */
 const PRINT_ONLY = { borderLeft: "none", paddingLeft: 0 } as const;
@@ -241,6 +244,7 @@ export function BriefFeed({
   onPrinted,
   mine = null,
   target = null,
+  sponsored,
 }: {
   items: readonly Weighing[];
   complete?: boolean;
@@ -250,6 +254,8 @@ export function BriefFeed({
   mine?: Address | null;
   /** The brief the address's #b-N names, or null. */
   target?: number | null;
+  /** The briefs whose fee Base shows a paymaster paid, read only while Maat's paymaster is set (lib/chain/sponsored.ts). */
+  sponsored?: ReadonlySet<number>;
 }) {
   const [cards, setCards] = useState<ReadonlySet<number>>(() => new Set());
   if (items.length === 0) return complete ? <NoBrief /> : null;
@@ -303,6 +309,14 @@ export function BriefFeed({
                     {" · "}
                     <span data-yours="" title="Sent from the wallet you connected on this page" className={YOURS_CHIP}>
                       yours
+                    </span>
+                  </>
+                ) : null}
+                {sponsored?.has(w.id) ? (
+                  <>
+                    {" · "}
+                    <span data-sponsored="" title="Base's receipt shows a paymaster paid this brief's network fee" className={SPONSORED_CHIP_LOOK}>
+                      {SPONSORED_CHIP}
                     </span>
                   </>
                 ) : null}

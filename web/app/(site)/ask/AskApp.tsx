@@ -153,7 +153,7 @@ export function AskApp({ initial, deps = {} }: { initial: AskConfig; deps?: AskD
 
       <Section id="send-title" title="Send a brief">
         {open ? (
-          <BriefForm inbox={config.inbox} vault={config.vault} deployTx={config.deployTx} client={client} onIncluded={() => setReloadKey((n) => n + 1)} onWeighed={() => setReloadKey((n) => n + 1)} onAccount={setMine} handoff={handoff} deps={deps} />
+          <BriefForm inbox={config.inbox} vault={config.vault} deployTx={config.deployTx} client={client} onIncluded={() => setReloadKey((n) => n + 1)} onWeighed={() => setReloadKey((n) => n + 1)} onAccount={setMine} handoff={handoff} paymaster={config.paymaster ?? null} deps={deps} />
         ) : (
           <p className="m-0 text-[15px] text-ink-2">The form appears here once /ask opens.</p>
         )}
@@ -188,6 +188,7 @@ export function AskApp({ initial, deps = {} }: { initial: AskConfig; deps?: AskD
             client={client}
             reloadKey={reloadKey}
             mine={mine}
+            sponsor={Boolean(config.paymaster)}
             {...(deps.journal ? { journal: deps.journal } : {})}
             {...(deps.team ? { team: deps.team } : {})}
           />

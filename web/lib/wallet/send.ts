@@ -98,33 +98,40 @@ export async function sendBriefInjected({ provider, account, inbox, text, suffix
 }
 
 /**
- * A Base Account: wallet_sendCalls (EIP-5792) of brief(text) with the suffix as the `dataSuffix` capability, which is
- * how docs.base.org's Builder Codes pages attribute a smart wallet's calls. The capability is optional, as those pages
- * give it, so a wallet without it still sends the brief.
+ * A wallet that speaks EIP-5792 (Base Account, or a browser wallet that reports paymasterService): wallet_sendCalls of
+ * brief(text) with the suffix as the `dataSuffix` capability, which is how docs.base.org's Builder Codes pages attribute
+ * a smart wallet's calls. That capability is optional, as those pages give it, so a wallet without it still sends the
+ * brief. With a `paymaster`, the call also carries ERC-7677's `paymasterService: { url }`, not optional: the page sends
+ * it only to a wallet that said it supports it, and a wallet that cannot use it should fail rather than ask a reader with
+ * no ETH for the fee. With no paymaster, the request is today's, byte for byte (test/ask-send-unchanged.test.ts).
  */
-export async function sendBriefBaseAccount({ provider, account, inbox, text, suffix }: BriefSend): Promise<{ id: string }> {
+export async function sendBriefCalls({ provider, account, inbox, text, suffix, paymaster = null }: BriefSend & { paymaster?: string | null }): Promise<{ id: string }> {
   checked(text);
   const wallet = createWalletClient({ chain: base, transport: custom(provider) });
+  const capabilities = {
+    ...(suffix ? { dataSuffix: { value: suffix, optional: true } } : {}),
+    ...(paymaster ? { paymasterService: { url: paymaster } } : {}),
+  };
   const { id } = await wallet.sendCalls({
     account,
     chain: base,
     calls: [{ to: inbox, abi: inboxAbi, functionName: "brief", args: [text] }],
-    ...(suffix ? { capabilities: { dataSuffix: { value: suffix, optional: true } } } : {}),
+    ...(suffix || paymaster ? { capabilities } : {}),
   });
   return { id };
 }
 
 /**
- * The transaction hash of a wallet_sendCalls bundle once the wallet reports it included and successful, or null when
- * it reports success with no transaction. Throws a WalletError when the wallet reports the call as failed or its
- * transaction as reverted: a smart wallet's outer transaction can succeed while the brief's call inside it fails.
+ * The transaction hash of a wallet_sendCalls bundle once the wallet named `name` reports it included and successful, or
+ * null when it reports success with no transaction. Throws a WalletError when the wallet reports the call as failed or
+ * its transaction as reverted: a smart wallet's outer transaction can succeed while the brief's call inside it fails.
  */
-export async function bundleTxHash(provider: Eip1193Provider, id: string, timeoutMs = 120_000): Promise<Hash | null> {
+export async function bundleTxHash(provider: Eip1193Provider, id: string, name = "Base Account", timeoutMs = 120_000): Promise<Hash | null> {
   const wallet = createWalletClient({ chain: base, transport: custom(provider) });
   const status = await wallet.waitForCallsStatus({ id, timeout: timeoutMs });
-  if (status.status !== "success") throw new WalletError(`Base Account reported the brief's call as failed (status ${status.statusCode}), so the brief is not in the inbox.`);
+  if (status.status !== "success") throw new WalletError(`${name} reported the brief's call as failed (status ${status.statusCode}), so the brief is not in the inbox.`);
   const receipt = status.receipts?.[0];
   if (!receipt) return null;
-  if (receipt.status !== "success") throw new WalletError("Base Account reported that the brief's transaction reverted, so the brief is not in the inbox.");
+  if (receipt.status !== "success") throw new WalletError(`${name} reported that the brief's transaction reverted, so the brief is not in the inbox.`);
   return receipt.transactionHash;
 }
