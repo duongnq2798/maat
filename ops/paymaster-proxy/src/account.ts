@@ -58,20 +58,27 @@ async function read(rpcUrl: string, fetch: Deps["fetch"], method: string, params
  */
 export async function checkAccount(
   sender: string,
-  rpcUrl: string,
+  rpcUrls: readonly string[],
   implementations: ReadonlySet<string>,
   fetch: Deps["fetch"],
 ): Promise<AccountCheck> {
-  let code: string;
-  let slot: string;
-  try {
-    [code, slot] = await Promise.all([
-      read(rpcUrl, fetch, "eth_getCode", [sender, "latest"]),
-      read(rpcUrl, fetch, "eth_getStorageAt", [sender, ERC1967_IMPLEMENTATION_SLOT, "latest"]),
-    ]);
-  } catch {
-    return "unavailable";
+  let code = "";
+  let slot = "";
+  let read_ = false;
+  // Each RPC in turn, until one answers both reads.
+  for (const rpcUrl of rpcUrls) {
+    try {
+      [code, slot] = await Promise.all([
+        read(rpcUrl, fetch, "eth_getCode", [sender, "latest"]),
+        read(rpcUrl, fetch, "eth_getStorageAt", [sender, ERC1967_IMPLEMENTATION_SLOT, "latest"]),
+      ]);
+      read_ = true;
+      break;
+    } catch {
+      // The next RPC, if any.
+    }
   }
+  if (!read_) return "unavailable";
   if (code !== SMART_WALLET_PROXY_CODE && code !== COINBASE_DELEGATION_CODE) return "other-account";
   if (!WORD.test(slot) || !slot.startsWith("0x000000000000000000000000")) return "other-account";
   return implementations.has(`0x${slot.slice(26)}`) ? "ok" : "other-account";

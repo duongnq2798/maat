@@ -6,7 +6,7 @@
 import { encodeFunctionData, parseAbi, type Address, type Hex } from "viem";
 import { describe, expect, it } from "vitest";
 import { COINBASE_DELEGATION_CODE } from "../src/account.js";
-import { ENTRY_POINT_V07, MAAT_INBOX, SMART_WALLET_IMPLEMENTATION_V1, SMART_WALLET_IMPLEMENTATION_V1_1 } from "../src/config.js";
+import { BASE_RPC_URL, ENTRY_POINT_V07, MAAT_INBOX, SMART_WALLET_IMPLEMENTATION_V1, SMART_WALLET_IMPLEMENTATION_V1_1 } from "../src/config.js";
 import { handle, UNAVAILABLE } from "../src/handler.js";
 import { INVALID_PARAMS } from "../src/validate.js";
 import {
@@ -96,6 +96,14 @@ describe("a signature for anything but a brief from a Coinbase Smart Wallet", ()
     for (let i = 0; i < 20; i++) await call(ctx, brief());
     expect([...ctx.namespace.days.keys()]).toEqual([]);
     expect(await status(ctx, SENDER)).toEqual({ ok: true });
+  });
+
+  it("reads Base's own RPC when the first RPC fails, and refuses nothing for it", async () => {
+    const base = fakeChain();
+    const chain = { ...base, fetch: ((url, init) => (url === BASE_RPC_URL ? Promise.reject(new TypeError("fetch failed")) : base.fetch(url, init))) as typeof base.fetch };
+    const ctx = setup({ chain });
+    expect((await call(ctx, brief())).json.result).toBeDefined();
+    expect(ctx.upstream.calls).toHaveLength(1);
   });
 
   it("fails closed when Base's RPC cannot be read", async () => {

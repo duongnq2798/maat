@@ -42,8 +42,15 @@ export const SMART_WALLET_FACTORY_V1: Address = "0x0BA5ED0c6AA8c49038F819E587E26
 export const SMART_WALLET_IMPLEMENTATION_V1_1: Address = "0x00000110dCdEdC9581cb5eCB8467282f2926534d";
 export const SMART_WALLET_IMPLEMENTATION_V1: Address = "0x000100abaad02f1cfC8Bbe32bD5a564817339E72";
 
-/** Base's public RPC, read for an existing sender's code. No key. */
-export const BASE_RPC_URL = "https://mainnet.base.org/";
+/**
+ * The Base mainnet RPC read for an existing sender's code: PublicNode's, no key. From a computer on 2026-12-05 it answered
+ * eth_blockNumber in 0.5 to 0.85 s, where Base's own public RPC took 1.2 to 2.7 s, near the read's 3 s timeout, and
+ * failed the proxy's read from Cloudflare.
+ */
+export const BASE_RPC_URL = "https://base-rpc.publicnode.com/";
+
+/** Base's own public RPC, no key: read only when the first RPC fails, so one slow RPC never refuses a brief. */
+export const BASE_RPC_FALLBACK_URL = "https://mainnet.base.org/";
 
 export const DEFAULT_ENTRY_POINTS: readonly Address[] = [ENTRY_POINT_V06, ENTRY_POINT_V07];
 export const DEFAULT_FACTORIES: readonly Address[] = [SMART_WALLET_FACTORY_V1_1, SMART_WALLET_FACTORY_V1];
