@@ -88,7 +88,19 @@ test.describe("the hero's replay", () => {
     await page.clock.install();
     await open(page, 1440, 900);
     await expect(stage(page).locator("[data-stage-pause]")).toBeVisible();
-    await page.clock.runFor(FIRST + 3 * CADENCE + 2_500);
+    // The loop starts when the stage's own observer first sees it, which on a busy runner can come a frame after Pause
+    // shows: the clock steps on until the first weighing has begun, then runs three cadences and the last answer.
+    await page.clock.runFor(FIRST);
+    await expect
+      .poll(
+        async () => {
+          await page.clock.runFor(100);
+          return (await weighs(page)).length;
+        },
+        { timeout: 10_000 },
+      )
+      .toBeGreaterThan(0);
+    await page.clock.runFor(3 * CADENCE + 2_500);
     const w = await weighs(page);
     const answers = w.filter(([s]) => s !== "reading").map(([s, n]) => `${s} ${n}`);
     expect(answers.slice(0, 4)).toEqual([`yes ${YES}`, `no ${NO}`, `yes ${YES}`, `no ${NO}`]);
@@ -338,11 +350,26 @@ test.describe("the hero's replay", () => {
 
   test("passes axe while it weighs, and on the answer", async ({ page }) => {
     await open(page, 1440, 900);
-    await expect(stage(page)).toHaveAttribute("data-weigh", "reading", { timeout: 8_000 });
-    for (const when of ["reading", "yes"]) {
-      await expect(stage(page)).toHaveAttribute("data-weigh", when, { timeout: 4_000 });
+    // axe reads colours for a second or more, so it must never read a half-opaque frame of the caption's fade (its words
+    // lift away over 200 ms as a weighing starts and rise over 520 ms after the answer): each frame stands still for it.
+    const axe = async (when: string) => {
       const { violations } = await new AxeBuilder({ page }).include("#top").analyze();
       expect(violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target.join(" ")) })), when).toEqual([]);
-    }
+    };
+    const why = () => page.evaluate(() => getComputedStyle(document.querySelector("#top .st-why")!).opacity);
+    // While it weighs: once the last answer's words have lifted away, the weighing's animations pause where they are.
+    await expect(stage(page)).toHaveAttribute("data-weigh", "reading", { timeout: 8_000 });
+    await expect.poll(why, { timeout: 3_000 }).toBe("0");
+    await page.evaluate(() => document.getAnimations().forEach((a) => a.pause()));
+    await axe("reading");
+    // On the answer: the stage's own Pause key holds the loop on its answer (Decision 4's "Yes.", or on a slow machine the
+    // refusal weighed after it); a weighing still in progress is posed on it at once, and one that ended while axe read
+    // is played to its last frame. Nothing moves while axe reads.
+    await stage(page).locator("[data-stage-pause]").click();
+    await expect(stage(page)).toHaveAttribute("data-held", "");
+    await page.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
+    await expect(stage(page)).toHaveAttribute("data-weigh", /^(yes|no)$/);
+    expect(await why()).toBe("1");
+    await axe("on the answer");
   });
 });

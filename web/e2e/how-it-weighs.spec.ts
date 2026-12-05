@@ -116,12 +116,15 @@ test.describe("at 1440 x 900", () => {
     await page.evaluate(() => document.fonts.ready);
     for (const i of [0, 1]) {
       await pick(page, i).click();
-      const gap = await page.evaluate((k) => {
-        const q = document.querySelector(`#how [data-hw-quote="${k}"]`)!.getBoundingClientRect();
-        const f = document.querySelector("#how figure[data-hw]")!.getBoundingClientRect();
-        return Math.abs(q.bottom - f.bottom);
-      }, i);
-      expect(gap).toBeLessThanOrEqual(2);
+      // The click can bring the quote into view for the first time: its one-shot reveal (an 18 px rise over 720 ms)
+      // is then in flight, so the gap is read once it has landed.
+      const gap = () =>
+        page.evaluate((k) => {
+          const q = document.querySelector(`#how [data-hw-quote="${k}"]`)!.getBoundingClientRect();
+          const f = document.querySelector("#how figure[data-hw]")!.getBoundingClientRect();
+          return Math.abs(q.bottom - f.bottom);
+        }, i);
+      await expect.poll(gap, { timeout: 2_000 }).toBeLessThanOrEqual(2);
     }
   });
 });
