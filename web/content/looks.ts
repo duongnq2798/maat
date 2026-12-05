@@ -292,7 +292,7 @@ export const LOOKS_LEDE = lede();
 
 /** The source line, the text column's foot: where the rounds come from, as of when, and how often a round runs. */
 export const LOOKS_SOURCE = nb(
-  `Public agent journal, as of ${etWhen(AS_OF)} New York. ${n(runs.n)} rounds, ${n(runs.failed)} failed; ${n(runs.proposing)} proposed ${n(runs.proposals)} trades, ${n(tally.sent.round)} sent to the vault. A round ${every(runs.cadence.sessionMin)} while NYSE is open, ${every(runs.cadence.offMin)} otherwise.`,
+  `Public agent journal, as of ${etWhen(AS_OF)} New York. ${n(runs.n)} rounds, ${n(runs.failed)} failed; ${n(runs.proposing)} of them proposed ${n(runs.proposals)} trades, ${n(tally.sent.round)} sent to the vault. A round ${every(runs.cadence.sessionMin)} while NYSE is open, ${every(runs.cadence.offMin)} otherwise.`,
 );
 
 /** The footnote: the Decisions before the journal starts, and what is not a round. */

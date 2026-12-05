@@ -68,7 +68,7 @@ describe("the journal's words", () => {
   it("says where the rounds come from, as of when, how many failed, proposed and were sent, and how often a round runs", () => {
     const at = etWhen(asOf).replace(/ ([ap]m)/, " $1");
     expect(LOOKS_SOURCE).toBe(
-      `Public agent journal, as of ${at} New York. ${n(tally.runs.n)} rounds, ${tally.runs.failed} failed; ${tally.runs.proposing} proposed ${tally.runs.proposals} trades, ${tally.sent.round} sent to the vault. A round every ${tally.runs.cadence.sessionMin} minutes while NYSE is open, every hour otherwise.`,
+      `Public agent journal, as of ${at} New York. ${n(tally.runs.n)} rounds, ${tally.runs.failed} failed; ${tally.runs.proposing} of them proposed ${tally.runs.proposals} trades, ${tally.sent.round} sent to the vault. A round every ${tally.runs.cadence.sessionMin} minutes while NYSE is open, every hour otherwise.`,
     );
   });
 
