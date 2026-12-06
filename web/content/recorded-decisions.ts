@@ -111,7 +111,7 @@ export const MAINNET_DECISIONS = fact<readonly RecordedLog[]>(
   // 18:01), whose maat:v1 blobs carry k=probe; on 2026-11-30 UTC the agent's allowed sell of AAPLc (17:44); on
   // 2026-12-01 UTC the agent's compute bill (23:02), a PAY_EXPENSE of 1.002822 USDC to the owner's address, the only
   // payee the vault allows, whose maat:v1 blob carries k=bill. The snapshot's scan from the deploy block 61,698,517
-  // through block 64,939,215 found these nine Decision logs and no other; /ledger and the landing read any later one from Base.
+  // through block 66,673,039 found these nine Decision logs and no other; /ledger and the landing read any later one from Base.
   "test/recorded-decisions.test.ts: each log is the committed snapshot's, and its block time, gas and sender are its tx's on Base (test/fixtures/decision-txs.json)",
 );
 

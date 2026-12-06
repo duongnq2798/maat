@@ -104,8 +104,8 @@ Claude, asked the vault to pay 1.002822 USDC of Claude API usage to the owner's 
 allows. **Allowed · All checks passed (OK)**: the vault paid it, a cost and not income
 ([tx](https://basescan.org/tx/0xffd994b8a8e9be5a17dbde64e7b44d3e11a2ef5984d0050dae8217d85d2e0c10#eventlog)).
 
-All of it happened on Base mainnet. When the vault was last read for this README, up to block 64,939,215 (02:23 UTC on
-2 December), it had emitted nine `Decision` events. Here is every one:
+All of it happened on Base mainnet. When the vault was last read for this README, up to block 66,673,039 (02:43 UTC on
+6 December), it had emitted nine `Decision` events. Here is every one:
 
 | When (ET) | Sent by | Intent | Verdict | Event |
 | --- | --- | --- | --- | --- |
@@ -200,7 +200,7 @@ borrowed USDC, and, with the fork's clock moved to Saturday, the vault refused a
 ([fork evidence](#base-mainnet-fork-evidence)). All of it was written during the Quest: the first commit, `009577d`,
 is from 6 November 2026.
 
-**The case against it is written down.** The live record is short: up to block 64,939,215 (02:23 UTC on 2
+**The case against it is written down.** The live record is short: up to block 66,673,039 (02:43 UTC on 6
 December), one refused buy, two allowed buys and one allowed sell from Claude, plus two probes and one compute bill.
 Every `Decision` so far came from the owner or the agent, and the inbox holds one brief, the team's own: no one
 outside the project has used Maat yet. One sell is a short record of selling, and the agent has not supplied,
@@ -515,8 +515,8 @@ links; the docs show the same table on
   reason `OK`, which swapped 5 USDC for 0.03311718 NVDAc.
 
 **Every `Decision`, by block.** The nine events of the table under
-[Thanksgiving night](#thanksgiving-night-2114-in-new-york), as read from Base up to block 64,939,215 (02:23:38 UTC on
-2026-12-02). A `BUY`'s and a `PAY_EXPENSE`'s amount is in USDC units (6 decimals) and a `SELL`'s in the stock's units
+[Thanksgiving night](#thanksgiving-night-2114-in-new-york), as read from Base up to block 66,673,039 (02:43:03 UTC on
+2026-12-06). A `BUY`'s and a `PAY_EXPENSE`'s amount is in USDC units (6 decimals) and a `SELL`'s in the stock's units
 (8 decimals); reason 0 is `OK` and reason 6 is `MARKET_CLOSED`.
 
 | Block | Time (UTC) | Sent by | Intent | Reason | Swapped for | Tx |
@@ -1080,7 +1080,7 @@ The case against Maat, item by item. Read these before you trust anything above.
 
 - **Unaudited.** No third party has reviewed the contracts.
 - **The live record is short.** Maat's agent has run in live mode on Base mainnet only since 2026-11-27 (UTC), and
-  its record up to block 64,939,215 (02:23 UTC on 2026-12-02) was four `Decision` events from Claude's proposals,
+  its record up to block 66,673,039 (02:43 UTC on 2026-12-06) was four `Decision` events from Claude's proposals,
   three buys and one sell, two probes and one compute bill
   ([Deployments and the onchain record](#deployments-and-the-onchain-record)).
   One sell is a short record of selling. The agent has not supplied, borrowed or repaid on mainnet: those actions have

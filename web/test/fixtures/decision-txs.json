@@ -107,10 +107,10 @@
     ]
   },
   "snapshot": {
-    "source": "The block the committed snapshot reads to (content/generated/decisions-snapshot.json), with its timestamp and hash from eth_getBlockByNumber, equal on https://base-rpc.publicnode.com and https://mainnet.base.org on 2026-12-02 UTC. No vault log came after Decision 9 up to block 64,944,208 (eth_getLogs on https://base-rpc.publicnode.com).",
-    "block": 64939215,
-    "blockTime": 1796178218,
-    "blockHash": "0x24b534dd858e3053890b0818ecd700c0042f058832df04faf0ff808c1e60d999"
+    "source": "The block the committed snapshot reads to (content/generated/decisions-snapshot.json), with its timestamp and hash from eth_getBlockByNumber, equal on https://base-rpc.publicnode.com and https://mainnet.base.org on 2026-12-06 UTC. No vault log came after Decision 9 up to that block (the eth_getLogs scan of npm run snapshot on https://base-rpc.publicnode.com).",
+    "block": 66673039,
+    "blockTime": 1796524983,
+    "blockHash": "0x40a739f7edfdd74942e798be5142d8b14cdbf7d918392207f084a01029500d75"
   },
   "payees": {
     "source": "The vault's expense payee allowlist when it paid Decision 9: payees() of the vault at block 64,878,849 (cast call -b 64878849 <vault> \"payees()(address[])\"), equal on https://base-rpc.publicnode.com and https://mainnet.base.org on 2026-12-02 UTC.",
