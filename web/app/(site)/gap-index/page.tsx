@@ -109,9 +109,9 @@ function Edition({ e }: { e: EditionFile }) {
   );
 }
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
+function Part({ title, className = "", children }: { title: string; className?: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-4 text-[15px] leading-relaxed text-ink-body">
+    <div className={`flex min-w-0 flex-col gap-4 text-[15px] leading-relaxed text-ink-body ${className}`}>
       <h3 className="m-0 text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink">{title}</h3>
       {children}
     </div>
@@ -252,8 +252,10 @@ function Method() {
           </div>
         </div>
 
-        <Part title="Run it yourself">
-          <p className="m-0 max-w-[820px]">
+        {/* The command beside the two paragraphs from 1024 px, so neither runs past a readable measure nor leaves a blank
+            band beside it; below, in reading order. */}
+        <Part title="Run it yourself" className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12 lg:[&>h3]:col-span-2">
+          <p className="m-0 max-w-[820px] lg:col-start-1">
             The script is deterministic: run again over the same blocks, it writes the same figures. To reproduce one
             row, run this from <Code>web/</Code>, where <Code>&lt;id&gt;</Code> is a window&apos;s close date
             {example ? (
@@ -264,12 +266,12 @@ function Method() {
             ) : null}{" "}
             and <Code>&lt;SYM&gt;</Code> a token as written onchain, such as NVDAc:
           </p>
-          <pre className="m-0 max-w-[820px] whitespace-pre-wrap rounded-xl bg-ink px-5 py-4 font-mono text-[13px] leading-6 text-bg">
+          <pre className="m-0 max-w-[820px] whitespace-pre-wrap rounded-xl bg-ink px-5 py-4 font-mono text-[13px] leading-6 text-bg lg:col-start-2 lg:row-span-2 lg:row-start-2">
             <code>
               <Command parts={COMMAND} />
             </code>
           </pre>
-          <p className="m-0 max-w-[820px]">
+          <p className="m-0 max-w-[820px] lg:col-start-1">
             The edition files are in <RepoFile path="web/content/gap-index" />, and{" "}
             <RepoFile path="web/scripts/gap-index.ts" /> writes them. Nothing here is signed, and the site has no server.
             For the same {NAV_TOKENS.length} tokens read live from Base in your browser, see{" "}
@@ -297,28 +299,32 @@ export default function GapIndexPage() {
       <main id="main" tabIndex={-1} className="outline-none">
         <div className="wrap flex flex-col gap-6 pb-16 pt-8 sm:pt-14 md:pb-20">
           <h1 className="m-0 text-[clamp(40px,5.4vw,72px)] font-semibold leading-none tracking-[-0.045em]">{HEADING}</h1>
-          {/* The chart first, then what the index measures: the edition's largest gap, as its link preview shows it. */}
-          {LEAD_GAP ? <LeadGap lead={LEAD_GAP} /> : null}
-          <div className="flex max-w-[820px] flex-col gap-5">
-            <p className="lead">
-              When NYSE is closed, the Chainlink feeds that price B20 stocks on Base hold their last answer, while the
-              Aerodrome pools that trade those tokens keep running. Maat&apos;s vault refuses <Code>MARKET_CLOSED</Code>{" "}
-              in those hours. This index measures that stretch from Base logs, for each closed window and each of the{" "}
-              {NAV_TOKENS.length} B20 tokens with a NAV:
-            </p>
-            <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-[17px] leading-relaxed text-ink-body">
-              <li>how long the feed went without an update, with the two blocks that bound it;</li>
-              <li>the swaps on the token&apos;s Aerodrome pool meanwhile;</li>
-              <li>the largest gap, in basis points, between the pool&apos;s price after a swap and the answer the feed held;</li>
-              <li>how far the feed&apos;s answer moved when it came back.</li>
-            </ul>
-            <p className="m-0 text-[15px] leading-relaxed text-ink-2">
-              Every figure carries its blocks, so anyone can rerun one command over them and get the same number. See{" "}
-              <a href="#method" className={INLINE_LINK}>
-                how these numbers are read
-              </a>
-              .
-            </p>
+          {/* The chart first, then what the index measures: the edition's largest gap, as its link preview shows it. From
+              1024 px they stand side by side, the chart's card growing to the text's height, so the first screen has no
+              blank band beside either; below, one under the other. */}
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.6fr)] lg:gap-x-12">
+            {LEAD_GAP ? <LeadGap lead={LEAD_GAP} /> : null}
+            <div className="flex max-w-[820px] flex-col gap-5">
+              <p className="lead">
+                When NYSE is closed, the Chainlink feeds that price B20 stocks on Base hold their last answer, while the
+                Aerodrome pools that trade those tokens keep running. Maat&apos;s vault refuses <Code>MARKET_CLOSED</Code>{" "}
+                in those hours. This index measures that stretch from Base logs, for each closed window and each of the{" "}
+                {NAV_TOKENS.length} B20 tokens with a NAV:
+              </p>
+              <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-[17px] leading-relaxed text-ink-body">
+                <li>how long the feed went without an update, with the two blocks that bound it;</li>
+                <li>the swaps on the token&apos;s Aerodrome pool meanwhile;</li>
+                <li>the largest gap, in basis points, between the pool&apos;s price after a swap and the answer the feed held;</li>
+                <li>how far the feed&apos;s answer moved when it came back.</li>
+              </ul>
+              <p className="m-0 text-[15px] leading-relaxed text-ink-2">
+                Every figure carries its blocks, so anyone can rerun one command over them and get the same number. See{" "}
+                <a href="#method" className={INLINE_LINK}>
+                  how these numbers are read
+                </a>
+                .
+              </p>
+            </div>
           </div>
         </div>
         {PUBLISHED.map((e) => (

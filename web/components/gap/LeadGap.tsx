@@ -4,7 +4,8 @@ import { gapPanelId } from "./ids";
 import { INLINE_LINK } from "./WindowTable";
 
 /**
- * /gap-index's lead figure, under its h1 and above the list of what the index measures: the largest gap of the latest
+ * /gap-index's lead figure, under its h1, above the list of what the index measures on a phone and beside it from
+ * 1024 px: the largest gap of the latest
  * edition that measured one (content/gap-index LEAD_GAP), drawn as its window's chart draws it, X style, then a caption
  * with the line that a gap is not a trade idea and the edition's number and dates. Its link opens that token's tab in
  * its window. The page's link preview (lib/card/gap-og.ts) shows the same gap, so a shared link opens on what its card
@@ -15,7 +16,7 @@ export function LeadGap({ lead }: { lead: LargestGap }) {
   const g = row.largestGap;
   const side = gapSide(g);
   return (
-    <figure data-lead-gap className="card m-0 flex min-w-0 max-w-[820px] flex-col gap-5 p-5 sm:p-7">
+    <figure data-lead-gap className="card m-0 flex min-w-0 max-w-[820px] flex-col gap-5 p-5 sm:p-7 lg:max-w-none">
       {/* Every line above the plot keeps its line count whichever face draws it, so the plot does not move when Geist
           arrives after the first paint: the free-text edition line closes the caption, the figure's last line, and on a
           phone the time takes its own line, with the dot only where it shares one. */}
@@ -36,7 +37,7 @@ export function LeadGap({ lead }: { lead: LargestGap }) {
           {gapPrices(g)}
         </p>
       </div>
-      <GapPlot row={row} window={w} gradient="gap-fill-lead" />
+      <GapPlot row={row} window={w} gradient="gap-fill-lead" grow />
       <figcaption className="m-0 flex flex-col gap-2 text-[13px] leading-relaxed text-ink-2">
         <p className="m-0">
           <strong className="font-semibold text-ink">{NOT_A_TRADE_IDEA}</strong> No token in any window of edition{" "}

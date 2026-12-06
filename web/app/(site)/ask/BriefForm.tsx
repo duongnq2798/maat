@@ -618,7 +618,7 @@ export function BriefForm({
         : null;
   const whyId = `${id}-why`;
   return (
-    <div className="card flex max-w-[820px] flex-col gap-4 p-5 sm:p-6">
+    <div className="card flex flex-col gap-4 p-5 sm:p-6">
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 font-mono text-[11px] text-ink-2">
           <label htmlFor={`${id}-text`}>Your brief</label>
@@ -648,7 +648,9 @@ export function BriefForm({
         </p>
         <a href="#check" data-check-first="" className="tap whitespace-nowrap text-[13px] leading-[18px]">
           {CHECK_FIRST}
-          <span aria-hidden="true"> ↓</span>
+          {/* The check is under the form on a phone and beside it from 1024 px. */}
+          <span aria-hidden="true" className="lg:hidden"> ↓</span>
+          <span aria-hidden="true" className="max-lg:hidden"> →</span>
         </a>
       </div>
       <StarterBriefs
