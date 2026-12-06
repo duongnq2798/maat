@@ -3,8 +3,8 @@
   "chainId": 8453,
   "vault": "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
   "floor": "61698517",
-  "block": "64939215",
-  "blockHash": "0x24b534dd858e3053890b0818ecd700c0042f058832df04faf0ff808c1e60d999",
+  "block": "66673039",
+  "blockHash": "0x40a739f7edfdd74942e798be5142d8b14cdbf7d918392207f084a01029500d75",
   "logs": [
     {
       "blockNumber": "61698517",
