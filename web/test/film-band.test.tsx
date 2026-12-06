@@ -3,7 +3,11 @@ import { act, render, screen, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Film } from "@/components/sections/Film";
+import { SECTION_CSS } from "@/components/sections/section-css";
+import { decisionPage } from "@/content/decision-pages";
 import { FILM } from "@/content/film";
+import { FILM_DECISION, FILM_PATH, FILM_READOUT } from "@/content/film-section";
+import { FINDING_PAIR } from "@/content/hero-finding";
 import { BEATS, TARGET_SECONDS, timeline } from "../../film/lib/beats.mjs";
 import {
   fills,
@@ -33,13 +37,58 @@ const narration = (JSON.parse(readFileSync("../film/narration.json", "utf8")) as
 const cutShots = timeline(BEATS, new Set()).shots;
 
 describe("the film band", () => {
-  it("is titled by the film and its length, and the player is named by that title", () => {
+  it("is titled by the film and its length, the length in Base Blue, and the player is named by that title", () => {
     render(<Film />);
     const title = within(band()).getByRole("heading", { level: 2 });
-    expect(title).toHaveTextContent("One trade, weighed · 1:40");
+    expect(title).toHaveTextContent("One trade, weighed, in 1:40.");
+    expect(title.querySelector('[data-tone="yes"]')!.textContent).toBe("in 1:40.");
     expect(band().tagName).toBe("SECTION");
     expect(band()).toHaveAttribute("aria-labelledby", title.id);
     expect(band().querySelector("video")).toHaveAttribute("aria-labelledby", title.id);
+  });
+
+  // The alignment fix: 02 stands on the second layer's skeleton like 01, 03 and 04, in the same frame and grid.
+  it("stands on the paper skeleton: the ink rule, 02 The film, and the Decision the film shows, on /ledger", () => {
+    render(<Film />);
+    const s = band();
+    expect(s).toHaveAttribute("data-paper-section");
+    expect(s).toHaveClass("ps");
+    expect(s.querySelector(".ps-meta p")!.textContent).toBe("02 The film");
+    const link = within(s.querySelector<HTMLElement>(".ps-meta")!).getByRole("link");
+    expect(link.textContent).toBe("Decision 3, on the ledger\u00a0→");
+    expect(link).toHaveAttribute("href", "/ledger/3");
+    expect(s.querySelector(".ps-grid.fm-grid > .ps-text > h2.ps-h2")).not.toBeNull();
+    // The disclosure sits at the text column's foot, so the column ends with the player beside it.
+    expect(s.querySelector(".ps-text > .ps-push [data-film-disclosure]")).not.toBeNull();
+  });
+
+  it("links the Decision whose transaction the film shows, and reads its readout from that Decision", () => {
+    const txs = JSON.parse(readFileSync("../film/txs.json", "utf8")) as { txs: Record<string, { hash: string | null }> };
+    // The film's Thanksgiving card is Decision 3's own transaction, and the finding's refused Decision is that one.
+    expect(FILM_DECISION).toBe(FINDING_PAIR[0].n);
+    expect(decisionPage(FILM_DECISION)!.log.transactionHash.toLowerCase()).toBe(txs.txs.thanksgiving!.hash!.toLowerCase());
+    expect(FILM_PATH).toEqual({ label: `Decision ${FILM_DECISION}, on the ledger`, href: FINDING_PAIR[0].href, arrow: "→" });
+    expect(FILM_READOUT).toEqual([
+      { k: "Decision", v: "3" },
+      { k: "The vault's answer", v: "Refused", tone: "no" },
+      { k: "Thanksgiving night, New York", v: "9:14 pm" },
+      { k: "Buy, Alphabet (GOOGLc)", v: "$4.68" },
+    ]);
+    render(<Film />);
+    const rows = [...band().querySelectorAll("[data-film-readout] > div")].map((d) => [d.querySelector("dt")!.textContent, d.querySelector("dd")!.textContent]);
+    expect(rows).toEqual(FILM_READOUT.map((r) => [r.k, r.v]));
+    expect(band().querySelector('[data-film-readout] dd[data-tone="no"]')!.textContent).toBe("Refused");
+  });
+
+  it("lays the player beside the words from 961 px, columns ending together, and stacks them on a phone", () => {
+    expect(SECTION_CSS).toContain(".fm-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}");
+    expect(SECTION_CSS).toContain(".fm-video{align-self:start}");
+    // From 961 to 1279 px the readout runs under both columns, four across.
+    expect(SECTION_CSS).toMatch(/@media \(min-width:961px\) and \(max-width:1279\.98px\)\{\.fm-grid\{grid-template-columns:minmax\(0,1fr\) minmax\(0,1\.04fr\)/);
+    expect(SECTION_CSS).toMatch(/\.fm-readout\{grid-area:4 \/ 1 \/ 5 \/ 3;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+    // One column: the heading, the player, then the words; no readout with no column beside the player to fill.
+    expect(SECTION_CSS).toMatch(/\.fm-grid > \.ps-text\{display:contents\}/);
+    expect(SECTION_CSS).toMatch(/\.fm-readout\{display:none\}/);
   });
 
   it("plays the cut the site serves, with controls, never on its own, and loads nothing of it before play", () => {
@@ -139,22 +188,24 @@ describe("the film band", () => {
     for (const track of tracks) expect(track).not.toHaveAttribute("default");
   });
 
-  it("says under the player what the film shows, then who made its voice and music, word for word", () => {
+  it("says under its title what the film shows, then who made its voice and music, word for word", () => {
     render(<Film />);
     const video = band().querySelector("video")!;
+    const title = band().querySelector("h2")!;
     const caption = band().querySelector("[data-film-caption]")!;
     const disclosure = band().querySelector("[data-film-disclosure]")!;
     expect(caption.textContent).toBe("Thanksgiving night, Maat's agent proposed BUY GOOGLc. The vault refused it, on the record.");
     expect(disclosure.textContent).toBe("Voice and music: AI-generated with ElevenLabs");
     expect(video).toHaveAttribute("aria-describedby", caption.id);
-    expect(video.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(title.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(caption.compareDocumentPosition(disclosure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("links YouTube only once FILM.youtubeUrl is set, and then as a plain link", () => {
     expect(FILM.youtubeUrl).toBeNull();
     const { unmount } = render(<Film />);
-    expect(screen.queryByRole("link")).toBeNull();
+    // The rule's link to the Decision is the band's one link until then.
+    expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/ledger/3"]);
     expect(band().querySelector("[data-film-youtube]")).toBeNull();
     unmount();
 

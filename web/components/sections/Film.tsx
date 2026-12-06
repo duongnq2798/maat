@@ -1,5 +1,7 @@
 import { type Film as FilmContent, FILM } from "@/content/film";
+import { FILM_ID, FILM_KICKER, FILM_NUMBER, FILM_PATH, FILM_READOUT } from "@/content/film-section";
 import { FilmPoster } from "./FilmPoster";
+import { PaperSection } from "./PaperSection";
 
 /**
  * The film band, `#film`, under the hero after "On the record" (spec 2026-11-27, landing "explain in 10 seconds",
@@ -17,18 +19,43 @@ import { FilmPoster } from "./FilmPoster";
  * link shows only once `youtubeUrl` is set, as plain text: no iframe and no click-to-load facade, so nothing loads from
  * Google before a click.
  *
- * On phones the title, the player and its caption stack; from lg the title and the caption share the left column and the
- * player takes the right.
+ * Since the paper redesign's alignment fix it stands on the second layer's skeleton like 01, 03 and 04
+ * (PaperSection): the ink rule with "02 The film" and the link to the Decision the film shows, then the grid. From
+ * 961 px the heading, the lede and the readout of that Decision take the left column, the player the right, and the
+ * disclosure sits at the text column's foot, so both columns end together; one column on a phone, the heading, then the
+ * player, then the words.
  */
 export function Film({ film = FILM }: { film?: FilmContent }) {
   return (
-    <section id="film" aria-labelledby="film-title" className="border-y border-line bg-surface-soft">
-      <div className="wrap grid grid-cols-1 gap-x-12 gap-y-6 py-16 md:py-24 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:grid-rows-[auto_1fr]">
-        <div className="flex flex-col gap-[18px]">
-          <span className="eyebrow">The film</span>
-          <h2 id="film-title" className="h2">
-            {film.title} · {film.length}
+    <PaperSection id={FILM_ID} n={FILM_NUMBER} kicker={FILM_KICKER} path={FILM_PATH}>
+      <div className="ps-grid fm-grid">
+        <div className="ps-text">
+          <h2 id={`${FILM_ID}-title`} className="ps-h2" data-reveal="">
+            {film.title}, <span data-tone="yes">in {film.length}.</span>
           </h2>
+          <p id="film-caption" data-film-caption="" className="ps-lede" data-reveal="">
+            {film.caption}
+          </p>
+          <dl className="ps-readout fm-readout" data-film-readout="" data-reveal="">
+            {FILM_READOUT.map((r) => (
+              <div key={r.k}>
+                <dt>{r.k}</dt>
+                <dd data-tone={r.tone}>{r.v}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="fm-src ps-push" data-reveal="">
+            <span data-film-disclosure="">{film.disclosure}</span>
+            {film.youtubeUrl ? (
+              <>
+                {" · "}
+                <a data-film-youtube="" href={film.youtubeUrl}>
+                  Watch on YouTube
+                  <span aria-hidden="true"> →</span>
+                </a>
+              </>
+            ) : null}
+          </p>
         </div>
         <video
           controls
@@ -37,29 +64,15 @@ export function Film({ film = FILM }: { film?: FilmContent }) {
           src={film.video}
           width={1280}
           height={720}
-          aria-labelledby="film-title"
+          aria-labelledby={`${FILM_ID}-title`}
           aria-describedby="film-caption"
-          className="block aspect-video h-auto w-full rounded-[20px] border border-line bg-ink lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center"
+          className="fm-video block aspect-video h-auto w-full rounded-[20px] border border-line bg-ink"
         >
           <track kind="captions" src={film.captions} srcLang="en" label="English" />
           <track kind="descriptions" src={film.onScreenText} srcLang="en" label="English, on-screen text" />
         </video>
         <FilmPoster src={film.poster} />
-        <div className="flex flex-col gap-3 lg:col-start-1 lg:row-start-2">
-          <p id="film-caption" data-film-caption="" className="m-0 text-[17px] leading-[1.55] text-ink-body">
-            {film.caption}
-          </p>
-          <p data-film-disclosure="" className="m-0 text-[13px] leading-[1.5] text-ink-2">
-            {film.disclosure}
-          </p>
-          {film.youtubeUrl ? (
-            <a data-film-youtube="" href={film.youtubeUrl} className="tap self-start text-[15px] font-medium">
-              Watch on YouTube
-              <span aria-hidden="true"> →</span>
-            </a>
-          ) : null}
-        </div>
       </div>
-    </section>
+    </PaperSection>
   );
 }
