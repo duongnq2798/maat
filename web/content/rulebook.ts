@@ -267,7 +267,9 @@ function dialTime(min: number): string {
 /**
  * The strip's eight cells: six limits, each from the deployed mandate (FACTS.mandate), the basket, the calendar or the
  * live cap (LIVE_CAP), and tagged with the check that returns its refusal; then two rulebook cells, the typed refusals
- * and the timelock. Values are computed here; none is typed.
+ * and the timelock. Values are computed here; none is typed. Each cell's words read as a whole line on their own, with
+ * the value written into them (the large figure beside them repeats it), so no line leans on that figure with a "this"
+ * (check 09 once read "no buy may take a stock past this of the vault" on the live landing).
  */
 export function ruleCells(
   m: MandateFacts = FACTS.mandate.value,
@@ -279,12 +281,17 @@ export function ruleCells(
   return [
     { check: checkOf("TOKEN_NOT_ALLOWED"), value: String(basket.length), text: `stocks only: ${basket.map(company).join(", ")}` },
     { check: checkOf("MARKET_CLOSED"), value: `${dialTime(session.open)}–${dialTime(session.close)}`, text: "only while NYSE is open, New York time" },
-    { check: checkOf("FEED_STALE"), value: `${wholeHours(m.maxStalenessSec)} h`, text: "the official price must be younger than this" },
-    { check: checkOf("PREMIUM_TOO_HIGH"), value: pctText(m.maxPremiumBps), text: "trading price within this of the official price" },
-    { check: checkOf("SIZE_LIMIT"), value: `$${m.perTradeCapUsd}`, text: `at most a trade, and $${m.dailyCapUsd} a day` },
-    { check: checkOf("CONCENTRATION"), value: pctText(capBps), text: "no buy may take a stock past this of the vault" },
-    { check: null, value: String(FACTS.refusalCount.value), text: "typed ways to say no, each written down", href: "/docs/concepts/refusal-codes" },
-    { check: null, value: `${FACTS.timelockHours.value} h`, text: "a rule change waits in public before it counts" },
+    { check: checkOf("FEED_STALE"), value: `${wholeHours(m.maxStalenessSec)} h`, text: `the official price must be under ${wholeHours(m.maxStalenessSec)} hours old` },
+    { check: checkOf("PREMIUM_TOO_HIGH"), value: pctText(m.maxPremiumBps), text: `trading price within ${pctText(m.maxPremiumBps)} of the official price` },
+    { check: checkOf("SIZE_LIMIT"), value: `$${m.perTradeCapUsd}`, text: `at most $${m.perTradeCapUsd} a trade, and $${m.dailyCapUsd} a day` },
+    { check: checkOf("CONCENTRATION"), value: pctText(capBps), text: `no buy may take one stock past ${pctText(capBps)} of the vault` },
+    {
+      check: null,
+      value: String(FACTS.refusalCount.value),
+      text: `${FACTS.refusalCount.value} typed ways to say no, each written down`,
+      href: "/docs/concepts/refusal-codes",
+    },
+    { check: null, value: `${FACTS.timelockHours.value} h`, text: `a rule change waits ${FACTS.timelockHours.value} hours in public before it counts` },
   ];
 }
 

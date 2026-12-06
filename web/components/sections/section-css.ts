@@ -689,6 +689,8 @@ const RULES = String.raw`
     font-size: 13px;
     line-height: 1.35;
     color: var(--color-ink-body);
+    /* Each line now carries its value, so the longest wraps; no last word alone on its line. */
+    text-wrap: pretty;
   }
   .hw-rules dt a {
     color: inherit;

@@ -190,7 +190,7 @@ describe("landing page", () => {
     const how = c.querySelector("#how") as HTMLElement;
     expect(how.querySelectorAll("dl[data-rule-cells] > div")).toHaveLength(8);
     expect(within(how).getByRole("link", { name: "The rulebook, in full" })).toHaveAttribute("href", "/docs/concepts/mandate#rulebook");
-    expect(within(how).getByRole("link", { name: "typed ways to say no, each written down" })).toHaveAttribute("href", "/docs/concepts/refusal-codes");
+    expect(within(how).getByRole("link", { name: /^\d+ typed ways to say no, each written down$/ })).toHaveAttribute("href", "/docs/concepts/refusal-codes");
     // No section reads the vault any more, so the landing mounts no reader of Base.
     expect(c.querySelector("[data-weight-source]")).toBeNull();
   });

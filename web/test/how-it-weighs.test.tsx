@@ -174,13 +174,17 @@ describe("04 #how", () => {
     expect(cells).toEqual([
       ["Check 01 stocks only: NVIDIA, Alphabet, Apple", "3", "1"],
       ["Check 04 only while NYSE is open, New York time", "9:30–4:00", "4"],
-      ["Check 05 the official price must be younger than this", "25 h", "5"],
-      ["Check 07 trading price within this of the official price", "1%", "7"],
-      ["Check 08 at most a trade, and $100 a day", "$50", "8"],
-      ["Check 09 no buy may take a stock past this of the vault", "25%", "9"],
-      ["The rulebook typed ways to say no, each written down", "19", null],
-      ["The rulebook a rule change waits in public before it counts", "24 h", null],
+      ["Check 05 the official price must be under 25 hours old", "25 h", "5"],
+      ["Check 07 trading price within 1% of the official price", "1%", "7"],
+      ["Check 08 at most $50 a trade, and $100 a day", "$50", "8"],
+      ["Check 09 no buy may take one stock past 25% of the vault", "25%", "9"],
+      ["The rulebook 19 typed ways to say no, each written down", "19", null],
+      ["The rulebook a rule change waits 24 hours in public before it counts", "24 h", null],
     ]);
+    // Each line reads whole on its own: none leans on the figure beside it with a "this", and a limit's line carries
+    // its own value (check 09 once read "past this of the vault" on the live landing).
+    for (const c of RULE_CELLS) expect(c.text).not.toMatch(/\bthis\b/);
+    for (const c of RULE_CELLS.slice(2)) expect(c.text).toContain(c.value.replace(/ h$/, " hours"));
     // Each value from its source.
     const m = FACTS.mandate.value;
     expect(RULE_CELLS.map((c) => c.value)).toEqual([
@@ -200,9 +204,10 @@ describe("04 #how", () => {
       expect(CHECK_LABELS[c.check! - 1]).toBeDefined();
     }
     // The nineteen refusals lead to the docs page that lists every one (PLAN section 3, "Refusals → /docs").
-    expect(within(dl).getByRole("link", { name: "typed ways to say no, each written down" })).toHaveAttribute("href", "/docs/concepts/refusal-codes");
+    expect(within(dl).getByRole("link", { name: `${REASONS.length} typed ways to say no, each written down` })).toHaveAttribute("href", "/docs/concepts/refusal-codes");
     // A cap the owner moves moves the cell, and a session that is not NYSE's regular one fails the build.
     expect(ruleCells(m, 3000)[5]!.value).toBe("30%");
+    expect(ruleCells(m, 3000)[5]!.text).toBe("no buy may take one stock past 30% of the vault");
     expect(() => ruleCells({ ...m, sessionMode: "FEED_24_5" })).toThrow(/no longer holds/);
   });
 
