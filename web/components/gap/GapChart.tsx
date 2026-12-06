@@ -237,9 +237,11 @@ function TableView({ row, w }: { row: TokenRow; w: CompleteWindow }) {
  * The plot of one token over one closed window, X style: the pool price as one line over a fill that fades out, the
  * feed as a thin step line, dashed where it held its answer, and a dot at the last pool point; then the window's two
  * ends and the legend. `gradient` names the fill's gradient, so it must be unique on the page. GapChart draws it under
- * its header, and /gap-index's lead figure (components/gap/LeadGap.tsx) draws it for the edition's largest gap.
+ * its header, and /gap-index's lead figure (components/gap/LeadGap.tsx) draws it for the edition's largest gap. With
+ * `grow`, from 1024 px the plot takes whatever height its flex column leaves over, never under its 240 px: the lead
+ * figure's card is as tall as the text beside it, and the plot fills it instead of a blank strip under the caption.
  */
-export function GapPlot({ row, window: w, gradient }: { row: TokenRow; window: CompleteWindow; gradient: string }) {
+export function GapPlot({ row, window: w, gradient, grow = false }: { row: TokenRow; window: CompleteWindow; gradient: string; grow?: boolean }) {
   const geo = chartGeometry(row, w);
   const color = tone(row);
   if (!geo) {
@@ -250,13 +252,13 @@ export function GapPlot({ row, window: w, gradient }: { row: TokenRow; window: C
     );
   }
   return (
-    <div className="flex flex-col gap-2">
+    <div className={grow ? "flex flex-col gap-2 lg:flex-1" : "flex flex-col gap-2"}>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
         role="img"
         aria-label={summary(row, w)}
-        className={`block h-[180px] w-full overflow-visible sm:h-[240px] ${color}`}
+        className={`block h-[180px] w-full overflow-visible sm:h-[240px] ${grow ? "lg:h-0 lg:min-h-[240px] lg:flex-1" : ""} ${color}`}
       >
         <defs>
           <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">

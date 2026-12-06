@@ -130,10 +130,12 @@ export function PreviewForm({ vault, client, onBrief }: { vault: Address | null;
         e.preventDefault();
         void ask();
       }}
-      className="card flex flex-col gap-5 p-5 sm:p-6"
+      className="card @container flex flex-col gap-5 p-5 sm:p-6"
       aria-label="Ask the real vault"
     >
-      <div className="grid gap-4 sm:grid-cols-3">
+      {/* The fields sit in a row once the card itself is 32rem wide, not the screen: from 1024 px the card stands in
+          /ask's side column, where they stack. */}
+      <div className="grid gap-4 @lg:grid-cols-3">
         <label className="flex min-w-0 flex-col gap-1.5" htmlFor={`${id}-action`}>
           <span className="font-mono text-[11px] text-ink-2">Action</span>
           <select id={`${id}-action`} className={FIELD} value={action} onChange={(e) => setAction(e.target.value as ActionName)}>
@@ -209,7 +211,8 @@ export function PreviewForm({ vault, client, onBrief }: { vault: Address | null;
  * replays. Under it the plate says what it is, in V1's words: PREVIEW · eth_call at block N · not a Decision, the block
  * on Basescan. Before an answer, while the vault is asked, and when it could not be, the beam is level and every tick
  * unlit, and the words beside it never name a verdict. The figure is aria-hidden; the status line says it all in words.
- * Below sm the words go under the Balance, so they keep the card's width; from sm they sit beside it. The base style is
+ * In a card narrower than 24rem (a phone, or /ask's side column from 1024 px) the words go under the Balance, so they
+ * keep the card's width; in a wider card they sit beside it. The base style is
  * the final frame, so reduced motion shows the answer at once.
  *
  * From the click on, the words' place is as tall as the tallest answer the vault can give to what was asked: each one,
@@ -234,7 +237,7 @@ function PreviewWeighing({
   const marks = shown === null ? UNLIT : weighMarks(shown.reason, isTrade(shown.action));
   const tip = { "--tip-at": `${tipAtMs(marks)}ms` } as CSSProperties;
   return (
-    <div className="flex flex-col gap-4 sm:flex-row">
+    <div className="flex flex-col gap-4 @sm:flex-row">
       <div
         key={shown === null ? "level" : shown.run}
         aria-hidden="true"

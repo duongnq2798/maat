@@ -82,14 +82,23 @@ describe("/ask with the owner's switch in web/content/ask-open.ts on", () => {
     expect(within(header).queryByRole("note")).toBeNull();
   });
 
-  it("puts the notice directly under the form, word for word, then what a brief is", () => {
+  it("puts the notice directly under the form, word for word, then what a brief is, then the free check", () => {
     render(<AskPage />);
     const send = screen.getByRole("region", { name: "Send a brief" });
     const form = screen.getByLabelText("Your brief").closest(".card")!;
     const note = within(send).getByRole("note");
     expect(note.textContent).toBe(ASK_NOTICE);
     expect(form.nextElementSibling).toBe(note);
-    expect(note.nextElementSibling?.textContent).toBe(BRIEF_WHAT);
+    // The notice closes the form's column; what a brief is opens the second column (beside the dare from 1024 px), so
+    // in one column it still comes right after the notice, and the free check after it.
+    expect(note.nextElementSibling).toBeNull();
+    const what = document.querySelector("[data-ask-what]")!;
+    expect(what.textContent).toBe(BRIEF_WHAT);
+    expect(send.compareDocumentPosition(what) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const check = screen.getByRole("region", { name: "Check a trade first, for free" });
+    expect(what.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(send.parentElement!.nextElementSibling!.contains(what)).toBe(true);
+    expect(send.parentElement!.nextElementSibling!.contains(check)).toBe(true);
     expect(BRIEF_WHAT).toContain(`1 to ${MAX_BRIEF_BYTES} bytes`);
   });
 

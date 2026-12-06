@@ -21,8 +21,8 @@ export const ASK_NOTICE =
   "Nobody trades through Maat; the vault trades only its own funds. Tokenized stocks are only available in eligible jurisdictions outside of the U.S.";
 
 /**
- * What a brief is, under the form and its notice, in plain words (STORY-PLAN §5.1): the lead above keeps to the dare, so
- * the form fits a phone's first screen. Bytes, not letters: an accent or an emoji takes more than one.
+ * What a brief is, in plain words (STORY-PLAN §5.1): under the form and its notice on a phone, beside the dare from
+ * 1024 px. The lead above keeps to the dare, so the form fits a phone's first screen. Bytes, not letters: an accent or an emoji takes more than one.
  */
 export const BRIEF_WHAT = `A brief is a short public message to Maat's agent: 1 to ${MAX_BRIEF_BYTES} bytes (about ${MAX_BRIEF_BYTES} letters of plain English), sent from your wallet on Base. It sends no money; you pay only the small network fee. The agent reads it as untrusted data. Claude may be persuaded, but the vault checks every trade request against its public rulebook (the mandate).`;
 
@@ -31,7 +31,7 @@ export const CHECK_TITLE = "Check a trade first, for free";
 export const CHECK_LEAD =
   "Pick a trade and the real vault on Base answers at once, with the same checks it runs on a real one. It is a dry check: nothing is signed or sent.";
 /** Said only while /ask sends briefs: the answer hands off into one. */
-export const CHECK_LEAD_OPEN = "Then brief Maat's agent about the answer: the box above fills in for you to edit.";
+export const CHECK_LEAD_OPEN = "Then brief Maat's agent about the answer: the brief box fills in for you to edit.";
 
 export interface AskDeps extends BriefFormDeps {
   client?: LedgerClient;
@@ -46,9 +46,9 @@ export interface AskDeps extends BriefFormDeps {
  * A section of /ask under its h2. Without a lead, the h2 is for screen readers only: the H1 above already names what the
  * section does, so "Send a brief" names its region without taking a line of the phone's first screen.
  */
-function Section({ id, anchor, title, lead, children }: { id: string; anchor?: string; title: string; lead?: string; children: ReactNode }) {
+function Section({ id, anchor, title, lead, className = "", children }: { id: string; anchor?: string; title: string; lead?: string; className?: string; children: ReactNode }) {
   return (
-    <section id={anchor} aria-labelledby={id} className="flex flex-col gap-5">
+    <section id={anchor} aria-labelledby={id} className={`flex flex-col gap-5 ${className}`}>
       {lead === undefined ? (
         <h2 id={id} className="sr-only">
           {title}
@@ -82,7 +82,7 @@ export const ASK_CLOSED_REASON =
  */
 function NotOpen({ recorded }: { recorded: boolean }) {
   return (
-    <div data-ask-state="not-open" className="card flex max-w-[820px] flex-col gap-2 p-5 sm:p-6">
+    <div data-ask-state="not-open" className="card flex flex-col gap-2 p-5 sm:p-6">
       <p className="m-0 text-[17px] font-semibold text-ink">The inbox is not open yet.</p>
       <p className="m-0 text-[15px] leading-relaxed text-ink-body">
         {recorded
@@ -131,49 +131,71 @@ export function AskApp({ initial, deps = {} }: { initial: AskConfig; deps?: AskD
 
   const open = askIsOpen(config);
   return (
-    <div className="wrap flex flex-col gap-10 pt-8 pb-12 md:gap-14 md:py-20">
-      {/* The dare (traction plan P0-4): the H1 is the invitation's first sentence, the lead its plain second half, so the
-          brief and its Send buttons sit in a phone's first screen (390x844 and 360x780, e2e/ask.spec.ts); what a brief
-          is, and the notice, follow the form. */}
-      <header className="flex max-w-[820px] flex-col gap-3">
-        <span className="eyebrow">{ASK_EYEBROW}</span>
-        <h1 className="h2" style={{ maxWidth: "17ch" }}>
-          {ASK_H1}
-        </h1>
-        <p className="lead">{ASK_LEAD}</p>
-      </header>
+    <div className="wrap flex flex-col gap-10 pt-8 pb-12 md:gap-14 md:py-20 lg:pt-14">
+      {/* The first screen, in two columns from 1024 px so neither leaves the other a blank band: the dare and its form on
+          the left, what a brief is and the free check on the right, both ending where the other does (the last card of
+          each grows to the row's height). Below 1024 px it is one column, in the same order: the dare, the form, the
+          notice, what a brief is, the check. */}
+      <div className="grid gap-10 md:gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.6fr)] lg:gap-x-12">
+        <div className="flex min-w-0 flex-col gap-10 md:gap-14 lg:gap-10">
+          {/* The dare (traction plan P0-4): the H1 is the invitation's first sentence, the lead its plain second half, so
+              the brief and its Send buttons sit in a phone's first screen (390x844 and 360x780, e2e/ask.spec.ts); the
+              notice follows the form. */}
+          <header className="flex flex-col gap-3">
+            <span className="eyebrow">{ASK_EYEBROW}</span>
+            <h1 className="h2" style={{ maxWidth: "17ch" }}>
+              {ASK_H1}
+            </h1>
+            <p className="lead">{ASK_LEAD}</p>
+          </header>
 
-      {diag ? (
-        <Suspense fallback={null}>
-          <WalletDiag />
-        </Suspense>
-      ) : null}
+          {diag ? (
+            <Suspense fallback={null}>
+              <WalletDiag />
+            </Suspense>
+          ) : null}
 
-      {open ? null : <NotOpen recorded={config.inbox !== null} />}
+          {open ? null : <NotOpen recorded={config.inbox !== null} />}
 
-      <Section id="send-title" title="Send a brief">
-        {open ? (
-          <BriefForm inbox={config.inbox} vault={config.vault} deployTx={config.deployTx} client={client} onIncluded={() => setReloadKey((n) => n + 1)} onWeighed={() => setReloadKey((n) => n + 1)} onAccount={setMine} handoff={handoff} paymaster={config.paymaster ?? null} deps={deps} />
-        ) : (
-          <p className="m-0 text-[15px] text-ink-2">The form appears here once /ask opens.</p>
-        )}
-        <p data-ask-notice="" role="note" className="m-0 max-w-[720px] border-l-2 border-ink pl-4 text-[15px] font-medium leading-relaxed text-ink">
-          {ASK_NOTICE}
-        </p>
-        <p data-ask-what="" className="m-0 max-w-[720px] text-[15px] leading-relaxed text-ink-body">
-          {BRIEF_WHAT}
-        </p>
-      </Section>
+          <Section id="send-title" title="Send a brief" className="lg:flex-1 lg:[&>.card]:flex-1">
+            {open ? (
+              <BriefForm inbox={config.inbox} vault={config.vault} deployTx={config.deployTx} client={client} onIncluded={() => setReloadKey((n) => n + 1)} onWeighed={() => setReloadKey((n) => n + 1)} onAccount={setMine} handoff={handoff} paymaster={config.paymaster ?? null} deps={deps} />
+            ) : (
+              <p className="m-0 text-[15px] text-ink-2">The form appears here once /ask opens.</p>
+            )}
+            <p data-ask-notice="" role="note" className="m-0 max-w-[720px] border-l-2 border-ink pl-4 text-[15px] font-medium leading-relaxed text-ink">
+              {ASK_NOTICE}
+            </p>
+          </Section>
+        </div>
 
-      {/* The free check (traction plan P0-10, S2): first in the reader's path, linked from beside the brief's byte count,
-          while the brief keeps the phone's first screen; its answer hands an editable brief back up to the box. */}
-      <Section id="preview-title" anchor="check" title={CHECK_TITLE} lead={open ? `${CHECK_LEAD} ${CHECK_LEAD_OPEN}` : CHECK_LEAD}>
-        <PreviewForm
-          vault={config.vault}
-          client={client}
-          onBrief={open ? (text) => setHandoff((h) => ({ text, n: (h?.n ?? 0) + 1 })) : undefined}
-        />
-      </Section>
+        <div className="flex min-w-0 flex-col gap-10 md:gap-14 lg:gap-10">
+          {/* What a brief is: beside the dare on a desktop, where a first-time reader looks for it, and under the notice
+              on a phone. */}
+          <div className="flex max-w-[720px] flex-col gap-2">
+            <p className="m-0 font-mono text-[11px] uppercase tracking-[0.06em] text-ink-2 max-lg:sr-only">What a brief is</p>
+            <p data-ask-what="" className="m-0 text-[15px] leading-relaxed text-ink-body">
+              {BRIEF_WHAT}
+            </p>
+          </div>
+
+          {/* The free check (traction plan P0-10, S2): first in the reader's path, linked from beside the brief's byte
+              count, while the brief keeps the phone's first screen; its answer hands an editable brief to the box. */}
+          <Section
+            id="preview-title"
+            anchor="check"
+            title={CHECK_TITLE}
+            lead={open ? `${CHECK_LEAD} ${CHECK_LEAD_OPEN}` : CHECK_LEAD}
+            className="lg:flex-1 lg:[&>.card]:flex-1"
+          >
+            <PreviewForm
+              vault={config.vault}
+              client={client}
+              onBrief={open ? (text) => setHandoff((h) => ({ text, n: (h?.n ?? 0) + 1 })) : undefined}
+            />
+          </Section>
+        </div>
+      </div>
 
       {open ? (
         <Section

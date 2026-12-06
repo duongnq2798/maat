@@ -24,7 +24,7 @@ export const CHECK_SCOPE = "It checks Maat's own vault and its rules, not your m
 /** The handoff button, under the vault's answer. */
 export const HANDOFF_BUTTON = "Brief the agent about this";
 /** What the handoff does, said beside its button. */
-export const HANDOFF_NOTE = "Puts a brief about this answer in the box above, to edit. Nothing is sent.";
+export const HANDOFF_NOTE = "Puts a brief about this answer in the brief box, to edit. Nothing is sent.";
 /** Under the Send buttons while the box holds the handed-off brief, unedited. */
 export const FROM_CHECK = "Filled in from your vault check. Edit it as you like: nothing is sent until you pick a wallet and approve it there.";
 
