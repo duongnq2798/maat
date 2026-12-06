@@ -338,7 +338,7 @@ describe("01 #record: the record on paper", () => {
     expect(SECTION_CSS).toMatch(/@container \(max-width:259\.98px\)\{\.rc-tile\{grid-template-columns:minmax\(0,1fr\)/);
     // An armed mark waits unshown until its tile is seen and stamps it in.
     expect(SECTION_CSS).toContain(".ps[data-armed] [data-stamps] > li:not([data-shown]) svg{opacity:0}");
-    // The section keeps its own foot when the next section is not a paper one (the film band, until it is redrawn).
+    // The last paper section, followed by none, keeps its own foot.
     expect(SECTION_CSS).toContain(".ps:not(:has(+ .ps)){padding-bottom:clamp(48px,6vh,72px)}");
     // Paper tokens only: the night's are for /ledger's hall band.
     expect(SECTION_CSS).not.toMatch(/night|lcd/);

@@ -57,7 +57,7 @@ describe("the theme split (spec 2026-12-03 amendment 1, section 1)", () => {
     }
     expect(src("components/charts/WeekChart.tsx").match(/className="fill-accent-soft"/g)).toHaveLength(2);
     expect(src("components/ui/CodePanel.tsx")).toContain('className="overflow-x-auto rounded-[20px] bg-ink p-7 text-line"');
-    expect(src("components/sections/Film.tsx")).toContain("rounded-[20px] border border-line bg-ink lg:col-start-2");
+    expect(src("components/sections/Film.tsx")).toContain("rounded-[20px] border border-line bg-ink\"");
   });
 
   it("keeps the nav opaque white on paper, sticky from lg, with no translucency or blur (section 1.4, item 5)", () => {

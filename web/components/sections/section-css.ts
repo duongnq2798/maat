@@ -30,8 +30,8 @@ const RULES = String.raw`
   #record.ps {
     padding-top: clamp(48px, 6vh, 72px);
   }
-  /* A paper section followed by one that is not (the film band, until it is redrawn) keeps a foot of its own, so its
-     last hairline never sits on the next band's edge. */
+  /* The last paper section, followed by none, keeps a foot of its own, so its last hairline never sits on the next
+     band's edge. */
   .ps:not(:has(+ .ps)) {
     padding-bottom: clamp(48px, 6vh, 72px);
   }
@@ -203,7 +203,8 @@ const RULES = String.raw`
     font-size: 13px;
     color: var(--color-ink-2);
   }
-  .lk-src {
+  .lk-src,
+  .fm-src {
     margin: 0;
     max-width: 56em;
     font-family: var(--font-mono);
@@ -365,6 +366,52 @@ const RULES = String.raw`
       grid-template-columns: minmax(0, 1fr);
       gap: 2px;
       padding: 8px 0;
+    }
+  }
+
+  /* 02 #film: the heading, the lede, the film's Decision and the disclosure at the text column's foot; the player,
+     which keeps its 16:9 box, on the right. The player's column is the wider one, so it stands as tall as the words. */
+  .fm-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  }
+  .fm-video {
+    align-self: start;
+  }
+  .fm-src a {
+    color: var(--color-accent);
+  }
+  /* From 961 to 1279 px the text column is narrow and the player short: the readout runs under both columns, four
+     across, so the heading, the lede and the disclosure end with the player. */
+  @media (min-width: 961px) and (max-width: 1279.98px) {
+    .fm-grid {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+      grid-template-rows: auto auto 1fr auto;
+      row-gap: 18px;
+    }
+    .fm-grid > .ps-text {
+      display: contents;
+    }
+    .fm-grid .ps-h2 {
+      grid-area: 1 / 1;
+    }
+    .fm-grid .ps-lede {
+      grid-area: 2 / 1;
+    }
+    .fm-src {
+      grid-area: 3 / 1;
+      align-self: end;
+    }
+    .fm-video {
+      grid-area: 1 / 2 / 4 / 3;
+    }
+    .fm-readout {
+      grid-area: 4 / 1 / 5 / 3;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      margin-top: 14px;
+    }
+    .fm-readout > div + div {
+      padding-left: 14px;
+      border-left: 1px solid var(--color-line);
     }
   }
 
@@ -980,6 +1027,27 @@ const RULES = String.raw`
     .lf {
       grid-template-columns: minmax(0, 1fr);
       padding-bottom: 120px;
+    }
+    /* One column: the heading, then the player, then the lede and the disclosure. The readout fills the text column
+       beside the player from 961 px; with no column beside it there is nothing to fill, and the lede and the poster
+       already say what it does. */
+    .fm-grid {
+      row-gap: 18px;
+    }
+    .fm-grid > .ps-text {
+      display: contents;
+    }
+    .fm-grid .ps-h2 {
+      order: 1;
+    }
+    .fm-video {
+      order: 2;
+    }
+    .fm-grid > .ps-text > :not(.ps-h2) {
+      order: 3;
+    }
+    .fm-readout {
+      display: none;
     }
     /* One column: the heading and the lede, then the checks, then Claude's words under them. */
     .hw-grid {

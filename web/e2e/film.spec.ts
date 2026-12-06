@@ -124,7 +124,7 @@ for (const vp of VIEWPORTS) {
     const res = await poster;
     expect([res.status(), res.headers()["content-type"]]).toEqual([200, "image/webp"]);
 
-    await expect(band.getByRole("heading", { level: 2 })).toHaveText(`${FILM.title} · ${FILM.length}`);
+    await expect(band.getByRole("heading", { level: 2 })).toHaveText(`${FILM.title}, in ${FILM.length}.`);
     const video = band.locator("video");
     await expect(video).toBeVisible();
     const box = (await video.boundingBox())!;
@@ -137,8 +137,10 @@ for (const vp of VIEWPORTS) {
     const caption = (await band.locator("[data-film-caption]").boundingBox())!;
     if (vp.width < 1024) expect(caption.y).toBeGreaterThanOrEqual(box.y + box.height);
     else expect(caption.x + caption.width).toBeLessThanOrEqual(box.x);
-    // FILM.youtubeUrl is null until the owner uploads the film, so the band links nothing.
-    await expect(band.getByRole("link")).toHaveCount(0);
+    // FILM.youtubeUrl is null until the owner uploads the film, so the band's one link is its rule's, to the Decision the
+    // film shows.
+    await expect(band.getByRole("link")).toHaveCount(1);
+    await expect(band.getByRole("link")).toHaveAttribute("href", "/ledger/3");
 
     // The landing's paper footer (PLAN PR 7) lists pages; the site footer of every other page keeps "Watch the film",
     // to /#film (test/footer.test.tsx).
@@ -147,6 +149,23 @@ for (const vp of VIEWPORTS) {
     expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     expect(errors).toEqual([]);
+  });
+}
+
+// The alignment fix: 02 #film stands in the second layer's frame, its heading on the same left edge as 03 #looks's and
+// its rule as wide, and from 1024 px its text column ends with the player, the disclosure at its foot.
+for (const width of [1024, 1280, 1440, 1920]) {
+  test(`at ${width} px the band shares the paper sections' frame and its columns end together`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    const left = (sel: string) => page.locator(sel).evaluate((el) => Math.round(el.getBoundingClientRect().left));
+    expect(await left("#film-title")).toBe(await left("#looks-title"));
+    const rule = (id: string) =>
+      page.locator(`#${id} .ps-meta`).evaluate((el) => [Math.round(el.getBoundingClientRect().left), Math.round(el.getBoundingClientRect().right)]);
+    expect(await rule("film")).toEqual(await rule("looks"));
+    const bottom = (sel: string) => page.locator(sel).evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(Math.abs((await bottom("#film .ps-text > .ps-push")) - (await bottom("#film video")))).toBeLessThanOrEqual(4);
   });
 }
 
