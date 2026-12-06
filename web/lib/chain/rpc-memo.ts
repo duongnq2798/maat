@@ -1,4 +1,5 @@
 import { CACHE_SAFETY_BLOCKS } from "./cache";
+import { LOG_CHUNK } from "./scan";
 
 /**
  * What a page session remembers of the public RPCs' answers, so the same read is not asked twice: by two parts of one
@@ -8,18 +9,27 @@ import { CACHE_SAFETY_BLOCKS } from "./cache";
  * keeps for a reorg, and a mined transaction, its receipt or a block in those blocks. Anything newer is only shared
  * while one identical request is in flight. A failed request is never kept, so a retry asks the RPC again.
  *
- * Logs are also kept in sessionStorage, so a reload or the next page of the same tab starts from them; the rest stays in
- * memory, which a client-side navigation keeps. Nothing here decides what a page counts: an answer taken from here is
- * the one the RPC gave for the same request.
+ * Logs of a window that ends at a whole multiple of LOG_CHUNK blocks, the windows every scan asks for again (scan.ts
+ * planChunks), are also kept in localStorage, as the ledger's own cache is (cache.ts), so a reload, the next page or
+ * another tab of the same browser starts from them: base-rpc.publicnode.com counts every eth_getLogs call against one
+ * budget per IP address (rpc-pace.ts), and a window read once never has to be read again. The newest window, which
+ * ends at the head, differs at every head and stays in memory, as does the rest, which a client-side navigation keeps.
+ * Nothing here decides what a page counts: an answer taken from here is the one the RPC gave for the same request.
  */
 export interface RpcMemo {
   /** Answers `args` from memory when it can, else through `send`, remembering the answer when it cannot change. */
   request(args: { method: string; params?: unknown }, send: () => Promise<unknown>): Promise<unknown>;
 }
 
-/** The sessionStorage key of the kept logs; v1 is the shape below, a map from request key to the RPC's raw logs. */
-export const MEMO_STORAGE_KEY = "maat:rpc-logs:v1";
-/** Above this many characters the kept logs are not written to sessionStorage (they stay in memory). */
+/**
+ * The localStorage key of the kept logs, a map from request key to the RPC's raw logs. v1 was the same map in
+ * sessionStorage, with windows of any end.
+ */
+export const MEMO_STORAGE_KEY = "maat:rpc-logs:v2";
+/**
+ * Above this many characters the kept logs are cut to the windows this page session asked for; if still above, they
+ * are not written (they stay in memory).
+ */
 const MAX_STORED_CHARS = 2_000_000;
 
 const HEX_NUMBER = /^0x[0-9a-fA-F]+$/;
@@ -48,25 +58,27 @@ function logsKey(filter: Filter): { key: string; to: bigint } | null {
   return { key: `logs:${JSON.stringify([address, topics, from.toString(), to.toString()])}`, to };
 }
 
-function sessionStore(): Storage | null {
+function localStore(): Storage | null {
   try {
-    return typeof window === "undefined" ? null : window.sessionStorage;
+    return typeof window === "undefined" ? null : window.localStorage;
   } catch {
     return null;
   }
 }
 
 /**
- * A memo over `storage` (this tab's sessionStorage by default; null keeps everything in memory). `safety` is how many
+ * A memo over `storage` (the browser's localStorage by default; null keeps everything in memory). `safety` is how many
  * blocks below the newest head seen an answer must be to be kept.
  */
 export function createRpcMemo(opts: { storage?: Storage | null; safety?: bigint } = {}): RpcMemo {
-  const storage = opts.storage !== undefined ? opts.storage : sessionStore();
+  const storage = opts.storage !== undefined ? opts.storage : localStore();
   const safety = opts.safety ?? CACHE_SAFETY_BLOCKS;
   let head = -1n;
   const inflight = new Map<string, Promise<unknown>>();
   const kept = new Map<string, unknown>();
   let stored: Record<string, unknown> | null = null;
+  /** The stored windows this page session asked for: what stays when the store grows past MAX_STORED_CHARS. */
+  const touched = new Set<string>();
   let writing = false;
 
   const stable = (block: bigint) => head >= 0n && block <= head - safety;
@@ -95,7 +107,11 @@ export function createRpcMemo(opts: { storage?: Storage | null; safety?: bigint 
     setTimeout(() => {
       writing = false;
       try {
-        const text = JSON.stringify(storedLogs());
+        let text = JSON.stringify(storedLogs());
+        if (text.length > MAX_STORED_CHARS) {
+          stored = Object.fromEntries(Object.entries(storedLogs()).filter(([k]) => touched.has(k)));
+          text = JSON.stringify(stored);
+        }
         if (text.length <= MAX_STORED_CHARS) storage.setItem(MEMO_STORAGE_KEY, text);
       } catch {
         // Full or blocked: the logs stay in memory.
@@ -139,11 +155,14 @@ export function createRpcMemo(opts: { storage?: Storage | null; safety?: bigint 
           const at = logsKey((list[0] ?? {}) as Filter);
           if (!at) return send();
           noteHead(at.to);
-          if (stable(at.to) && !kept.has(at.key)) {
+          const lasting = (at.to + 1n) % LOG_CHUNK === 0n;
+          if (lasting) touched.add(at.key);
+          if (lasting && stable(at.to) && !kept.has(at.key)) {
             const saved = storedLogs()[at.key];
             if (saved !== undefined) kept.set(at.key, saved);
           }
           return shared(at.key, send, (logs) => Array.isArray(logs) && stable(at.to), (logs) => {
+            if (!lasting) return;
             storedLogs()[at.key] = logs;
             persist();
           });

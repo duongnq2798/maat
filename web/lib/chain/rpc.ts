@@ -2,6 +2,7 @@ import { createPublicClient, fallback, http, type Transport } from "viem";
 import { base } from "viem/chains";
 import type { LedgerClient } from "./load";
 import { pageMemo, type RpcMemo } from "./rpc-memo";
+import { pacedFetch, pagePace, type Pace } from "./rpc-pace";
 
 /**
  * Keyless Base RPCs the browser can call, in order. base-rpc.publicnode.com answers eth_getLogs over 50,000 blocks
@@ -50,11 +51,13 @@ export const LOGS_PER_REQUEST = 4;
 /**
  * One RPC, with eth_getLogs calls batched LOGS_PER_REQUEST to a request and every other call batched 50 to one. The
  * two kinds never share a request: viem keeps one batch queue per URL, so the logs go to the same URL with a fragment,
- * which never leaves the browser.
+ * which never leaves the browser. The logs' requests go out at `pace` (lib/chain/rpc-pace.ts), which every client of
+ * the page shares, so the page never sends the RPC more log reads at once than it serves without HTTP 429.
  */
-function logsApart(url: string, methods?: { exclude: string[] }): Transport {
+function logsApart(url: string, pace: Pace, methods?: { exclude: string[] }): Transport {
   const batched = http(url, { batch: { batchSize: 50 }, methods });
-  const logs = http(`${url}#logs`, { batch: { batchSize: LOGS_PER_REQUEST }, methods });
+  // The pace keeps the time limit, counted from when it sends the request (rpc-pace.ts pacedFetch), so viem keeps none.
+  const logs = http(`${url}#logs`, { batch: { batchSize: LOGS_PER_REQUEST }, methods, fetchFn: pacedFetch(pace), timeout: 0 });
   return (config) => {
     const transport = batched(config);
     const forLogs = logs(config);
@@ -86,14 +89,15 @@ export const RETRY_DELAY_MS = 1_000;
  * A read-only Base client over `urls`, falling back in order, with the eth_getLogs calls batched LOGS_PER_REQUEST to a
  * request and the other JSON-RPC calls batched apart from them. A call that fails on every RPC is retried once, after
  * RETRY_DELAY_MS; the scan retries a failed chunk once more on its own. Every client shares the page session's memo
- * (`memo`), so no read that cannot change is asked twice.
+ * (`memo`), so no read that cannot change is asked twice, and each RPC's eth_getLogs pace (`pace`), so the page's log
+ * reads together stay under the rate that RPC serves.
  */
-export function createLedgerClient(urls: readonly string[] = rpcUrls(), memo: RpcMemo = pageMemo()): LedgerClient {
+export function createLedgerClient(urls: readonly string[] = rpcUrls(), memo: RpcMemo = pageMemo(), pace: (url: string) => Pace = pagePace): LedgerClient {
   return createPublicClient({
     chain: base,
     transport: remembered(
       fallback(
-        urls.map((u) => logsApart(u, !scansLogs(u) ? { exclude: ["eth_getLogs"] } : undefined)),
+        urls.map((u) => logsApart(u, pace(u), !scansLogs(u) ? { exclude: ["eth_getLogs"] } : undefined)),
         { retryCount: 1, retryDelay: RETRY_DELAY_MS },
       ),
       memo,
