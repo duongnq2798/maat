@@ -470,7 +470,8 @@ describe("/proof with a MaatInbox recorded", () => {
       render(<ProofApp initial={proofConfig(ROWS(true))} deps={{ client, fetchConfig: never, fetchSnapshot: async () => Promise.reject(new Error("offline")), storage: null }} />);
       await waitFor(() => expect(document.querySelector('[data-proof-state="read"]')).not.toBeNull(), { timeout: 15_000 });
       expect(screen.queryByText(/^The vault's logs to block/)).toBeNull();
-      expect(vaultScans(client.seen).map((r) => r.from)).toEqual([vaultDeploy]);
+      // Windows end at whole multiples of 50,000 blocks (team.ts logsIn), so the deploy block's window stops at 61,999,999.
+      expect(vaultScans(client.seen).map((r) => r.from)).toEqual([vaultDeploy, 62_000_000n]);
     });
 
     it("takes them from the ledger's cache in this browser when it reaches higher, checked the same way", async () => {
@@ -493,7 +494,7 @@ describe("/proof with a MaatInbox recorded", () => {
       expect(value("outside-briefs")).toBe("3");
       expect(screen.queryByText(/^The vault's logs to block/)).toBeNull();
       expect(screen.queryByText(/is missing/)).toBeNull();
-      expect(vaultScans(client.seen).map((r) => r.from)).toEqual([N - 150n, vaultDeploy]);
+      expect(vaultScans(client.seen).map((r) => r.from)).toEqual([N - 150n, vaultDeploy, 62_000_000n]);
     });
 
     it("gives no brief number when a team send is in no log and no committed list, with the snapshot in use", async () => {

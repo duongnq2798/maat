@@ -1,4 +1,4 @@
-import { decodeEventLog, encodeFunctionData, getAddress, isAddress, isHash, type AbiEvent, type Address, type Hash, type Hex } from "viem";
+import { decodeEventLog, encodeFunctionData, getAddress, isAddress, isHash, toEventSelector, type AbiEvent, type Address, type Hash, type Hex } from "viem";
 import { isProofTeam } from "@/content/briefs-count";
 import type { ActionName } from "@/content/decisions";
 import addresses from "@/content/generated/base-addresses.json";
@@ -10,7 +10,7 @@ import { SCAN_FLOOR_BLOCK } from "./config";
 import { decodeVaultLogs } from "./events";
 import type { RpcErrorCode } from "./rpc-error";
 import { decisionTrails, sealOf, toMainnetDecisions, type DecisionTrail, type JournalRow, type MainnetDecision, type SealCandidate, type TxInput } from "./ledger";
-import { confirmBriefsSnapshot, MAX_FAILED, readBriefsSnapshot, type LedgerClient, type TakenSnapshot } from "./load";
+import { confirmBriefsSnapshot, confirmDecisionsSnapshot, MAX_FAILED, readBriefsSnapshot, readSnapshot, type LedgerClient, type TakenSnapshot } from "./load";
 import { checkedBlob, COMMIT_RE } from "./rationale";
 import { scanLogs, type BlockRange } from "./scan";
 import { shortAddress } from "./tokens";
@@ -430,32 +430,56 @@ export interface VerdictRead {
 }
 
 const decisionEvent = vaultAbi.find((x) => x.type === "event" && x.name === "Decision") as AbiEvent;
+const DECISION_TOPIC = toEventSelector(decisionEvent).toLowerCase();
 const USDC = getAddress(addresses.find((a) => a.name === "USDC")!.value);
+const isDecision = (l: { topics: readonly string[] }) => String(l.topics[0]).toLowerCase() === DECISION_TOPIC;
+
+/**
+ * The decisions snapshot's logs that stand for [from, head], once Base confirms the file (confirmDecisionsSnapshot), and
+ * the last block they stand for; null without a file, with one that fails the check, or one that starts above `from`.
+ */
+async function decisionsSeed(client: LedgerClient, vault: Address, raw: unknown, from: bigint, head: bigint): Promise<TakenSnapshot | null> {
+  if (raw === undefined) return null;
+  const file = await readSnapshot(raw, vault);
+  if (!file) return null;
+  const taken = await confirmDecisionsSnapshot(client, vault, file).catch(() => null);
+  return taken && taken.block <= head && taken.from <= from && taken.to >= from ? taken : null;
+}
 
 /**
  * The brief-keyed Decisions of `vault` from block `from` (the first brief's: no Decision before it can cite a brief)
  * to `head`: its owner(), which tells the owner's Decisions apart, every Decision log, and the transaction of each, whose
  * calldata carries the blob. Throws when owner() cannot be read.
+ *
+ * `snapshot` is the committed decisions snapshot (/data/decisions-snapshot.json, parsed JSON, or a promise of it). Once
+ * Base confirms it as the ledger does, its Decision logs below its reorg window are taken from it and only the blocks
+ * after them are scanned; without one, or with one that fails, every block from `from` is. The vault's logs are asked
+ * for whole and the Decision logs kept here: the team trace and the ledger ask for the same windows, so the page's memo
+ * (rpc-memo.ts) answers each once.
  */
 export async function readBriefVerdicts(
   client: LedgerClient,
-  opts: { vault: Address; from: bigint; head: bigint; signal?: AbortSignal; concurrency?: number },
+  opts: { vault: Address; from: bigint; head: bigint; signal?: AbortSignal; concurrency?: number; snapshot?: unknown },
 ): Promise<VerdictRead> {
-  const owner = getAddress((await client.readContract({ address: opts.vault, abi: vaultAbi, functionName: "owner" })) as Address);
+  const [owner, seed] = await Promise.all([
+    client.readContract({ address: opts.vault, abi: vaultAbi, functionName: "owner" }).then((o) => getAddress(o as Address)),
+    decisionsSeed(client, opts.vault, opts.snapshot, opts.from, opts.head),
+  ]);
+  const fromFile = seed ? seed.logs.filter((l) => BigInt(l.blockNumber) >= opts.from && isDecision(l)) : [];
   const scan = await scanLogs<CachedLog>({
-    from: opts.from,
+    from: seed ? seed.to + 1n : opts.from,
     to: opts.head,
     signal: opts.signal,
     concurrency: opts.concurrency,
     maxFailed: 3,
     getLogs: async (r) =>
-      (await client.getLogs({ address: opts.vault, event: decisionEvent, fromBlock: r.from, toBlock: r.to })).flatMap((l) =>
-        l.blockNumber === null || l.transactionHash === null || l.logIndex === null
+      (await client.getLogs({ address: opts.vault, fromBlock: r.from, toBlock: r.to })).flatMap((l) =>
+        l.blockNumber === null || l.transactionHash === null || l.logIndex === null || !isDecision(l)
           ? []
           : [{ blockNumber: l.blockNumber.toString(), logIndex: l.logIndex, transactionHash: l.transactionHash, topics: [...l.topics] as Hex[], data: l.data }],
       ),
   });
-  const byKey = new Map(scan.logs.map((l) => [`${l.transactionHash.toLowerCase()}:${l.logIndex}`, l]));
+  const byKey = new Map([...fromFile, ...scan.logs].map((l) => [`${l.transactionHash.toLowerCase()}:${l.logIndex}`, l]));
   const decisions = toMainnetDecisions(decodeVaultLogs([...byKey.values()]), { blockTimes: {}, gasUsed: {}, decimals: {}, usdc: USDC });
   const txs = new Map<string, TxInput>();
   let missing = 0;

@@ -90,7 +90,11 @@ describe("npm run card -- <txhash>", () => {
       { width: 1600, height: 900 },
       { width: 1080, height: 1350 },
     ]);
-    expect(asked).toEqual([{ address: VAULT, fromBlock: DEPLOY_BLOCK, toBlock: 61_700_601n }]);
+    // Windows end at whole multiples of 50,000 blocks (scan.ts planChunks), newest first.
+    expect(asked).toEqual([
+      { address: VAULT, fromBlock: 61_700_000n, toBlock: 61_700_601n },
+      { address: VAULT, fromBlock: DEPLOY_BLOCK, toBlock: 61_699_999n },
+    ]);
     expect(lines[0]).toBe("Weighing № 1 · Refused · Market closed (MARKET_CLOSED) · BUY · NVDAc · $5.00 · owner, by hand");
     expect(lines.slice(1)).toEqual(result.files);
   }, 60_000);

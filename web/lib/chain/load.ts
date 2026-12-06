@@ -218,7 +218,7 @@ const covers = (cache: LedgerCache | null, snapshot: LogSnapshot) =>
 const sameHex = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** The snapshot in `raw` (a value or a promise of one), or null: none, a fetch that failed, or a bad file. */
-async function readSnapshot(raw: unknown, vault: Address): Promise<DecisionsSnapshot | null> {
+export async function readSnapshot(raw: unknown, vault: Address): Promise<DecisionsSnapshot | null> {
   try {
     return parseSnapshot(await raw, vault);
   } catch {
@@ -326,6 +326,18 @@ export async function confirmBriefsSnapshot(client: LedgerClient, inbox: Address
   const from = BigInt(snapshot.floor);
   const to = snapshotTop(snapshot);
   if (from > to || (await confirmSnapshot(client, inbox, snapshot, "the inbox")) === null) return null;
+  return { block: BigInt(snapshot.block), blockHash: snapshot.blockHash, from, to, logs: belowWindow(snapshot) };
+}
+
+/**
+ * What a read of the vault's logs takes from the decisions snapshot, checked as loadLedger checks it: Base gives block N
+ * the hash the file records, and each log's transaction receipt below the window holds that log of the vault. Null when
+ * the file fails that check or holds no block below its window.
+ */
+export async function confirmDecisionsSnapshot(client: LedgerClient, vault: Address, snapshot: DecisionsSnapshot): Promise<TakenSnapshot | null> {
+  const from = BigInt(snapshot.floor);
+  const to = snapshotTop(snapshot);
+  if (from > to || (await confirmSnapshot(client, vault, snapshot)) === null) return null;
   return { block: BigInt(snapshot.block), blockHash: snapshot.blockHash, from, to, logs: belowWindow(snapshot) };
 }
 

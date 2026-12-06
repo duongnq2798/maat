@@ -23,7 +23,7 @@ import { decisionTrails, journalRowUrl, toMainnetDecisions, type TxInput } from 
 import { decodeVaultLogs } from "@/lib/chain/events";
 import type { LedgerClient } from "@/lib/chain/load";
 import { weighMarks } from "@/lib/live/weigh";
-import { decisionLog, FAKE_USDC, FAKE_VAULT, fakeLedgerClient, hash32 } from "./helpers/fake-ledger";
+import { decisionLog, FAKE_USDC, FAKE_VAULT, fakeBlockHash, fakeLedgerClient, hash32 } from "./helpers/fake-ledger";
 import { txInput, VECTORS } from "./helpers/maat-v1";
 
 // The /ask feed as weighings (culture plan, Move 1): each brief, then the reply Maat's agent journaled, then whether
@@ -290,6 +290,36 @@ describe("briefVerdicts and readBriefVerdicts: the brief-keyed Decision logs", (
     const r = await readBriefVerdicts(c, { vault: FAKE_VAULT, from: 150n, head: 300n });
     expect(r.complete).toBe(false);
     expect([...r.byBrief.keys()]).toEqual([1]);
+  });
+
+  describe("with the committed decisions snapshot", () => {
+    // Block N = 500, so its window ends at 349: every Decision of the fixture (blocks 201 to 206) is below it.
+    const N = 500n;
+    const seeded = () => {
+      const fake = fakeLedgerClient({ head: 1_000n, logs, txs, times: { [String(N)]: 1_795_707_000 }, gas: Object.fromEntries(logs.map((l) => [l.transactionHash, 1n])) });
+      return { ...fake, readContract: async () => OWNER } as unknown as typeof fake;
+    };
+    const file = (blockHash: Hex = fakeBlockHash(N)) => ({ v: 1, chainId: 8453, vault: FAKE_VAULT, floor: "100", block: String(N), blockHash, logs });
+
+    it("takes the Decisions below its window once Base confirms it, and scans only the blocks after them", async () => {
+      const c = seeded();
+      const r = await readBriefVerdicts(c, { vault: FAKE_VAULT, from: 150n, head: 1_000n, snapshot: file() });
+      expect(r.complete).toBe(true);
+      expect([...r.byBrief.keys()].sort()).toEqual([1, 2, 4]);
+      expect(c.logCalls).toEqual([{ from: N - 150n, to: 1_000n }]);
+    });
+
+    it("gives the same verdicts as a scan from the first brief's block", async () => {
+      const withFile = await readBriefVerdicts(seeded(), { vault: FAKE_VAULT, from: 150n, head: 1_000n, snapshot: file() });
+      const without = await readBriefVerdicts(seeded(), { vault: FAKE_VAULT, from: 150n, head: 1_000n });
+      expect(withFile).toEqual(without);
+    });
+
+    it("scans from the first brief's block when Base gives the snapshot's block another hash", async () => {
+      const c = seeded();
+      await readBriefVerdicts(c, { vault: FAKE_VAULT, from: 150n, head: 1_000n, snapshot: file(hash32(9)) });
+      expect(c.logCalls).toEqual([{ from: 150n, to: 1_000n }]);
+    });
   });
 
   it("throws when the vault's owner cannot be read, since no Decision can be labelled without it", async () => {

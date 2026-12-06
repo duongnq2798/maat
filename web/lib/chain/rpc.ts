@@ -1,6 +1,7 @@
 import { createPublicClient, fallback, http, type Transport } from "viem";
 import { base } from "viem/chains";
 import type { LedgerClient } from "./load";
+import { pageMemo, type RpcMemo } from "./rpc-memo";
 
 /**
  * Keyless Base RPCs the browser can call, in order. base-rpc.publicnode.com answers eth_getLogs over 50,000 blocks
@@ -38,32 +39,64 @@ const NO_LOG_SCAN: ReadonlySet<string> = new Set(["https://mainnet.base.org"]);
 export const scansLogs = (url: string): boolean => !NO_LOG_SCAN.has(url);
 
 /**
- * One RPC, with each eth_getLogs in an HTTP request of its own and every other call batched. base-rpc.publicnode.com
- * serves the eth_getLogs of one batch one after another (measured 2026-11-25: 8 windows of 50,000 blocks in one request
- * took 927 to 2,019 ms, 32 requests of one window each, sent at once, 567 to 960 ms), while the other reads are cheap
- * and batch well.
+ * eth_getLogs calls per HTTP request. base-rpc.publicnode.com limits how many requests one browser may send: a first
+ * visit to /proof sent it 220 requests, about 170 of them one window of 50,000 blocks each, and the next page opened got
+ * HTTP 429 (measured 2026-12-06). It serves the eth_getLogs of one batch one after another, so a batch stays small: on
+ * /proof, 4 to a request read everything in 58 requests and about 7.4 s, 8 in 37 requests and about 9.4 s, one in 220
+ * requests and 5.7 s (2026-12-06, local production build).
+ */
+export const LOGS_PER_REQUEST = 4;
+
+/**
+ * One RPC, with eth_getLogs calls batched LOGS_PER_REQUEST to a request and every other call batched 50 to one. The
+ * two kinds never share a request: viem keeps one batch queue per URL, so the logs go to the same URL with a fragment,
+ * which never leaves the browser.
  */
 function logsApart(url: string, methods?: { exclude: string[] }): Transport {
   const batched = http(url, { batch: { batchSize: 50 }, methods });
-  const single = http(url, { methods });
+  const logs = http(`${url}#logs`, { batch: { batchSize: LOGS_PER_REQUEST }, methods });
   return (config) => {
     const transport = batched(config);
-    const alone = single(config);
-    return { ...transport, request: ((args, options) => (args.method === "eth_getLogs" ? alone : transport).request(args, options)) as typeof transport.request };
+    const forLogs = logs(config);
+    return { ...transport, request: ((args, options) => (args.method === "eth_getLogs" ? forLogs : transport).request(args, options)) as typeof transport.request };
   };
 }
 
 /**
- * A read-only Base client over `urls`, falling back in order, with each eth_getLogs sent on its own and the other
- * JSON-RPC calls batched. A call that fails on every RPC is retried once, with viem's backoff; the scan retries a failed
- * chunk once more on its own.
+ * `transport` with every request asked of `memo` first (lib/chain/rpc-memo.ts): an answer that cannot change is read once
+ * per page session, and identical requests in flight share one answer.
  */
-export function createLedgerClient(urls: readonly string[] = rpcUrls()): LedgerClient {
+function remembered(transport: Transport, memo: RpcMemo): Transport {
+  return (config) => {
+    const inner = transport(config);
+    return {
+      ...inner,
+      request: ((args, options) => memo.request(args, () => inner.request(args, options))) as typeof inner.request,
+    };
+  };
+}
+
+/**
+ * How long a call that failed on every RPC waits before its one retry, unless the RPC's Retry-After says otherwise: a
+ * quick retry after a rate limit (HTTP 429) only meets it again, and adds to what the RPC counts.
+ */
+export const RETRY_DELAY_MS = 1_000;
+
+/**
+ * A read-only Base client over `urls`, falling back in order, with the eth_getLogs calls batched LOGS_PER_REQUEST to a
+ * request and the other JSON-RPC calls batched apart from them. A call that fails on every RPC is retried once, after
+ * RETRY_DELAY_MS; the scan retries a failed chunk once more on its own. Every client shares the page session's memo
+ * (`memo`), so no read that cannot change is asked twice.
+ */
+export function createLedgerClient(urls: readonly string[] = rpcUrls(), memo: RpcMemo = pageMemo()): LedgerClient {
   return createPublicClient({
     chain: base,
-    transport: fallback(
-      urls.map((u) => logsApart(u, !scansLogs(u) ? { exclude: ["eth_getLogs"] } : undefined)),
-      { retryCount: 1 },
+    transport: remembered(
+      fallback(
+        urls.map((u) => logsApart(u, !scansLogs(u) ? { exclude: ["eth_getLogs"] } : undefined)),
+        { retryCount: 1, retryDelay: RETRY_DELAY_MS },
+      ),
+      memo,
     ),
   }) as unknown as LedgerClient;
 }

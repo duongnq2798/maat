@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createLedgerClient, DEFAULT_RPCS } from "@/lib/chain/rpc";
+import { createLedgerClient, DEFAULT_RPCS, LOGS_PER_REQUEST } from "@/lib/chain/rpc";
+import { createRpcMemo } from "@/lib/chain/rpc-memo";
 import { scanLogs } from "@/lib/chain/scan";
 import { FAKE_VAULT } from "./helpers/fake-ledger";
 
@@ -20,7 +21,8 @@ function fakeRpcs(answer: Record<string, (rpc: Rpc) => Answer>) {
   /** Each HTTP request: its URL and the methods of the JSON-RPC calls it carried. */
   const requests: { url: string; methods: string[] }[] = [];
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
-    const url = String(input instanceof Request ? input.url : input).replace(/\/$/, "");
+    // The fragment the logs' queue carries (lib/chain/rpc.ts logsApart) never reaches the server.
+    const url = String(input instanceof Request ? input.url : input).replace(/#.*$/, "").replace(/\/$/, "");
     const body = JSON.parse(String(init?.body)) as Rpc | Rpc[];
     requests.push({ url, methods: (Array.isArray(body) ? body : [body]).map((r) => r.method) });
     const reply = (rpc: Rpc) => {
@@ -39,10 +41,11 @@ const span = (rpc: Rpc) => {
   return Number(BigInt(filter.toBlock) - BigInt(filter.fromBlock)) + 1;
 };
 
-const scan = (client = createLedgerClient([...DEFAULT_RPCS])) =>
+// A fresh memo per client, so no test takes another's answers.
+const scan = (client = createLedgerClient([...DEFAULT_RPCS], createRpcMemo({ storage: null }))) =>
   scanLogs({
     from: 1n,
-    to: 100_000n,
+    to: 99_999n,
     minSpan: 6_250n,
     maxFailed: 3,
     getLogs: async (r) => client.getLogs({ address: FAKE_VAULT, fromBlock: r.from, toBlock: r.to }),
@@ -61,8 +64,8 @@ describe("createLedgerClient", () => {
     const result = await scan();
     expect(result.scanned).toBeNull();
     expect(result.failed).toEqual([
-      { from: 50_001n, to: 100_000n },
-      { from: 1n, to: 50_000n },
+      { from: 50_000n, to: 99_999n },
+      { from: 1n, to: 49_999n },
     ]);
     expect(rpc.calls(BASE_ORG, "eth_getLogs")).toBe(0);
     // Two tries per call (one retry) and the scan's own retry of each chunk: at most 4 per chunk.
@@ -80,26 +83,38 @@ describe("createLedgerClient", () => {
       [BASE_ORG]: baseOrg,
     });
     const result = await scan();
-    expect(result.scanned).toEqual({ from: 1n, to: 100_000n });
+    expect(result.scanned).toEqual({ from: 1n, to: 99_999n });
     expect(result.failed).toEqual([]);
     expect(rpc.calls(BASE_ORG, "eth_getLogs")).toBe(0);
   }, 20_000);
 
-  it("sends each eth_getLogs in an HTTP request of its own, and still batches every other read", async () => {
-    // base-rpc.publicnode.com serves the eth_getLogs of one batch one after another, and separate requests at once.
+  it("batches eth_getLogs LOGS_PER_REQUEST to a request, apart from every other read", async () => {
+    // base-rpc.publicnode.com serves the eth_getLogs of one batch one after another, so a batch of them stays small.
     const rpc = fakeRpcs({ [PUBLICNODE]: (r) => (r.method === "eth_getLogs" ? { result: [] } : { result: "0x10" }), [BASE_ORG]: baseOrg });
-    const client = createLedgerClient([...DEFAULT_RPCS]);
-    const windows = Array.from({ length: 8 }, (_, i) => ({ fromBlock: BigInt(i * 50_000 + 1), toBlock: BigInt((i + 1) * 50_000) }));
+    const client = createLedgerClient([...DEFAULT_RPCS], createRpcMemo({ storage: null }));
+    const windows = Array.from({ length: 2 * LOGS_PER_REQUEST }, (_, i) => ({ fromBlock: BigInt(i * 50_000 + 1), toBlock: BigInt((i + 1) * 50_000) }));
     await Promise.all([
       ...windows.map((w) => client.getLogs({ address: FAKE_VAULT, ...w })),
       ...Array.from({ length: 6 }, (_, i) => client.getBytecode({ address: `0x${(i + 1).toString(16).padStart(40, "0")}` })),
     ]);
     const logs = rpc.requests.filter((r) => r.methods.includes("eth_getLogs"));
-    expect(logs).toHaveLength(8);
-    expect(logs.every((r) => r.url === PUBLICNODE && r.methods.length === 1)).toBe(true);
+    expect(logs).toHaveLength(2);
+    expect(logs.every((r) => r.url === PUBLICNODE && r.methods.length === LOGS_PER_REQUEST && r.methods.every((m) => m === "eth_getLogs"))).toBe(true);
     const others = rpc.requests.filter((r) => !r.methods.includes("eth_getLogs"));
     expect(others).toHaveLength(1);
     expect(others[0]!.methods.length).toBeGreaterThan(1);
+  }, 20_000);
+
+  it("asks once per page session for a window of logs the ledger and the team trace both read", async () => {
+    const rpc = fakeRpcs({ [PUBLICNODE]: (r) => (r.method === "eth_getLogs" ? { result: [] } : { result: "0x100000" }), [BASE_ORG]: baseOrg });
+    const memo = createRpcMemo({ storage: null });
+    const ledger = createLedgerClient([...DEFAULT_RPCS], memo);
+    await ledger.getBlockNumber();
+    await ledger.getLogs({ address: FAKE_VAULT, fromBlock: 1n, toBlock: 49_999n });
+    // The trace's raw request: the address lowercased and no topics, on another client of the same page.
+    const trace = createLedgerClient([...DEFAULT_RPCS], memo) as unknown as { request: (a: unknown) => Promise<unknown> };
+    await trace.request({ method: "eth_getLogs", params: [{ address: FAKE_VAULT.toLowerCase(), fromBlock: "0x1", toBlock: "0xc34f" }] });
+    expect(rpc.calls(PUBLICNODE, "eth_getLogs")).toBe(1);
   }, 20_000);
 
   it("still falls back to mainnet.base.org for the other reads", async () => {

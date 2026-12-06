@@ -6,8 +6,14 @@ const r = (from: number, to: number): BlockRange => ({ from: BigInt(from), to: B
 const span = (x: BlockRange) => Number(x.to - x.from + 1n);
 
 describe("planChunks", () => {
-  it("splits newest first, clipping the oldest chunk at `from`", () => {
-    expect(planChunks(0n, 120_000n, 50_000n)).toEqual([r(70_001, 120_000), r(20_001, 70_000), r(0, 20_000)]);
+  it("splits newest first into windows of whole multiples of the span, clipped at `to` and at `from`", () => {
+    expect(planChunks(0n, 120_000n, 50_000n)).toEqual([r(100_000, 120_000), r(50_000, 99_999), r(0, 49_999)]);
+    expect(planChunks(30_000n, 149_999n, 50_000n)).toEqual([r(100_000, 149_999), r(50_000, 99_999), r(30_000, 49_999)]);
+  });
+
+  it("asks for the same windows below the newest at any head, so a second read can take them from the memo", () => {
+    const below = (to: bigint) => planChunks(12_345n, to, 50_000n).slice(1);
+    expect(below(260_001n)).toEqual(below(299_999n));
   });
 
   it("returns one chunk for a short range and none for an empty one", () => {
@@ -49,10 +55,10 @@ describe("scanLogs", () => {
       onChunk: (c) => seen.push({ from: c.from, to: c.to }),
       concurrency: 1,
     });
-    expect(out.logs).toEqual(["70001-120000", "20001-70000", "0-20000"]);
+    expect(out.logs).toEqual(["100000-120000", "50000-99999", "0-49999"]);
     expect(out.scanned).toEqual(r(0, 120_000));
     expect(out.failed).toEqual([]);
-    expect(seen).toEqual([r(70_001, 120_000), r(20_001, 70_000), r(0, 20_000)]);
+    expect(seen).toEqual([r(100_000, 120_000), r(50_000, 99_999), r(0, 49_999)]);
   });
 
   it("halves a chunk on a range error until the RPC accepts it", async () => {
