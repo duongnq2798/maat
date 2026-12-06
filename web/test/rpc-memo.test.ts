@@ -80,7 +80,7 @@ describe("createRpcMemo", () => {
     expect(sent()).toBe(2);
   });
 
-  it("starts the next page of the tab from the logs kept in sessionStorage", async () => {
+  it("starts the next page, or another tab, from the whole windows kept in localStorage", async () => {
     const storage = memoryStorage();
     const one = setUp(storage);
     await one.ask({ method: "eth_blockNumber" }, hex(HEAD));
@@ -91,6 +91,31 @@ describe("createRpcMemo", () => {
     await two.ask({ method: "eth_blockNumber" }, hex(HEAD + 10));
     expect(await two.ask(logs(900_000, 949_999), [])).toEqual([{ logIndex: "0x1" }]);
     expect(two.sent()).toBe(1);
+  });
+
+  it("keeps a window that ends at the head of its time in memory only: no later read asks for it again", async () => {
+    const storage = memoryStorage();
+    const one = setUp(storage);
+    await one.ask({ method: "eth_blockNumber" }, hex(HEAD));
+    await one.ask(logs(950_000, 950_123), []);
+    await one.ask(logs(950_000, 950_123), []);
+    expect(one.sent()).toBe(2);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(storage.getItem(MEMO_STORAGE_KEY)).toBeNull();
+  });
+
+  it("cuts the stored windows to the ones this page asked for when the store grows too big", async () => {
+    const storage = memoryStorage();
+    const old: Record<string, unknown> = {};
+    for (let i = 0; i < 60; i++) old[`logs:${JSON.stringify(["0xold", [], String(i * 50_000), String(i * 50_000 + 49_999)])}`] = [{ data: "0x" + "a".repeat(40_000) }];
+    storage.setItem(MEMO_STORAGE_KEY, JSON.stringify(old));
+    const one = setUp(storage);
+    await one.ask({ method: "eth_blockNumber" }, hex(HEAD));
+    await one.ask(logs(900_000, 949_999), [{ logIndex: "0x1" }]);
+    await new Promise((r) => setTimeout(r, 0));
+    const kept = JSON.parse(storage.getItem(MEMO_STORAGE_KEY)!) as Record<string, unknown>;
+    expect(Object.keys(kept)).toHaveLength(1);
+    expect(Object.keys(kept)[0]).toContain("949999");
   });
 
   it("passes every other method and a block tag such as latest straight through", async () => {

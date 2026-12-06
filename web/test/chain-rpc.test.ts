@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createLedgerClient, DEFAULT_RPCS, LOGS_PER_REQUEST } from "@/lib/chain/rpc";
 import { createRpcMemo } from "@/lib/chain/rpc-memo";
+import { createPace } from "@/lib/chain/rpc-pace";
 import { scanLogs } from "@/lib/chain/scan";
 import { FAKE_VAULT } from "./helpers/fake-ledger";
 
@@ -115,6 +116,53 @@ describe("createLedgerClient", () => {
     const trace = createLedgerClient([...DEFAULT_RPCS], memo) as unknown as { request: (a: unknown) => Promise<unknown> };
     await trace.request({ method: "eth_getLogs", params: [{ address: FAKE_VAULT.toLowerCase(), fromBlock: "0x1", toBlock: "0xc34f" }] });
     expect(rpc.calls(PUBLICNODE, "eth_getLogs")).toBe(1);
+  }, 20_000);
+
+  it("sends the eth_getLogs requests of every client sharing a pace no more than its limit at a time", async () => {
+    let inFlight = 0;
+    let most = 0;
+    let logsRequests = 0;
+    vi.stubGlobal("fetch", async (_input: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Rpc | Rpc[];
+      const calls = Array.isArray(body) ? body : [body];
+      const logs = calls.some((c) => c.method === "eth_getLogs");
+      if (logs) {
+        logsRequests++;
+        most = Math.max(most, ++inFlight);
+        await new Promise((r) => setTimeout(r, 15));
+        inFlight--;
+      }
+      const out = calls.map((c) => ({ jsonrpc: "2.0", id: c.id, result: c.method === "eth_getLogs" ? [] : "0x10" }));
+      return new Response(JSON.stringify(Array.isArray(body) ? out : out[0]), { status: 200, headers: { "content-type": "application/json" } });
+    });
+    const pace = createPace({ maxInFlight: 2 });
+    const clients = [0, 1, 2].map(() => createLedgerClient([...DEFAULT_RPCS], createRpcMemo({ storage: null }), () => pace));
+    const windows = Array.from({ length: 6 * LOGS_PER_REQUEST }, (_, i) => ({ fromBlock: BigInt(i * 50_000 + 1), toBlock: BigInt((i + 1) * 50_000) }));
+    await Promise.all(windows.map((w, i) => clients[i % 3]!.getLogs({ address: FAKE_VAULT, ...w })));
+    expect(logsRequests).toBeGreaterThanOrEqual(6);
+    expect(most).toBe(2);
+  }, 20_000);
+
+  it("cools the logs' pace when the RPC answers HTTP 429, and reads the window on the retry", async () => {
+    let n = 0;
+    vi.stubGlobal("fetch", async (_input: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Rpc | Rpc[];
+      const calls = Array.isArray(body) ? body : [body];
+      if (calls.some((c) => c.method === "eth_getLogs") && n++ === 0) {
+        return new Response(JSON.stringify(calls.map((c) => ({ jsonrpc: "2.0", id: c.id, error: { code: -32005, message: "Rate limit exceeded" } }))), {
+          status: 429,
+          headers: { "content-type": "application/json", "retry-after": "0.05" },
+        });
+      }
+      const out = calls.map((c) => ({ jsonrpc: "2.0", id: c.id, result: c.method === "eth_getLogs" ? [] : "0x10" }));
+      return new Response(JSON.stringify(Array.isArray(body) ? out : out[0]), { status: 200, headers: { "content-type": "application/json" } });
+    });
+    const pace = createPace({ maxInFlight: 4 });
+    const client = createLedgerClient([...DEFAULT_RPCS], createRpcMemo({ storage: null }), () => pace);
+    await expect(client.getLogs({ address: FAKE_VAULT, fromBlock: 1n, toBlock: 50_000n })).resolves.toEqual([]);
+    expect(n).toBe(2);
+    // Halved by the 429, and one place earned back by the answer after the cool-down.
+    expect(pace.state.limit).toBe(3);
   }, 20_000);
 
   it("still falls back to mainnet.base.org for the other reads", async () => {
