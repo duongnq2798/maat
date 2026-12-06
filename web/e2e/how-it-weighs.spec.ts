@@ -71,6 +71,8 @@ test.describe("with no script", () => {
     await expect(cells).toHaveCount(RULE_CELLS.length);
     for (const [i, c] of RULE_CELLS.entries()) {
       await expect(cells.nth(i).locator("dd")).toHaveText(c.value);
+      // The words read whole, their value written in (check 09 once read "past this of the vault").
+      await expect(cells.nth(i).locator("dt")).toContainText(c.text);
       await expect(cells.nth(i).locator(".hw-rc")).toHaveText(c.check === null ? "The rulebook" : `Check ${String(c.check).padStart(2, "0")}`);
     }
   });
