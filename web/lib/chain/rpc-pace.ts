@@ -210,8 +210,9 @@ export function pacedFetch(pace: Pace, timeoutMs: number = PACED_TIMEOUT_MS): ty
       if (outer?.aborted) throw outer.reason ?? new DOMException("The request was aborted.", "AbortError");
       const controller = new AbortController();
       outer?.addEventListener("abort", () => controller.abort(outer.reason), { once: true });
-      // Left to fire after the body is read: an abort then changes nothing.
-      setTimeout(() => controller.abort(new DOMException("The request timed out.", "TimeoutError")), timeoutMs);
+      // Left to fire after the body is read: an abort then changes nothing. Under Node it never holds a script open.
+      const timer: unknown = setTimeout(() => controller.abort(new DOMException("The request timed out.", "TimeoutError")), timeoutMs);
+      (timer as { unref?: () => void }).unref?.();
       const res = await globalThis.fetch(input, { ...init, signal: controller.signal });
       if (res.status === 429) pace.cool(retryAfterMs(res.headers.get("retry-after")) ?? undefined);
       return res;
