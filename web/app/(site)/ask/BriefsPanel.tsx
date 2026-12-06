@@ -27,7 +27,7 @@ import {
 import { readJournal, type JournalRead } from "@/lib/chain/ledger";
 import type { LedgerClient } from "@/lib/chain/load";
 import { rpcFailure, type RpcFailure } from "@/lib/chain/rpc-error";
-import { fetchBriefsSnapshotJson } from "@/lib/chain/snapshot";
+import { fetchBriefsSnapshotJson, fetchSnapshotJson } from "@/lib/chain/snapshot";
 import { BriefCounters, BriefFeed } from "./BriefFeed";
 import { CountNotice, countNotice } from "./CountNotice";
 import { OutsideHeader } from "./OutsideHeader";
@@ -78,6 +78,7 @@ export function BriefsPanel({
   journal: readAnswers = readJournal,
   team: readTeam,
   briefsSnapshot = fetchBriefsSnapshotJson,
+  decisionsSnapshot = fetchSnapshotJson,
   mine = null,
   sponsor = false,
 }: {
@@ -93,6 +94,11 @@ export function BriefsPanel({
   team?: TeamReader;
   /** The committed Brief snapshot, as /data/briefs-snapshot.json serves it; fetched once, when the panel mounts. */
   briefsSnapshot?: () => Promise<unknown>;
+  /**
+   * The committed decisions snapshot, as /data/decisions-snapshot.json serves it: the verdicts take the Decision logs it
+   * holds once Base confirms it, and read only the blocks after it. Fetched once, when the verdicts are first read.
+   */
+  decisionsSnapshot?: () => Promise<unknown>;
   /** The wallet this page connected to send a brief, whose briefs say "yours". */
   mine?: Address | null;
   /** Whether Maat's paymaster is set: only then are the briefs' receipts read for a paymaster (lib/chain/sponsored.ts). */
@@ -105,6 +111,7 @@ export function BriefsPanel({
   // The file does not change while the page is open, so every read of the Brief logs starts from the same fetch. The
   // fetch starts in the effect, not during render, so neither the static prerender nor a second render fetches it.
   const committed = useRef<Promise<unknown> | null>(null);
+  const decisionsFile = useRef<Promise<unknown> | null>(null);
   // Every brief id read so far, and the briefs new since, which print into the feed (M3). The first complete read prints
   // none: those briefs were there before the page opened. A partial read sets no baseline, or a brief it missed would
   // print in once read in full, as if it had just landed.
@@ -159,13 +166,15 @@ export function BriefsPanel({
     setVerdicts({ state: "reading" });
     setTeam({ state: "reading" });
     const from = briefs.reduce((lo, b) => (b.blockNumber < lo ? b.blockNumber : lo), briefs[0]!.blockNumber);
-    readBriefVerdicts(client, { vault, from, head, signal: controller.signal })
+    decisionsFile.current ??= decisionsSnapshot().catch(() => null);
+    readBriefVerdicts(client, { vault, from, head, signal: controller.signal, snapshot: decisionsFile.current })
       .then((r) => !controller.signal.aborted && setVerdicts({ state: "read", ...r }))
       .catch(fail(setVerdicts));
     (readTeam ?? traceTeamReader(client as ProofClient, deployments))(briefs, { head, complete, signal: controller.signal })
       .then((t) => !controller.signal.aborted && setTeam({ state: "read", ...t }))
       .catch(fail(setTeam));
     return () => controller.abort();
+    // decisionsSnapshot is called once, on the first read of the verdicts: a new function does not fetch the file again.
   }, [read, client, vault, deployments, readTeam]);
 
   // The briefs a paymaster paid for, from their receipts, in a chunk loaded only while Maat's paymaster is set.

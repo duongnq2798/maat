@@ -157,8 +157,10 @@ describe("readBriefs from a Brief snapshot", () => {
       expect(ids(r)).toEqual([1, 2, 3, 4]);
       expect(r.complete).toBe(true);
       expect(r.fromSnapshot).toEqual({ block: BRIEFS_BLOCK, from: FLOOR, to: BRIEFS_BLOCK - W - 1n });
+      // Windows end at whole multiples of 50,000 blocks (scan.ts planChunks): block 59,900,000 splits the gap above.
       expect(client.logCalls).toEqual([
-        { from: BRIEFS_BLOCK - W, to: BRIEFS_HEAD },
+        { from: 59_900_000n, to: BRIEFS_HEAD },
+        { from: BRIEFS_BLOCK - W, to: 59_899_999n },
         { from: BRIEFS_DEPLOY, to: FLOOR - 1n },
       ]);
     });
@@ -170,8 +172,10 @@ describe("readBriefs from a Brief snapshot", () => {
       expect(r.complete).toBe(true);
       expect(r.fromSnapshot).toEqual({ block: BRIEFS_BLOCK, from: BRIEFS_DEPLOY, to: BRIEFS_BLOCK - W - 1n });
       expect(client.logCalls).toEqual([
-        { from: BRIEFS_BLOCK - W, to: BRIEFS_HEAD },
-        { from: SCAN_FLOOR_BLOCK, to: BRIEFS_DEPLOY - 1n },
+        { from: 59_900_000n, to: BRIEFS_HEAD },
+        { from: BRIEFS_BLOCK - W, to: 59_899_999n },
+        { from: 59_750_000n, to: BRIEFS_DEPLOY - 1n },
+        { from: SCAN_FLOOR_BLOCK, to: 59_749_999n },
       ]);
     });
 

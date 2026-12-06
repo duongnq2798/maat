@@ -12,12 +12,18 @@ export const LOG_CHUNK = 50_000n;
 /** mainnet.base.org's limit ("eth_getLogs is limited to a 200 range"): the smallest chunk worth trying. */
 export const MIN_LOG_CHUNK = 200n;
 
-/** `[from, to]` in chunks of `span` blocks, newest first; the oldest chunk is clipped at `from`. */
+/**
+ * `[from, to]` in chunks of `span` blocks, newest first. Each chunk is a window of whole multiples of `span` (the newest
+ * clipped at `to`, the oldest at `from`), so two reads of the same blocks, at two heads or on two pages, ask for the same
+ * windows and the page session's memo (rpc-memo.ts) answers the second from the first.
+ */
 export function planChunks(from: bigint, to: bigint, span: bigint): BlockRange[] {
   const out: BlockRange[] = [];
-  for (let hi = to; hi >= from; hi -= span) {
-    const lo = hi - span + 1n;
-    out.push({ from: lo > from ? lo : from, to: hi });
+  for (let hi = to; hi >= from; ) {
+    const start = hi - (hi % span);
+    const lo = start > from ? start : from;
+    out.push({ from: lo, to: hi });
+    hi = lo - 1n;
   }
   return out;
 }

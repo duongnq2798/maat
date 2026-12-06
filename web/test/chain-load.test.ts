@@ -182,7 +182,8 @@ describe("loadLedger when log chunks keep failing", () => {
   // 31 chunks of 50,000 blocks from the deploy block to the head, as a cold read of the vault from its deploy block is
   // today without a snapshot: the four newest answer, and every older one fails, as an RPC that went down would.
   const LONG_HEAD = DEPLOY + 1_500_000n;
-  const CUT = LONG_HEAD - 199_999n;
+  // The start of the fourth newest window: windows end at whole multiples of 50,000 blocks (scan.ts planChunks).
+  const CUT = LONG_HEAD - (LONG_HEAD % 50_000n) - 150_000n;
   const longChain = (over: Partial<Parameters<typeof fakeLedgerClient>[0]> = {}) =>
     fakeLedgerClient({
       head: LONG_HEAD,
@@ -198,7 +199,7 @@ describe("loadLedger when log chunks keep failing", () => {
   it("reads the newest chunk first and stops after MAX_FAILED chunks fail, keeping the newest Decisions and naming the older blocks", async () => {
     const client = longChain();
     const s = await load(client);
-    expect(client.logCalls[0]).toEqual({ from: LONG_HEAD - 49_999n, to: LONG_HEAD });
+    expect(client.logCalls[0]).toEqual({ from: LONG_HEAD - (LONG_HEAD % 50_000n), to: LONG_HEAD });
     expect(s.decisions.map((d) => d.txHash)).toEqual([hash32(3), hash32(2)]);
     // Never complete while a chunk failed: the blocks below the cut are one gap, and the head side is read.
     expect(s.scan).toMatchObject({ done: false, scannedFrom: CUT, gaps: [{ from: DEPLOY, to: CUT - 1n }] });

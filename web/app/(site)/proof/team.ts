@@ -288,19 +288,23 @@ function addressList(data: string): string[] {
 }
 
 /**
- * Every log of `filter` in [from, to], in block and log order, LOG_WORKERS windows at a time. A range error halves that
- * window and tries again, and the windows still to come start at that width; any other error is thrown, since a team
- * set with a gap in it is not the rule's. scripts/recount.mjs reads the Brief logs with it too.
+ * Every log of `filter` in [from, to], in block and log order, LOG_WORKERS windows at a time, each window within whole
+ * multiples of the span. A range error halves that window and tries again, and the windows still to come take that
+ * width; any other error is thrown, since a team set with a gap in it is not the rule's. scripts/recount.mjs reads the
+ * Brief logs with it too.
  */
 export async function logsIn(rpc: Rpc, filter: { address: string; topics?: (string | string[])[] }, from: bigint, to: bigint, signal?: AbortSignal): Promise<RawLog[]> {
   let span = MAX_SPAN;
   let next = from;
   const split: { lo: bigint; hi: bigint }[] = [];
+  // Each window ends at a whole multiple of the span, so two reads of the same blocks ask for the same windows, and the
+  // page's memo (web/lib/chain/rpc-memo.ts) answers the second from the first.
   const take = () => {
     const job = split.shift();
     if (job || next > to) return job;
     const lo = next;
-    const hi = lo + span - 1n < to ? lo + span - 1n : to;
+    const end = lo - (lo % span) + span - 1n;
+    const hi = end < to ? end : to;
     next = hi + 1n;
     return { lo, hi };
   };
@@ -567,15 +571,18 @@ async function logSends(
   let seedRejected: string | null = null;
   let withoutSeed: (() => Promise<VaultLog[]>) | null = null;
   if (vault && vault.from <= block) {
-    const filter = { address: vault.address, topics: [[...VAULT_TOPICS]] };
+    // Every log of the vault is asked for, and those of VAULT_TOPICS kept: the ledger and /ask read the vault with the
+    // same filter, so the page's memo answers each window once. RevenueReceived logs are dropped here, unread.
+    const topics = new Set<string>(VAULT_TOPICS);
+    const logsOf = async (lo: bigint, hi: bigint) =>
+      (await logsIn(rpc, { address: vault.address }, lo, hi, signal)).filter((l) => topics.has(String(l.topics[0]).toLowerCase()));
     const given = (await inputs.vaultSeed) ?? null;
     const usable = given ? seedRange(given, vault, block) : null;
     if (given && typeof usable === "string") seedRejected = usable;
     let logs: VaultLog[];
     if (given && usable && typeof usable !== "string") {
       // The seed's logs of VAULT_TOPICS in its range are checked against their receipts while the blocks it does not
-      // cover are read; RevenueReceived logs in it are dropped unread, as the scan never asks for them.
-      const topics = new Set<string>(VAULT_TOPICS);
+      // cover are read; RevenueReceived logs in it are dropped unread, as the scan drops them.
       const seeded = given.logs.filter((l) => {
         const at = BigInt(l.blockNumber);
         return at >= usable.from && at <= usable.to && topics.has(String(l.topics[0]).toLowerCase());
@@ -585,10 +592,10 @@ async function logSends(
         ...(usable.to < block ? [{ lo: usable.to + 1n, hi: block }] : []),
       ];
       const [scanned, problem] = await Promise.all([
-        Promise.all(outside.map((r) => logsIn(rpc, filter, r.lo, r.hi, signal))).then((parts) => parts.flat()),
+        Promise.all(outside.map((r) => logsOf(r.lo, r.hi))).then((parts) => parts.flat()),
         seedProblem(rpc, read, vault.address, given, seeded),
       ]);
-      const fromRpc = async () => [...(await logsIn(rpc, filter, usable.from, usable.to, signal)), ...scanned];
+      const fromRpc = async () => [...(await logsOf(usable.from, usable.to)), ...scanned];
       if (problem === null) {
         logs = [...seeded, ...scanned];
         seed = { source: given.source, from: usable.from, to: usable.to, anchor: given.anchor?.block ?? null };
@@ -598,7 +605,7 @@ async function logSends(
         logs = await fromRpc();
       }
     } else {
-      logs = await logsIn(rpc, filter, vault.from, block, signal);
+      logs = await logsOf(vault.from, block);
     }
     ({ byVault, decisions } = await bySender(logs));
   }

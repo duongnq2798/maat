@@ -50,18 +50,19 @@ describe("the ledger says when a read started from the committed snapshot", () =
 
 describe("the ledger names the blocks it could not read", () => {
   it("says which older range is missing and that every newer block was read, so the newest Decisions it shows are complete", async () => {
-    // Every eth_getLogs below the newest chunk fails: the scan reads the newest chunk first, so its Decisions stay.
+    // Every eth_getLogs below the two newest windows (block 59,800,000 on) fails: the scan reads the newest windows
+    // first, so their Decisions stay: the three newest, the oldest (at the deploy block) is in a window that failed.
     const s = await loadLedger({
-      client: fakeLedgerClient(snapshotChain({ failLogsBelow: SNAP_HEAD - 49_999n })),
+      client: fakeLedgerClient(snapshotChain({ failLogsBelow: 59_800_000n })),
       vault: FAKE_VAULT,
       deployTx: SNAP_DEPLOY_TX,
       storage: memoryStorage(),
       rationaleSource: { name: "none", lookup: async () => new Map() },
     });
-    expect(s.decisions.map((d) => d.txHash)).toEqual([hash32(4), hash32(3)]);
+    expect(s.decisions.map((d) => d.txHash)).toEqual([hash32(4), hash32(3), hash32(2)]);
     const { container } = strip(s);
     expect(container.querySelector("[data-ledger-missing]")).toHaveTextContent(
-      "Blocks 59,745,280 to 59,815,280 could not be read, so decisions in them are missing here. Every block from 59,815,281 to the head, block 59,865,280, was read, so the newest decisions are shown. Read again",
+      "Blocks 59,745,280 to 59,799,999 could not be read, so decisions in them are missing here. Every block from 59,800,000 to the head, block 59,865,280, was read, so the newest decisions are shown. Read again",
     );
     expect(screen.getByRole("button", { name: "Read again" })).toBeInTheDocument();
   });
