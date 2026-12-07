@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { DECISION_PAGES } from "../content/decision-pages";
 import { REASON_LABEL } from "../content/reasons";
-import { RECORD_TILES } from "../content/record-section";
+import { RECORD_LOOP, RECORD_TILES } from "../content/record-section";
 import { routeLiveRpc } from "./fake-live-rpc";
 import { collectErrors, expectTapTargets, measureFit } from "./helpers";
 
@@ -182,7 +182,7 @@ test.describe("without JavaScript", () => {
     await page.goto("/");
     await expect(tiles(page)).toHaveCount(DECISION_PAGES.length);
     await expect(page.locator("#record")).not.toHaveAttribute("data-armed", "");
-    await expect(page.locator("#record h3")).toHaveText("Buying is live. Its first bill is paid.");
+    await expect(page.locator("#record h3")).toHaveText(RECORD_LOOP.title);
     await expect(page.locator("#record [data-reveal]").first()).toBeVisible();
   });
 });

@@ -150,13 +150,14 @@ describe("a live PAY_EXPENSE on the landing", () => {
 });
 
 describe("the recorded Decisions", () => {
-  it("are trades, buys and a sell, and the agent's one compute bill, paid to the owner's address on the neutral plate", () => {
+  it("are trades, buys and a sell, and the agent's two compute bills, paid to the owner's address on the neutral plate", () => {
     const rows = recordedRows(MAINNET_DECISIONS.value);
     expect(rows).toHaveLength(MAINNET_DECISIONS.value.length);
     expect([...new Set(rows.map((r) => r.action))].sort()).toEqual(["BUY", "PAY_EXPENSE", "SELL"]);
-    // Newest first: the agent's compute bill, its allowed sell, the two probes, the agent's two allowed buys and its
+    // Newest first: the agent's two compute bills, its allowed sell, the two probes, the agent's two allowed buys and its
     // refused one, then the owner's allowed and refused buys.
     expect(rows.map((r) => [r.bill?.name ?? null, plateOf(r)])).toEqual([
+      ["Compute bill", "bill"],
       ["Compute bill", "bill"],
       [null, "allowed"],
       [null, "refused"],
@@ -168,8 +169,10 @@ describe("the recorded Decisions", () => {
       [null, "refused"],
     ]);
     // Never read as a trade or as income: by its name, with its amount and payee, as the live read says it.
-    expect(intentText(rows[0]!)).toBe("Compute bill · $1.00");
-    expect(billLine(rows[0]!.bill!)).toBe("Compute bill paid · $1.00 · to the owner's allowlisted address");
+    expect(intentText(rows[0]!)).toBe("Compute bill · $1.01");
+    expect(billLine(rows[0]!.bill!)).toBe("Compute bill paid · $1.01 · to the owner's allowlisted address");
+    expect(intentText(rows[1]!)).toBe("Compute bill · $1.00");
+    expect(billLine(rows[1]!.bill!)).toBe("Compute bill paid · $1.00 · to the owner's allowlisted address");
   });
 });
 

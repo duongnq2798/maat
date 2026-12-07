@@ -197,9 +197,9 @@ describe("landing page", () => {
 
   it("folds the treasury loop's heading into #record, under its H2, and keeps no loop section (amendment 2, ruling R1)", () => {
     const c = setup();
-    // Story plan P0-2, ruling R1: the vault paid its first bill, so the heading says so; test/record.test.tsx holds it
+    // Story plan P0-2, ruling R1: the vault paid its bills, so the heading says so; test/record.test.tsx holds it
     // to the vault's Decisions. The loop's steps and its lending line are /docs's now (test/top.test.tsx, "built on").
-    const h3 = screen.getByRole("heading", { level: 3, name: "Buying is live. Its first bill is paid." });
+    const h3 = screen.getByRole("heading", { level: 3, name: "Buying is live. Its bills are paid." });
     expect(h3.closest("section")!.id).toBe("record");
     expect(c.querySelector("section[aria-labelledby=loop-title]")).toBeNull();
     // Lending stays off the record: the vault holds no credit Decision on Base mainnet, and the agent's policy keeps

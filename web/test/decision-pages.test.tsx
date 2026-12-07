@@ -56,6 +56,7 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
       "Refused: BUY GOOGLc (Alphabet) $1.00",
       "Allowed: SELL 0.0039 AAPLc (Apple)",
       "Paid: Compute bill $1.00",
+      "Paid: Compute bill $1.01",
     ]);
   });
 
@@ -144,9 +145,10 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
     }
   });
 
-  it("show the agent's compute bill as a bill paid to the owner's address, in its note's own words, never as a trade", async () => {
+  it("show the agent's compute bills as bills paid to the owner's address, in their notes' own words, never as trades", async () => {
     const bills = DECISION_PAGES.filter((p) => p.row.action === "PAY_EXPENSE");
-    expect(bills).toHaveLength(1);
+    expect(bills.map((p) => p.n)).toEqual([9, 10]);
+    const amounts: Record<number, string> = { 9: "1.002822 USDC", 10: "1.005324 USDC" };
     for (const p of DECISION_PAGES) expect(p.bill !== null, `Decision ${p.n}`).toBe(p.row.action === "PAY_EXPENSE");
     for (const p of bills) {
       expect(p.bill!.startsWith(BILL_TEXT_PREFIX)).toBe(true);
@@ -162,7 +164,7 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
       expect(container.querySelector("[data-paid-to]")).toHaveTextContent(p.log.bill!.payee);
       expect(container).toHaveTextContent("The vault's owner, the only payee on its allowlist when it paid.");
       expect(container).toHaveTextContent("a cost, not income, and no trade");
-      expect(container.querySelector("[data-amount]")!.textContent).toBe("1.002822 USDC");
+      expect(container.querySelector("[data-amount]")!.textContent).toBe(amounts[p.n]);
       expect(container.querySelector("[data-claude-reason]")).toBeNull();
       expect(container.querySelector("[data-replay-lead]")).toHaveTextContent("the checks the vault runs on a payment");
       // Nothing on it reads as a trade or as money earned.
@@ -170,7 +172,7 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
       unmount();
     }
     expect(txs.payees.list).toEqual([txs.owner]);
-    expect(String(txs.payees.block)).toBe(bills[0]!.log.blockNumber);
+    expect(txs.payees.blocks.map(String)).toEqual(bills.map((p) => p.log.blockNumber));
   });
 
   it("say nothing in Claude's name on a Decision the owner sent by hand or a probe", async () => {

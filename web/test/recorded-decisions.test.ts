@@ -54,15 +54,15 @@ describe("the Decisions this build records", () => {
     }
   });
 
-  it("name who sent each one: the owner's two smoke tests, the agent's first three Decisions, its two probes, its sell and its bill", () => {
+  it("name who sent each one: the owner's two smoke tests, the agent's first three Decisions, its two probes, its sell and its two bills", () => {
     const oldestFirst = [...RECORDED].sort((a, b) => a.blockTime - b.blockTime).map((l) => l.sender);
-    expect(oldestFirst.slice(0, 9)).toEqual(["owner, by hand", "owner, by hand", "agent", "agent", "agent", "probe", "probe", "agent", "agent"]);
+    expect(oldestFirst.slice(0, 10)).toEqual(["owner, by hand", "owner, by hand", "agent", "agent", "agent", "probe", "probe", "agent", "agent", "agent"]);
   });
 
   it("carry what a payment's transaction says of its bill, and only on a payment", () => {
     const owner = decisionTxs.owner;
     const payments = RECORDED.filter((l) => BigInt(`0x${l.data.slice(2, 66)}`) === 6n);
-    expect(payments).toHaveLength(1);
+    expect(payments).toHaveLength(2);
     for (const l of RECORDED) {
       const tx = TXS[l.transactionHash]!;
       const call = decodeExecuteInput(tx.input as Hex)!;
@@ -76,7 +76,8 @@ describe("the Decisions this build records", () => {
       expect(compute).toBe(true);
       // The vault paid its owner, the only payee on its allowlist at that block.
       expect(l.bill!.payee).toBe(owner);
-      expect(decisionTxs.payees).toMatchObject({ block: Number(l.blockNumber), list: [owner] });
+      expect(decisionTxs.payees.blocks).toContain(Number(l.blockNumber));
+      expect(decisionTxs.payees.list).toEqual([owner]);
     }
   });
 

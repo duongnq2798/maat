@@ -3,9 +3,9 @@
   "chainId": 8453,
   "inbox": "0x6a3D27f2d8a5BC991Bf4511aAA698A5B2DCDf12a",
   "floor": "62792948",
-  "block": "66673039",
-  "blockHash": "0x40a739f7edfdd74942e798be5142d8b14cdbf7d918392207f084a01029500d75",
-  "blockTime": 1796524983,
+  "block": "67101305",
+  "blockHash": "0xe04a65f97dad1c1d8c3c37cd3f9b7d70731548f340692717e2f7b3adf2e133d4",
+  "blockTime": 1796610636,
   "logs": [
     {
       "blockNumber": "63624594",
