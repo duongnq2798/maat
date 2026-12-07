@@ -23,6 +23,7 @@ describe("storySentence, one plain paragraph per recorded Decision", () => {
         "7: Fri 27 Nov, 1:01 pm New York time: Maat's agent asked to buy $1.00 of Alphabet (GOOGLc), as a probe: a $1 test trade the owner scheduled, not a Claude proposal. The vault said no: the stock market had closed for the day, early, at 1:00 pm. No trade happened, and no dollars (USDC) left the vault.",
         "8: Mon 30 Nov, 12:44 pm New York time: Claude asked to sell 0.00385131 Apple tokens (AAPLc), about $1.36 by its own estimate. The vault said yes: every check passed, and the trade went through.",
         "9: Tue 1 Dec, 6:02 pm New York time: Maat's agent asked the vault to pay its compute bill, $1.00 of Claude API usage. The vault paid it.",
+        "10: Sun 6 Dec, 2:04 am New York time: Maat's agent asked the vault to pay its compute bill, $1.01 of Claude API usage. The vault paid it.",
       ]
     `);
   });
@@ -153,6 +154,12 @@ describe("the receipt's fields", () => {
           "Sent by Maat's agent, to pay its own Claude bill",
           "Pay the agent's compute bill, $1.00 of Claude API usage",
           "Compute bill paid · $1.00 · to the owner's allowlisted address",
+          "The payee is on the vault's allowlist, the vault held the dollars (USDC), and the amount was within its caps.",
+        ],
+        [
+          "Sent by Maat's agent, to pay its own Claude bill",
+          "Pay the agent's compute bill, $1.01 of Claude API usage",
+          "Compute bill paid · $1.01 · to the owner's allowlisted address",
           "The payee is on the vault's allowlist, the vault held the dollars (USDC), and the amount was within its caps.",
         ],
       ]

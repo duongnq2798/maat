@@ -27,9 +27,16 @@ const step = (small: number, large: number, bp: number, floorVw?: number) => {
   const low = floorVw === undefined ? `${small}px` : `min(${small}px, ${floorVw}vw)`;
   return `clamp(${low}, calc(${small}px + (100vw - ${bp - 1}px) * 400), ${large}px)`;
 };
-/** Tailwind's sm and md, in px. */
+/**
+ * A length that is `small` below `bp`, `middle` from it and `large` from `bp2`, as step() writes two breakpoints: the
+ * outer clamp's ceiling is itself a step from `middle` to `large`.
+ */
+const step3 = (small: number, middle: number, bp: number, large: number, bp2: number) =>
+  `clamp(${small}px, calc(${small}px + (100vw - ${bp - 1}px) * 400), ${step(middle, large, bp2)})`;
+/** Tailwind's sm, md and xl, in px. */
 const SM = 640;
 const MD = 768;
+const XL = 1280;
 
 /** The glow behind a recorded mark: the lamp of its verdict. A bill's is silver, never blue. */
 const GLOW: Readonly<Record<RecordedSigil["kind"], { colour: string; opacity: number }>> = {
@@ -150,12 +157,13 @@ export function DecisionBand({ page }: { page: DecisionPage }) {
 /**
  * The record's band, first in /ledger's main: every recorded mark, each a link to its own page, grouped under the New
  * York day it was recorded on (the story plan's "first week", P1-11, as dates and marks), with the legend that reads a
- * ring in words. The marks are 60 px (48 px below md): one row from md, two at a phone's width, where a day's label is
- * its date alone. The links are internal, so /ledger's static HTML keeps check:out's ban on Basescan transaction links. Each link is named as spec 3.4 names a
+ * ring in words. The marks are 60 px from xl, 52 px from md and 44 px, a tap target's least, below it; the days stand
+ * 8 px apart below md and 16 px from it, twice the 4 px between a day's own marks: one row from md, two at a phone's
+ * width, where a day's label is its date alone. The links are internal, so /ledger's static HTML keeps check:out's ban on Basescan transaction links. Each link is named as spec 3.4 names a
  * mark that shows no verdict of its own, and the number it shows is in that name (WCAG 2.5.3).
  */
 export function RecordBand() {
-  const markSize = step(48, 60, MD);
+  const markSize = step3(44, 52, MD, 60, XL);
   return (
     <section data-hall-band="record" data-world="night" aria-labelledby="record-band-title" className={BAND}>
       <BandHall />
@@ -174,7 +182,11 @@ export function RecordBand() {
           </p>
           <p className="m-0 text-sm text-lcd-2">{BAND_LEGEND}</p>
         </div>
-        <ol aria-label="Every recorded Decision, by the day it was recorded" className="m-0 flex list-none flex-wrap gap-x-2 gap-y-4 p-0 md:gap-x-6">
+        <ol
+          aria-label="Every recorded Decision, by the day it was recorded"
+          className="m-0 flex list-none flex-wrap gap-y-4 p-0"
+          style={{ columnGap: step(8, 16, MD) }}
+        >
           {RECORD_BAND_DAYS.map((day) => (
             <li key={day.iso} data-band-day={day.iso} className="flex flex-col gap-1.5">
               {/* The weekday from md: below it the label is the date alone, as narrow as one mark, so a phone's two

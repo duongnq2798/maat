@@ -58,15 +58,27 @@ if (bills.length === 0 || buys.length === 0) {
 }
 const firstBill = bills[0]!;
 if (firstBill.billTo === null) throw new Error(`content/record-section.ts: Decision ${firstBill.n} is a bill with no payee line`);
+const strayBill = bills.find((d) => d.billTo !== firstBill.billTo);
+if (strayBill) throw new Error(`content/record-section.ts: Decision ${strayBill.n} paid another payee, so one payee line would not hold`);
+
+/** "$1.00", or "$1.00 and $1.01": each paid bill's amount, as the ledger writes it, oldest first. */
+const billAmounts = (() => {
+  const amounts = bills.map((d) => d.chip.replace(/^Compute bill /, ""));
+  return amounts.length === 1 ? amounts[0]! : `${amounts.slice(0, -1).join(", ")} and ${amounts[amounts.length - 1]!}`;
+})();
 
 /**
  * The treasury loop's heading, folded into the record (story plan P0-2, ruling R1, kept by amendment 2): buying is
- * live, since the vault allowed a buy, and its first bill is paid, since it paid one. The note under it gives that
- * bill as the ledger writes it, and how many of Claude's sealed reasons still hash to the fingerprint the vault logged.
+ * live, since the vault allowed a buy, and its bills are paid, since it paid each one it recorded ("its first bill"
+ * while there is one). The note under it gives those bills as the ledger writes them, and how many of Claude's sealed
+ * reasons still hash to the fingerprint the vault logged.
  */
 export const RECORD_LOOP = {
-  title: "Buying is live. Its first bill is paid.",
-  bill: `Compute bill paid · ${firstBill.chip.replace(/^Compute bill /, "")} · ${firstBill.billTo}.`,
+  title: bills.length === 1 ? "Buying is live. Its first bill is paid." : "Buying is live. Its bills are paid.",
+  bill:
+    bills.length === 1
+      ? `Compute bill paid · ${billAmounts} · ${firstBill.billTo}.`
+      : `${capital(countWords(bills.length))} compute bills paid · ${billAmounts} · ${firstBill.billTo}.`,
   sealed: `Claude's reasons, sealed on Base: ${DECISIONS.hashMatched} of ${DECISIONS.claude} still match their fingerprint.`,
 } as const;
 

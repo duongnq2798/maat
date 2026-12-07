@@ -94,6 +94,21 @@ const OLDER: readonly RecordedLog[] = [
     gasUsed: "737962",
     sender: "probe",
   },
+  {
+    address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+    blockNumber: "63060437",
+    logIndex: 165,
+    transactionHash: "0x7c086145003fde5a42437d9d3637d51e694f6b371d63fbb9669a9538745c1f0f",
+    topics: [
+      "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a33bfa2df322",
+      "0x1b3e7336bccbb9dd96b384bc570eb4413924d7a2e41e4a0f7cd61e77786b0a87",
+      "0x000000000000000000000000b2000000000000000000002d0ba3164cc74f58b7",
+    ],
+    data: "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f424000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006396d82d2a42d890b3fa2ac35975169403959f1c53c0e38644c883b6c99f1b714",
+    blockTime: 1795802463,
+    gasUsed: "120499",
+    sender: "probe",
+  },
 ];
 
 /**
@@ -110,8 +125,10 @@ export const MAINNET_DECISIONS = fact<readonly RecordedLog[]>(
   // Maat's agent (02:14), sent by its executor 0x9bC6E49d...115A, its two allowed buys (15:15) and two probes (17:58,
   // 18:01), whose maat:v1 blobs carry k=probe; on 2026-11-30 UTC the agent's allowed sell of AAPLc (17:44); on
   // 2026-12-01 UTC the agent's compute bill (23:02), a PAY_EXPENSE of 1.002822 USDC to the owner's address, the only
-  // payee the vault allows, whose maat:v1 blob carries k=bill. The snapshot's scan from the deploy block 61,698,517
-  // through block 66,673,039 found these nine Decision logs and no other; /ledger and the landing read any later one from Base.
+  // payee the vault allows, whose maat:v1 blob carries k=bill; on 2026-12-06 UTC its second compute bill (07:04), a
+  // PAY_EXPENSE of 1.005324 USDC to the same address, whose blob carries k=bill too. The snapshot's scan from the deploy
+  // block 61,698,517 through block 67,101,305 found these ten Decision logs and no other; /ledger and the landing read
+  // any later one from Base.
   "test/recorded-decisions.test.ts: each log is the committed snapshot's, and its block time, gas and sender are its tx's on Base (test/fixtures/decision-txs.json)",
 );
 

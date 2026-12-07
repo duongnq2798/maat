@@ -161,6 +161,8 @@ describe("the README and the docs that tell the first sell", () => {
   const agent = sentByAgent.filter((d) => d.action !== "PAY_EXPENSE");
   const bills = sentByAgent.length - agent.length;
   const probes = decisions.filter((d) => senderOf(d.txHash) === "probe").length;
+  /** "compute bill" or "compute bills", as the README and the docs write the agent's count of them. */
+  const billWord = bills === 1 ? "compute bill" : "compute bills";
   const count = (action: string, allowed?: boolean) => agent.filter((d) => d.action === action && (allowed === undefined || d.allowed === allowed)).length;
 
   it("read the snapshot's block and time as Base gives them, with no trade after the sell", () => {
@@ -171,7 +173,7 @@ describe("the README and the docs that tell the first sell", () => {
     expect(LOG.blockNumber).toBe(String(trades.reduce((max, d) => (d.blockNumber > max ? d.blockNumber : max), 0n)));
     // Every Decision so far is a buy, a sell or the agent's compute bill: nothing supplied, borrowed or repaid.
     expect(decisions.every((d) => d.action === "BUY" || d.action === "SELL" || d.action === "PAY_EXPENSE")).toBe(true);
-    expect(bills).toBe(1);
+    expect(bills).toBe(2);
     expect(cap).toBe(`${after}%`);
   });
 
@@ -195,10 +197,10 @@ describe("the README and the docs that tell the first sell", () => {
 
   it("count the live record in the README from the record", () => {
     expect(README).toContain(
-      `up to block ${formatInt(txs.snapshot.block)} (${snapTime.slice(0, 5)} UTC on ${dayMonth(snapDate)}), ${word(count("BUY", false))} refused buy, ${word(count("BUY", true))} allowed buys and ${word(count("SELL", true))} allowed sell from Claude, plus ${word(probes)} probes and ${word(bills)} compute bill.`,
+      `up to block ${formatInt(txs.snapshot.block)} (${snapTime.slice(0, 5)} UTC on ${dayMonth(snapDate)}), ${word(count("BUY", false))} refused buy, ${word(count("BUY", true))} allowed buys and ${word(count("SELL", true))} allowed sell from Claude, plus ${word(probes)} probes and ${word(bills)} ${billWord}.`,
     );
     expect(README).toContain(
-      `its record up to block ${formatInt(txs.snapshot.block)} (${snapTime.slice(0, 5)} UTC on ${snapDate}) was ${word(agent.length)} \`Decision\` events from Claude's proposals, ${word(count("BUY"))} buys and ${word(count("SELL"))} sell, ${word(probes)} probes and ${word(bills)} compute bill`,
+      `its record up to block ${formatInt(txs.snapshot.block)} (${snapTime.slice(0, 5)} UTC on ${snapDate}) was ${word(agent.length)} \`Decision\` events from Claude's proposals, ${word(count("BUY"))} buys and ${word(count("SELL"))} sell, ${word(probes)} probes and ${word(bills)} ${billWord}`,
     );
   });
 
@@ -208,7 +210,7 @@ describe("the README and the docs that tell the first sell", () => {
     expect(NOT_CLAIMED).toContain(
       `On ${sellDate} at ${sellTime.slice(0, 5)} UTC (block \`${LOG.blockNumber}\`) the vault allowed the agent's first sell: Claude proposed selling ${qty} ${SYMBOL} to bring cash back toward its ${target} target, and the vault swapped it for ${usdc} USDC`,
     );
-    expect(NOT_CLAIMED).toContain(`records all ${word(RECORDED.length)}, with the ${word(probes)} probes and the compute bill`);
+    expect(NOT_CLAIMED).toContain(`records all ${word(RECORDED.length)}, with the ${word(probes)} probes and the ${word(bills)} ${billWord}`);
     expect(LOOP).toContain(`<Fact name="mandate.maxWeightBps" /> (${after}% on Maat's live vault since ${capDate})`);
   });
 });

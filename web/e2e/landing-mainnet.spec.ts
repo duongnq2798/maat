@@ -23,7 +23,7 @@ import { decisionLog, hash32 } from "../test/helpers/fake-ledger";
 import { fixtureResults, routeLiveRpc, type Scenario, SESSION_TS, twapOf, WEEKEND_TS, withFeed } from "./fake-live-rpc";
 import { installFakeChain, RPC_HOSTS, type FakeScenario } from "./fake-rpc";
 import { collectErrors, expectTapTargets } from "./helpers";
-import { recordedScenario } from "./recorded-chain";
+import { RECORDED_HEAD, recordedScenario } from "./recorded-chain";
 
 /**
  * The tallest 01 #record may be on a phone. Since the paper redesign's PR 4 (PLAN section 2, "01 #record") it is the
@@ -66,9 +66,11 @@ const VIEWPORTS = [
 const RECORDED = [...MAINNET_DECISIONS.value].sort((a, b) => Number(BigInt(b.blockNumber) - BigInt(a.blockNumber)));
 const NEWEST = RECORDED[0]!;
 const VAULT = deploymentConfig(deployments)!.vault;
-const DEPLOY_TX = deploymentConfig(deployments)!.deployTx!;
-const DEPLOY = 61_698_517n;
-const HEAD = BigInt(NEWEST.blockNumber) + 1_000n;
+// The recorded vault as e2e/recorded-chain.ts serves it: the committed snapshot's logs, and its block N with the hash the
+// file records, so the card's read starts from the snapshot, as it does on Base, and scans only the blocks above N. The
+// head is 3,000 blocks above N (RECORDED_HEAD); a head below N would make the read scan every block from the deploy.
+const RECORDED_CHAIN = recordedScenario();
+const HEAD = RECORDED_HEAD;
 const NEW_BLOCK = HEAD - 10n;
 const NEW_TIME = NEWEST.blockTime + Number(NEW_BLOCK - BigInt(NEWEST.blockNumber)) * 2;
 const AGE = "3 h 5 min";
@@ -82,22 +84,10 @@ const scenario: FakeScenario = {
   head: HEAD,
   headTime: NEW_TIME + 20,
   vault: VAULT,
-  logs: [
-    ...MAINNET_DECISIONS.value.map(({ blockNumber, logIndex, transactionHash, topics, data }) => ({
-      blockNumber,
-      logIndex,
-      transactionHash,
-      topics: [...topics],
-      data,
-    })),
-    decisionLog(9, NEW_BLOCK, { token: NVDAC, reason: LONGEST, amount: 50_000_000n }),
-  ],
-  times: { ...Object.fromEntries(MAINNET_DECISIONS.value.map((l) => [l.blockNumber, l.blockTime])), [String(NEW_BLOCK)]: NEW_TIME },
-  receipts: {
-    [DEPLOY_TX.toLowerCase()]: { block: DEPLOY, gasUsed: 4_000_000n },
-    ...Object.fromEntries(MAINNET_DECISIONS.value.map((l) => [l.transactionHash.toLowerCase(), { block: BigInt(l.blockNumber), gasUsed: BigInt(l.gasUsed) }])),
-    [hash32(9)]: { block: NEW_BLOCK, gasUsed: 111_116n },
-  },
+  logs: [...RECORDED_CHAIN.logs, decisionLog(9, NEW_BLOCK, { token: NVDAC, reason: LONGEST, amount: 50_000_000n })],
+  times: { ...RECORDED_CHAIN.times, [String(NEW_BLOCK)]: NEW_TIME },
+  hashes: RECORDED_CHAIN.hashes,
+  receipts: { ...RECORDED_CHAIN.receipts, [hash32(9)]: { block: NEW_BLOCK, gasUsed: 111_116n } },
   // The loader needs only the timelock to accept the vault; the treasury read fails, which the ledger tolerates.
   calls: { [VAULT.toLowerCase()]: { TIMELOCK: 86_400n } },
 };

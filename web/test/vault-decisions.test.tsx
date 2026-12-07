@@ -84,10 +84,11 @@ describe("the recorded Decisions", () => {
         .filter((line) => line.includes(date!) && line.includes(`${time} UTC`));
       expect(dated, `${l.transactionHash} at ${date} ${time} UTC`).not.toHaveLength(0);
     }
-    // Newest first: the agent's compute bill of Tue 1 Dec, its allowed sell of Mon 30 Nov, the two probes around the
+    // Newest first: the agent's compute bills of Sun 6 Dec and Tue 1 Dec, its allowed sell of Mon 30 Nov, the two probes around the
     // early close of Fri 27 Nov, the agent's two allowed buys that morning, its first Decision on Thanksgiving night, then
     // the owner's two smoke-test buys (status.mdx, Next: mainnet).
     expect(ALL_ROWS.map((r) => [r.timeLabel, intentText(r), r.allowed, r.reason, r.sender])).toEqual([
+      ["Sun 6 Dec 02:04", "Compute bill · $1.01", true, "OK", "agent"],
       ["Tue 1 Dec 18:02", "Compute bill · $1.00", true, "OK", "agent"],
       ["Mon 30 Nov 12:44", "SELL 0.0039 AAPLc", true, "OK", "agent"],
       ["Fri 27 Nov 13:01", "BUY GOOGLc · $1.00", false, "MARKET_CLOSED", "probe"],
@@ -201,7 +202,7 @@ describe("the landing's view of the mainnet vault", () => {
     expect(firstLink(container)).toHaveAttribute("href", basescanDecision(NEWEST.txHash));
     expect(kicker(container)).toHaveTextContent(/^LATEST RECORDED DECISION$/);
     // A bill reads by its name, its amount and its payee, as the live read gives it: never as a trade or as income.
-    expect(latestLine(container).textContent).toBe("Compute bill paid · $1.00 · to the owner's allowlisted address");
+    expect(latestLine(container).textContent).toBe("Compute bill paid · $1.01 · to the owner's allowlisted address");
     expect(latestWhen(container)).toHaveTextContent(new RegExp(`^${NEWEST.timeLabel} ET · block [\\d,]+ · agent$`));
     // A bill names no ticker, and sits on the neutral plate, "Paid", never Allowed.
     expect(card(container).querySelector("[data-ticker-gloss]")).toBeNull();
@@ -215,24 +216,22 @@ describe("the landing's view of the mainnet vault", () => {
     expect(VERDICT_PLATE.allowed.box.split(" ")).toContain("bg-accent-tint");
     expect(VERDICT_PLATE.allowed.box.split(" ")).not.toContain("bg-accent");
     expect(VERDICT_PLATE.refused.box.split(" ")).toContain("bg-ink");
-    // Each listed row names its sender, as /ledger labels it: the agent's bill and its sell, then a probe.
+    // Each listed row names its sender, as /ledger labels it: the agent's two bills, then its sell.
     const rows = within(within(card(container)).getByRole("list", { name: "Recent decisions" })).getAllByRole("listitem");
-    expect(rows.map((r) => r.querySelector("[data-sender]")?.textContent)).toEqual([" · agent", " · agent", " · probe"]);
+    expect(rows.map((r) => r.querySelector("[data-sender]")?.textContent)).toEqual([" · agent", " · agent", " · agent"]);
     expect(rows.map((r) => within(r).getByRole("link").getAttribute("href"))).toEqual(RECORDED_ROWS.slice(0, 3).map((r) => basescanDecision(r.txHash)));
-    expect(rows.map((r) => r.getAttribute("data-decision"))).toEqual(["bill", "allowed", "refused"]);
+    expect(rows.map((r) => r.getAttribute("data-decision"))).toEqual(["bill", "bill", "allowed"]);
     // A sell's amount names its stock, so its line names it once, in its decimals, never raw units; the amount never
     // breaks inside itself ("0.0039 / AAPLc"): it sits whole in one unbreakable span.
-    expect(RECORDED_ROWS[1]).toMatchObject({ action: "SELL", symbol: "AAPLc", allowed: true, reason: "OK", sender: "agent" });
-    expect(rows[1]).toHaveTextContent(intentText(RECORDED_ROWS[1]!));
-    expect(rows[1]).toHaveTextContent("SELL 0.0039 AAPLc");
-    expect(rows[1]!.querySelector(".whitespace-nowrap")).toHaveTextContent(/^0\.0039 AAPLc$/);
+    expect(RECORDED_ROWS[2]).toMatchObject({ action: "SELL", symbol: "AAPLc", allowed: true, reason: "OK", sender: "agent" });
+    expect(rows[2]).toHaveTextContent(intentText(RECORDED_ROWS[2]!));
+    expect(rows[2]).toHaveTextContent("SELL 0.0039 AAPLc");
+    expect(rows[2]!.querySelector(".whitespace-nowrap")).toHaveTextContent(/^0\.0039 AAPLc$/);
     // Since 2026-12-02 the card has no footnote: the Weighbook's row 2 counts the Decisions, and its lamp says how.
     expect(card(container).querySelector("[data-vault-footnote]")).toBeNull();
     expect(card(container)).not.toHaveTextContent("recorded in this build");
-    // The latest recorded Decision is the agent's and one listed under it is a probe, so the static card says what a
-    // probe is once, under the list.
-    expect(card(container).querySelectorAll("[data-probe-gloss]")).toHaveLength(1);
-    expect(card(container).querySelector("[data-probe-gloss]")).toHaveTextContent(PROBE_GLOSS);
+    // None of the three it lists is a probe, so the static card does not say what a probe is.
+    expect(card(container).querySelectorAll("[data-probe-gloss]")).toHaveLength(0);
     expect(card(container).querySelector("[data-latest-when] ~ [data-probe-gloss]")).toBeNull();
     expect(container.querySelector("[data-vault-bar]")).toBeNull();
     expect(container.textContent).not.toMatch(/fork/i);
