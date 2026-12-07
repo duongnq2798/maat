@@ -508,17 +508,28 @@ const RULES = String.raw`
     .rc-tile {
       grid-template-columns: minmax(0, 1fr);
       align-content: start;
-      gap: 10px;
+      gap: 8px;
+      padding: 14px;
     }
     .rc-tile svg {
-      width: 56px;
-      height: 56px;
+      width: 48px;
+      height: 48px;
+    }
+  }
+  /* Three a row leave a last row the record may not fill: its last tile spans the cells left, so the grid keeps no empty
+     cell, and a lone tile, as wide as the row, lays its mark beside its words and keeps the row short. */
+  @media (min-width: 641px) {
+    .rc-tiles > li:last-child:nth-child(3n + 1) {
+      grid-column: 1 / -1;
+    }
+    .rc-tiles > li:last-child:nth-child(3n + 2) {
+      grid-column: span 2;
     }
   }
 
-  /* From 961 to 1359 px the tiles stand their marks over their words and grow taller than the text: the readout then
-     lists its four counts one under another, so the text column ends with the tiles and leaves no blank band. */
-  @media (min-width: 961px) and (max-width: 1359.98px) {
+  /* From 961 to 1439 px the tiles grow taller than the text: the readout then lists its four counts one under another,
+     so the text column ends with the tiles and leaves no blank band. */
+  @media (min-width: 961px) and (max-width: 1439.98px) {
     .rc-grid .ps-readout {
       grid-template-columns: minmax(0, 1fr);
     }

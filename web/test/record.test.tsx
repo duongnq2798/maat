@@ -330,8 +330,11 @@ describe("01 #record: the record on paper", () => {
   it("lays out two columns that end together from 961 px, a 3 x 3 grid of hairline tiles, and one column on a phone", () => {
     expect(SECTION_CSS).toContain(".rc-grid{grid-template-columns:minmax(0,34fr) minmax(0,66fr)}");
     expect(SECTION_CSS).toContain(".ps-text > .ps-push{margin-top:auto}");
-    // From 961 to 1359 px the tiles stand taller than the text: the readout lists its counts in one column there.
-    expect(SECTION_CSS).toMatch(/@media \(min-width:961px\) and \(max-width:1359\.98px\)\{\.rc-grid \.ps-readout\{grid-template-columns:minmax\(0,1fr\)\}/);
+    // From 961 to 1439 px the tiles stand taller than the text: the readout lists its counts in one column there.
+    expect(SECTION_CSS).toMatch(/@media \(min-width:961px\) and \(max-width:1439\.98px\)\{\.rc-grid \.ps-readout\{grid-template-columns:minmax\(0,1fr\)\}/);
+    // A last row the record does not fill: its last tile spans the cells left, so no cell of the grid stands empty.
+    expect(SECTION_CSS).toContain(".rc-tiles > li:last-child:nth-child(3n + 1){grid-column:1 / -1}");
+    expect(SECTION_CSS).toContain(".rc-tiles > li:last-child:nth-child(3n + 2){grid-column:span 2}");
     expect(SECTION_CSS).toContain(".rc-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))");
     expect(SECTION_CSS).toMatch(/@media \(max-width:960px\)\{\.ps-grid\{grid-template-columns:minmax\(0,1fr\)/);
     expect(SECTION_CSS).toMatch(/@media \(max-width:640px\)\{\.rc-tiles\{grid-template-columns:minmax\(0,1fr\)\}/);
