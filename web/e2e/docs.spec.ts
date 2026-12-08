@@ -1499,3 +1499,13 @@ test("a setting name finds its entry first", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/docs\/reference\/agent-configuration(#maat_mode)?$/);
 });
+
+test("the Maat Docs logo goes back to the site's home page", async ({ page }) => {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/docs/concepts/nine-checks");
+    const logos = page.getByRole("link", { name: `${SITE.name} Docs`, exact: true });
+    expect(await logos.count()).toBeGreaterThan(0);
+    for (const logo of await logos.all()) await expect(logo).toHaveAttribute("href", "/");
+  }
+});

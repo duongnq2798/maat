@@ -5,7 +5,7 @@ import { source } from "@/lib/docs-source";
 import { SITE } from "@/lib/site";
 
 /**
- * The docs header (logo, search, GitHub, X) and the sidebar by section, with the theme toggle in its footer. The
+ * The docs header (logo, search, GitHub, X; the logo goes back to the site's home page, as on every other page) and the sidebar by section, with the theme toggle in its footer. The
  * license and the disclaimer close every page instead (app/(docs)/docs/[[...slug]]/page.tsx).
  */
 export default function Layout({ children }: { children: ReactNode }) {
@@ -19,7 +19,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <span>{SITE.name} Docs</span>
           </>
         ),
-        url: "/docs",
+        url: "/",
       }}
       sidebar={{ prefetch: false }}
       githubUrl={SITE.repoUrl}
