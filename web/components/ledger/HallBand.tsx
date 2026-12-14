@@ -27,12 +27,6 @@ const step = (small: number, large: number, bp: number, floorVw?: number) => {
   const low = floorVw === undefined ? `${small}px` : `min(${small}px, ${floorVw}vw)`;
   return `clamp(${low}, calc(${small}px + (100vw - ${bp - 1}px) * 400), ${large}px)`;
 };
-/**
- * A length that is `small` below `bp`, `middle` from it and `large` from `bp2`, as step() writes two breakpoints: the
- * outer clamp's ceiling is itself a step from `middle` to `large`.
- */
-const step3 = (small: number, middle: number, bp: number, large: number, bp2: number) =>
-  `clamp(${small}px, calc(${small}px + (100vw - ${bp - 1}px) * 400), ${step(middle, large, bp2)})`;
 /** Tailwind's sm, md and xl, in px. */
 const SM = 640;
 const MD = 768;
@@ -157,18 +151,20 @@ export function DecisionBand({ page }: { page: DecisionPage }) {
 /**
  * The record's band, first in /ledger's main: every recorded mark, each a link to its own page, grouped under the New
  * York day it was recorded on (the story plan's "first week", P1-11, as dates and marks), with the legend that reads a
- * ring in words. The marks are 60 px from xl, 52 px from md and 44 px, a tap target's least, below it; the days stand
- * 8 px apart below md and 16 px from it, twice the 4 px between a day's own marks: one row from md, two at a phone's
- * width, where a day's label is its date alone. The links are internal, so /ledger's static HTML keeps check:out's ban on Basescan transaction links. Each link is named as spec 3.4 names a
+ * ring in words. The words stand over the marks at every width, so the marks have the band's whole width: twelve marks
+ * over eight days no longer fit beside the words at xl. The marks are 60 px from xl and 44 px, a tap target's least,
+ * below it; the days stand 8 px apart below md and 16 px from it, twice the 4 px between a day's own marks; a day's label
+ * is its date alone below xl, as narrow as one mark, and gains its weekday from xl: one row from md, two at a phone's
+ * width. The links are internal, so /ledger's static HTML keeps check:out's ban on Basescan transaction links. Each link is named as spec 3.4 names a
  * mark that shows no verdict of its own, and the number it shows is in that name (WCAG 2.5.3).
  */
 export function RecordBand() {
-  const markSize = step3(44, 52, MD, 60, XL);
+  const markSize = step(44, 60, XL);
   return (
     <section data-hall-band="record" data-world="night" aria-labelledby="record-band-title" className={BAND}>
       <BandHall />
-      <div className="wrap flex flex-col gap-5 py-6 md:py-8 xl:flex-row xl:items-end xl:justify-between xl:gap-12">
-        <div className="flex max-w-md flex-col gap-2 xl:max-w-sm">
+      <div className="wrap flex flex-col gap-5 py-6 md:py-8">
+        <div className="flex max-w-md flex-col gap-2">
           {/* A label, not a heading: the page's h1 follows the band, and stays its first heading. */}
           <p id="record-band-title" className="eyebrow m-0">
             {RECORD_EYEBROW}
@@ -189,11 +185,11 @@ export function RecordBand() {
         >
           {RECORD_BAND_DAYS.map((day) => (
             <li key={day.iso} data-band-day={day.iso} className="flex flex-col gap-1.5">
-              {/* The weekday from md: below it the label is the date alone, as narrow as one mark, so a phone's two
-                  rows hold every day whole. */}
+              {/* The weekday from xl: below it the label is the date alone, as narrow as one mark, so a tablet's one row
+                  and a phone's two hold every day whole. Two spans, as globals.css already has xl:hidden and xl:flex. */}
               <span data-band-day-label="" className="font-mono text-xs text-lcd-2">
-                <span className="hidden md:inline">{day.label.slice(0, day.label.indexOf(" ") + 1)}</span>
-                {day.label.slice(day.label.indexOf(" ") + 1)}
+                <span className="xl:hidden">{day.label.slice(day.label.indexOf(" ") + 1)}</span>
+                <span className="hidden xl:flex">{day.label}</span>
               </span>
               <ul className="m-0 flex list-none gap-1 p-0">
                 {day.marks.map((m) => (

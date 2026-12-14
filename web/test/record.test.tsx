@@ -259,17 +259,18 @@ describe("01 #record: the record on paper", () => {
     // Story plan P0-2, ruling R1: the vault paid each bill it recorded, so the heading says so.
     expect(within(loop as HTMLElement).getByRole("heading", { level: 3 })).toHaveTextContent("Buying is live. Its bills are paid.");
     expect(RECORD_LOOP.title).toBe("Buying is live. Its bills are paid.");
-    // Two PAY_EXPENSEs, both allowed, on Tue 1 Dec and Sun 6 Dec in New York: a third bill fails this until the words change.
+    // Three PAY_EXPENSEs, all allowed, on Tue 1 Dec, Sun 6 Dec and Thu 10 Dec in New York: a fourth bill fails this until
+    // the words change.
     const bills = recordedRows(MAINNET_DECISIONS.value).filter((r) => r.action === "PAY_EXPENSE");
-    expect(bills).toHaveLength(2);
+    expect(bills).toHaveLength(3);
     expect(bills.every((b) => b.allowed)).toBe(true);
-    expect(bills.map((b) => b.timeLabel.slice(0, 9))).toEqual(["Sun 6 Dec", "Tue 1 Dec"]);
+    expect(bills.map((b) => b.timeLabel.split(" ").slice(0, 3).join(" "))).toEqual(["Thu 10 Dec", "Sun 6 Dec", "Tue 1 Dec"]);
     // An allowed buy is on the record, so buying is live.
     expect(DECISION_PAGES.some((p) => p.row.allowed && p.row.action === "BUY")).toBe(true);
     const paid = STAGE.filter((d) => d.kind === "bill");
-    expect(paid.map((d) => d.chip)).toEqual(["Compute bill $1.00", "Compute bill $1.01"]);
+    expect(paid.map((d) => d.chip)).toEqual(["Compute bill $1.00", "Compute bill $1.01", "Compute bill $1.01"]);
     expect(new Set(paid.map((d) => d.billTo))).toEqual(new Set(["to the owner's allowlisted address"]));
-    expect(RECORD_LOOP.bill).toBe("Two compute bills paid · $1.00 and $1.01 · to the owner's allowlisted address.");
+    expect(RECORD_LOOP.bill).toBe("Three compute bills paid · $1.00, $1.01 and $1.01 · to the owner's allowlisted address.");
     expect(RECORD_LOOP.sealed).toBe(`Claude's reasons, sealed on Base: ${DECISIONS.hashMatched} of ${DECISIONS.claude} still match their fingerprint.`);
     expect(DECISIONS.hashMatched).toBe(DECISIONS.claude);
     expect(loop.querySelector("p")!.textContent).toBe(`${RECORD_LOOP.bill} ${RECORD_LOOP.sealed}`);

@@ -24,6 +24,8 @@ describe("storySentence, one plain paragraph per recorded Decision", () => {
         "8: Mon 30 Nov, 12:44 pm New York time: Claude asked to sell 0.00385131 Apple tokens (AAPLc), about $1.36 by its own estimate. The vault said yes: every check passed, and the trade went through.",
         "9: Tue 1 Dec, 6:02 pm New York time: Maat's agent asked the vault to pay its compute bill, $1.00 of Claude API usage. The vault paid it.",
         "10: Sun 6 Dec, 2:04 am New York time: Maat's agent asked the vault to pay its compute bill, $1.01 of Claude API usage. The vault paid it.",
+        "11: Wed 9 Dec, 3:27 pm New York time: Claude asked to sell 0.00393897 Alphabet tokens (GOOGLc). The vault said yes: every check passed, and the trade went through.",
+        "12: Thu 10 Dec, 6:13 am New York time: Maat's agent asked the vault to pay its compute bill, $1.01 of Claude API usage. The vault paid it.",
       ]
     `);
   });
@@ -155,6 +157,18 @@ describe("the receipt's fields", () => {
           "Pay the agent's compute bill, $1.00 of Claude API usage",
           "Compute bill paid · $1.00 · to the owner's allowlisted address",
           "The payee is on the vault's allowlist, the vault held the dollars (USDC), and the amount was within its caps.",
+        ],
+        [
+          "Sent by Maat's agent, to pay its own Claude bill",
+          "Pay the agent's compute bill, $1.01 of Claude API usage",
+          "Compute bill paid · $1.01 · to the owner's allowlisted address",
+          "The payee is on the vault's allowlist, the vault held the dollars (USDC), and the amount was within its caps.",
+        ],
+        [
+          "Proposed by Claude, sent by Maat's agent",
+          "Sell 0.00393897 Alphabet tokens (GOOGLc)",
+          "Allowed · All checks passed",
+          "NYSE was open until 4:00 pm, and all 9 checks passed, so the trade went through.",
         ],
         [
           "Sent by Maat's agent, to pay its own Claude bill",

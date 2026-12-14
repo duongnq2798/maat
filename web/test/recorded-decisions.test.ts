@@ -54,15 +54,15 @@ describe("the Decisions this build records", () => {
     }
   });
 
-  it("name who sent each one: the owner's two smoke tests, the agent's first three Decisions, its two probes, its sell and its two bills", () => {
+  it("name who sent each one: the owner's two smoke tests, the agent's first three Decisions, its two probes, its two sells and its three bills", () => {
     const oldestFirst = [...RECORDED].sort((a, b) => a.blockTime - b.blockTime).map((l) => l.sender);
-    expect(oldestFirst.slice(0, 10)).toEqual(["owner, by hand", "owner, by hand", "agent", "agent", "agent", "probe", "probe", "agent", "agent", "agent"]);
+    expect(oldestFirst.slice(0, 12)).toEqual(["owner, by hand", "owner, by hand", "agent", "agent", "agent", "probe", "probe", "agent", "agent", "agent", "agent", "agent"]);
   });
 
   it("carry what a payment's transaction says of its bill, and only on a payment", () => {
     const owner = decisionTxs.owner;
     const payments = RECORDED.filter((l) => BigInt(`0x${l.data.slice(2, 66)}`) === 6n);
-    expect(payments).toHaveLength(2);
+    expect(payments).toHaveLength(3);
     for (const l of RECORDED) {
       const tx = TXS[l.transactionHash]!;
       const call = decodeExecuteInput(tx.input as Hex)!;

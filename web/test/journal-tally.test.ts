@@ -391,7 +391,8 @@ describe("content/generated/journal-tally.json", () => {
       const branch = execFileSync("git", ["show", `origin/agent-journal:journal/${name}`], { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
       expect(branch.startsWith(text)).toBe(true);
     }
-  });
+    // One git show per day file: past two weeks of files these spawns outlast the default 5 s on a loaded runner.
+  }, 30_000);
 });
 
 describe("scripts/journal-tally.ts", () => {

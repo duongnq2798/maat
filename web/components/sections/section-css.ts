@@ -516,6 +516,20 @@ const RULES = String.raw`
       height: 48px;
     }
   }
+  /* From 961 to 1279 px twelve tiles stand four rows of stacked marks, taller than the text column beside them: a
+     stacked tile there is tighter still (44 px mark, 12 px padding), so the text column keeps no blank band. */
+  @media (min-width: 961px) and (max-width: 1279.98px) {
+    @container (max-width: 259.98px) {
+      .rc-tile {
+        gap: 6px;
+        padding: 12px;
+      }
+      .rc-tile svg {
+        width: 44px;
+        height: 44px;
+      }
+    }
+  }
   /* Three a row leave a last row the record may not fill: its last tile spans the cells left, so the grid keeps no empty
      cell, and a lone tile, as wide as the row, lays its mark beside its words and keeps the row short. */
   @media (min-width: 641px) {
