@@ -365,7 +365,14 @@ const RULES = String.raw`
     .lk-moments > li {
       grid-template-columns: minmax(0, 1fr);
       gap: 2px;
-      padding: 8px 0;
+      padding: 5px 0;
+    }
+  }
+  /* From 1600 px the lede and the moments set wider than the clock grows: a moment's row is a little tighter there, so the
+     text column still ends with the clock's key as the moments grow (the second sell made five). */
+  @media (min-width: 1600px) {
+    .lk-moments > li {
+      padding: 7px 0;
     }
   }
 
