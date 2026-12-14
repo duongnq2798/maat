@@ -146,7 +146,7 @@ describe("the sky clock", () => {
     const trading = LOOK_DAYS.filter((d) => sessionWindow(localTime(Date.parse(`${d.iso}T17:00:00Z`) / 1000).etDay) !== undefined);
     expect(trading.length).toBeGreaterThan(0);
     expect(LOOK_DAYS.find((d) => d.holiday === "Thanksgiving")?.session).toBeNull();
-    expect([...container.querySelectorAll("[data-dots] .lc-sess path")].map((p) => p.getAttribute("data-day"))).toEqual(trading.map((d) => d.iso));
+    expect([...container.querySelectorAll("[data-dots] .lc-sess circle")].map((p) => p.getAttribute("data-day"))).toEqual(trading.map((d) => d.iso));
     // The band stays narrower than the gap between two rings, however many days the journal grows to.
     const w = Number(container.querySelector("[data-dots] .lc-sess")!.getAttribute("stroke-width"));
     expect(w).toBeLessThan(LOOKS_CLOCK.step);
@@ -167,9 +167,9 @@ describe("the sky clock", () => {
     let total = 0;
     for (const g of days)
       for (const [kind, strokes] of Object.entries(DOT_STROKES)) {
-        const paths = strokes.map((c) => g.querySelector(`path.${c}`));
+        const paths = strokes.map((c) => g.querySelector(`circle.${c}`));
         if (paths.every((x) => x === null)) continue;
-        // Every stroke of a kind draws the same dots, and each path is a whole ring of a minute a unit.
+        // Every stroke of a kind draws the same dots, and each circle is a whole ring of a minute a unit.
         const [first] = paths;
         for (const x of paths) {
           expect(x!.getAttribute("stroke-dasharray")).toBe(first!.getAttribute("stroke-dasharray"));
@@ -186,7 +186,6 @@ describe("the sky clock", () => {
           at += gap;
           return p;
         });
-        expect(Number(first!.getAttribute("data-n"))).toBe(pos.length);
         total += pos.length;
         got.set(`${g.getAttribute("data-day")} ${kind}`, pos);
       }

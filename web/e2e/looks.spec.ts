@@ -11,11 +11,17 @@ import { collectErrors } from "./helpers";
 
 const looks = (page: Page) => page.locator("#looks");
 
-/** The dots the clock draws, by kind, read back from each day's dash pattern (components/sections/looks-clock.ts). */
+/**
+ * The dots the clock draws, by kind, read back from each day's dash pattern (components/sections/looks-clock.ts): a
+ * zero-length dash and its gap a dot, so a pattern holds two numbers a dot.
+ */
 const dots = (page: Page) =>
   page.evaluate(() => {
     const n = (sel: string) =>
-      [...document.querySelectorAll<SVGPathElement>(`#looks .lc-r ${sel}`)].reduce((s, p) => s + Number(p.getAttribute("data-n")), 0);
+      [...document.querySelectorAll<SVGCircleElement>(`#looks .lc-r ${sel}`)].reduce(
+        (s, p) => s + p.getAttribute("stroke-dasharray")!.trim().split(/\s+/).length / 2,
+        0,
+      );
     return { hold: n(".ho"), wait: n(".w"), ask: n(".ao") };
   });
 

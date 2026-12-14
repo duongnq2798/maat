@@ -264,7 +264,7 @@ const RULES = String.raw`
   /* A day's dots are zero-length dashes with round caps on its ring (looks-clock.ts): each stroke's width is a dot's
      diameter. A held round is a hollow ring (an ink-3 cap under a paper one), a wait an ember dot, a proposal a Base Blue
      dot on a paper rim. A day scales in about the dial's centre. */
-  .lc-r path {
+  .lc-r circle {
     fill: none;
     stroke-linecap: round;
   }
@@ -362,6 +362,11 @@ const RULES = String.raw`
     .lk-grid .lk-fig {
       grid-area: 1 / 2 / 4 / 3;
     }
+    /* Five moments stand taller than the clock and its key: the clock takes the spare height above and below it, so the
+       key ends with the moments. */
+    .lk-grid .lk-clock {
+      margin-block: auto;
+    }
     .lk-moments > li {
       grid-template-columns: minmax(0, 1fr);
       gap: 2px;
@@ -425,6 +430,14 @@ const RULES = String.raw`
   /* 01 #record */
   .rc-grid {
     grid-template-columns: minmax(0, 34fr) minmax(0, 66fr);
+  }
+  /* Twelve tiles stand taller than the text column beside them: its spare height goes evenly between its parts, so no
+     one gap opens into a blank band. */
+  .rc-grid > .ps-text {
+    justify-content: space-between;
+  }
+  .rc-grid > .ps-text > .ps-push {
+    margin-top: 0;
   }
   .rc-loop {
     width: 100%;
