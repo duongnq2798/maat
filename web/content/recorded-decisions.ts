@@ -109,6 +109,41 @@ const OLDER: readonly RecordedLog[] = [
     gasUsed: "120499",
     sender: "probe",
   },
+  {
+    address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+    blockNumber: "64351463",
+    logIndex: 65,
+    transactionHash: "0x62a15360f264f2862fe85ba8ce1039b8c1f0e14da281fb3af40efde0b9d580fe",
+    topics: [
+      "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a33bfa2df322",
+      "0xa786564bcb206d5eed3369c7efaca4dc36315d38042ffd6ee1434ee28805c303",
+      "0x000000000000000000000000b200000000000000000000c2e324d24d7eecd1fb",
+    ],
+    data: "0x0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000005e06b000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000004404baf6c765de4cdbd58a1998e53358f7799875bbae5931d9474d5792791a0d",
+    blockTime: 1796060668,
+    gasUsed: "548215",
+    sender: "agent",
+  },
+  {
+    address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+    blockNumber: "64878849",
+    logIndex: 104,
+    transactionHash: "0xffd994b8a8e9be5a17dbde64e7b44d3e11a2ef5984d0050dae8217d85d2e0c10",
+    topics: [
+      "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a33bfa2df322",
+      "0xae21d28e67a78ead1b3658bbcd94dd0f9fb370bc0a97ff512627e50772adebb7",
+      "0x000000000000000000000000833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+    ],
+    data: "0x000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000f4d46000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000002e3c3a9501fd8757292808f82b5797b912897eef956300e73719962f5b7ea885",
+    blockTime: 1796166145,
+    gasUsed: "127718",
+    sender: "agent",
+    bill: {
+      compute: true,
+      payee: "0x3c3a66f713dae7e4a03bbd81db79ff65f42c1d6a",
+      owner: "0x3c3a66f713dae7e4a03bbd81db79ff65f42c1d6a",
+    },
+  },
 ];
 
 /**
@@ -126,9 +161,11 @@ export const MAINNET_DECISIONS = fact<readonly RecordedLog[]>(
   // 18:01), whose maat:v1 blobs carry k=probe; on 2026-11-30 UTC the agent's allowed sell of AAPLc (17:44); on
   // 2026-12-01 UTC the agent's compute bill (23:02), a PAY_EXPENSE of 1.002822 USDC to the owner's address, the only
   // payee the vault allows, whose maat:v1 blob carries k=bill; on 2026-12-06 UTC its second compute bill (07:04), a
-  // PAY_EXPENSE of 1.005324 USDC to the same address, whose blob carries k=bill too. The snapshot's scan from the deploy
-  // block 61,698,517 through block 67,101,305 found these ten Decision logs and no other; /ledger and the landing read
-  // any later one from Base.
+  // PAY_EXPENSE of 1.005324 USDC to the same address, whose blob carries k=bill too; on 2026-12-09 UTC the agent's
+  // allowed sell of GOOGLc (20:27), which Claude proposed; on 2026-12-10 UTC its third compute bill (11:13), a
+  // PAY_EXPENSE of 1.005566 USDC to the same address, whose blob carries k=bill. The snapshot's scan from the deploy
+  // block 61,698,517 through block 70,242,429 found these twelve Decision logs and no other; /ledger and the landing
+  // read any later one from Base.
   "test/recorded-decisions.test.ts: each log is the committed snapshot's, and its block time, gas and sender are its tx's on Base (test/fixtures/decision-txs.json)",
 );
 

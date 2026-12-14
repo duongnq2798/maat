@@ -1,5 +1,5 @@
 {
-  "source": "The sender and calldata of every Decision the vault had emitted by block 67,101,305 (web/content/recorded-decisions.ts), copied from Base mainnet: the first seven on 2026-11-28 UTC, the eighth on 2026-11-30 UTC, the ninth on 2026-12-02 UTC and the tenth on 2026-12-07 UTC; from, to and input with eth_getTransactionByHash, all on https://mainnet.base.org, then gasUsed with eth_getTransactionReceipt and the block's timestamp with eth_getBlockByNumber on https://base-rpc.publicnode.com (the eighth's, the ninth's and the tenth's from, to, input, gasUsed and timestamp read on both RPCs, and equal); owner is the vault's owner() (cast call <vault> \"owner()(address)\"). decimals is each stock token's decimals() (cast call <token> \"decimals()(uint8)\"), read on https://mainnet.base.org on 2026-11-30 UTC. test/recorded-decisions.test.ts decodes each with lib/chain/rationale.ts and labels its sender as lib/chain/ledger.ts senderLabel does.",
+  "source": "The sender and calldata of every Decision the vault had emitted by block 70,242,429 (web/content/recorded-decisions.ts), copied from Base mainnet: the first seven on 2026-11-28 UTC, the eighth on 2026-11-30 UTC, the ninth on 2026-12-02 UTC, the tenth on 2026-12-07 UTC and the eleventh and twelfth on 2026-12-14 UTC; from, to and input with eth_getTransactionByHash, all on https://mainnet.base.org, then gasUsed with eth_getTransactionReceipt and the block's timestamp with eth_getBlockByNumber on https://base-rpc.publicnode.com (the eighth's to the twelfth's from, to, input, gasUsed and timestamp read on both RPCs, and equal); owner is the vault's owner() (cast call <vault> \"owner()(address)\"). decimals is each stock token's decimals() (cast call <token> \"decimals()(uint8)\"), read on https://mainnet.base.org on 2026-11-30 UTC. test/recorded-decisions.test.ts decodes each with lib/chain/rationale.ts and labels its sender as lib/chain/ledger.ts senderLabel does.",
   "owner": "0x3c3a66f713dae7e4a03bbd81db79ff65f42c1d6a",
   "decimals": {
     "0xb20000000000000000000078ee7ce2fe4908108c": 8,
@@ -76,10 +76,24 @@
       "blockTime": 1796540691,
       "gasUsed": "127746",
       "input": "0x4ad3993faa4e1ef9e60cbbdc14c74f3255c61166bbd08ab2170a286da0a26089bd262ebf0000000000000000000000000000000000000000000000000000000000000006000000000000000000000000833589fcd6edb6e08f4c7c32d4f71b54bda0291300000000000000000000000000000000000000000000000000000000000f570c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000003c3a66f713dae7e4a03bbd81db79ff65f42c1d6a84f8881fe5fb403c0c85b01a48d4aa7b04deaf418dd2c3c77cf66024fcb1be7d6d6161743a76313a7b2262223a36363735313535312c2263223a2261626365643236396332366562623436323361653062303535393563613330313135316338303239222c226a223a22307866346263653531373161363432303561383239336630656234353531386166653936613965633032626234333438646632383334353562343535613061323362222c226b223a2262696c6c222c2272223a22313739363534303638353530332d3563613262396431222c2273223a5b5b224e56444163222c223336383933343838313437343139313035343632222c313739363432353330382c305d2c5b22474f4f474c63222c223336383933343838313437343139313034333439222c313739363432353638352c32355d2c5b224141504c63222c223336383933343838313437343139313033393130222c313739363431303135312c2d31305d5d2c2274223a22436f6d707574652062696c6c3a2024312e303035333234206f6620436c617564652041504920757361676520756e70616964206173206f662055544320646179203230373933227d62635f77376935766a64760b0080218021802180218021802180218021"
+    },
+    "0x701f79ee9e2defc43018b4084b22580cfbc0ffc2ddcd433106bf6efda47dcc87": {
+      "from": "0x9bc6e49d42e0659f3ef667b09b67506b348e115a",
+      "to": "0x3f956072d18ddd20d5efb74e9ccabf8deade699b",
+      "blockTime": 1796848076,
+      "gasUsed": "562739",
+      "input": "0x4ad3993f9366048997dc615febde28ba145a4926d274fb552afd28371fdadc28d00f015a0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000b2000000000000000000002d0ba3164cc74f58b700000000000000000000000000000000000000000000000000000000000602a900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000525825688e29aec533c9df7e0cbdba1b8ce6f782aad1a5c87408f831cc208c7b6d6161743a76313a7b2262223a36383238383436302c2263223a2261626365643236396332366562623436323361653062303535393563613330313135316338303239222c226a223a22307837373836656164373661383431353162303631643561613761623030336637323536313438363064633566396636343262363239343530653336643365653937222c226d223a22636c617564652d736f6e6e65742d352d35222c2272223a22313739363834383036373132392d3133336665303939222c2273223a5b5b224e56444163222c223336383933343838313437343139313035363134222c313739363834373933312c37335d2c5b22474f4f474c63222c223336383933343838313437343139313034333835222c313739363834373634382c34345d2c5b224141504c63222c223336383933343838313437343139313033393237222c313739363834333538362c31385d5d2c2274223a2255534443207765696768742069732032332e3538252076732074686520333025207461726765742c20612064726966742061626f7665203520706f696e74732e20474f4f474c6320697320746865206d6f7374206f7665727765696768742073746f636b2061742032372e3532252c20616e6420746869732073616c6520726573746f726573206361736820746f20726f7567686c79203330252e205468652074726164652069732077656c6c20696e7369646520746865207065722d747261646520616e64206461696c79206c696d6974732e227d62635f77376935766a64760b0080218021802180218021802180218021"
+    },
+    "0x3db17e9a4cb44047ebd658e512f028f3407f29935a7b8aa02eba7c9dfdb92168": {
+      "from": "0x9bc6e49d42e0659f3ef667b09b67506b348e115a",
+      "to": "0x3f956072d18ddd20d5efb74e9ccabf8deade699b",
+      "blockTime": 1796901224,
+      "gasUsed": "127778",
+      "input": "0x4ad3993fcf13de1a2c711cd5a340acc56fd0959f6791c1680eba1870aa1227db30a78a400000000000000000000000000000000000000000000000000000000000000006000000000000000000000000833589fcd6edb6e08f4c7c32d4f71b54bda0291300000000000000000000000000000000000000000000000000000000000f57fe00000000000000000000000000000000000000000000000000000000000000000000000000000000000000003c3a66f713dae7e4a03bbd81db79ff65f42c1d6aa7810ae19df1289772e37967021f1fbc375284687235b938e983581a98af5f726d6161743a76313a7b2262223a36383535343232362c2263223a2261626365643236396332366562623436323361653062303535393563613330313135316338303239222c226a223a22307862353064313639623030326162356637353339636435326637666431363638376533636538393964323962303135643830336636336532303264373730393530222c226b223a2262696c6c222c2272223a22313739363930313232303635362d3933383235303632222c2273223a5b5b224e56444163222c223336383933343838313437343139313035363630222c313739363930313039312c2d35375d2c5b22474f4f474c63222c223336383933343838313437343139313034333936222c313739363837313333322c31315d2c5b224141504c63222c223336383933343838313437343139313033393331222c313739363837313338312c2d31325d5d2c2274223a22436f6d707574652062696c6c3a2024312e303035353636206f6620436c617564652041504920757361676520756e70616964206173206f662055544320646179203230373937227d62635f77376935766a64760b0080218021802180218021802180218021"
     }
   },
   "swaps": {
-    "source": "The token Transfer logs in the receipt of each allowed SELL this fixture records, read with eth_getTransactionReceipt on https://base-rpc.publicnode.com and checked on https://mainnet.base.org on 2026-11-30 UTC: the stock the vault sent to its AerodromeSwapAdapter (deployments/README.md), which paid the pool, and the USDC the pool sent to the vault. units are the Transfer value, in the token's own decimals.",
+    "source": "The token Transfer logs in the receipt of each allowed SELL this fixture records, read with eth_getTransactionReceipt on https://base-rpc.publicnode.com and checked on https://mainnet.base.org on 2026-11-30 UTC (the first sell) and on 2026-12-14 UTC (the second): the stock the vault sent to its AerodromeSwapAdapter (deployments/README.md), which paid the pool, and the USDC the pool sent to the vault. units are the Transfer value, in the token's own decimals.",
     "0x62a15360f264f2862fe85ba8ce1039b8c1f0e14da281fb3af40efde0b9d580fe": {
       "sold": {
         "asset": "0xb200000000000000000000c2e324d24d7eecd1fb",
@@ -99,6 +113,26 @@
         "to": "0x3f956072d18ddd20d5efb74e9ccabf8deade699b",
         "units": "1362136"
       }
+    },
+    "0x701f79ee9e2defc43018b4084b22580cfbc0ffc2ddcd433106bf6efda47dcc87": {
+      "sold": {
+        "asset": "0xb2000000000000000000002d0ba3164cc74f58b7",
+        "from": "0x3f956072d18ddd20d5efb74e9ccabf8deade699b",
+        "to": "0x3265eebef5ad3c1ce41874addf18ca207be35bfa",
+        "units": "393897"
+      },
+      "paid": {
+        "asset": "0xb2000000000000000000002d0ba3164cc74f58b7",
+        "from": "0x3265eebef5ad3c1ce41874addf18ca207be35bfa",
+        "to": "0x16c70f04c3080a127486cdf5a4c33c066bbf47c3",
+        "units": "393897"
+      },
+      "received": {
+        "asset": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+        "from": "0x16c70f04c3080a127486cdf5a4c33c066bbf47c3",
+        "to": "0x3f956072d18ddd20d5efb74e9ccabf8deade699b",
+        "units": "1099935"
+      }
     }
   },
   "caps": {
@@ -114,16 +148,17 @@
     ]
   },
   "snapshot": {
-    "source": "The block the committed snapshot reads to (content/generated/decisions-snapshot.json), with its timestamp and hash from eth_getBlockByNumber, equal on https://base-rpc.publicnode.com and https://mainnet.base.org on 2026-12-07 UTC. No vault log came after Decision 10 up to that block (the eth_getLogs scan of npm run snapshot on https://base-rpc.publicnode.com).",
-    "block": 67101305,
-    "blockTime": 1796610636,
-    "blockHash": "0xe04a65f97dad1c1d8c3c37cd3f9b7d70731548f340692717e2f7b3adf2e133d4"
+    "source": "The block the committed snapshot reads to (content/generated/decisions-snapshot.json), with its timestamp and hash from eth_getBlockByNumber, equal on https://base-rpc.publicnode.com and https://mainnet.base.org on 2026-12-14 UTC. No vault log came after Decision 12 up to that block (the eth_getLogs scan of npm run snapshot on https://base-rpc.publicnode.com).",
+    "block": 70242429,
+    "blockTime": 1797238861,
+    "blockHash": "0x35dbb9673cead5bb0732a6e90cd1b4e5dfdc3a07c0016964a8d9b07d67b1926d"
   },
   "payees": {
-    "source": "The vault's expense payee allowlist when it paid each recorded PAY_EXPENSE: payees() of the vault at block 64,878,849 (Decision 9) and at block 66,751,580 (Decision 10) (cast call -b <block> <vault> \"payees()(address[])\"), the same one address at both blocks, equal on https://base-rpc.publicnode.com and https://mainnet.base.org, read on 2026-12-02 UTC and on 2026-12-07 UTC.",
+    "source": "The vault's expense payee allowlist when it paid each recorded PAY_EXPENSE: payees() of the vault at block 64,878,849 (Decision 9), at block 66,751,580 (Decision 10) and at block 68,554,244 (Decision 12) (cast call -b <block> <vault> \"payees()(address[])\"), the same one address at each block, equal on https://base-rpc.publicnode.com and https://mainnet.base.org, read on 2026-12-02 UTC, on 2026-12-07 UTC and on 2026-12-14 UTC.",
     "blocks": [
       64878849,
-      66751580
+      66751580,
+      68554244
     ],
     "list": [
       "0x3c3a66f713dae7e4a03bbd81db79ff65f42c1d6a"

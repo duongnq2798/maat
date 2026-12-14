@@ -5,7 +5,7 @@ import { CLOCK, type Clock, type ClockDot, dialPoint, LOOK_DAYS, type RoundKind 
  * 03 #looks's sky clock and its table, as HTML strings (paper redesign, PLAN section 2, "03 #looks"). The clock is
  * drawn on the server in its final frame, so it is markup only, written once as a string rather than as elements.
  *
- * Each day's dots are not one element a dot: they are zero-length dashes with round caps on that day's ring, a path of
+ * Each day's dots are not one element a dot: they are zero-length dashes with round caps on that day's ring, a circle of
  * `pathLength` 1440, so a dash pattern's units are minutes of the day. A ring starts at 3 o'clock, which is 6 am on the
  * dial, and runs clockwise, so a round at minute m sits m − 360 (mod 1440) along it, and the gaps between dots are the
  * minutes between rounds: 15 in session, 60 off it, numbers that repeat and compress to almost nothing, where 268
@@ -15,7 +15,8 @@ import { CLOCK, type Clock, type ClockDot, dialPoint, LOOK_DAYS, type RoundKind 
  */
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
-const f = (x: number) => x.toFixed(1);
+/** A coordinate to a tenth, with no trailing ".0": the clock's numbers ship twice in the landing (HTML and React payload). */
+const f = (x: number) => String(Number(x.toFixed(1)));
 
 /** A ring's length in its own units: a minute each. */
 export const RING_MINUTES = 1440;
@@ -42,11 +43,12 @@ const LABELS = [
   [1080, "6 pm", 32],
 ] as const;
 
-/** A ring of radius r as one path from 3 o'clock, clockwise, `pathLength` a minute a unit. */
-const ringPath = (r: number) => {
-  const { c } = CLOCK;
-  return `d="M${f(c + r)} ${c}A${f(r)} ${f(r)} 0 1 1 ${f(c - r)} ${c}A${f(r)} ${f(r)} 0 1 1 ${f(c + r)} ${c}" pathLength="${RING_MINUTES}"`;
-};
+/**
+ * A ring of radius r as a circle, `pathLength` a minute a unit. A circle's path starts at 3 o'clock and runs clockwise
+ * (SVG 2, the circle element), so it needs no path data: the four numbers of two arcs cost the landing about 600 B of
+ * gzip, twice over.
+ */
+const ringPath = (r: number) => `cx="${CLOCK.c}" cy="${CLOCK.c}" r="${f(r)}" pathLength="${RING_MINUTES}"`;
 
 /**
  * The dash pattern that puts one zero-length dash at each of the given minutes on a ring, and its offset: the pattern
@@ -77,7 +79,7 @@ export function skyClockSvg(clock: Clock): string {
   for (const ring of clock.rings) {
     if (ring.session === null) continue;
     const len = ring.session.closeMin - ring.session.openMin;
-    sess += `<path data-day="${ring.iso}" ${ringPath(ring.r)} stroke-dasharray="${len} ${RING_MINUTES - len}" stroke-dashoffset="${-along(ring.session.openMin)}"/>`;
+    sess += `<circle data-day="${ring.iso}" ${ringPath(ring.r)} stroke-dasharray="${len} ${RING_MINUTES - len}" stroke-dashoffset="${-along(ring.session.openMin)}"/>`;
   }
   const band = f(Math.min(BAND.max, clock.step * BAND.share));
   const labels = LABELS.map(([m, t, out]) => {
@@ -94,7 +96,7 @@ export function skyClockSvg(clock: Clock): string {
       if (of.length === 0) continue;
       const { array, offset } = dotDashes(of.map((d) => d.minute));
       for (const cls of DOT_STROKES[kind])
-        g += `<path class="${cls}" data-n="${of.length}" ${ringPath(ring.r)} stroke-dasharray="${array}" stroke-dashoffset="${offset}"/>`;
+        g += `<circle class="${cls}" ${ringPath(ring.r)} stroke-dasharray="${array}" stroke-dashoffset="${offset}"/>`;
     }
     rounds += `<g data-day="${ring.iso}">${g}</g>`;
   });

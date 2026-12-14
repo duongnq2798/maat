@@ -264,7 +264,7 @@ const RULES = String.raw`
   /* A day's dots are zero-length dashes with round caps on its ring (looks-clock.ts): each stroke's width is a dot's
      diameter. A held round is a hollow ring (an ink-3 cap under a paper one), a wait an ember dot, a proposal a Base Blue
      dot on a paper rim. A day scales in about the dial's centre. */
-  .lc-r path {
+  .lc-r circle {
     fill: none;
     stroke-linecap: round;
   }
@@ -362,10 +362,22 @@ const RULES = String.raw`
     .lk-grid .lk-fig {
       grid-area: 1 / 2 / 4 / 3;
     }
+    /* Five moments stand taller than the clock and its key: the clock takes the spare height above and below it, so the
+       key ends with the moments. */
+    .lk-grid .lk-clock {
+      margin-block: auto;
+    }
     .lk-moments > li {
       grid-template-columns: minmax(0, 1fr);
       gap: 2px;
-      padding: 8px 0;
+      padding: 5px 0;
+    }
+  }
+  /* From 1600 px the lede and the moments set wider than the clock grows: a moment's row is a little tighter there, so the
+     text column still ends with the clock's key as the moments grow (the second sell made five). */
+  @media (min-width: 1600px) {
+    .lk-moments > li {
+      padding: 7px 0;
     }
   }
 
@@ -418,6 +430,14 @@ const RULES = String.raw`
   /* 01 #record */
   .rc-grid {
     grid-template-columns: minmax(0, 34fr) minmax(0, 66fr);
+  }
+  /* Twelve tiles stand taller than the text column beside them: its spare height goes evenly between its parts, so no
+     one gap opens into a blank band. */
+  .rc-grid > .ps-text {
+    justify-content: space-between;
+  }
+  .rc-grid > .ps-text > .ps-push {
+    margin-top: 0;
   }
   .rc-loop {
     width: 100%;
@@ -514,6 +534,20 @@ const RULES = String.raw`
     .rc-tile svg {
       width: 48px;
       height: 48px;
+    }
+  }
+  /* From 961 to 1279 px twelve tiles stand four rows of stacked marks, taller than the text column beside them: a
+     stacked tile there is tighter still (44 px mark, 12 px padding), so the text column keeps no blank band. */
+  @media (min-width: 961px) and (max-width: 1279.98px) {
+    @container (max-width: 259.98px) {
+      .rc-tile {
+        gap: 6px;
+        padding: 12px;
+      }
+      .rc-tile svg {
+        width: 44px;
+        height: 44px;
+      }
     }
   }
   /* Three a row leave a last row the record may not fill: its last tile spans the cells left, so the grid keeps no empty

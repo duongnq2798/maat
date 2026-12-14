@@ -29,7 +29,9 @@ const ADAPTER = getAddress(deployments.find((d) => d.network === "Base mainnet" 
 const USDC = getAddress(addresses.find((a) => a.name === "USDC")!.value);
 const same = (a: string, b: string) => getAddress(a) === getAddress(b);
 
-const SELL_TX = Object.keys(txs.swaps).find((k) => k !== "source") as keyof typeof txs.swaps & `0x${string}`;
+/** Every allowed SELL whose receipt the fixture records, oldest first: the first is the agent's first sell. */
+const SELL_TXS = Object.keys(txs.swaps).filter((k) => k !== "source") as (keyof typeof txs.swaps & `0x${string}`)[];
+const SELL_TX = SELL_TXS[0]!;
 const SWAP = txs.swaps[SELL_TX] as { sold: Transfer; paid: Transfer; received: Transfer };
 interface Transfer {
   asset: string;
@@ -61,6 +63,23 @@ describe("the agent's first sell, as its receipt and the record give it", () => 
     expect(BigInt(SWAP.paid.units)).toBe(SELL.amount);
     expect(same(SWAP.sold.from, VAULT) && same(SWAP.sold.to, ADAPTER) && same(SWAP.paid.from, ADAPTER)).toBe(true);
     expect(same(SWAP.received.asset, USDC) && same(SWAP.received.to, VAULT) && same(SWAP.received.from, SWAP.paid.to)).toBe(true);
+  });
+
+  it("holds every recorded sell's receipt to its logged amount and route, and status.mdx links each", () => {
+    for (const tx of SELL_TXS) {
+      const log = RECORDED.find((l) => l.transactionHash === tx)!;
+      const sell = decodeVaultLogs([{ ...log, topics: [...log.topics] }]).find((e): e is DecisionEvent => e.name === "Decision")!;
+      const swap = txs.swaps[tx] as { sold: Transfer; paid: Transfer; received: Transfer };
+      expect(sell, tx).toMatchObject({ action: "SELL", allowed: true, reason: "OK" });
+      expect(log.sender).toBe("agent");
+      expect(BigInt(swap.sold.units)).toBe(sell.amount);
+      expect(BigInt(swap.paid.units)).toBe(sell.amount);
+      expect(same(swap.sold.asset, sell.token) && same(swap.paid.asset, sell.token)).toBe(true);
+      expect(same(swap.sold.from, VAULT) && same(swap.sold.to, ADAPTER) && same(swap.paid.from, ADAPTER)).toBe(true);
+      expect(same(swap.received.asset, USDC) && same(swap.received.to, VAULT) && same(swap.received.from, swap.paid.to)).toBe(true);
+      // status.mdx links it (test/vault-decisions.test.tsx holds its block and time there).
+      expect(STATUS).toContain(`(https://basescan.org/tx/${tx})`);
+    }
   });
 
   it("is told in status.mdx with the amounts and the route of its receipt", () => {
@@ -133,7 +152,7 @@ describe("the README and the docs that tell the first sell", () => {
   const README = prose("../README.md");
   const NOT_CLAIMED = prose("content/docs/security/not-claimed.mdx");
   const LOOP = prose("content/docs/concepts/treasury-loop.mdx");
-  const WORD = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+  const WORD = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
   const word = (n: number) => WORD[n]!;
 
   const qty = formatUnits(SELL.amount, DECIMALS);
@@ -163,17 +182,22 @@ describe("the README and the docs that tell the first sell", () => {
   const probes = decisions.filter((d) => senderOf(d.txHash) === "probe").length;
   /** "compute bill" or "compute bills", as the README and the docs write the agent's count of them. */
   const billWord = bills === 1 ? "compute bill" : "compute bills";
+  /** "sell" or "sells", as the README writes a count of them. */
+  const sellWord = (n: number) => (n === 1 ? "sell" : "sells");
   const count = (action: string, allowed?: boolean) => agent.filter((d) => d.action === action && (allowed === undefined || d.allowed === allowed)).length;
 
-  it("read the snapshot's block and time as Base gives them, with no trade after the sell", () => {
+  it("read the snapshot's block and time as Base gives them, with no trade after the newest recorded sell", () => {
     expect(Number(snapshot.block)).toBe(txs.snapshot.block);
     expect(snapshot.blockHash).toBe(txs.snapshot.blockHash);
     expect(txs.snapshot.blockTime).toBeGreaterThan(LOG.blockTime);
     const trades = decisions.filter((d) => d.action !== "PAY_EXPENSE");
-    expect(LOG.blockNumber).toBe(String(trades.reduce((max, d) => (d.blockNumber > max ? d.blockNumber : max), 0n)));
+    // The newest trade is the newest sell whose receipt the fixture records, so every sell's receipt is in it.
+    const newest = RECORDED.find((l) => l.transactionHash === SELL_TXS.at(-1))!;
+    expect(newest.blockNumber).toBe(String(trades.reduce((max, d) => (d.blockNumber > max ? d.blockNumber : max), 0n)));
+    expect(trades.filter((d) => d.action === "SELL").map((d) => d.txHash).sort()).toEqual([...SELL_TXS].sort());
     // Every Decision so far is a buy, a sell or the agent's compute bill: nothing supplied, borrowed or repaid.
     expect(decisions.every((d) => d.action === "BUY" || d.action === "SELL" || d.action === "PAY_EXPENSE")).toBe(true);
-    expect(bills).toBe(2);
+    expect(bills).toBe(3);
     expect(cap).toBe(`${after}%`);
   });
 
@@ -189,7 +213,7 @@ describe("the README and the docs that tell the first sell", () => {
     expect(README).toContain(`as read from Base up to block ${formatInt(txs.snapshot.block)} (${snapTime} UTC on ${snapDate})`);
     expect(README).toContain(`above its cap, ${after}% of the vault's equity since ${dayMonth(capDate)}`);
     expect(README).toContain(`${after}% on the live vault since ${capDate}, ${before}% by default`);
-    expect(README).toContain(`its sell of ${qty} ${SYMBOL}, then above the ${after}% cap, was allowed: one sell so far ([the ${word(RECORDED.length)} Decisions]`);
+    expect(README).toContain(`its sell of ${qty} ${SYMBOL}, then above the ${after}% cap, was allowed, and on 2026-12-09 its sell of 0.00393897 GOOGLc, the most overweight stock, was allowed: ${word(count("SELL", true))} sells so far ([the ${word(RECORDED.length)} Decisions]`);
     expect(README).toContain(`no stock above ${before}% of net equity after a buy`);
     expect(README).toContain(`lowered each stock's cap to ${after}% through that timelock; it took effect on ${capDate}.`);
     expect(README).toContain(`stands on each, as of ${capDate}:`);
@@ -197,10 +221,10 @@ describe("the README and the docs that tell the first sell", () => {
 
   it("count the live record in the README from the record", () => {
     expect(README).toContain(
-      `up to block ${formatInt(txs.snapshot.block)} (${snapTime.slice(0, 5)} UTC on ${dayMonth(snapDate)}), ${word(count("BUY", false))} refused buy, ${word(count("BUY", true))} allowed buys and ${word(count("SELL", true))} allowed sell from Claude, plus ${word(probes)} probes and ${word(bills)} ${billWord}.`,
+      `up to block ${formatInt(txs.snapshot.block)} (${snapTime.slice(0, 5)} UTC on ${dayMonth(snapDate)}), ${word(count("BUY", false))} refused buy, ${word(count("BUY", true))} allowed buys and ${word(count("SELL", true))} allowed ${sellWord(count("SELL", true))} from Claude, plus ${word(probes)} probes and ${word(bills)} ${billWord}.`,
     );
     expect(README).toContain(
-      `its record up to block ${formatInt(txs.snapshot.block)} (${snapTime.slice(0, 5)} UTC on ${snapDate}) was ${word(agent.length)} \`Decision\` events from Claude's proposals, ${word(count("BUY"))} buys and ${word(count("SELL"))} sell, ${word(probes)} probes and ${word(bills)} ${billWord}`,
+      `its record up to block ${formatInt(txs.snapshot.block)} (${snapTime.slice(0, 5)} UTC on ${snapDate}) was ${word(agent.length)} \`Decision\` events from Claude's proposals, ${word(count("BUY"))} buys and ${word(count("SELL"))} ${sellWord(count("SELL"))}, ${word(probes)} probes and ${word(bills)} ${billWord}`,
     );
   });
 
