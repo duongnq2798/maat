@@ -144,6 +144,26 @@ const OLDER: readonly RecordedLog[] = [
       owner: "0x3c3a66f713dae7e4a03bbd81db79ff65f42c1d6a",
     },
   },
+  {
+    address: "0x3F956072d18ddD20d5eFb74e9CCabf8Deade699b",
+    blockNumber: "66751580",
+    logIndex: 110,
+    transactionHash: "0x674566184fa0908fcc861dcabe0f2d4fe2ed1b049bc6559a74e9c1c6756ce70c",
+    topics: [
+      "0x31e6f801fe8c4e61fff662a75a05831c8f1341359c56a18463b2a33bfa2df322",
+      "0xaa4e1ef9e60cbbdc14c74f3255c61166bbd08ab2170a286da0a26089bd262ebf",
+      "0x000000000000000000000000833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+    ],
+    data: "0x000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000f570c0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000084f8881fe5fb403c0c85b01a48d4aa7b04deaf418dd2c3c77cf66024fcb1be7d",
+    blockTime: 1796540691,
+    gasUsed: "127746",
+    sender: "agent",
+    bill: {
+      compute: true,
+      payee: "0x3c3a66f713dae7e4a03bbd81db79ff65f42c1d6a",
+      owner: "0x3c3a66f713dae7e4a03bbd81db79ff65f42c1d6a",
+    },
+  },
 ];
 
 /**
@@ -163,9 +183,10 @@ export const MAINNET_DECISIONS = fact<readonly RecordedLog[]>(
   // payee the vault allows, whose maat:v1 blob carries k=bill; on 2026-12-06 UTC its second compute bill (07:04), a
   // PAY_EXPENSE of 1.005324 USDC to the same address, whose blob carries k=bill too; on 2026-12-09 UTC the agent's
   // allowed sell of GOOGLc (20:27), which Claude proposed; on 2026-12-10 UTC its third compute bill (11:13), a
-  // PAY_EXPENSE of 1.005566 USDC to the same address, whose blob carries k=bill. The snapshot's scan from the deploy
-  // block 61,698,517 through block 70,242,429 found these twelve Decision logs and no other; /ledger and the landing
-  // read any later one from Base.
+  // PAY_EXPENSE of 1.005566 USDC to the same address, whose blob carries k=bill; on 2026-12-14 UTC its fourth compute
+  // bill (20:37), a PAY_EXPENSE of 1.000260 USDC to the same address, whose blob carries k=bill. The snapshot's scan
+  // from the deploy block 61,698,517 through block 70,810,713 found these thirteen Decision logs and no other; /ledger
+  // and the landing read any later one from Base.
   "test/recorded-decisions.test.ts: each log is the committed snapshot's, and its block time, gas and sender are its tx's on Base (test/fixtures/decision-txs.json)",
 );
 

@@ -59,6 +59,7 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
       "Paid: Compute bill $1.01",
       "Allowed: SELL 0.0039 GOOGLc (Alphabet)",
       "Paid: Compute bill $1.01",
+      "Paid: Compute bill $1.00",
     ]);
   });
 
@@ -149,8 +150,8 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
 
   it("show the agent's compute bills as bills paid to the owner's address, in their notes' own words, never as trades", async () => {
     const bills = DECISION_PAGES.filter((p) => p.row.action === "PAY_EXPENSE");
-    expect(bills.map((p) => p.n)).toEqual([9, 10, 12]);
-    const amounts: Record<number, string> = { 9: "1.002822 USDC", 10: "1.005324 USDC", 12: "1.005566 USDC" };
+    expect(bills.map((p) => p.n)).toEqual([9, 10, 12, 13]);
+    const amounts: Record<number, string> = { 9: "1.002822 USDC", 10: "1.005324 USDC", 12: "1.005566 USDC", 13: "1.00026 USDC" };
     for (const p of DECISION_PAGES) expect(p.bill !== null, `Decision ${p.n}`).toBe(p.row.action === "PAY_EXPENSE");
     for (const p of bills) {
       expect(p.bill!.startsWith(BILL_TEXT_PREFIX)).toBe(true);

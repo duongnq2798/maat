@@ -152,7 +152,7 @@ describe("the README and the docs that tell the first sell", () => {
   const README = prose("../README.md");
   const NOT_CLAIMED = prose("content/docs/security/not-claimed.mdx");
   const LOOP = prose("content/docs/concepts/treasury-loop.mdx");
-  const WORD = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+  const WORD = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen"];
   const word = (n: number) => WORD[n]!;
 
   const qty = formatUnits(SELL.amount, DECIMALS);
@@ -197,7 +197,7 @@ describe("the README and the docs that tell the first sell", () => {
     expect(trades.filter((d) => d.action === "SELL").map((d) => d.txHash).sort()).toEqual([...SELL_TXS].sort());
     // Every Decision so far is a buy, a sell or the agent's compute bill: nothing supplied, borrowed or repaid.
     expect(decisions.every((d) => d.action === "BUY" || d.action === "SELL" || d.action === "PAY_EXPENSE")).toBe(true);
-    expect(bills).toBe(3);
+    expect(bills).toBe(4);
     expect(cap).toBe(`${after}%`);
   });
 
