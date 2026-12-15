@@ -60,6 +60,8 @@ describe("the recorded Decisions' pages, /ledger/<n>", () => {
       "Allowed: SELL 0.0039 GOOGLc (Alphabet)",
       "Paid: Compute bill $1.01",
       "Paid: Compute bill $1.00",
+      "Allowed: SELL 0.0058 NVDAc (NVIDIA)",
+      "Allowed: SELL 0.0015 AAPLc (Apple)",
     ]);
   });
 

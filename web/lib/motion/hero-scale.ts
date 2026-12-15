@@ -148,6 +148,8 @@ export function startHero(stage: HTMLElement, tape: HTMLElement, rows: readonly 
     lamps.forEach((l, i) => (l.dataset.t = r.lamps[i]));
     const mark = q(`[data-weigh="${r.n}"] svg`, tape).cloneNode(true) as SVGSVGElement;
     mark.removeAttribute("class");
+    // The tape's group keeps its id, which the record's tiles draw from; the stamp's copy needs none.
+    for (const g of qa("[id]", mark)) g.removeAttribute("id");
     mark.setAttribute("width", String(SCENE.stamp));
     mark.setAttribute("height", String(SCENE.stamp));
     q("svg", stamp).replaceWith(mark);

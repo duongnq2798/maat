@@ -165,10 +165,13 @@ describe("the island on the server's stage", () => {
     expect(stage.hasAttribute("data-aside")).toBe(true);
     expect([...tape.querySelectorAll("[aria-pressed='true']")].map((b) => b.getAttribute("data-weigh"))).toEqual(["7"]);
     expect(Element.prototype.animate).not.toHaveBeenCalled();
-    // The stamp is Decision 7's own mark, at the stamp's size.
+    // The stamp is Decision 7's own mark, at the stamp's size, without the id of the tape's group, which the record's tiles
+    // draw from and which stays the page's only one.
     const stamp = stage.querySelector("[data-stage-stamp] svg")!;
     expect(stamp.getAttribute("width")).toBe(String(SCENE.stamp));
-    expect(stamp.innerHTML).toBe(tape.querySelector('[data-weigh="7"] svg')!.innerHTML);
+    expect(stamp.querySelector("[id]")).toBeNull();
+    expect(stamp.innerHTML).toBe(tape.querySelector('[data-weigh="7"] svg')!.innerHTML.replace(' id="rt-m7"', ""));
+    expect(document.querySelectorAll("#rt-m7")).toHaveLength(1);
     stop();
   });
 

@@ -152,9 +152,9 @@ export function DecisionBand({ page }: { page: DecisionPage }) {
  * York day it was recorded on (the story plan's "first week", P1-11, as dates and marks), with the legend that reads a
  * ring in words. The words stand over the marks at every width, so the marks have the band's whole width: twelve marks
  * over eight days no longer fit beside the words at xl. The marks are 60 px from xl and 44 px, a tap target's least,
- * below it; the days stand 8 px apart below xl, twice the 4 px between a day's own marks, and 16 px from it (thirteen
- * marks over nine days, 44 px each, no longer fit one row at 768 px with 16 px between days); a day's label
- * is its date alone below xl, as narrow as one mark, and gains its weekday from xl: one row from md, two at a phone's
+ * below it; the days stand 8 px apart below xl, twice the 4 px between a day's own marks, and 16 px from it; a day's
+ * label is its date alone below xl, as narrow as one mark, and gains its weekday from xl. The marks wrap by whole days:
+ * one row at 1440 px, two at 768 (fifteen marks over ten days, 44 px each, outgrow its 704 px) and three at a phone's
  * width. The links are internal, so /ledger's static HTML keeps check:out's ban on Basescan transaction links. Each link is named as spec 3.4 names a
  * mark that shows no verdict of its own, and the number it shows is in that name (WCAG 2.5.3).
  */
@@ -185,8 +185,8 @@ export function RecordBand() {
         >
           {RECORD_BAND_DAYS.map((day) => (
             <li key={day.iso} data-band-day={day.iso} className="flex flex-col gap-1.5">
-              {/* The weekday from xl: below it the label is the date alone, as narrow as one mark, so a tablet's one row
-                  and a phone's two hold every day whole. Two spans, as globals.css already has xl:hidden and xl:flex. */}
+              {/* The weekday from xl: below it the label is the date alone, as narrow as one mark, so a tablet's rows
+                  and a phone's hold every day whole. Two spans, as globals.css already has xl:hidden and xl:flex. */}
               <span data-band-day-label="" className="font-mono text-xs text-lcd-2">
                 <span className="xl:hidden">{day.label.slice(day.label.indexOf(" ") + 1)}</span>
                 <span className="hidden xl:flex">{day.label}</span>
