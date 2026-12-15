@@ -1,4 +1,4 @@
-import { RecordedSigilMark } from "@/components/ui/Sigil";
+import { SigilUse } from "@/components/ui/Sigil";
 import {
   RECORD_H2,
   RECORD_KICKER,
@@ -11,6 +11,7 @@ import {
   type RecordTile,
 } from "@/content/record-section";
 import { PaperSection } from "./PaperSection";
+import { tapeMarkId } from "./RecordTape";
 
 /**
  * One recorded Decision: its own mark, drawn from its transaction hash, and its words, a link to its page. The number
@@ -20,7 +21,9 @@ function Tile({ tile }: { tile: RecordTile }) {
   return (
     <li>
       <a href={tile.href} className="rc-tile" data-tile="" data-n={tile.n} data-kind={tile.kind}>
-        <RecordedSigilMark sigil={tile.sigil} tone="paper" size={76} />
+        {/* The tape at the top of the page draws this mark in the same tone; the tile draws its lines again rather than
+            sending them twice. */}
+        <SigilUse kind={tile.sigil.kind} partsId={tapeMarkId(tile.n)} size={76} />
         <span className="min-w-0">
           <span className="rc-k">
             <span aria-hidden="true">№</span> <span className="sr-only">Decision</span> {`${tile.n} · ${tile.when}`}{" "}

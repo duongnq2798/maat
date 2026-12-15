@@ -373,11 +373,21 @@ const RULES = String.raw`
       padding: 5px 0;
     }
   }
-  /* From 1600 px the lede and the moments set wider than the clock grows: a moment's row is a little tighter there, so the
-     text column still ends with the clock's key as the moments grow (the second sell made five). */
+  /* From 1280 px the moments set beside the clock: a moment's row is tighter there, so the text column still ends with
+     the clock's key as the moments grow (the second sell made five, the fourth and fifth sells, one round, six). */
+  @media (min-width: 1280px) {
+    .lk-moments > li {
+      padding: 5px 0;
+    }
+  }
+  /* From 1600 px the lede and the moments set wider than the clock grows: the rows take 2 px more each, and the clock may
+     grow to 600 px, so the two columns still end together. */
   @media (min-width: 1600px) {
     .lk-moments > li {
       padding: 7px 0;
+    }
+    .lk-clock {
+      max-width: 600px;
     }
   }
 
@@ -567,9 +577,14 @@ const RULES = String.raw`
     }
   }
 
-  /* From 961 to 1439 px the tiles grow taller than the text: the readout then lists its four counts one under another,
-     so the text column ends with the tiles and leaves no blank band. */
-  @media (min-width: 961px) and (max-width: 1439.98px) {
+  /* From 961 to 1599 px the tiles grow taller than the text: the readout then lists its four counts one under another,
+     and the tiles take a wider share of the row, so they wrap less and the text more (fifteen tiles in five rows left a
+     90 px gap between the text column's parts at 1024 px and 73 px at 1440). The text column ends with the tiles and
+     leaves no blank band. */
+  @media (min-width: 961px) and (max-width: 1599.98px) {
+    .rc-grid {
+      grid-template-columns: minmax(0, 28fr) minmax(0, 72fr);
+    }
     .rc-grid .ps-readout {
       grid-template-columns: minmax(0, 1fr);
     }

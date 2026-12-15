@@ -116,14 +116,14 @@ test("/ledger/<n>'s band passes axe, in the night tone", async ({ page }) => {
 });
 
 for (const [width, height, rows] of [
-  [390, 844, 2],
-  [768, 1024, 1],
+  [390, 844, 3],
+  [768, 1024, 2],
   [1440, 900, 1],
 ] as const) {
   test.describe(`/ledger's band at ${width}px`, () => {
     test.use({ viewport: { width, height } });
 
-    test(`holds every recorded mark as a link to its page, in ${rows === 1 ? "one row" : "two rows"}, first under the Nav`, async ({ page }) => {
+    test(`holds every recorded mark as a link to its page, in ${["one row", "two rows", "three rows"][rows - 1]}, first under the Nav`, async ({ page }) => {
       await quietJournal(page);
       await installFakeChain(page, recordedScenario({ delayMs: 250 }));
       const errors = collectErrors(page);

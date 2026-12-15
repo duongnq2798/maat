@@ -84,11 +84,13 @@ describe("the recorded Decisions", () => {
         .filter((line) => line.includes(date!) && line.includes(`${time} UTC`));
       expect(dated, `${l.transactionHash} at ${date} ${time} UTC`).not.toHaveLength(0);
     }
-    // Newest first: the agent's compute bills of Mon 14 Dec and Thu 10 Dec, its allowed sell of Wed 9 Dec, its compute bills of Sun 6 Dec
+    // Newest first: the agent's two allowed sells of Tue 15 Dec, its compute bills of Mon 14 Dec and Thu 10 Dec, its allowed sell of Wed 9 Dec, its compute bills of Sun 6 Dec
     // and Tue 1 Dec, its allowed sell of Mon 30 Nov, the two probes around the
     // early close of Fri 27 Nov, the agent's two allowed buys that morning, its first Decision on Thanksgiving night, then
     // the owner's two smoke-test buys (status.mdx, Next: mainnet).
     expect(ALL_ROWS.map((r) => [r.timeLabel, intentText(r), r.allowed, r.reason, r.sender])).toEqual([
+      ["Tue 15 Dec 12:24", "SELL 0.0015 AAPLc", true, "OK", "agent"],
+      ["Tue 15 Dec 12:24", "SELL 0.0058 NVDAc", true, "OK", "agent"],
       ["Mon 14 Dec 15:37", "Compute bill · $1.00", true, "OK", "agent"],
       ["Thu 10 Dec 06:13", "Compute bill · $1.01", true, "OK", "agent"],
       ["Wed 9 Dec 15:27", "SELL 0.0039 GOOGLc", true, "OK", "agent"],
@@ -201,36 +203,38 @@ describe("the landing's view of the mainnet vault", () => {
       </>,
     );
     expect(card(container)).toHaveAttribute("data-vault-card", "reading");
-    // The newest recorded Decision is the agent's compute bill, linked to Basescan's Logs tab, where the Decision shows.
-    expect(NEWEST).toMatchObject({ action: "PAY_EXPENSE", allowed: true, reason: "OK", sender: "agent" });
+    // The newest recorded Decision is the agent's allowed sell of AAPLc, linked to Basescan's Logs tab, where the
+    // Decision shows.
+    expect(NEWEST).toMatchObject({ action: "SELL", symbol: "AAPLc", allowed: true, reason: "OK", sender: "agent" });
     expect(firstLink(container)).toHaveAttribute("href", basescanDecision(NEWEST.txHash));
     expect(kicker(container)).toHaveTextContent(/^LATEST RECORDED DECISION$/);
-    // A bill reads by its name, its amount and its payee, as the live read gives it: never as a trade or as income.
-    expect(latestLine(container).textContent).toBe("Compute bill paid · $1.00 · to the owner's allowlisted address");
+    // A sell's amount names its stock, so the line names it once, in its decimals, never raw units; the amount never
+    // breaks inside itself ("0.0015 / AAPLc"): it sits whole in one unbreakable span.
+    expect(latestLine(container).textContent).toBe("SELL 0.0015 AAPLc");
+    expect(latestLine(container).querySelector(".whitespace-nowrap")).toHaveTextContent(/^0\.0015 AAPLc$/);
     expect(latestWhen(container)).toHaveTextContent(new RegExp(`^${NEWEST.timeLabel} ET · block [\\d,]+ · agent$`));
-    // A bill names no ticker, and sits on the neutral plate, "Paid", never Allowed.
-    expect(card(container).querySelector("[data-ticker-gloss]")).toBeNull();
+    // The first ticker on the landing, named (spec 2026-11-27 section 4), on the allowed plate.
+    expect(card(container).querySelector("[data-ticker-gloss]")).toHaveTextContent("AAPLc (Apple, a B20 token on Base)");
     const verdict = card(container).querySelector<HTMLElement>("[data-verdict]:not(svg)")!;
-    expect(verdict).toHaveAttribute("data-verdict", "bill");
-    expect(verdict).toHaveTextContent("Paid");
-    expect(verdict).not.toHaveTextContent("Allowed");
-    expect(verdict.className).not.toMatch(/(^|\s)bg-(accent|refuse|ink)(-|\s|$)/);
+    expect(verdict).toHaveAttribute("data-verdict", "allowed");
+    expect(verdict).toHaveTextContent("Allowed");
     // The hero is paper again (spec 2026-12-03 amendment 1, section 1.3): an allowed one is the quiet accent tint, never
     // the solid accent; a refusal sits on the loud plate, white on ink.
     expect(VERDICT_PLATE.allowed.box.split(" ")).toContain("bg-accent-tint");
     expect(VERDICT_PLATE.allowed.box.split(" ")).not.toContain("bg-accent");
     expect(VERDICT_PLATE.refused.box.split(" ")).toContain("bg-ink");
-    // Each listed row names its sender, as /ledger labels it: the agent's fourth and third bills, then its second sell.
+    // Each listed row names its sender, as /ledger labels it: the agent's fourth and third sells, then its fourth bill.
     const rows = within(within(card(container)).getByRole("list", { name: "Recent decisions" })).getAllByRole("listitem");
     expect(rows.map((r) => r.querySelector("[data-sender]")?.textContent)).toEqual([" · agent", " · agent", " · agent"]);
     expect(rows.map((r) => within(r).getByRole("link").getAttribute("href"))).toEqual(RECORDED_ROWS.slice(0, 3).map((r) => basescanDecision(r.txHash)));
-    expect(rows.map((r) => r.getAttribute("data-decision"))).toEqual(["bill", "bill", "allowed"]);
-    // A sell's amount names its stock, so its line names it once, in its decimals, never raw units; the amount never
-    // breaks inside itself ("0.0039 / AAPLc"): it sits whole in one unbreakable span.
-    expect(RECORDED_ROWS[2]).toMatchObject({ action: "SELL", symbol: "GOOGLc", allowed: true, reason: "OK", sender: "agent" });
-    expect(rows[2]).toHaveTextContent(intentText(RECORDED_ROWS[2]!));
-    expect(rows[2]).toHaveTextContent("SELL 0.0039 GOOGLc");
-    expect(rows[2]!.querySelector(".whitespace-nowrap")).toHaveTextContent(/^0\.0039 GOOGLc$/);
+    expect(rows.map((r) => r.getAttribute("data-decision"))).toEqual(["allowed", "allowed", "bill"]);
+    // A sell's row names its stock once, in its decimals, the amount whole in one unbreakable span; a bill's row reads
+    // by its name and amount, never as a trade.
+    expect(RECORDED_ROWS[1]).toMatchObject({ action: "SELL", symbol: "NVDAc", allowed: true, reason: "OK", sender: "agent" });
+    expect(rows[1]).toHaveTextContent(intentText(RECORDED_ROWS[1]!));
+    expect(rows[1]).toHaveTextContent("SELL 0.0058 NVDAc");
+    expect(rows[1]!.querySelector(".whitespace-nowrap")).toHaveTextContent(/^0\.0058 NVDAc$/);
+    expect(rows[2]).toHaveTextContent("Compute bill paid · $1.00 · to the owner's allowlisted address");
     // Since 2026-12-02 the card has no footnote: the Weighbook's row 2 counts the Decisions, and its lamp says how.
     expect(card(container).querySelector("[data-vault-footnote]")).toBeNull();
     expect(card(container)).not.toHaveTextContent("recorded in this build");

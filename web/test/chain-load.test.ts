@@ -170,10 +170,10 @@ describe("snapshotPreview", () => {
     const sellOf = (rows: readonly MainnetDecision[] | undefined) => rows!.find((d) => d.action === "SELL")!;
     const vault = committed.vault as Address;
     // Without the record's decimals the preview could only print raw units, then change when the load lands.
-    expect(sellOf(snapshotPreview(committed, vault, recorded)?.decisions).amountLabel).toMatch(/ raw GOOGLc$/);
+    expect(sellOf(snapshotPreview(committed, vault, recorded)?.decisions).amountLabel).toMatch(/ raw AAPLc$/);
     // With them it prints what /ledger's first paint prints (components/ledger/recorded.ts).
     const firstPaint = sellOf(RECORDED_ROWS).amountLabel;
-    expect(firstPaint).toMatch(/^\d+\.\d{1,4} GOOGLc$/);
+    expect(firstPaint).toMatch(/^\d+\.\d{1,4} AAPLc$/);
     expect(sellOf(snapshotPreview(committed, vault, { ...recorded, decimals: RECORDED_DECIMALS })?.decisions).amountLabel).toBe(firstPaint);
   });
 });

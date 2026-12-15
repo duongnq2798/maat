@@ -27,6 +27,8 @@ describe("storySentence, one plain paragraph per recorded Decision", () => {
         "11: Wed 9 Dec, 3:27 pm New York time: Claude asked to sell 0.00393897 Alphabet tokens (GOOGLc). The vault said yes: every check passed, and the trade went through.",
         "12: Thu 10 Dec, 6:13 am New York time: Maat's agent asked the vault to pay its compute bill, $1.01 of Claude API usage. The vault paid it.",
         "13: Mon 14 Dec, 3:37 pm New York time: Maat's agent asked the vault to pay its compute bill, $1.00 of Claude API usage. The vault paid it.",
+        "14: Tue 15 Dec, 12:24 pm New York time: Claude asked to sell 0.00577252 NVIDIA tokens (NVDAc). The vault said yes: every check passed, and the trade went through.",
+        "15: Tue 15 Dec, 12:24 pm New York time: Claude asked to sell 0.00151203 Apple tokens (AAPLc). The vault said yes: every check passed, and the trade went through.",
       ]
     `);
   });
@@ -182,6 +184,18 @@ describe("the receipt's fields", () => {
           "Pay the agent's compute bill, $1.00 of Claude API usage",
           "Compute bill paid · $1.00 · to the owner's allowlisted address",
           "The payee is on the vault's allowlist, the vault held the dollars (USDC), and the amount was within its caps.",
+        ],
+        [
+          "Proposed by Claude, sent by Maat's agent",
+          "Sell 0.00577252 NVIDIA tokens (NVDAc)",
+          "Allowed · All checks passed",
+          "NYSE was open until 4:00 pm, and all 9 checks passed, so the trade went through.",
+        ],
+        [
+          "Proposed by Claude, sent by Maat's agent",
+          "Sell 0.00151203 Apple tokens (AAPLc)",
+          "Allowed · All checks passed",
+          "NYSE was open until 4:00 pm, and all 9 checks passed, so the trade went through.",
         ],
       ]
     `);

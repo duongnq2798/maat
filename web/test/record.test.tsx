@@ -6,6 +6,7 @@ import type { Address, Hex } from "viem";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PaperSectionMotion, STAMP, stampFrames } from "@/components/sections/PaperSectionMotion";
 import { RecordSection } from "@/components/sections/Record";
+import { RecordTape, tapeMarkId } from "@/components/sections/RecordTape";
 import { SECTION_CSS } from "@/components/sections/section-css";
 import { PROBE_GLOSS } from "@/components/sections/Vault";
 import { recordedRows, toVaultRow } from "@/components/sections/vault-rows";
@@ -232,10 +233,17 @@ describe("01 #record: the record on paper", () => {
       ["no", "ember"],
       ["bill", "silver"],
     ]);
-    // The legend is the marks' own grammar: a refusal's ring is broken (it carries cracks), a yes or a bill is whole.
+    // The legend is the marks' own grammar: a refusal's ring is broken (it carries cracks), a yes or a bill is whole. A
+    // tile draws the tape's mark of its Decision by reference (SigilUse), so the tape, rendered here beside it, holds the lines.
+    const { container: tape } = render(<RecordTape />);
     for (const t of RECORD_TILES) {
       const svg = section().querySelector(`[data-tile][data-n="${t.n}"] svg`)!;
-      expect(svg.querySelector('[data-part="cracks"]') !== null, `Decision ${t.n}`).toBe(t.kind === "refused");
+      const href = svg.querySelector("use")!.getAttribute("href")!;
+      expect(href).toBe(`#${tapeMarkId(t.n)}`);
+      expect(svg).toHaveAttribute("data-sigil-kind", t.sigil.kind);
+      const lines = tape.querySelector(href)!;
+      expect(lines.closest(`[data-weigh="${t.n}"]`), `Decision ${t.n}`).not.toBeNull();
+      expect(lines.querySelector('[data-part="cracks"]') !== null, `Decision ${t.n}`).toBe(t.kind === "refused");
     }
     const rows = [...section().querySelectorAll("[data-senders] > div")].map((d) => [d.querySelector("dt")!.textContent, d.querySelector("dd")!.textContent]);
     expect(rows).toEqual(RECORD_SENDERS.map((r) => [r.label, String(r.n)]));
@@ -331,8 +339,11 @@ describe("01 #record: the record on paper", () => {
   it("lays out two columns that end together from 961 px, a 3 x 3 grid of hairline tiles, and one column on a phone", () => {
     expect(SECTION_CSS).toContain(".rc-grid{grid-template-columns:minmax(0,34fr) minmax(0,66fr)}");
     expect(SECTION_CSS).toContain(".ps-text > .ps-push{margin-top:auto}");
-    // From 961 to 1439 px the tiles stand taller than the text: the readout lists its counts in one column there.
-    expect(SECTION_CSS).toMatch(/@media \(min-width:961px\) and \(max-width:1439\.98px\)\{\.rc-grid \.ps-readout\{grid-template-columns:minmax\(0,1fr\)\}/);
+    // From 961 to 1599 px the tiles stand taller than the text: they take a wider share of the row, and the readout lists
+    // its counts in one column there.
+    expect(SECTION_CSS).toMatch(
+      /@media \(min-width:961px\) and \(max-width:1599\.98px\)\{\.rc-grid\{grid-template-columns:minmax\(0,28fr\) minmax\(0,72fr\)\}\.rc-grid \.ps-readout\{grid-template-columns:minmax\(0,1fr\)\}/,
+    );
     // A last row the record does not fill: its last tile spans the cells left, so no cell of the grid stands empty.
     expect(SECTION_CSS).toContain(".rc-tiles > li:last-child:nth-child(3n + 1){grid-column:1 / -1}");
     expect(SECTION_CSS).toContain(".rc-tiles > li:last-child:nth-child(3n + 2){grid-column:span 2}");

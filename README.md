@@ -122,8 +122,14 @@ Claude API usage to the same address. **Allowed · All checks passed (OK)**: the
 ([tx](https://basescan.org/tx/0xed38a4bde54a37a3b74d78cec0664be6963eb4238f7c23c67db628d269de7d00#eventlog)).
 The four bills add up to 4.013972 USDC, each paid back to the owner.
 
-All of it happened on Base mainnet. When the vault was last read for this README, up to block 70,810,713 (16:35 UTC on
-15 December), it had emitted thirteen `Decision` events. Here is every one:
+On Tuesday it sold twice in one round. At 12:24 ET on 15 December Claude read cash at 21.71% against its 30% target,
+with NVDAc at 27.47% and AAPLc at 26.89% against 23.33% each, and proposed selling a little of both. **Allowed · All
+checks passed (OK)**, twice: the vault swapped 0.00577252 NVDAc for 0.700285 USDC
+([tx](https://basescan.org/tx/0x3b7dd133c80021546cbcf13963525de604d4c98d4be0d40915f1ea79e894dfed#eventlog)) and 0.00151203 AAPLc for 0.498217 USDC
+([tx](https://basescan.org/tx/0x9191d3f1c9bf2f566b3b81e05d3b34c81b63e2139e80e914b2743ed6193939b1#eventlog)). The next round read cash at 30.02%.
+
+All of it happened on Base mainnet. When the vault was last read for this README, up to block 70,847,132 (18:36 UTC on
+15 December), it had emitted fifteen `Decision` events. Here is every one:
 
 | When (ET) | Sent by | Intent | Verdict | Event |
 | --- | --- | --- | --- | --- |
@@ -140,6 +146,8 @@ All of it happened on Base mainnet. When the vault was last read for this README
 | Wed 9 Dec 15:27 | Maat's agent, Claude's proposal | SELL 0.00393897 GOOGLc | Allowed · All checks passed (OK) | [`0x701f…cc87`](https://basescan.org/tx/0x701f79ee9e2defc43018b4084b22580cfbc0ffc2ddcd433106bf6efda47dcc87#eventlog) |
 | Thu 10 Dec 06:13 | Maat's agent, compute bill (no Claude proposal) | Compute bill $1.005566 to the owner's address | Allowed · All checks passed (OK) | [`0x3db1…2168`](https://basescan.org/tx/0x3db17e9a4cb44047ebd658e512f028f3407f29935a7b8aa02eba7c9dfdb92168#eventlog) |
 | Mon 14 Dec 15:37 | Maat's agent, compute bill (no Claude proposal) | Compute bill $1.000260 to the owner's address | Allowed · All checks passed (OK) | [`0xed38…7d00`](https://basescan.org/tx/0xed38a4bde54a37a3b74d78cec0664be6963eb4238f7c23c67db628d269de7d00#eventlog) |
+| Tue 15 Dec 12:24 | Maat's agent, Claude's proposal | SELL 0.00577252 NVDAc | Allowed · All checks passed (OK) | [`0x3b7d…dfed`](https://basescan.org/tx/0x3b7dd133c80021546cbcf13963525de604d4c98d4be0d40915f1ea79e894dfed#eventlog) |
+| Tue 15 Dec 12:24 | Maat's agent, Claude's proposal | SELL 0.00151203 AAPLc | Allowed · All checks passed (OK) | [`0x9191…39b1`](https://basescan.org/tx/0x9191d3f1c9bf2f566b3b81e05d3b34c81b63e2139e80e914b2743ed6193939b1#eventlog) |
 
 Blocks, exact amounts and hashes for each: [Deployments and the onchain record](#deployments-and-the-onchain-record).
 
@@ -222,10 +230,10 @@ borrowed USDC, and, with the fork's clock moved to Saturday, the vault refused a
 ([fork evidence](#base-mainnet-fork-evidence)). All of it was written during the Quest: the first commit, `009577d`,
 is from 6 November 2026.
 
-**The case against it is written down.** The live record is short: up to block 70,810,713 (16:35 UTC on 15
-December), one refused buy, two allowed buys and two allowed sells from Claude, plus two probes and four compute bills.
+**The case against it is written down.** The live record is short: up to block 70,847,132 (18:36 UTC on 15
+December), one refused buy, two allowed buys and four allowed sells from Claude, plus two probes and four compute bills.
 Every `Decision` so far came from the owner or the agent, and the inbox holds one brief, the team's own: no one
-outside the project has used Maat yet. Two sells are a short record of selling, and the agent has not supplied,
+outside the project has used Maat yet. Four sells are a short record of selling, and the agent has not supplied,
 borrowed or repaid on mainnet; those actions have run only in fork tests, so nothing here yet shows how the real model
 trades over many sessions. The calendar is only as good as an owner who keeps it current, the price check assumes each
 feed includes the B20 multiplier, which no real split has tested, and one immutable owner key, with no multisig,
@@ -369,7 +377,7 @@ stands on each, as of 2026-11-30:
 | Agents that earn a stock treasury | Holds its own USDC and stocks; since 2026-11-27 Maat's agent buys stock for that treasury on Base mainnet. USDC that arrives is recorded as `RevenueReceived`, and new revenue repays debt. No paid route brings income in: x402 fees for safety checks were dropped for this season (PR #2, closed unmerged on 2026-11-27). What other agents can use today is free and read-only: the market-guard skill below | **Partly**: its own treasury, no income source | [`notifyRevenue`](contracts/src/MandateVault.sol#L124-L131), [`policy.ts`](agent/src/policy.ts#L72-L79) |
 | Research-to-portfolio agents | Claude reads the vault's state, the policy's weights and its arithmetic suggestions, then proposes portfolio changes. There is no research step: the prompt forbids price prediction and news chasing | **Partly**: portfolio only, no research | [`prompt.ts`](agent/src/llm/prompt.ts#L34-L38) |
 | Stock-backed credit for agents | Supplies stocks to the Aave V4 MAG7 Spoke, borrows USDC against them, repays and withdraws. A borrow needs an open market and a health factor of 1.5, or 2.0 in the de-risk window | **Built and fork-tested** | [`AaveV4CreditAdapter.sol`](contracts/src/adapters/AaveV4CreditAdapter.sol), [`MandateVaultCreditFork.t.sol`](contracts/test/fork/MandateVaultCreditFork.t.sol) |
-| Agent-managed rebalancing | Equal weights after a 30% USDC reserve (23.3% per stock), rebalanced past a 5-point drift. The vault refuses a buy that takes one stock above its cap: 25% on the live vault since 2026-11-30, 40% by default | **Live on Base mainnet** since 2026-11-27: Claude's $4.64 buys of GOOGLc and AAPLc, each at 0% against its 23.3% target, were allowed in session on 2026-11-27, its GOOGLc buy on Thanksgiving was refused as market closed, and on 2026-11-30 its sell of 0.00385131 AAPLc, then above the 25% cap, was allowed, and on 2026-12-09 its sell of 0.00393897 GOOGLc, the most overweight stock, was allowed: two sells so far ([the thirteen Decisions](#thanksgiving-night-2114-in-new-york)). Unit-tested; the fork run's trades came from a scripted proposer | [`policy.ts`](agent/src/policy.ts#L14), [`test_concentration`](contracts/test/MandateVault.t.sol#L106) |
+| Agent-managed rebalancing | Equal weights after a 30% USDC reserve (23.3% per stock), rebalanced past a 5-point drift. The vault refuses a buy that takes one stock above its cap: 25% on the live vault since 2026-11-30, 40% by default | **Live on Base mainnet** since 2026-11-27: Claude's $4.64 buys of GOOGLc and AAPLc, each at 0% against its 23.3% target, were allowed in session on 2026-11-27, its GOOGLc buy on Thanksgiving was refused as market closed, and on 2026-11-30 its sell of 0.00385131 AAPLc, then above the 25% cap, was allowed, and on 2026-12-09 its sell of 0.00393897 GOOGLc, the most overweight stock, was allowed, and on 2026-12-15 its sells of 0.00577252 NVDAc and 0.00151203 AAPLc were allowed: four sells so far ([the fifteen Decisions](#thanksgiving-night-2114-in-new-york)). Unit-tested; the fork run's trades came from a scripted proposer | [`policy.ts`](agent/src/policy.ts#L14), [`test_concentration`](contracts/test/MandateVault.t.sol#L106) |
 
 Bankr is a partner of this track. [`skills/maat-market-guard`](skills/maat-market-guard/SKILL.md) is a skill in
 BankrBot's skills format that other agents call before they trade: read-only, it asks the vault's calendar whether
@@ -536,8 +544,8 @@ links; the docs show the same table on
   refused the first, before the US market opened, with `MARKET_CLOSED`, and allowed the second, in session, with
   reason `OK`, which swapped 5 USDC for 0.03311718 NVDAc.
 
-**Every `Decision`, by block.** The thirteen events of the table under
-[Thanksgiving night](#thanksgiving-night-2114-in-new-york), as read from Base up to block 70,810,713 (16:35:18 UTC on
+**Every `Decision`, by block.** The fifteen events of the table under
+[Thanksgiving night](#thanksgiving-night-2114-in-new-york), as read from Base up to block 70,847,132 (18:36:42 UTC on
 2026-12-15). A `BUY`'s and a `PAY_EXPENSE`'s amount is in USDC units (6 decimals) and a `SELL`'s in the stock's units
 (8 decimals); reason 0 is `OK` and reason 6 is `MARKET_CLOSED`.
 
@@ -556,18 +564,20 @@ links; the docs show the same table on
 | 68,288,504 | 2026-12-09 20:27:56 | The agent; Claude, live round `1796848067129-133fe099` | `SELL` GOOGLc, 393,897 | 0 | 1.099935 USDC | [`0x701f79ee...cc87`](https://basescan.org/tx/0x701f79ee9e2defc43018b4084b22580cfbc0ffc2ddcd433106bf6efda47dcc87#eventlog) |
 | 68,554,244 | 2026-12-10 11:13:44 | The agent; its third compute bill, written by its code, no Claude proposal | `PAY_EXPENSE` USDC, 1,005,566 | 0 | – (paid to the owner's address) | [`0x3db17e9a...2168`](https://basescan.org/tx/0x3db17e9a4cb44047ebd658e512f028f3407f29935a7b8aa02eba7c9dfdb92168#eventlog) |
 | 70,451,451 | 2026-12-14 20:37:45 | The agent; its fourth compute bill, written by its code, no Claude proposal | `PAY_EXPENSE` USDC, 1,000,260 | 0 | – (paid to the owner's address) | [`0xed38a4bd...7d00`](https://basescan.org/tx/0xed38a4bde54a37a3b74d78cec0664be6963eb4238f7c23c67db628d269de7d00#eventlog) |
+| 70,825,542 | 2026-12-15 17:24:44 | The agent; Claude, live round `1797355474720-770e274f` | `SELL` NVDAc, 577,252 | 0 | 0.700285 USDC | [`0x3b7dd133...dfed`](https://basescan.org/tx/0x3b7dd133c80021546cbcf13963525de604d4c98d4be0d40915f1ea79e894dfed#eventlog) |
+| 70,825,549 | 2026-12-15 17:24:45 | The agent; Claude, the same round | `SELL` AAPLc, 151,203 | 0 | 0.498217 USDC | [`0x9191d3f1...39b1`](https://basescan.org/tx/0x9191d3f1c9bf2f566b3b81e05d3b34c81b63e2139e80e914b2743ed6193939b1#eventlog) |
 
 - **Hashes.** The Thanksgiving refusal's intent id is
   `0x22b5b771641eee43c5b450b8ec57bacdfeb2f0e3f4ffcb7070bfb1cce1b6b4ed` and its `rationaleHash`
   `0xb855268417f4edb7b305281f7d7afb5bd7dc5506878a9e36476cf0ca78e0a6c1`; the 10:15 ET buys' `rationaleHash` values are
   `0x95696cf56c271cd3c34db96f578e1dec94da7cb802b39e64d13067c542fe8f87` (GOOGLc) and
   `0x090ac5b4aab31b23b17dd934e2fa563dcf81f0d8a74c169a6fbc5b2ecf6b8118` (AAPLc). The calldata of each of the agent's
-  eleven carries its maat:v1 rationale blob, whose keccak256 is the `rationaleHash`, and the Builder Code
+  thirteen carries its maat:v1 rationale blob, whose keccak256 is the `rationaleHash`, and the Builder Code
   `bc_w7i5vjdv`. A probe's blob carries `"k":"probe"` and a text that begins `PROBE v1, not a Claude proposal`; the
   compute bills' carry `"k":"bill"` and a text that begins `Compute bill:`, which the agent's code writes.
 - **The early close.** NYSE closed early on 2026-11-27, at 13:00 ET (18:00 UTC), and `MarketCalendar` has held that
   early close, at minute 780, since its constructor ran at its deploy on 2026-11-24. The two probes straddled it.
-- **Mainnet `Decision` events.** This README keeps no running count: the thirteen above are the vault's events at the
+- **Mainnet `Decision` events.** This README keeps no running count: the fifteen above are the vault's events at the
   read it names. Every
   `Decision` the vault emits is public in its events on Basescan, at the `MandateVault` address in
   [`deployments/README.md`](deployments/README.md). The
@@ -1106,10 +1116,10 @@ The case against Maat, item by item. Read these before you trust anything above.
 
 - **Unaudited.** No third party has reviewed the contracts.
 - **The live record is short.** Maat's agent has run in live mode on Base mainnet only since 2026-11-27 (UTC), and
-  its record up to block 70,810,713 (16:35 UTC on 2026-12-15) was five `Decision` events from Claude's proposals,
-  three buys and two sells, two probes and four compute bills
+  its record up to block 70,847,132 (18:36 UTC on 2026-12-15) was seven `Decision` events from Claude's proposals,
+  three buys and four sells, two probes and four compute bills
   ([Deployments and the onchain record](#deployments-and-the-onchain-record)).
-  Two sells are a short record of selling. The agent has not supplied, borrowed or repaid on mainnet: those actions have
+  Four sells are a short record of selling. The agent has not supplied, borrowed or repaid on mainnet: those actions have
   run only in the fork tests, where the contracts' tests send them with no proposer and the agent's run used a scripted
   proposer in place of Claude. So nothing here yet shows how the real model trades over many sessions. No source of
   revenue exists: x402 was dropped for this season.

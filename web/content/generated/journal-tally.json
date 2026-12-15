@@ -1,17 +1,17 @@
 {
-  "head": "0x43d9748148ecd86eef8ee2c64eb4609814a0ef1f545e0d2dbe425f0b391de9d0",
-  "rows": 688,
-  "asOf": "2026-12-15T16:39:28.218Z",
+  "head": "0x22bdb60de00850e4ba24bdc659bbcf6ee981ad2748d22bf055d8b3220632fb39",
+  "rows": 700,
+  "asOf": "2026-12-15T18:40:01.827Z",
   "byKind": {
     "brief": 1,
     "housekeeping": 1,
-    "intent": 13,
+    "intent": 15,
     "probe": 3,
-    "run": 659,
-    "sent": 11
+    "run": 667,
+    "sent": 13
   },
   "sent": {
-    "round": 5,
+    "round": 7,
     "probe": 2,
     "bill": 4
   },
@@ -20,27 +20,27 @@
     "unlisted": 0
   },
   "runs": {
-    "n": 659,
-    "ok": 659,
+    "n": 667,
+    "ok": 667,
     "failed": 0,
-    "holds": 655,
-    "proposing": 4,
-    "proposals": 6,
+    "holds": 662,
+    "proposing": 5,
+    "proposals": 8,
     "declined": {
       "session": 0,
       "closed": 13
     },
     "first": "2026-11-27T01:14:39.487Z",
-    "last": "2026-12-15T16:39:28.218Z",
+    "last": "2026-12-15T18:40:01.827Z",
     "maxGapSec": 3611,
     "cadence": {
       "sessionMin": 15,
       "offMin": 60,
-      "sessionRounds": 278
+      "sessionRounds": 286
     },
     "costUsd6": {
-      "sum": 4188564,
-      "mean": 6356
+      "sum": 4246692,
+      "mean": 6367
     }
   },
   "rounds": [
@@ -3338,6 +3338,46 @@
       1797352768,
       0,
       0
+    ],
+    [
+      1797353671,
+      0,
+      0
+    ],
+    [
+      1797354574,
+      0,
+      0
+    ],
+    [
+      1797355482,
+      2,
+      0
+    ],
+    [
+      1797356387,
+      0,
+      0
+    ],
+    [
+      1797357292,
+      0,
+      0
+    ],
+    [
+      1797358196,
+      0,
+      0
+    ],
+    [
+      1797359099,
+      0,
+      0
+    ],
+    [
+      1797360001,
+      0,
+      0
     ]
   ],
   "perHour": [
@@ -3787,6 +3827,8 @@
     1,
     1,
     1,
+    4,
+    4,
     4,
     3
   ],

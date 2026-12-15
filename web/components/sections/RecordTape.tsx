@@ -2,6 +2,9 @@ import type { CSSProperties } from "react";
 import { RecordedSigilMark } from "@/components/ui/Sigil";
 import { STAGE, STAGE_POSED, tapeName } from "@/content/hero-stage";
 
+/** The id of the group around Decision n's mark on the tape, which the record's tile below draws again (SigilUse). */
+export const tapeMarkId = (n: number) => `rt-m${n}`;
+
 /** "Refused · Market closed (MARKET_CLOSED)": the verdict in words, and its code in the machine's voice. */
 function verdictParts(v: string): readonly [string, string] {
   const m = /^(.*) (\([A-Z_]+\))$/.exec(v);
@@ -27,7 +30,7 @@ export function RecordTape({ current = STAGE_POSED.n }: { current?: number }) {
           return (
             <li key={d.n} className="rt-cell" data-n={d.n}>
               <button type="button" className="rt-a" data-weigh={d.n} data-tone={d.tone} aria-pressed={d.n === current}>
-                <RecordedSigilMark sigil={d.sigil} tone="paper" size={44} className="rt-mark" />
+                <RecordedSigilMark sigil={d.sigil} tone="paper" size={44} className="rt-mark" partsId={tapeMarkId(d.n)} />
                 <span className="rt-w">{d.word}</span>
                 <span className="sr-only">{`, ${tapeName(d)}`}</span>
               </button>

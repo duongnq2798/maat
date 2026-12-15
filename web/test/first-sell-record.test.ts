@@ -152,7 +152,7 @@ describe("the README and the docs that tell the first sell", () => {
   const README = prose("../README.md");
   const NOT_CLAIMED = prose("content/docs/security/not-claimed.mdx");
   const LOOP = prose("content/docs/concepts/treasury-loop.mdx");
-  const WORD = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen"];
+  const WORD = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen"];
   const word = (n: number) => WORD[n]!;
 
   const qty = formatUnits(SELL.amount, DECIMALS);
@@ -213,7 +213,7 @@ describe("the README and the docs that tell the first sell", () => {
     expect(README).toContain(`as read from Base up to block ${formatInt(txs.snapshot.block)} (${snapTime} UTC on ${snapDate})`);
     expect(README).toContain(`above its cap, ${after}% of the vault's equity since ${dayMonth(capDate)}`);
     expect(README).toContain(`${after}% on the live vault since ${capDate}, ${before}% by default`);
-    expect(README).toContain(`its sell of ${qty} ${SYMBOL}, then above the ${after}% cap, was allowed, and on 2026-12-09 its sell of 0.00393897 GOOGLc, the most overweight stock, was allowed: ${word(count("SELL", true))} sells so far ([the ${word(RECORDED.length)} Decisions]`);
+    expect(README).toContain(`its sell of ${qty} ${SYMBOL}, then above the ${after}% cap, was allowed, and on 2026-12-09 its sell of 0.00393897 GOOGLc, the most overweight stock, was allowed, and on 2026-12-15 its sells of 0.00577252 NVDAc and 0.00151203 AAPLc were allowed: ${word(count("SELL", true))} sells so far ([the ${word(RECORDED.length)} Decisions]`);
     expect(README).toContain(`no stock above ${before}% of net equity after a buy`);
     expect(README).toContain(`lowered each stock's cap to ${after}% through that timelock; it took effect on ${capDate}.`);
     expect(README).toContain(`stands on each, as of ${capDate}:`);
