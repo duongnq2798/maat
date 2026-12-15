@@ -2,6 +2,17 @@ import type { ReactNode } from "react";
 import { PaperSectionMotion } from "./PaperSectionMotion";
 import { SECTION_CSS } from "./section-css";
 
+/**
+ * The rules, as one element every section renders: React hoists it into the <head> once by its href, and the React
+ * payload writes one element seen again as a reference to the first, where six copies of the rules weighed about 1.2 KB
+ * of gzip in the landing.
+ */
+const SECTION_STYLE = (
+  <style href="paper-section" precedence="default">
+    {SECTION_CSS}
+  </style>
+);
+
 /** A section's path link on the right of its rule: a page that holds more of the same. */
 export interface SectionPath {
   label: string;
@@ -31,9 +42,7 @@ export function PaperSection({
 }) {
   return (
     <section id={id} aria-labelledby={`${id}-title`} data-paper-section="" className="ps">
-      <style href="paper-section" precedence="default">
-        {SECTION_CSS}
-      </style>
+      {SECTION_STYLE}
       <div className="ps-meta">
         <p className="m-0">
           <b>{n}</b> {kicker}
