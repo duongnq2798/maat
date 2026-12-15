@@ -556,6 +556,12 @@ const RULES = String.raw`
     .rc-tiles > li:last-child:nth-child(3n + 1) {
       grid-column: 1 / -1;
     }
+    /* Its row is as short as its mark: thirteen tiles put one alone in a fifth row at 1440 px, which left an 82 px gap
+       between the parts of the text column beside them. */
+    .rc-tiles > li:last-child:nth-child(3n + 1) > .rc-tile {
+      min-height: 0;
+      padding-block: 12px;
+    }
     .rc-tiles > li:last-child:nth-child(3n + 2) {
       grid-column: span 2;
     }
